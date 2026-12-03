@@ -30,10 +30,12 @@
 
     <section class="col col-mid">
       <div class="panel board-panel">
-        <div class="panel-title">Breadboard <span class="sub">click a socket to wire a pin · click a label to read about it</span>
+        <div class="panel-title">Breadboard <span class="sub">parts bin — pick a part, then click holes to place it · right-click removes</span>
           <span class="spacer"></span>
-          <span class="legend"><i class="lg hi"></i>high <i class="lg lo"></i>low <i class="lg z"></i>floating <i class="lg v"></i>+5 V <i class="lg g"></i>GND</span></div>
-        <div class="board-wrap"><div id="board" class="board"></div></div>
+          <button id="btnClearBoard" class="btn small ghost">Clear board</button></div>
+        <div id="bbToolbar" class="toolbar"></div>
+        <div id="bbInfo" class="bb-info"></div>
+        <div class="board-wrap"><svg id="bb" class="bb" xmlns="http://www.w3.org/2000/svg"></svg></div>
       </div>
 
       <div class="panel buses">
@@ -65,10 +67,6 @@
               <input type="range" id="speed" min="0" max="100" aria-label="Clock speed">
               <span id="speedLabel" class="mono"></span>
             </div>
-          </div>
-          <div class="module">
-            <div class="mod-title">Reset</div>
-            <div class="mod-body"><button id="btnReset" class="pushbutton" aria-label="Reset button"></button></div>
           </div>
           <div class="module chipmod">
             <div class="mod-title">Spare chips</div>
@@ -103,7 +101,8 @@
   <script src="js/opcodes.js"></script>
   <script src="js/cpu.js"></script>
   <script src="js/missions.js"></script>
-  <script src="js/circuit.js"></script>
+  <script src="js/breadboard.js"></script>
+  <script src="js/buses.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

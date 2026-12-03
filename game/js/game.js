@@ -1,37 +1,29 @@
-// 6502 Builder — Stage 1: wiring, bench, Arduino monitor, missions.
+// 6502 Builder — Stage 1: bench, CPU clocking, Arduino monitor, missions.
+// Wiring lives on the breadboard (breadboard.js); this file reads it through BB.
 (function () {
   'use strict';
 
   const $ = s => document.querySelector(s);
-  const SAVE_KEY = '6502builder.stage1.v1';
+  const SAVE_KEY = '6502builder.stage1.v2';
   const rnd = () => (Math.random() < 0.5 ? 1 : 0);
   const hex = (v, n) => v.toString(16).padStart(n, '0');
+  const HIST = 32;
 
-  const CONN = {
-    none: { label: '—', long: 'Not connected', cls: 'c-none' },
-    vcc: { label: '+5V', long: '+5 V (direct)', cls: 'c-vcc' },
-    gnd: { label: 'GND', long: 'Ground (direct)', cls: 'c-gnd' },
-    pu: { label: '1k↑5V', long: '1 kΩ resistor to +5 V', cls: 'c-pu' },
-    pd: { label: '1k↓GND', long: '1 kΩ resistor to ground', cls: 'c-pd' },
-    clock: { label: 'CLOCK', long: 'Clock module output', cls: 'c-clk' },
-    osc: { label: '10MHz', long: '10 MHz crystal oscillator', cls: 'c-osc' },
-    reset: { label: 'RESET', long: 'Reset circuit: 1 kΩ pull-up + button to ground', cls: 'c-rst' },
-    led: { label: 'LED', long: 'LED + 220 Ω resistor to ground', cls: 'c-led' },
-  };
-  const CONN_ORDER = ['none', 'vcc', 'gnd', 'pu', 'pd', 'clock', 'osc', 'reset', 'led'];
+  // The sketch from the video: A15..A0 on 22,24..52 · D7..D0 on 39,41..53 · R/W on 3 · clock on 2.
+  const SKETCH_ADDR = ADDR_PINS.slice().reverse().map(p => ARDUINO_PIN[p]);
+  const SKETCH_DATA = DATA_PINS.slice().reverse().map(p => ARDUINO_PIN[p]);
 
   // ---------------------------------------------------------------- state
   const S = {
-    wires: {}, probes: {}, mission: 0, friedCount: 0, speed: 23, quiz: {}, hintLevel: {},
+    mission: 0, friedCount: 0, speed: 23, quiz: {}, hintLevel: {},
     powered: false, fried: false, cpu: null, bus: null,
     clock: { running: false, phase: 0, level: 0 },
-    resetHeld: false, resetLatch: false,
+    pressed: new Set(), latched: new Set(),
     noise: {}, nmiPrev: 1,
     serial: [], serialDirty: false, loopTimer: 0, oscWarned: false,
     stats: null, selected: 'VDD', completing: false,
     hist: [], histDirty: true,
   };
-  const HIST = 32;
   const freshStats = () => ({
     ledEdges: 0, clockLines: 0, dataLines: 0, sawWrite: false,
     eaRun: 0, eaMax: 0, lastSync: null, countRun: 0, countMax: 0,
@@ -39,37 +31,37 @@
   });
   S.stats = freshStats();
 
+  let savedModel = null;
   function load() {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (d) Object.assign(S, {
-        wires: d.wires || {}, probes: d.probes || {}, mission: d.mission || 0,
-        friedCount: d.friedCount || 0, speed: d.speed ?? 23, quiz: d.quiz || {}, hintLevel: d.hintLevel || {},
-      });
+      if (d) {
+        Object.assign(S, { mission: d.mission || 0, friedCount: d.friedCount || 0, speed: d.speed ?? 23, quiz: d.quiz || {}, hintLevel: d.hintLevel || {} });
+        savedModel = d.model;
+      }
     } catch (e) { /* fresh start */ }
   }
   function save() {
-    const { wires, probes, mission, friedCount, speed, quiz, hintLevel } = S;
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ wires, probes, mission, friedCount, speed, quiz, hintLevel }));
+    const { mission, friedCount, speed, quiz, hintLevel } = S;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ model: BB.getModel(), mission, friedCount, speed, quiz, hintLevel }));
   }
 
-  const w = n => S.wires[n] || 'none';
-  const probed = n => !!S.probes[n];
-  const anyProbe = () => Object.values(S.probes).some(Boolean);
-  const fullLogging = () => ADDR_PINS.every(probed) && DATA_PINS.every(probed) && probed('PHI2') && probed('RWB');
-  const outputsSafe = () => OUTPUT_PINS.every(n => !['vcc', 'gnd', 'clock', 'osc'].includes(w(n)));
+  const ext = n => BB.ext(n);
+  const probed = n => BB.probed(n);
+  const fullLogging = () => ADDR_PINS.every(probed) && DATA_PINS.every(probed) && probed('PHI2') && probed('RWB') && BB.ardGround();
+  const outputsSafe = () => OUTPUT_PINS.every(n => !['vcc', 'gnd', 'clock', 'osc'].includes(ext(n)));
   const hz = () => 0.5 * Math.pow(400, S.speed / 100);
   const fmtHz = () => { const h = hz(); return h < 10 ? h.toFixed(1) + ' Hz' : Math.round(h) + ' Hz'; };
 
   // --------------------------------------------------------- electricals
+  // What the outside world puts on a pin: vcc gnd pu pd clock osc short div none.
   function connLevel(c) {
     switch (c) {
       case 'vcc': case 'pu': return 1;
-      case 'gnd': case 'pd': case 'led': return 0;
+      case 'gnd': case 'pd': return 0;
       case 'clock': return S.clock.level;
       case 'osc': return rnd();
-      case 'reset': return (S.resetHeld || S.resetLatch) ? 0 : 1;
-      default: return null; // floating
+      default: return null; // floating, shorted, or fought over
     }
   }
   function floatBit(n) {
@@ -77,32 +69,44 @@
     if (Math.random() < 0.12) S.noise[n] ^= 1;
     return S.noise[n];
   }
-  const isFloating = n => connLevel(w(n)) === null;
-  function inLevel(n) { const v = connLevel(w(n)); return v === null ? floatBit(n) : v; }
+  const isFloating = n => connLevel(ext(n)) === null && ext(n) !== 'osc';
+  function inLevel(n) { const v = connLevel(ext(n)); return v === null ? floatBit(n) : v; }
   const busEnabled = () => inLevel('BE') === 1;
 
   function readDataBus() {
     let v = 0;
-    for (let i = 7; i >= 0; i--) { const l = connLevel(w('D' + i)); v = (v << 1) | (l === null ? rnd() : l); }
+    for (let i = 7; i >= 0; i--) { const l = connLevel(ext('D' + i)); v = (v << 1) | (l === null ? rnd() : l); }
     return v;
   }
 
-  const cpuPowered = () => S.powered && !S.fried && w('VDD') === 'vcc' && w('VSS') === 'gnd';
+  const cpuPowered = () => S.powered && !S.fried && BB.chipPlaced() && ext('VDD') === 'vcc' && ext('VSS') === 'gnd';
   function syncCpuPower() {
     if (cpuPowered() && !S.cpu) { S.cpu = new CPU(); S.nmiPrev = 1; S.bus = null; }
     if (!cpuPowered() && S.cpu) { S.cpu = null; S.bus = null; }
   }
 
+  const CONN_TEXT = {
+    vcc: '+5 V', gnd: 'ground', pu: 'a resistor to +5 V', pd: 'a resistor to ground', clock: 'the clock module',
+    osc: 'the 10 MHz oscillator', short: 'a short circuit', div: 'resistors to both +5 V and ground', none: 'nothing',
+  };
+
   function checkHazards() {
-    if (!S.powered || S.fried) return;
-    const vdd = w('VDD'), vss = w('VSS');
-    if (vdd === 'gnd' && vss === 'vcc')
+    if (!S.powered) return;
+    if (BB.psuShorted()) {
+      S.powered = false;
+      showModal(`<h2>⚡ Short circuit</h2><p>+5 V and ground are connected directly to each other somewhere on the board,
+        so the bench supply shut itself off. Hover the rails to follow the red/black nets and find the wire that bridges them.</p>
+        <div class="modal-actions"><button class="btn primary" data-close>OK</button></div>`);
+      return;
+    }
+    if (S.fried || !BB.chipPlaced()) return;
+    if (ext('VDD') === 'gnd' && ext('VSS') === 'vcc')
       return fry('Reverse polarity! VDD was on ground and VSS on +5 V, so current flowed backwards through the chip.');
-    if (vdd === 'vcc' && vss === 'gnd') {
+    if (ext('VDD') === 'vcc' && ext('VSS') === 'gnd') {
       for (const n of OUTPUT_PINS) {
-        const c = w(n);
+        const c = ext(n);
         if (['vcc', 'gnd', 'clock', 'osc'].includes(c))
-          return fry(`<b>${n}</b> is an <b>output</b>, but it was wired directly to ${CONN[c].long.toLowerCase()}. ` +
+          return fry(`<b>${n}</b> (pin ${PIN_NAMES.indexOf(n) + 1}) is an <b>output</b>, but it was wired directly to ${CONN_TEXT[c]}. ` +
             `The processor drove the pin one way while your wire forced it the other, and something had to give. ` +
             `Outputs you don't need can simply be left unconnected.`);
       }
@@ -112,23 +116,33 @@
   function fry(msg) {
     S.fried = true; S.powered = false; S.cpu = null; S.bus = null;
     S.friedCount++; save();
-    renderAll();
-    const chip = document.querySelector('.chip');
+    BB.refreshChip();
+    const chip = document.querySelector('.chip-g:not(.ghost) .chip-body');
     if (chip) {
-      const smoke = document.createElement('div');
+      const r = chip.getBoundingClientRect(), smoke = document.createElement('div');
       smoke.className = 'smoke';
+      smoke.style.left = (r.left + r.width / 2) + 'px'; smoke.style.top = (r.top + r.height / 2) + 'px';
       for (let i = 0; i < 7; i++) {
         const s = document.createElement('span');
         s.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
         s.style.animationDelay = (i * 0.12) + 's';
         smoke.appendChild(s);
       }
-      chip.appendChild(smoke);
+      document.body.appendChild(smoke);
       setTimeout(() => smoke.remove(), 3200);
     }
     showModal(`<h2>💨 Magic smoke</h2><p>${msg}</p>
-      <p class="muted">Chips fried so far: ${S.friedCount}. Luckily you have spares.</p>
+      <p class="muted">Chips fried so far: ${S.friedCount}. Luckily you have spares — fix the wiring, then use "Replace chip" on the bench.</p>
       <div class="modal-actions"><button class="btn primary" data-close>OK — let me fix it</button></div>`);
+    renderAll();
+  }
+
+  // ------------------------------------------------------------ buttons
+  function pressSet() { return new Set([...S.pressed, ...S.latched]); }
+  function onPress(id, down) {
+    if (down) { S.pressed.add(id); S.latched.add(id); } else S.pressed.delete(id);
+    BB.setPressed(pressSet());
+    checkHazards();
   }
 
   // ------------------------------------------------------------ CPU edge
@@ -138,16 +152,16 @@
     const nmiEdge = S.nmiPrev === 1 && nmi === 0;
     S.nmiPrev = nmi;
     const env = { res: inLevel('RESB'), rdy: inLevel('RDY'), irq: inLevel('IRQB'), nmiEdge, readBus: readDataBus };
-    S.resetLatch = false;
+    if (S.latched.size) { S.latched.clear(); BB.setPressed(pressSet()); }
     const cyc = S.cpu.edge(env);
     S.bus = cyc;
 
     if (cyc.rw === 'w' && busEnabled()) {
       for (let i = 0; i < 8; i++) {
-        const c = w('D' + i), bit = (cyc.d >> i) & 1;
+        const c = ext('D' + i), bit = (cyc.d >> i) & 1;
         if ((c === 'vcc' && !bit) || (c === 'gnd' && bit) || c === 'clock' || c === 'osc') {
           fry(`The processor <b>wrote</b> $${hex(cyc.d, 2).toUpperCase()} to address $${hex(cyc.a, 4).toUpperCase()}, ` +
-            `driving <b>D${i}</b> ${bit ? 'high' : 'low'} — but D${i} was wired directly to ${CONN[c].long.toLowerCase()}. ` +
+            `driving <b>D${i}</b> ${bit ? 'high' : 'low'} — but D${i} was wired directly to ${CONN_TEXT[c]}. ` +
             `A direct wire fights the processor when it writes. Use a 1 kΩ resistor so the processor can overpower it.`);
           return;
         }
@@ -160,9 +174,10 @@
     S.histDirty = true;
   }
 
+  const ledsOnA0toA4 = () => ['A0', 'A1', 'A2', 'A3', 'A4'].every(BB.hasLed);
   function trackStats(cyc, manual) {
     const st = S.stats;
-    if (['A0', 'A1', 'A2', 'A3', 'A4'].every(p => w(p) === 'led')) st.ledEdges++;
+    if (ledsOnA0toA4()) st.ledEdges++;
     if (cyc.rw === 'r' && cyc.d === 0xEA && !cyc.held) { st.eaRun++; st.eaMax = Math.max(st.eaMax, st.eaRun); }
     else st.eaRun = 0;
     if (cyc.sync) {
@@ -179,31 +194,16 @@
   }
 
   // ------------------------------------------------------------- Arduino
+  // The sketch reads whatever is wired to its pins — miswire it and it prints nonsense.
   function arduinoLine() {
-    const aP = ADDR_PINS.some(probed), dP = DATA_PINS.some(probed), rwP = probed('RWB');
+    const aP = SKETCH_ADDR.some(BB.ardConnected), dP = SKETCH_DATA.some(BB.ardConnected), rwP = BB.ardConnected(3);
     if (!aP && !dP && !rwP) return null;
-    const on = !!S.cpu, b = S.bus, be = on && busEnabled();
+    BB.invalidate();
     let addr = 0, abits = '';
-    for (let i = 15; i >= 0; i--) {
-      let bit;
-      if (!probed('A' + i)) bit = rnd();          // unconnected Arduino input: noise
-      else if (!on) bit = 0;                     // unpowered chip
-      else if (!be) bit = rnd();                 // bus released: floating
-      else bit = b ? (b.a >> i) & 1 : 0;
-      abits += bit; addr = (addr << 1) | bit;
-    }
-    const dval = on && b ? b.d : readDataBus();
-    let dbits = '', data = 0;
-    for (let i = 7; i >= 0; i--) {
-      const bit = probed('D' + i) ? (dval >> i) & 1 : rnd();
-      dbits += bit; data = (data << 1) | bit;
-    }
-    let rw;
-    if (!rwP) rw = rnd() ? 'r' : 'W';
-    else if (!on) rw = 'W';
-    else if (!be) rw = rnd() ? 'r' : 'W';
-    else rw = b && b.rw === 'w' ? 'W' : 'r';
-
+    for (const n of SKETCH_ADDR) { const b = BB.ardBit(n); abits += b; addr = (addr << 1) | b; }
+    let data = 0, dbits = '';
+    for (const n of SKETCH_DATA) { const b = BB.ardBit(n); dbits += b; data = (data << 1) | b; }
+    const rw = BB.ardBit(3) ? 'r' : 'W';
     let s = '';
     if (aP) s += abits;
     if (dP) s += (s ? '   ' : '') + dbits;
@@ -220,20 +220,17 @@
   }
 
   // --------------------------------------------------------------- clock
-  function phi2Edge(manual) {
-    cpuEdge(manual);
-    if (probed('PHI2')) {
-      const line = arduinoLine();
-      if (line) {
-        printLine(line);
-        if (ADDR_PINS.every(probed)) S.stats.clockLines++;
-        if (fullLogging()) S.stats.dataLines++;
-      }
-    }
+  function ardEdge() {
+    const line = arduinoLine();
+    if (!line) return;
+    printLine(line);
+    if (ADDR_PINS.every(probed) && BB.ardGround()) S.stats.clockLines++;
+    if (fullLogging()) S.stats.dataLines++;
   }
   function risingEdge(manual) {
     S.clock.level = 1;
-    if (w('PHI2') === 'clock') phi2Edge(manual);
+    if (ext('PHI2') === 'clock') cpuEdge(manual);
+    if (BB.ardClockMode() === 'clock') ardEdge();
   }
 
   // ---------------------------------------------------------- main loop
@@ -250,17 +247,14 @@
       S.clock.level = S.clock.phase < 0.5 ? 1 : 0;
     }
 
-    const p2 = w('PHI2');
-    if (p2 === 'osc') {
-      if (S.cpu) for (let i = 0; i < 1500 && S.cpu; i++) cpuEdge(false);
-      if (probed('PHI2')) {
-        if (!S.oscWarned) { printLine('!! clock interrupts arriving ten million times a second — the Arduino cannot keep up'); S.oscWarned = true; }
-        for (let k = 0; k < 3; k++) { const l = arduinoLine(); if (l) printLine(l.slice(0, (Math.random() * l.length) | 0) + '¿¿'); }
-      }
+    if (ext('PHI2') === 'osc' && S.cpu) for (let i = 0; i < 1500 && S.cpu; i++) cpuEdge(false);
+    if (BB.ardClockMode() === 'osc') {
+      if (!S.oscWarned) { printLine('!! clock interrupts arriving ten million times a second — the Arduino cannot keep up'); S.oscWarned = true; }
+      for (let k = 0; k < 3; k++) { const l = arduinoLine(); if (l) printLine(l.slice(0, (Math.random() * l.length) | 0) + '¿¿'); }
     } else S.oscWarned = false;
-    if (isFloating('PHI2') && S.powered && Math.random() < 0.04) phi2Edge(false);
+    if (S.cpu && isFloating('PHI2') && Math.random() < 0.04) cpuEdge(false);
 
-    if (!probed('PHI2') && anyProbe()) {
+    if (!BB.ardClockMode()) {
       S.loopTimer += dt;
       let k = 0;
       while (S.loopTimer > 0.04 && k++ < 5) { S.loopTimer -= 0.04; const l = arduinoLine(); if (l) printLine(l); }
@@ -277,132 +271,65 @@
   // ------------------------------------------------------------ pin levels
   function pinLevel(n) {
     const info = PIN_INFO[n];
-    if (n === 'VDD' || n === 'VSS') return connLevel(w(n));
-    if (w(n) === 'osc') return 'osc';
-    if (info.dir === 'in' || info.dir === 'nc') return connLevel(w(n));
-    if (!S.cpu) return info.dir === 'io' ? connLevel(w(n)) : 0;
-    if (w('PHI2') === 'osc') return 'osc';
+    if (n === 'VDD' || n === 'VSS') return S.powered ? connLevel(ext(n)) : (ext(n) === 'none' ? null : 0);
+    if (ext(n) === 'osc') return 'osc';
+    if (info.dir === 'in' || info.dir === 'nc') return connLevel(ext(n));
+    if (!S.cpu) return info.dir === 'io' ? connLevel(ext(n)) : 0;
+    if (ext('PHI2') === 'osc') return 'osc';
     const b = S.bus, be = busEnabled();
     if (n[0] === 'A') return be && b ? (b.a >> +n.slice(1)) & 1 : null;
-    if (n[0] === 'D') return b ? (b.d >> +n.slice(1)) & 1 : connLevel(w(n));
+    if (n[0] === 'D') return b ? (b.d >> +n.slice(1)) & 1 : connLevel(ext(n));
     switch (n) {
       case 'RWB': return be ? (b && b.rw === 'w' ? 0 : 1) : null;
       case 'SYNC': return b && b.sync ? 1 : 0;
       case 'VPB': return b && b.vec ? 0 : 1;
       case 'MLB': return b && b.lock ? 0 : 1;
-      case 'PHI2O': return connLevel(w('PHI2'));
-      case 'PHI1O': { const l = connLevel(w('PHI2')); return l === null ? null : 1 - l; }
+      case 'PHI2O': return connLevel(ext('PHI2'));
+      case 'PHI1O': { const l = connLevel(ext('PHI2')); return l === null ? null : 1 - l; }
     }
     return null;
   }
+  const dispLevel = n => {
+    if (!BB.chipPlaced()) return null;
+    if (!S.powered) return ext(n) === 'clock' ? S.clock.level : ext(n) === 'none' ? null : 0;
+    return pinLevel(n);
+  };
   const levelText = l => l === 1 ? 'HIGH' : l === 0 ? 'LOW' : l === 'osc' ? 'toggling at 10 MHz' : 'floating';
 
-  // -------------------------------------------------------------- board
-  const slotEls = {}, lblEls = {};
-  function renderBoard() {
-    const slot = n => `<div class="slot" data-pin="${n}"><span class="probe-tag off"></span><button class="conn"></button><span class="leg"></span></div>`;
-    const lbl = (n, i, side) => side === 'L'
-      ? `<div class="lbl" data-pin="${n}"><b>${i}</b>${n}</div>`
-      : `<div class="lbl" data-pin="${n}">${n}<b>${i}</b></div>`;
-    const left = [], right = [], ll = [], rl = [];
-    for (let i = 1; i <= 20; i++) { const n = PIN_NAMES[i - 1]; left.push(slot(n)); ll.push(lbl(n, i, 'L')); }
-    for (let i = 40; i >= 21; i--) { const n = PIN_NAMES[i - 1]; right.push(slot(n)); rl.push(lbl(n, i, 'R')); }
-    $('#board').innerHTML = `
-      <div class="circ-holder" id="circL"></div>
-      <div class="pins-col left">${left.join('')}</div>
-      <div class="chip ${S.fried ? 'fried' : ''}">
-        <div class="notch"></div><div class="dot1"></div>
-        <div class="lbls left">${ll.join('')}</div>
-        <div class="face">WDC<br>W65C02S6TPG-14<small>8-BIT MICROPROCESSOR · 8903</small></div>
-        <div class="lbls right">${rl.join('')}</div>
-      </div>
-      <div class="pins-col right">${right.join('')}</div>
-      <div class="circ-holder" id="circR"></div>`;
-    document.querySelectorAll('.slot').forEach(el => {
-      const n = el.dataset.pin;
-      slotEls[n] = { el, conn: el.querySelector('.conn'), probe: el.querySelector('.probe-tag') };
-      el.querySelector('.conn').addEventListener('click', e => { e.stopPropagation(); select(n); openPopover(n, e.currentTarget); });
-    });
-    document.querySelectorAll('.lbl').forEach(el => {
-      lblEls[el.dataset.pin] = el;
-      el.addEventListener('click', e => { e.stopPropagation(); select(el.dataset.pin); });
-    });
-    updateBoard();
+  // ------------------------------------------------------------- buses
+  function readDataBusStable() {
+    let v = 0;
+    for (let i = 7; i >= 0; i--) { const l = connLevel(ext('D' + i)); if (l === null) return null; v = (v << 1) | l; }
+    return v;
   }
-
-  function updateBoard() {
-    for (const n of PIN_NAMES) {
-      const s = slotEls[n]; if (!s) continue;
-      const c = w(n);
-      s.conn.className = 'conn ' + CONN[c].cls;
-      s.conn.innerHTML = c === 'led' ? `<span class="ledbulb"></span>LED` : CONN[c].label;
-      s.conn.title = `Pin ${PIN_NAMES.indexOf(n) + 1} ${n}: ${CONN[c].long}`;
-      s.ledBulb = s.conn.querySelector('.ledbulb');
-      s.leg = s.el.querySelector('.leg');
-      if (probed(n)) { s.probe.textContent = 'D' + ARDUINO_PIN[n]; s.probe.classList.remove('off'); s.probe.title = `Wired to Arduino pin ${ARDUINO_PIN[n]}`; }
-      else s.probe.classList.add('off');
-      s.el.classList.toggle('sel', n === S.selected);
-      lblEls[n].classList.toggle('sel', n === S.selected);
-    }
-    const chip = document.querySelector('.chip');
-    if (chip) chip.classList.toggle('fried', S.fried);
-    const [cl, cr] = Circuit.build(w);
-    $('#circL').innerHTML = cl;
-    $('#circR').innerHTML = cr;
-    Circuit.bind($('#board'));
-  }
-
-  // What a wire on this pin carries right now, as shown on screen.
-  function dispLevel(n) {
-    if (!S.powered) return w(n) === 'none' ? null : (w(n) === 'clock' ? S.clock.level : 0);
-    return pinLevel(n);
-  }
-
   function busInfo() {
-    const on = !!S.cpu, b = S.bus, be = on && connLevel(w('BE')) !== 0 && !isFloating('BE');
+    const on = !!S.cpu, b = S.bus, be = on && connLevel(ext('BE')) !== 0 && !isFloating('BE');
     const a = [], d = [];
-    for (let i = 15; i >= 0; i--) a.push(!S.powered ? 0 : !on ? 0 : !be ? null : b ? (b.a >> i) & 1 : 0);
+    for (let i = 15; i >= 0; i--) a.push(!S.powered || !on ? 0 : !be ? null : b ? (b.a >> i) & 1 : 0);
     const dv = on && b ? b.d : S.powered ? readDataBusStable() : 0;
     for (let i = 7; i >= 0; i--) d.push(dv === null ? null : (dv >> i) & 1);
     return {
       a, d,
       aHex: a.includes(null) ? '$????' : '$' + hex(a.reduce((v, x) => (v << 1) | x, 0), 4).toUpperCase(),
-      dHex: d.includes(null) ? '$??' : '$' + hex(d.reduce((v, x) => (v << 1) | (x || 0), 0), 2).toUpperCase(),
+      dHex: d.includes(null) ? '$??' : '$' + hex(d.reduce((v, x) => (v << 1) | x, 0), 2).toUpperCase(),
       dir: on && be && b ? b.rw : null,
       ctrl: ['PHI2', 'RESB', 'RDY', 'IRQB', 'NMIB', 'BE', 'RWB', 'SYNC', 'VPB'].map(n => [n, dispLevel(n)]),
     };
   }
-  // Data bus value for display, without re-rolling noise on floating lines every frame.
-  function readDataBusStable() {
-    let v = 0;
-    for (let i = 7; i >= 0; i--) { const l = connLevel(w('D' + i)); if (l === null) return null; v = (v << 1) | l; }
-    return v;
-  }
 
   function renderLive() {
-    for (const n of PIN_NAMES) {
-      const s = slotEls[n];
-      if (!s) continue;
-      const l = dispLevel(n);
-      const k = l === 1 ? '1' : l === 0 ? '0' : l === 'osc' ? 'osc' : 'z';
-      if (s.leg.dataset.lv !== k) s.leg.dataset.lv = k;
-      if (!s.ledBulb) continue;
-      s.ledBulb.classList.toggle('on', l === 1);
-      s.ledBulb.classList.toggle('dim', l === 'osc');
-    }
-    Circuit.update(dispLevel, S.powered, S.resetHeld);
-    Circuit.updateBuses(busInfo());
-    if (S.histDirty) { S.histDirty = false; Circuit.drawWave($('#wave'), S.hist, HIST); }
-    $('#clockLed').classList.toggle('on', S.clock.level === 1);
+    BB.live();
+    Buses.updateBuses(busInfo());
+    if (S.histDirty) { S.histDirty = false; Buses.drawWave($('#wave'), S.hist, HIST); }
     $('#powerLed').classList.toggle('on', S.powered);
     $('#btnPower').classList.toggle('on', S.powered);
+    $('#clockLed').classList.toggle('on', S.clock.level === 1);
     const btnRun = $('#btnRun');
     btnRun.textContent = S.clock.running ? 'Stop' : 'Run';
     btnRun.classList.toggle('on', S.clock.running);
     $('#btnStep').disabled = S.clock.running;
     $('#btnReplace').disabled = !S.fried;
     $('#friedCount').textContent = S.friedCount ? `${S.friedCount} fried` : '';
-    $('#btnReset').classList.toggle('down', S.resetHeld);
     if (S.serialDirty) {
       S.serialDirty = false;
       const pre = $('#serial');
@@ -411,63 +338,15 @@
     }
   }
 
-  function select(n) {
-    S.selected = n;
-    updateBoard();
-    renderInspector(true);
-  }
-
-  // ----------------------------------------------------------- popover
-  const pop = $('#popover');
-  let popPin = null;
-  function openPopover(n, anchor) {
-    if (popPin === n && !pop.classList.contains('hidden')) return closePopover();
-    popPin = n;
-    const info = PIN_INFO[n], num = PIN_NAMES.indexOf(n) + 1;
-    let h = `<div class="pop-head"><b>Pin ${num} · ${n}</b><span class="tag ${info.dir}">${DIR_LABEL[info.dir]}</span></div><div class="pop-opts">`;
-    for (const c of CONN_ORDER)
-      h += `<button class="opt ${CONN[c].cls} ${w(n) === c ? 'sel' : ''}" data-c="${c}"><span class="sw"></span>${CONN[c].long}</button>`;
-    h += '</div>';
-    if (ARDUINO_PIN[n] !== undefined) {
-      h += `<label class="probe-opt"><input type="checkbox" id="popProbe" ${probed(n) ? 'checked' : ''}> Also wire to Arduino pin ${ARDUINO_PIN[n]}</label>`;
-      const grp = n[0] === 'A' && n !== 'A' ? ADDR_PINS : n[0] === 'D' ? DATA_PINS : null;
-      if (grp) {
-        const label = grp === ADDR_PINS ? 'A0–A15' : 'D0–D7';
-        h += `<div class="bulk"><button class="btn small" data-bulk="1">Wire all ${label} to Arduino</button><button class="btn small" data-bulk="0">Unwire all</button></div>`;
-      }
-    }
-    pop.innerHTML = h;
-    pop.classList.remove('hidden');
-    const r = anchor.getBoundingClientRect(), pr = pop.getBoundingClientRect();
-    let x = r.left < window.innerWidth / 2 ? r.right + 8 : r.left - pr.width - 8;
-    x = Math.max(8, Math.min(x, window.innerWidth - pr.width - 8));
-    const y = Math.max(8, Math.min(r.top - 40, window.innerHeight - pr.height - 8));
-    pop.style.left = x + 'px'; pop.style.top = y + 'px';
-
-    pop.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => { setWire(n, b.dataset.c); closePopover(); }));
-    const cb = pop.querySelector('#popProbe');
-    if (cb) cb.addEventListener('change', () => { S.probes[n] = cb.checked; save(); updateBoard(); });
-    pop.querySelectorAll('[data-bulk]').forEach(b => b.addEventListener('click', () => {
-      const grp = n[0] === 'A' ? ADDR_PINS : DATA_PINS;
-      grp.forEach(p => { S.probes[p] = b.dataset.bulk === '1'; });
-      save(); updateBoard(); closePopover();
-    }));
-  }
-  function closePopover() { pop.classList.add('hidden'); popPin = null; }
-  document.addEventListener('click', e => { if (!pop.contains(e.target)) closePopover(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePopover(); hideModal(); } });
-
-  function setWire(n, c) {
-    if (c === 'none') delete S.wires[n]; else S.wires[n] = c;
-    save(); updateBoard(); renderInspector(true); checkHazards();
-  }
-
   // ---------------------------------------------------------- inspector
   let inspSig = '';
   function renderInspector(force) {
     const n = S.selected, info = PIN_INFO[n], num = PIN_NAMES.indexOf(n) + 1;
-    const lvl = levelText(pinLevel(n));
-    const sig = n + w(n) + probed(n) + lvl;
+    const lvl = BB.chipPlaced() ? levelText(dispLevel(n)) : '—';
+    const c = ext(n), ohms = BB.weakOhms(n);
+    const wired = (c === 'pu' || c === 'pd') && ohms ? `${ohms === 1000 ? '1 kΩ' : '220 Ω'} resistor to ${c === 'pu' ? '+5 V' : 'ground'}` : CONN_TEXT[c];
+    const ard = ARDUINO_PIN[n];
+    const sig = n + c + ohms + probed(n) + lvl + BB.chipPlaced();
     if (!force && sig === inspSig) return;
     inspSig = sig;
     $('#inspector').innerHTML = `
@@ -476,8 +355,8 @@
       <div class="muted small">${info.title}</div>
       <p>${info.desc}</p>
       <div class="meta">
-        <span>Wired to</span><b>${CONN[w(n)].long}</b>
-        <span>Arduino</span><b>${ARDUINO_PIN[n] === undefined ? '—' : probed(n) ? 'pin ' + ARDUINO_PIN[n] : 'not wired (pin ' + ARDUINO_PIN[n] + ' reserved)'}</b>
+        <span>Wired to</span><b>${BB.chipPlaced() ? wired : 'chip not on the board'}</b>
+        <span>Arduino</span><b>${ard === undefined ? '—' : probed(n) ? 'pin ' + ard + ' ✓' : 'not wired (sketch expects pin ' + ard + ')'}</b>
         <span>Level now</span><b>${lvl}</b>
       </div>`;
   }
@@ -486,27 +365,30 @@
   let statusSig = '';
   function statusLines() {
     const L = [];
+    if (!BB.chipPlaced()) L.push(['info', 'No processor on the breadboard yet.']);
     if (S.fried) return [['bad', 'The chip is fried. Fix the wiring, then replace it on the bench.']];
     if (!S.powered) L.push(['info', 'Bench power is off.']);
-    else if (!S.cpu) L.push(['bad', 'The chip has no power: VDD must go to +5 V and VSS to ground.']);
+    else if (BB.chipPlaced() && !S.cpu) L.push(['bad', 'The chip has no power: VDD (pin 8) must reach +5 V and VSS (pin 21) ground.']);
+    if (BB.clockShorted()) L.push(['bad', 'The clock module output is shorted to a supply rail.']);
     if (S.cpu) {
-      const p = w('PHI2');
+      const p = ext('PHI2');
       if (p === 'osc') L.push(['warn', 'PHI2 runs at 10 MHz — far too fast to watch.']);
       else if (p === 'clock') L.push(S.clock.running ? ['ok', `Clock running at ${fmtHz()}.`] : ['info', 'Clock stopped. Press Step to advance one cycle.']);
       else if (isFloating('PHI2')) L.push(['warn', 'PHI2 is floating: stray noise clocks the processor now and then.']);
       else L.push(['bad', 'No clock on PHI2 — the processor cannot do anything.']);
       for (const n of ['RDY', 'IRQB', 'NMIB', 'BE', 'SOB', 'RESB'])
         if (isFloating(n)) L.push(['warn', `${n} is floating — the processor is reacting to noise on it.`]);
-      if (connLevel(w('RDY')) === 0) L.push(['bad', 'RDY is low: the processor is halted.']);
-      if (connLevel(w('BE')) === 0) L.push(['bad', 'BE is low: the processor has let go of its address and data buses.']);
-      if (['gnd', 'pd', 'led'].includes(w('RESB'))) L.push(['bad', 'RESB is held low: the processor is stuck in reset.']);
-      if (['gnd', 'pd', 'led'].includes(w('IRQB'))) L.push(['warn', 'IRQB is held low: an interrupt is always being requested.']);
+      if (connLevel(ext('RDY')) === 0) L.push(['bad', 'RDY is low: the processor is halted.']);
+      if (connLevel(ext('BE')) === 0) L.push(['bad', 'BE is low: the processor has let go of its address and data buses.']);
+      if (connLevel(ext('RESB')) === 0) L.push(['info', 'RESB is low: the processor is held in reset.']);
+      if (connLevel(ext('IRQB')) === 0) L.push(['warn', 'IRQB is low: an interrupt is always being requested.']);
       if (S.cpu.stopped) L.push(['bad', 'The processor executed STP ($DB) and stopped. Only a reset wakes it.']);
       if (S.cpu.waiting) L.push(['warn', 'The processor executed WAI ($CB) and is waiting for an interrupt.']);
-      if (S.resetHeld) L.push(['info', 'Reset button held down.']);
     }
-    if (w('NC') !== 'none') L.push(['warn', 'Something is connected to NC (pin 35). The datasheet says to leave it alone.']);
-    if (anyProbe() && !probed('PHI2')) L.push(['info', 'Arduino sketch is looping freely (clock not wired to pin 2).']);
+    if (BB.chipPlaced() && BB.pinConnected('NC')) L.push(['warn', 'Something is connected to NC (pin 35). The datasheet says to leave it alone.']);
+    const anyArd = [...SKETCH_ADDR, ...SKETCH_DATA, 3, 2].some(BB.ardConnected);
+    if (anyArd && !BB.ardGround()) L.push(['warn', 'The Arduino\'s ground isn\'t connected to the breadboard\'s ground, so its readings are meaningless.']);
+    if (anyArd && !BB.ardClockMode()) L.push(['info', 'Arduino sketch is looping freely (clock not wired to pin 2).']);
     return L;
   }
   function renderStatus() {
@@ -518,12 +400,13 @@
   }
 
   // ----------------------------------------------------------- missions
-  const G = { w, probed, S, get st() { return S.stats; }, fullLogging, outputsSafe };
+  const G = {
+    ext, probed, S, get st() { return S.stats; }, fullLogging, outputsSafe,
+    chip: () => BB.chipPlaced(), ohms: BB.weakOhms, hasLed: BB.hasLed, hasButtonToGnd: BB.hasButtonToGnd,
+    railPowered: BB.railPowered, ardGround: BB.ardGround, pinConnected: BB.pinConnected,
+  };
   let missionSig = '';
-  function objectiveStates() {
-    const m = MISSIONS[S.mission];
-    return m ? m.objectives.map(o => !!o.check(G)) : [];
-  }
+  const objectiveStates = () => { const m = MISSIONS[S.mission]; return m ? m.objectives.map(o => !!o.check(G)) : []; };
   function checkMission() {
     const m = MISSIONS[S.mission];
     const st = objectiveStates();
@@ -584,9 +467,7 @@
     el.innerHTML = h;
     const hb = $('#btnHint');
     if (hb) hb.addEventListener('click', () => { S.hintLevel[m.id] = shown + 1; save(); });
-    el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
-      S.quiz[b.dataset.q] = +b.dataset.i; save();
-    }));
+    el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { S.quiz[b.dataset.q] = +b.dataset.i; save(); }));
   }
 
   function stageComplete() {
@@ -601,10 +482,11 @@
   }
 
   function restartStage() {
-    if (!confirm('Restart stage 1? This clears your wiring and mission progress.')) return;
-    Object.assign(S, { wires: {}, probes: {}, mission: 0, quiz: {}, hintLevel: {}, powered: false, fried: false, cpu: null, bus: null, serial: [], serialDirty: true, hist: [], histDirty: true });
+    if (!confirm('Restart stage 1? This empties the breadboard and clears your mission progress.')) return;
+    Object.assign(S, { mission: 0, quiz: {}, hintLevel: {}, powered: false, fried: false, cpu: null, bus: null, serial: [], serialDirty: true, hist: [], histDirty: true });
     S.clock.running = false; S.clock.level = 0;
     S.stats = freshStats();
+    BB.clear();
     save(); hideModal(); renderAll();
   }
 
@@ -645,6 +527,7 @@
   }
   function hideModal() { $('#modal').classList.add('hidden'); }
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') hideModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideModal(); });
   function toast(msg, kind) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
@@ -670,16 +553,17 @@
   });
   const speed = $('#speed');
   speed.addEventListener('input', () => { S.speed = +speed.value; $('#speedLabel').textContent = fmtHz(); save(); });
-  const rb = $('#btnReset');
-  rb.addEventListener('pointerdown', () => { S.resetHeld = true; S.resetLatch = true; });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => rb.addEventListener(ev, () => { S.resetHeld = false; }));
-  $('#btnReplace').addEventListener('click', () => { S.fried = false; renderAll(); toast('Fresh chip seated in the breadboard.'); });
+  $('#btnReplace').addEventListener('click', () => { S.fried = false; BB.refreshChip(); renderAll(); toast('Fresh chip seated in the breadboard.'); });
   $('#btnClear').addEventListener('click', () => { S.serial = []; S.serialDirty = true; });
   $('#btnMatrix').addEventListener('click', showMatrix);
   $('#btnRestart').addEventListener('click', restartStage);
+  $('#btnClearBoard').addEventListener('click', () => {
+    if (!confirm('Take everything off the breadboard?')) return;
+    S.powered = false; BB.clear();
+  });
+  window.addEventListener('resize', () => { S.histDirty = true; });
 
   function renderAll() {
-    renderBoard();
     renderInspector(true);
     renderStatus();
     renderProgress();
@@ -689,9 +573,15 @@
     $('#speedLabel').textContent = fmtHz();
   }
 
-  window.addEventListener('resize', () => { S.histDirty = true; });
-
   load();
+  BB.init($('#bb'), {
+    env: () => ({ powered: S.powered, clockLevel: S.clock.level, cpuOn: !!S.cpu, pinLevel, dispLevel, fried: S.fried }),
+    onChange: () => { save(); checkHazards(); renderInspector(true); },
+    onSelectPin: pin => { S.selected = pin; renderInspector(true); },
+    onPress,
+    toast,
+  });
+  if (savedModel) BB.setModel(savedModel);
   renderAll();
   requestAnimationFrame(frame);
 })();
