@@ -22,6 +22,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Version asset URLs so browsers fetch fresh scripts after each deploy
+        run: sed -i -E "s/\.(js|css)\"/.\1?v=${GITHUB_SHA::7}\"/g" game/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
