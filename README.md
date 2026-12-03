@@ -32,14 +32,30 @@ You build the circuit yourself, the way you would on a real breadboard:
 7. Plug in the address ribbon, share ground with the Arduino, and wire the clock to Arduino pin 2.
 8. Plug in the data ribbon, and wire R/W to Arduino pin 3.
 9. Hard-wire `$EA` onto the data bus with 1 kΩ resistors.
-10. Single-step the reset sequence: 7 cycles, then `$FFFC`/`$FFFD`, then `$EAEA`.
+10. Single-step the reset sequence: 7 cycles ending with the vector at `$FFFC`/`$FFFD`, then the program starts at `$EAEA`.
 11. Quiz: `$EA` is `NOP`, and it takes 2 cycles.
 
 ## Code
 
 - `game/js/breadboard.js`: the board geometry, the parts bin, placing parts, and the net analysis (which pin connects to what)
-- `game/js/cpu.js`: a model of the processor that runs one bus cycle per clock edge
+- `game/js/cpu.js`: a cycle-exact W65C02S model (one bus cycle per clock edge), verified against the reference tests below
 - `game/js/game.js`: the bench, the clocking, the Arduino sketch, the diagnostics and the mission engine
 - `game/js/missions.js`: the stage definitions and their objective checks
 - `game/js/buses.js`: the bus panel and the timing diagram
 - `game/js/pins.js`, `game/js/opcodes.js`: the pinout, the datasheet notes and the opcode matrix
+
+## CPU tests
+
+`game/js/cpu.js` is checked against two reference suites:
+
+- **Tom Harte's WDC 65C02 single-step tests.** For every opcode, each bus cycle (address, data, read or write) has to match the real chip, and so do the registers and memory afterwards.
+- **Klaus Dormann's functional tests.** These are whole programs that exercise every 6502 and 65C02 instruction and flag.
+
+```sh
+sh tests/fetch-tests.sh          # about 60 MB; pass "full" for all ~1 GB of single-step tests
+node tests/harte.js tests/data/harte
+node tests/klaus.js tests/data/klaus/6502_functional_test.bin 3469
+node tests/klaus.js tests/data/klaus/65C02_extended_opcodes_test.bin 24f1
+```
+
+Not covered by these suites: exactly when interrupts are sampled within an instruction, and the bus activity while RESB is held low.

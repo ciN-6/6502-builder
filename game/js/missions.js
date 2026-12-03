@@ -200,9 +200,10 @@ const MISSIONS = [
     id: 'resetseq',
     title: 'Follow the reset sequence',
     story: `
-      <p>Things are much more predictable now. So what happens on reset? The datasheet says: a reset sequence of
-      <b>seven clock cycles</b>, then the processor loads its program counter from the <b>reset vector</b> —
-      the low byte at <code>$FFFC</code> and the high byte at <code>$FFFD</code> — and starts the program there.</p>
+      <p>Things are much more predictable now. So what happens on reset? The datasheet says: when RESB goes back high,
+      a reset sequence lasting <b>seven clock cycles</b> runs, and the processor loads its program counter from the
+      <b>reset vector</b> — the low byte at <code>$FFFC</code> and the high byte at <code>$FFFD</code> — then starts
+      the program there.</p>
       <p>Stop the clock, press your <b>reset button</b>, then <b>Step</b> the clock and count. Which bytes does it read from
       the vector? Where does it go next?</p>`,
     objectives: [
@@ -212,7 +213,7 @@ const MISSIONS = [
     ],
     hints: [
       'Order matters: Stop the clock, click your pushbutton once, then press Step and watch the monitor.',
-      'Seven steps of housekeeping, then $FFFC, then $FFFD. The vector it reads is made of whatever is on the data bus.',
+      'Seven cycles: two at the program counter, three on the stack page ($01xx), then $FFFC and $FFFD. The vector it reads is made of whatever is on the data bus.',
     ],
   },
   {

@@ -24,7 +24,6 @@ const BusCycle = {
   function* fetch(c) { const v = yield R(c.pc); c.pc = (c.pc + 1) & 0xFFFF; return v; }
   function* push(c, v) { yield W(0x100 | c.sp, v); c.sp = (c.sp - 1) & 0xFF; }
   function* pull(c) { c.sp = (c.sp + 1) & 0xFF; return yield R(0x100 | c.sp); }
-  function branch(c, off) { c.pc = (c.pc + ((off << 24) >> 24)) & 0xFFFF; }
 
   function shift(c, mn, v) {
     let r;
@@ -52,14 +51,45 @@ const BusCycle = {
     }
   }
 
-  function operate(c, mn, v) {
+  // ADC/SBC, including the 65C02's decimal mode (N and Z are valid in decimal mode on the 65C02).
+  function adc(c, v) {
+    const A = c.A, C = c.C ? 1 : 0;
+    if (!c.D) {
+      const s = A + v + C;
+      c.V = !!(~(A ^ v) & (A ^ s) & 0x80); c.C = s > 0xFF; c.A = nz(c, s);
+      return;
+    }
+    let al = (A & 0x0F) + (v & 0x0F) + C;
+    if (al >= 0x0A) al = ((al + 0x06) & 0x0F) + 0x10;
+    let s = (A & 0xF0) + (v & 0xF0) + al;
+    const sv = ((A & 0xF0) << 24 >> 24) + ((v & 0xF0) << 24 >> 24) + al;
+    c.V = sv < -128 || sv > 127;
+    if (s >= 0xA0) s += 0x60;
+    c.C = s >= 0x100; c.A = nz(c, s);
+  }
+  function sbc(c, v) {
+    const A = c.A, C = c.C ? 1 : 0;
+    const t = A - v - (1 - C);
+    c.V = !!((A ^ v) & (A ^ t) & 0x80);
+    if (!c.D) { c.C = t >= 0; c.A = nz(c, t); return; }
+    const al = (A & 0x0F) - (v & 0x0F) + C - 1;
+    let r = t;
+    if (r < 0) r -= 0x60;
+    if (al < 0) r -= 0x06;
+    c.C = t >= 0; c.A = nz(c, r);
+  }
+
+  function operate(c, mn, v, mode) {
     switch (mn) {
       case 'LDA': c.A = nz(c, v); break; case 'LDX': c.X = nz(c, v); break; case 'LDY': c.Y = nz(c, v); break;
       case 'AND': c.A = nz(c, c.A & v); break; case 'ORA': c.A = nz(c, c.A | v); break; case 'EOR': c.A = nz(c, c.A ^ v); break;
-      case 'ADC': { const s = c.A + v + (c.C ? 1 : 0); c.V = !!(~(c.A ^ v) & (c.A ^ s) & 0x80); c.C = s > 0xFF; c.A = nz(c, s); break; }
-      case 'SBC': { const s = c.A - v - (c.C ? 0 : 1); c.V = !!((c.A ^ v) & (c.A ^ s) & 0x80); c.C = s >= 0; c.A = nz(c, s); break; }
+      case 'ADC': adc(c, v); break;
+      case 'SBC': sbc(c, v); break;
       case 'CMP': case 'CPX': case 'CPY': { const r = { CMP: c.A, CPX: c.X, CPY: c.Y }[mn]; c.C = r >= v; nz(c, r - v); break; }
-      case 'BIT': c.Z = (c.A & v) === 0; c.N = !!(v & 0x80); c.V = !!(v & 0x40); break;
+      case 'BIT':
+        c.Z = (c.A & v) === 0;
+        if (mode !== 'imm') { c.N = !!(v & 0x80); c.V = !!(v & 0x40); } // BIT #imm only touches Z
+        break;
     }
   }
 
@@ -73,8 +103,20 @@ const BusCycle = {
     return shift(c, mn, v);
   }
 
+  // Undefined opcodes: the W65C02S runs them as NOPs of different lengths and timings.
+  const NOP2 = new Set([0x02, 0x22, 0x42, 0x62, 0x82, 0xC2, 0xE2]);   // 2 bytes, 2 cycles
+  const NOP_ZPX = new Set([0x54, 0xD4, 0xF4]);                         // 2 bytes, 4 cycles
+  const NOP_ABS = new Set([0x5C, 0xDC, 0xFC]);                         // 3 bytes, 4 cycles
+
   function* exec(c, op) {
     const { mn, mode } = OPS[op];
+    if (OPS[op].undef) {
+      if ((op & 0x0F) === 0x03 || (op & 0x0F) === 0x0B) return;        // 1 byte, 1 cycle
+      if (NOP2.has(op)) { yield* fetch(c); return; }
+      if (op === 0x44) { const z = yield* fetch(c); yield R(z); return; }
+      if (NOP_ZPX.has(op)) { const z = yield* fetch(c); yield R(z); yield R((z + c.X) & 0xFF); return; }
+      if (NOP_ABS.has(op)) { yield* fetch(c); yield* fetch(c); yield R(c.pc - 1); return; }
+    }
     switch (mn) {
       case 'BRK': {
         yield* fetch(c);
@@ -97,18 +139,23 @@ const BusCycle = {
       }
       case 'RTI': {
         yield R(c.pc); yield R(0x100 | c.sp);
-        c.setP(yield* pull(c));
+        c.setP(yield* pull(c)); c.B = false;
         const lo = yield* pull(c); const hi = yield* pull(c);
         c.pc = (hi << 8) | lo; return;
       }
       case 'JMP': {
         const lo = yield* fetch(c);
-        const hi = yield R(c.pc);
-        if (mode === 'abs') { c.pc = (hi << 8) | lo; return; }
-        c.pc = (c.pc + 1) & 0xFFFF;
+        if (mode === 'abs') { const hi = yield R(c.pc); c.pc = (hi << 8) | lo; return; }
+        const hi = yield* fetch(c);
         let p = (hi << 8) | lo;
-        if (mode === 'iax') p = (p + c.X) & 0xFFFF;
-        yield R(c.pc - 1);
+        if (mode === 'ind') {
+          // The 65C02 fixes the NMOS page-wrap bug with an extra cycle: it first reads the
+          // wrapped address, then the correct one.
+          const l2 = yield R(p); yield R((p & 0xFF00) | ((p + 1) & 0xFF)); const h2 = yield R(p + 1);
+          c.pc = (h2 << 8) | l2; return;
+        }
+        yield R(c.pc - 2);                                               // (a,x)
+        p = (p + c.X) & 0xFFFF;
         const l2 = yield R(p); const h2 = yield R(p + 1);
         c.pc = (h2 << 8) | l2; return;
       }
@@ -119,7 +166,7 @@ const BusCycle = {
       case 'PLA': case 'PLP': case 'PLX': case 'PLY': {
         yield R(c.pc); yield R(0x100 | c.sp);
         const v = yield* pull(c);
-        if (mn === 'PLP') c.setP(v); else c[mn[2]] = nz(c, v);
+        if (mn === 'PLP') { c.setP(v); c.B = false; } else c[mn[2]] = nz(c, v);
         return;
       }
       case 'WAI': case 'STP':
@@ -130,51 +177,80 @@ const BusCycle = {
 
     if (mode === 'rel') {
       const off = yield* fetch(c);
-      if (BRANCH[mn](c)) { yield R(c.pc); branch(c, off); }
+      if (BRANCH[mn](c)) {
+        yield R(c.pc);
+        const to = (c.pc + ((off << 24) >> 24)) & 0xFFFF;
+        if ((to ^ c.pc) & 0xFF00) yield R((c.pc & 0xFF00) | (to & 0xFF));
+        c.pc = to;
+      }
       return;
     }
     if (mode === 'zpr') {
       const zp = yield* fetch(c);
       const v = yield R(zp); yield R(zp);
       const off = yield* fetch(c);
-      const bit = (v >> +mn[3]) & 1;
-      if (mn.startsWith('BBS') === !!bit) { yield R(c.pc); branch(c, off); }
+      if (mn.startsWith('BBS') === !!((v >> +mn[3]) & 1)) {
+        yield R(c.pc);
+        const to = (c.pc + ((off << 24) >> 24)) & 0xFFFF;
+        if ((to ^ c.pc) & 0xFF00) yield R(c.pc);
+        c.pc = to;
+      }
       return;
     }
     if (mode === 'imp' || mode === 'acc') { yield R(c.pc); implied(c, mn); return; }
-    if (mode === 'imm') { operate(c, mn, yield* fetch(c)); return; }
+
+    const store = STORES.has(mn);
+    const modify = RMW.has(mn) || /^[RS]MB/.test(mn);
+    const decimalExtra = c.D && (mn === 'ADC' || mn === 'SBC');
+    if (mode === 'imm') {
+      const v = yield* fetch(c);
+      operate(c, mn, v, mode);
+      if (decimalExtra) yield R(mn === 'ADC' ? 0x7F : 0x00);
+      return;
+    }
 
     let a;
     switch (mode) {
       case 'zp': a = yield* fetch(c); break;
       case 'zpx': case 'zpy': {
-        const z = yield* fetch(c); yield R(c.pc - 1);
+        const z = yield* fetch(c); yield R(z);
         a = (z + (mode === 'zpx' ? c.X : c.Y)) & 0xFF; break;
       }
       case 'abs': { const lo = yield* fetch(c); const hi = yield* fetch(c); a = (hi << 8) | lo; break; }
       case 'abx': case 'aby': {
         const lo = yield* fetch(c); const hi = yield* fetch(c);
         a = (((hi << 8) | lo) + (mode === 'abx' ? c.X : c.Y)) & 0xFFFF;
-        if (STORES.has(mn) || RMW.has(mn)) yield R(c.pc - 1);
+        const crossed = (a >> 8) !== hi;
+        // Stores and INC/DEC always spend the fix-up cycle; reads and shifts only when the page changes.
+        if (store || mn === 'INC' || mn === 'DEC' || crossed) yield R(c.pc - 1);
         break;
       }
       case 'izx': {
-        const z = yield* fetch(c); yield R(c.pc - 1);
+        const z = yield* fetch(c); yield R(z);
         const lo = yield R((z + c.X) & 0xFF); const hi = yield R((z + c.X + 1) & 0xFF);
         a = (hi << 8) | lo; break;
       }
-      case 'izy': case 'izp': {
+      case 'izy': {
         const z = yield* fetch(c);
         const lo = yield R(z); const hi = yield R((z + 1) & 0xFF);
-        a = (((hi << 8) | lo) + (mode === 'izy' ? c.Y : 0)) & 0xFFFF; break;
+        a = (((hi << 8) | lo) + c.Y) & 0xFFFF;
+        if (store || (a >> 8) !== hi) yield R(c.pc - 1);
+        break;
+      }
+      case 'izp': {
+        const z = yield* fetch(c);
+        const lo = yield R(z); const hi = yield R((z + 1) & 0xFF);
+        a = (hi << 8) | lo; break;
       }
     }
-    if (STORES.has(mn)) { yield W(a, { STA: c.A, STX: c.X, STY: c.Y, STZ: 0 }[mn]); return; }
-    if (RMW.has(mn) || /^[RS]MB/.test(mn)) {
+    if (store) { yield W(a, { STA: c.A, STX: c.X, STY: c.Y, STZ: 0 }[mn]); return; }
+    if (modify) {
       const v = yield R(a, { lock: 1 }); yield R(a, { lock: 1 });
       yield W(a, rmw(c, mn, v), { lock: 1 }); return;
     }
-    operate(c, mn, yield R(a));
+    const v = yield R(a);
+    operate(c, mn, v, mode);
+    if (decimalExtra) yield R(a);
   }
 
   function* interrupt(c, vector) {
@@ -200,11 +276,12 @@ const BusCycle = {
     }
   }
 
-  // Seven cycles of internal housekeeping (all reads on the 65C02),
-  // then the reset vector at $FFFC/$FFFD.
+  // The datasheet's seven-cycle reset sequence, shaped like BRK: two internal cycles at the
+  // program counter, three stack cycles (reads, not writes, on the 65C02), then the vector
+  // at $FFFC/$FFFD. The sequence leaves S three lower, sets I and clears D.
   function* resetSeq(c) {
     c.stopped = false; c.waiting = false; c.nmiPending = false;
-    yield R(c.pc); yield R(c.pc); yield R(c.pc); yield R(c.pc + 1);
+    yield R(c.pc); yield R(c.pc);
     yield R(0x100 | c.sp); yield R(0x100 | ((c.sp - 1) & 0xFF)); yield R(0x100 | ((c.sp - 2) & 0xFF));
     c.sp = (c.sp - 3) & 0xFF;
     const lo = yield R(0xFFFC, { vec: 1 });
@@ -219,15 +296,18 @@ const BusCycle = {
       this.pc = (Math.random() * 65536) | 0;
       this.sp = r8(); this.A = r8(); this.X = r8(); this.Y = r8();
       for (const f of ['N', 'V', 'D', 'I', 'Z', 'C']) this[f] = Math.random() < 0.5;
+      this.B = false;
       this.stopped = false; this.waiting = false;
       this.nmiPending = false; this.irqLine = false; this.resetArmed = false;
       this.gen = runLoop(this);
       this.cur = this.gen.next().value;
     }
+    // Bit 5 always reads 1. B (bit 4) is kept as loaded; PLP and RTI clear it.
     P() {
-      return (this.N << 7) | (this.V << 6) | 0x20 | (this.D << 3) | (this.I << 2) | (this.Z << 1) | (+this.C);
+      return (this.N << 7) | (this.V << 6) | 0x20 | (this.B << 4) | (this.D << 3) | (this.I << 2) | (this.Z << 1) | (+this.C);
     }
     setP(v) {
+      this.B = !!(v & 0x10);
       this.N = !!(v & 0x80); this.V = !!(v & 0x40); this.D = !!(v & 8);
       this.I = !!(v & 4); this.Z = !!(v & 2); this.C = !!(v & 1);
     }
@@ -268,6 +348,15 @@ const BusCycle = {
     return n;
   }
 
-  window.CPU = CPU;
-  window.baseCycles = baseCycles;
+  // One instruction (opcode fetch + execution), for the reference tests.
+  function* instruction(c) {
+    const op = yield R(c.pc, { sync: 1 });
+    c.pc = (c.pc + 1) & 0xFFFF;
+    yield* exec(c, op);
+  }
+
+  const root = typeof window !== 'undefined' ? window : globalThis;
+  root.CPU = CPU;
+  root.baseCycles = baseCycles;
+  root.cpuInstruction = instruction;
 })();

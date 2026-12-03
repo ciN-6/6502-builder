@@ -475,7 +475,7 @@
       <p>From a bare chip to a processor you can watch fetching and executing instructions, one clock pulse at a time:</p>
       <ul><li>Power, input pins tied off, a static clock you can single-step, and a reset button.</li>
       <li>An Arduino logging every bus cycle: address, read/write, data.</li>
-      <li>The reset sequence: seven cycles, then the vector at <code>$FFFC</code>/<code>$FFFD</code>.</li>
+      <li>The seven-cycle reset sequence, ending with the vector at <code>$FFFC</code>/<code>$FFFD</code>.</li>
       <li><code>$EA</code> = <code>NOP</code>, two cycles each — your first "program".</li></ul>
       <p class="muted">Stage 2 — a ROM full of real instructions — is coming next.</p>
       <div class="modal-actions"><button class="btn primary" data-close>Keep tinkering</button></div>`);
