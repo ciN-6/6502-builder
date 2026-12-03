@@ -29,7 +29,9 @@
     noise: {}, nmiPrev: 1,
     serial: [], serialDirty: false, loopTimer: 0, oscWarned: false,
     stats: null, selected: 'VDD', completing: false,
+    hist: [], histDirty: true,
   };
+  const HIST = 32;
   const freshStats = () => ({
     ledEdges: 0, clockLines: 0, dataLines: 0, sawWrite: false,
     eaRun: 0, eaMax: 0, lastSync: null, countRun: 0, countMax: 0,
@@ -152,6 +154,10 @@
       }
     }
     trackStats(cyc, manual);
+    const be = busEnabled();
+    S.hist.push({ a: be ? cyc.a : null, d: cyc.d, rw: be ? cyc.rw : null, sync: cyc.sync, vec: cyc.vec, res: env.res });
+    if (S.hist.length > HIST) S.hist.shift();
+    S.histDirty = true;
   }
 
   function trackStats(cyc, manual) {
@@ -271,8 +277,8 @@
   // ------------------------------------------------------------ pin levels
   function pinLevel(n) {
     const info = PIN_INFO[n];
-    if (n === 'VDD') return S.cpu ? 1 : 0;
-    if (n === 'VSS') return 0;
+    if (n === 'VDD' || n === 'VSS') return connLevel(w(n));
+    if (w(n) === 'osc') return 'osc';
     if (info.dir === 'in' || info.dir === 'nc') return connLevel(w(n));
     if (!S.cpu) return info.dir === 'io' ? connLevel(w(n)) : 0;
     if (w('PHI2') === 'osc') return 'osc';
@@ -302,6 +308,7 @@
     for (let i = 1; i <= 20; i++) { const n = PIN_NAMES[i - 1]; left.push(slot(n)); ll.push(lbl(n, i, 'L')); }
     for (let i = 40; i >= 21; i--) { const n = PIN_NAMES[i - 1]; right.push(slot(n)); rl.push(lbl(n, i, 'R')); }
     $('#board').innerHTML = `
+      <div class="circ-holder" id="circL"></div>
       <div class="pins-col left">${left.join('')}</div>
       <div class="chip ${S.fried ? 'fried' : ''}">
         <div class="notch"></div><div class="dot1"></div>
@@ -309,7 +316,8 @@
         <div class="face">WDC<br>W65C02S6TPG-14<small>8-BIT MICROPROCESSOR · 8903</small></div>
         <div class="lbls right">${rl.join('')}</div>
       </div>
-      <div class="pins-col right">${right.join('')}</div>`;
+      <div class="pins-col right">${right.join('')}</div>
+      <div class="circ-holder" id="circR"></div>`;
     document.querySelectorAll('.slot').forEach(el => {
       const n = el.dataset.pin;
       slotEls[n] = { el, conn: el.querySelector('.conn'), probe: el.querySelector('.probe-tag') };
@@ -330,6 +338,7 @@
       s.conn.innerHTML = c === 'led' ? `<span class="ledbulb"></span>LED` : CONN[c].label;
       s.conn.title = `Pin ${PIN_NAMES.indexOf(n) + 1} ${n}: ${CONN[c].long}`;
       s.ledBulb = s.conn.querySelector('.ledbulb');
+      s.leg = s.el.querySelector('.leg');
       if (probed(n)) { s.probe.textContent = 'D' + ARDUINO_PIN[n]; s.probe.classList.remove('off'); s.probe.title = `Wired to Arduino pin ${ARDUINO_PIN[n]}`; }
       else s.probe.classList.add('off');
       s.el.classList.toggle('sel', n === S.selected);
@@ -337,16 +346,53 @@
     }
     const chip = document.querySelector('.chip');
     if (chip) chip.classList.toggle('fried', S.fried);
+    const [cl, cr] = Circuit.build(w);
+    $('#circL').innerHTML = cl;
+    $('#circR').innerHTML = cr;
+    Circuit.bind($('#board'));
+  }
+
+  // What a wire on this pin carries right now, as shown on screen.
+  function dispLevel(n) {
+    if (!S.powered) return w(n) === 'none' ? null : (w(n) === 'clock' ? S.clock.level : 0);
+    return pinLevel(n);
+  }
+
+  function busInfo() {
+    const on = !!S.cpu, b = S.bus, be = on && connLevel(w('BE')) !== 0 && !isFloating('BE');
+    const a = [], d = [];
+    for (let i = 15; i >= 0; i--) a.push(!S.powered ? 0 : !on ? 0 : !be ? null : b ? (b.a >> i) & 1 : 0);
+    const dv = on && b ? b.d : S.powered ? readDataBusStable() : 0;
+    for (let i = 7; i >= 0; i--) d.push(dv === null ? null : (dv >> i) & 1);
+    return {
+      a, d,
+      aHex: a.includes(null) ? '$????' : '$' + hex(a.reduce((v, x) => (v << 1) | x, 0), 4).toUpperCase(),
+      dHex: d.includes(null) ? '$??' : '$' + hex(d.reduce((v, x) => (v << 1) | (x || 0), 0), 2).toUpperCase(),
+      dir: on && be && b ? b.rw : null,
+      ctrl: ['PHI2', 'RESB', 'RDY', 'IRQB', 'NMIB', 'BE', 'RWB', 'SYNC', 'VPB'].map(n => [n, dispLevel(n)]),
+    };
+  }
+  // Data bus value for display, without re-rolling noise on floating lines every frame.
+  function readDataBusStable() {
+    let v = 0;
+    for (let i = 7; i >= 0; i--) { const l = connLevel(w('D' + i)); if (l === null) return null; v = (v << 1) | l; }
+    return v;
   }
 
   function renderLive() {
     for (const n of PIN_NAMES) {
       const s = slotEls[n];
-      if (!s || !s.ledBulb) continue;
-      const l = pinLevel(n);
+      if (!s) continue;
+      const l = dispLevel(n);
+      const k = l === 1 ? '1' : l === 0 ? '0' : l === 'osc' ? 'osc' : 'z';
+      if (s.leg.dataset.lv !== k) s.leg.dataset.lv = k;
+      if (!s.ledBulb) continue;
       s.ledBulb.classList.toggle('on', l === 1);
       s.ledBulb.classList.toggle('dim', l === 'osc');
     }
+    Circuit.update(dispLevel, S.powered, S.resetHeld);
+    Circuit.updateBuses(busInfo());
+    if (S.histDirty) { S.histDirty = false; Circuit.drawWave($('#wave'), S.hist, HIST); }
     $('#clockLed').classList.toggle('on', S.clock.level === 1);
     $('#powerLed').classList.toggle('on', S.powered);
     $('#btnPower').classList.toggle('on', S.powered);
@@ -556,7 +602,7 @@
 
   function restartStage() {
     if (!confirm('Restart stage 1? This clears your wiring and mission progress.')) return;
-    Object.assign(S, { wires: {}, probes: {}, mission: 0, quiz: {}, hintLevel: {}, powered: false, fried: false, cpu: null, bus: null, serial: [], serialDirty: true });
+    Object.assign(S, { wires: {}, probes: {}, mission: 0, quiz: {}, hintLevel: {}, powered: false, fried: false, cpu: null, bus: null, serial: [], serialDirty: true, hist: [], histDirty: true });
     S.clock.running = false; S.clock.level = 0;
     S.stats = freshStats();
     save(); hideModal(); renderAll();
@@ -638,9 +684,12 @@
     renderStatus();
     renderProgress();
     missionSig = '';
+    S.histDirty = true;
     speed.value = S.speed;
     $('#speedLabel').textContent = fmtHz();
   }
+
+  window.addEventListener('resize', () => { S.histDirty = true; });
 
   load();
   renderAll();

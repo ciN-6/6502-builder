@@ -30,8 +30,20 @@
 
     <section class="col col-mid">
       <div class="panel board-panel">
-        <div class="panel-title">Breadboard <span class="sub">click a socket to wire a pin · click a label to read about it</span></div>
+        <div class="panel-title">Breadboard <span class="sub">click a socket to wire a pin · click a label to read about it</span>
+          <span class="spacer"></span>
+          <span class="legend"><i class="lg hi"></i>high <i class="lg lo"></i>low <i class="lg z"></i>floating <i class="lg v"></i>+5 V <i class="lg g"></i>GND</span></div>
         <div class="board-wrap"><div id="board" class="board"></div></div>
+      </div>
+
+      <div class="panel buses">
+        <div class="panel-title">Buses <span class="sub">live levels · logic analyzer of the last 32 clock cycles</span></div>
+        <div class="bus-grid">
+          <span class="bus-name">Address A15–A0</span><span id="abits" class="bits"></span><span id="ahex" class="bus-hex"></span>
+          <span class="bus-name">Data D7–D0</span><span class="bits-wrap"><span id="dbits" class="bits"></span><span id="ddir" class="bus-dir"></span></span><span id="dhex" class="bus-hex"></span>
+          <span class="bus-name">Control</span><span id="ctrl" class="ctrl"></span><span></span>
+        </div>
+        <canvas id="wave"></canvas>
       </div>
 
       <div class="panel bench">
@@ -91,6 +103,7 @@
   <script src="js/opcodes.js"></script>
   <script src="js/cpu.js"></script>
   <script src="js/missions.js"></script>
+  <script src="js/circuit.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
