@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>6502 Builder — Stage 1</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">65<br>02</span>
+      <div>
+        <h1>6502 Builder</h1>
+        <p id="stageName">Stage 1 · The bare processor</p>
+      </div>
+    </div>
+    <div id="progress" class="progress"></div>
+    <div class="top-actions">
+      <button id="btnMatrix" class="btn">Opcode matrix</button>
+      <button id="btnRestart" class="btn ghost">Restart stage</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="col col-left">
+      <div class="panel mission" id="mission"></div>
+      <div class="panel inspector" id="inspector"></div>
+    </section>
+
+    <section class="col col-mid">
+      <div class="panel board-panel">
+        <div class="panel-title">Breadboard <span class="sub">click a socket to wire a pin · click a label to read about it</span></div>
+        <div class="board-wrap"><div id="board" class="board"></div></div>
+      </div>
+
+      <div class="panel bench">
+        <div class="panel-title">Bench</div>
+        <div class="bench-row">
+          <div class="module">
+            <div class="mod-title">5 V supply</div>
+            <div class="mod-body">
+              <button id="btnPower" class="switch" aria-label="Power"><span class="knob"></span></button>
+              <span id="powerLed" class="led red"></span>
+            </div>
+          </div>
+          <div class="module clockmod">
+            <div class="mod-title">Clock module</div>
+            <div class="mod-body">
+              <span id="clockLed" class="led blue"></span>
+              <button id="btnRun" class="btn">Run</button>
+              <button id="btnStep" class="btn">Step</button>
+              <input type="range" id="speed" min="0" max="100" aria-label="Clock speed">
+              <span id="speedLabel" class="mono"></span>
+            </div>
+          </div>
+          <div class="module">
+            <div class="mod-title">Reset</div>
+            <div class="mod-body"><button id="btnReset" class="pushbutton" aria-label="Reset button"></button></div>
+          </div>
+          <div class="module chipmod">
+            <div class="mod-title">Spare chips</div>
+            <div class="mod-body">
+              <button id="btnReplace" class="btn danger" disabled>Replace chip</button>
+              <span id="friedCount" class="muted small"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col col-right">
+      <div class="panel status"><div class="panel-title">Diagnostics</div><ul id="status"></ul></div>
+      <div class="panel serial">
+        <div class="panel-title">
+          Serial monitor <span class="sub">Arduino Mega · 57600 baud</span>
+          <span class="spacer"></span>
+          <label class="small"><input type="checkbox" id="autoscroll" checked> autoscroll</label>
+          <button id="btnClear" class="btn small">Clear</button>
+        </div>
+        <pre id="serial"></pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="popover" class="popover hidden"></div>
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+  <div id="toasts"></div>
+
+  <script src="js/pins.js"></script>
+  <script src="js/opcodes.js"></script>
+  <script src="js/cpu.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
