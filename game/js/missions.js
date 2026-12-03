@@ -171,6 +171,16 @@ const MISSIONS = [
       'There is a data ribbon in the parts bin too.',
       'Writes happen now and then. Let the clock run faster with the speed slider.',
     ],
+    // Data lines tied to fixed levels limit the processor to a few bytes, which usually means it never
+    // writes (with $EA it only ever runs NOPs) — the last objective would never complete.
+    notice: G => {
+      const tied = DATA_PINS.filter(p => ['pu', 'pd', 'vcc', 'gnd'].includes(G.ext(p)));
+      if (G.st.sawWrite || !tied.length) return null;
+      return `${tied.length === 8 ? 'Every data line is' : `${tied.length} data line${tied.length > 1 ? 's are' : ' is'}`} already
+        tied to a fixed level, so the processor can only read the few bytes those connections allow — and those
+        usually never make it write. <b>Take the data-line resistors off for now</b> so the bus floats again;
+        you'll put them back in the next mission.`;
+    },
   },
   {
     id: 'predictable',

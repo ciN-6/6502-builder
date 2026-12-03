@@ -111,6 +111,7 @@ code { background: #ffffff12; padding: 0 4px; border-radius: 4px; font-size: .92
 }
 .objectives li.ok span { color: var(--muted); }
 .hints { margin-top: 8px; }
+.notice { background: #ef6b5e1a; border-left: 3px solid var(--bad); padding: 7px 10px; margin: 10px 0 4px; border-radius: 0 6px 6px 0; font-size: 13px; color: #f2d2ce; }
 .hints .hint { background: #f0b54a14; border-left: 3px solid var(--warn); padding: 6px 9px; margin: 6px 0; border-radius: 0 6px 6px 0; font-size: 13px; }
 .quiz .q { margin: 12px 0 4px; font-weight: 600; }
 .quiz .opts { display: flex; flex-direction: column; gap: 4px; }

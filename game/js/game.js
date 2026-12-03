@@ -410,8 +410,9 @@
   function checkMission() {
     const m = MISSIONS[S.mission];
     const st = objectiveStates();
-    const sig = S.mission + ':' + st.join(',') + ':' + (S.hintLevel[m && m.id] || 0) + JSON.stringify(S.quiz);
-    if (sig !== missionSig) { missionSig = sig; renderMission(st); }
+    const notice = m && m.notice ? m.notice(G) : null;
+    const sig = S.mission + ':' + st.join(',') + ':' + (S.hintLevel[m && m.id] || 0) + JSON.stringify(S.quiz) + (notice || '');
+    if (sig !== missionSig) { missionSig = sig; renderMission(st, notice); }
     if (m && !S.completing && st.every(Boolean)) {
       S.completing = true;
       setTimeout(() => {
@@ -431,7 +432,7 @@
       `<span class="dot ${i < S.mission ? 'done' : i === S.mission ? 'cur' : ''}" title="${i + 1}. ${m.title}"></span>`).join('');
   }
 
-  function renderMission(states) {
+  function renderMission(states, notice) {
     const el = $('#mission');
     const m = MISSIONS[S.mission];
     if (!m) {
@@ -460,6 +461,7 @@
       }
       h += '</div>';
     }
+    if (notice) h += `<div class="notice">${notice}</div>`;
     h += `<ul class="objectives">${m.objectives.map((o, i) => `<li class="${states[i] ? 'ok' : ''}"><span class="box"></span><span>${o.text}</span></li>`).join('')}</ul>`;
     h += `<div class="hints">${m.hints.slice(0, shown).map(t => `<div class="hint">${t}</div>`).join('')}`;
     if (shown < m.hints.length) h += `<button class="btn small" id="btnHint">${shown ? 'Another hint' : 'Show a hint'}</button>`;
