@@ -21,7 +21,7 @@ You build the circuit yourself, the way you would on a real breadboard:
 - **Modules off the board:** a 5 V bench supply, an adjustable clock module, a 10 MHz oscillator, and an Arduino Mega. Wires can run to any of them.
 - **Electrical model:** the circuit is worked out from what you actually placed. A short across the supply trips the bench power. An LED wired straight across the supply burns out. An output tied to a rail releases the magic smoke. The Arduino reads whatever is really wired to its pins.
 
-## Stage 1 — The bare processor (from `Docs/stage-one.md`)
+## Stage 1 — The bare processor (from `Docs/transcripts/stage-1.md`)
 
 1. Seat the chip across the center gap.
 2. Wire the supply to the rails, and the rails to VDD and VSS.
