@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cfcd4ehqik63d"
+
+[deps]
+
+files=["res://i18n/messages.en.translation", "res://i18n/messages.fr.translation"]
+
+source_file="res://i18n/messages.csv"
+dest_files=["res://i18n/messages.en.translation", "res://i18n/messages.fr.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

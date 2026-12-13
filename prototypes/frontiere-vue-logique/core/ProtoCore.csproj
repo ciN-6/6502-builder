@@ -1,0 +1,9 @@
+<!-- PROTOTYPE, jetable : cœur C# pur, sans référence à Godot. Voir README.md. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Proto.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
