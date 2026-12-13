@@ -13,27 +13,27 @@ Decisions were taken on the map [Carte : architecture de 6502 Builder en Godot 4
 ## Repository layout
 
 ```
-Builder.sln                       one solution at the root, every project below
+RetroComputer.sln                     one solution at the root, every project below
 modding/
-  Builder.Modding/                the contract: depends on nothing
-  Builder.Modding.Testing/        part test bench, shipped to modders
-  Builder.Analyzers/              Roslyn determinism analyzer (netstandard2.0)
-  template/                       `dotnet new` template for a mod (points at the game by the MSBuild property GameDir)
+  RetroComputer.Modding/              the contract: depends on nothing
+  RetroComputer.Modding.Testing/      part test bench, shipped to modders
+  RetroComputer.Analyzers/            Roslyn determinism analyzer (netstandard2.0)
+  template/                           `dotnet new` template for a mod (points at the game by the MSBuild property GameDir)
 src/
-  Builder.Simulation/             the engine: compiled circuit and powered-on state
-  Builder.Game/                   the rules layer: career, builds, persistence, mod loading, the three channels
-  Builder.Presentation/           pure view functions, no Godot
+  RetroComputer.Simulation/           the engine: compiled circuit and powered-on state
+  RetroComputer.Game/                 the rules layer: career, builds, persistence, mod loading, the three channels
+  RetroComputer.Presentation/         pure view functions, no Godot
 mods/
-  core/                           the game's own content, as a mod
-godot/                            Godot project: nodes and glue only
+  core/                               the game's own content, as a mod
+godot/                                Godot project: nodes and glue only
 tests/
-  Builder.<Project>.Tests/        one per production project
-  Builder.Integration.Tests/      the game driven through the three channels, no Godot
-  data/                           downloaded test suites (Harte, Klaus), git-ignored
+  RetroComputer.<Project>.Tests/      one per production project
+  RetroComputer.Integration.Tests/    the game driven through the three channels, no Godot
+  data/                               downloaded test suites (Harte, Klaus), git-ignored
 bench/
-  Builder.Benchmarks/             BenchmarkDotNet, run by hand in Release
-tools/                            toolchain install and launch scripts (Docs/DEPENDENCIES.md)
-game/                             the JavaScript prototype, reference only
+  RetroComputer.Benchmarks/           BenchmarkDotNet, run by hand in Release
+tools/                                toolchain install and launch scripts (Docs/DEPENDENCIES.md)
+game/                                 the JavaScript prototype, reference only
 ```
 
 ## Projects and dependencies
@@ -42,13 +42,13 @@ Dependencies point one way, down this list. The compiler enforces it: a project 
 
 | Project | References | Owns |
 |---|---|---|
-| `Builder.Modding` | nothing | The public contract: chip interface, part data schema, grades, controls and readings, `IPainter`, validation base, assembler engine, analog elements, conductor kinds, thermal parts, simulated time and seeded random. |
-| `Builder.Modding.Testing` | Modding | The part test bench: place a part, wire it, drive pins, advance simulated time, check levels. |
-| `Builder.Analyzers` | Roslyn only | The determinism analyzer, applied to every mod (`core` included) and to `Builder.Simulation`. |
-| `Builder.Simulation` | Modding | Circuit compilation, the event-driven engine, net levels, chip state, analog and thermal models, burn-out. |
-| `Builder.Game` | Simulation, Modding | Career, workbenches and their builds, inventory, money, orders, tech tree, records, streaks, hints, undo, board designs, blueprints, persistence (a folder, not a project), mod loading, the logic thread and the three channels. |
+| `RetroComputer.Modding` | nothing | The public contract: chip interface, part data schema, grades, controls and readings, `IPainter`, validation base, assembler engine, analog elements, conductor kinds, thermal parts, simulated time and seeded random. |
+| `RetroComputer.Modding.Testing` | Modding | The part test bench: place a part, wire it, drive pins, advance simulated time, check levels. |
+| `RetroComputer.Analyzers` | Roslyn only | The determinism analyzer, applied to every mod (`core` included) and to `RetroComputer.Simulation`. |
+| `RetroComputer.Simulation` | Modding | Circuit compilation, the event-driven engine, net levels, chip state, analog and thermal models, burn-out. |
+| `RetroComputer.Game` | Simulation, Modding | Career, workbenches and their builds, inventory, money, orders, tech tree, records, streaks, hints, undo, board designs, blueprints, persistence (a folder, not a project), mod loading, the logic thread and the three channels. |
 | `mods/core` | Modding **only** | Every part, grade, validation and tech of the game, CPU included. |
-| `Builder.Presentation` | Game, Modding | Locale-aware number formatting, message formatting, decoding instrument readings, turning `IPainter` calls into a draw list. |
+| `RetroComputer.Presentation` | Game, Modding | Locale-aware number formatting, message formatting, decoding instrument readings, turning `IPainter` calls into a draw list. |
 | `godot/` | Presentation | Scenes, nodes, input, drawing, translation import. Nothing testable lives here. |
 
 Only `godot/` references GodotSharp (ADR-0001). `mods/core` sees the contract and nothing else, so it can do exactly what any mod can (ADR-0006). The engine never sees a career, money or a tech (ADR-0007).
@@ -74,9 +74,9 @@ Tickets: [Frontière vue / logique](https://github.com/ciN-6/6502-builder/issues
 
 ### Text crosses as keys
 
-Nothing below `Builder.Presentation` produces a sentence. The logic thread emits a message key and typed arguments: a raw identifier shown as is (`a13`, `74HC161`), a key to translate (`part.kind.wire`), or a number with a unit that the view formats for the locale (`1.00 MHz` in English, `1,00 MHz` in French). Silkscreen markings and pin names are never translated; each part carries a `NameKey`. The view keeps events, not sentences, so switching language re-translates the whole log. Translations are key-based CSV files imported by Godot, each mod's keys prefixed by its id; a tech's long explanation is one BBCode file per tech and per language. English ships first.
+Nothing below `RetroComputer.Presentation` produces a sentence. The logic thread emits a message key and typed arguments: a raw identifier shown as is (`a13`, `74HC161`), a key to translate (`part.kind.wire`), or a number with a unit that the view formats for the locale (`1.00 MHz` in English, `1,00 MHz` in French). Silkscreen markings and pin names are never translated; each part carries a `NameKey`. The view keeps events, not sentences, so switching language re-translates the whole log. Translations are key-based CSV files imported by Godot, each mod's keys prefixed by its id; a tech's long explanation is one BBCode file per tech and per language. English ships first.
 
-## The simulation engine (`Builder.Simulation`)
+## The simulation engine (`RetroComputer.Simulation`)
 
 Three layers, each derived from the one before:
 
@@ -98,7 +98,7 @@ Rules of the engine:
 
 Tickets: [Modèle de simulation du build](https://github.com/ciN-6/6502-builder/issues/2), [Modèles analogiques locaux](https://github.com/ciN-6/6502-builder/issues/8).
 
-## The contract (`Builder.Modding`)
+## The contract (`RetroComputer.Modding`)
 
 The one interface every part goes through, the game's own included; when it is too slow or too narrow for a part of `core`, the contract changes, for everyone.
 
@@ -111,7 +111,7 @@ The one interface every part goes through, the game's own included; when it is t
 - **Assembler engine**: source → bytes, address → line, errors as keys with line and column, highlighting as typed segments, optional disassembler. A CPU part names its assembler; `core`'s is table-driven, so a 6502-family mod supplies only its table.
 - **Versioned with semver**: another major version is refused, an older minor accepted.
 
-`Builder.Analyzers` forbids, in parts and the engine: unseeded randomness, wall-clock time, files, network, threads, mutable static state. Nothing is checked at load time.
+`RetroComputer.Analyzers` forbids, in parts and the engine: unseeded randomness, wall-clock time, files, network, threads, mutable static state. Nothing is checked at load time.
 
 The contract DLL, the analyzer and the `dotnet new` template ship with the game in a `modding/` folder; no NuGet package.
 
@@ -127,7 +127,7 @@ All the game's content, loaded first, by the same loader as any mod.
 - **Techs** as data files: Record thresholds, parts unlocked, the batch of parts, the simulation-speed ceiling, validation ids, order templates, text reference. Prerequisites are deduced from the validations the thresholds name; the graph is computed and checked at load.
 - **Validations** and **order templates**.
 
-## The rules layer (`Builder.Game`)
+## The rules layer (`RetroComputer.Game`)
 
 Owns everything the player keeps (ADR-0007), and runs the logic thread.
 
@@ -142,7 +142,7 @@ Tickets: [Mesure de la Research](https://github.com/ciN-6/6502-builder/issues/3)
 
 ### Persistence
 
-In `Builder.Game/Persistence/`, pure C#, `System.Text.Json` with source generation; Godot only supplies the folder path (`user://`).
+In `RetroComputer.Game/Persistence/`, pure C#, `System.Text.Json` with source generation; Godot only supplies the folder path (`user://`).
 
 - `user://saves/<career>/career.json` (rules state, `mode: "career"`) and one file per workbench. A build is saved **powered off** (ADR-0005): parts by namespaced id (`core:w65c02s`) plus grade and a shape fingerprint, wires, burnt-out parts, control values, each programmable chip's source and bytes (and whether they are out of sync), non-volatile chip contents, the last seed. Breadboards are positioned parts; a circuit board is a part that refers to its board design.
 - Writes are atomic (`.tmp` then rename, `.bak` of the previous file).
@@ -152,22 +152,22 @@ In `Builder.Game/Persistence/`, pure C#, `System.Text.Json` with source generati
 
 Ticket: [Persistance](https://github.com/ciN-6/6502-builder/issues/12).
 
-## The view (`Builder.Presentation` and `godot/`)
+## The view (`RetroComputer.Presentation` and `godot/`)
 
-- `Builder.Presentation` holds every view function worth testing: formatting numbers and messages for the locale, decoding instrument readings (SPI, serial bytes), turning `IPainter` calls into a draw list.
+- `RetroComputer.Presentation` holds every view function worth testing: formatting numbers and messages for the locale, decoding instrument readings (SPI, serial bytes), turning `IPainter` calls into a draw list.
 - In `godot/`, one `Node2D` per part draws in `_Draw()`, redrawn only on `QueueRedraw()`. Separate layers: the static board, the build (redrawn when `Topology.Version` changes), the electrical state (when the snapshot changes), live instrument faces (each frame). Zoom by `Camera2D`, no redraw. Graphics are drawn by code, with no art assets.
 - Screens: the **Workbench** (breadboards, instrument faces enlarged on a click, the programmer, power switch with "replay the same seed" beside it, streak progress in small), and the **Desktop** (editor, consoles, buying parts and grades, customers and orders, tech tree with records and hints, mod list, settings also reachable from the main menu).
-- Godot exports C# only with a solution file: `godot/project.godot` points `dotnet/project/solution_directory` at the root, where `Builder.sln` is committed.
+- Godot exports C# only with a solution file: `godot/project.godot` points `dotnet/project/solution_directory` at the root, where `RetroComputer.sln` is committed.
 
 ## Tests
 
 xUnit v3, `dotnet test` from the root, no Godot needed except for scenarios.
 
 - **CPU**: Harte 65C02 (a subset each run, the full suite on demand or nightly) and Klaus Dormann, run against the CPU as a `core` part through the chip interface. Data is downloaded by script into `tests/data/`, never committed (GPL), cached in CI; missing data fails with the command to run, never skips.
-- **Parts**: the `Builder.Modding.Testing` bench, the same one modders get.
+- **Parts**: the `RetroComputer.Modding.Testing` bench, the same one modders get.
 - **A reference build per tech** of `core`: a JSON build that completes a streak on each of the tech's validations, proving no tech is impossible.
 - **Determinism**: same build, same seed, N cycles → a frozen state fingerprint.
-- **Integration without Godot**, the pillar: a fake client talks to `Builder.Game` only through the three channels, on the real logic thread, with the real mod loader loading `core`: career → streak → tech unlocked; save → reload; mod removed → ghost parts; order delivered → money.
+- **Integration without Godot**, the pillar: a fake client talks to `RetroComputer.Game` only through the three channels, on the real logic thread, with the real mod loader loading `core`: career → streak → tech unlocked; save → reload; mod removed → ghost parts; order delivered → money.
 - **Migrations**: every old-version save file committed in the tests loads.
 - **Godot**: a home-made scenario runner (`--scenario <file>` on the export) injects `InputEvent`s, checks the scene tree and the commands sent, exits with an error code; a handful run in CI. Pixels are reviewed by the author.
 - **Performance**: BenchmarkDotNet in Release, by hand (CPU loop, full main build, recompilation). The one CI guard: zero allocations in the simulation loop over N cycles. Speed is measured on a Release export; Debug, as the editor runs it, is about 4× slower.

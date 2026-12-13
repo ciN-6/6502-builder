@@ -9,8 +9,8 @@ Each rule says why; the compiler and the determinism analyzer already enforce wh
 - **Glossary words, verbatim.** Use the `CONTEXT.md` terms as written in code, comments and commits. A new domain term goes into `CONTEXT.md` first. *Why:* tickets, code and docs share one language.
 - **English** for code, comments, commits and ADRs; **French** for tickets.
 - **Test first** outside `godot/` (skill `tdd`). *Why:* everything but the view runs without Godot, so it is all testable with `dotnet test`.
-- **Parts go through the contract.** A part of `core` uses only `Builder.Modding`; when the contract lacks something, extend the contract. *Why:* the game is the core mod, and a mod must be able to do whatever `core` does (ADR-0006).
-- **The logic thread speaks in keys.** Emit message keys and typed arguments; `Builder.Presentation` and Godot translate and format. *Why:* switching language re-translates everything already shown.
+- **Parts go through the contract.** A part of `core` uses only `RetroComputer.Modding`; when the contract lacks something, extend the contract. *Why:* the game is the core mod, and a mod must be able to do whatever `core` does (ADR-0006).
+- **The logic thread speaks in keys.** Emit message keys and typed arguments; `RetroComputer.Presentation` and Godot translate and format. *Why:* switching language re-translates everything already shown.
 - **The simulation loop is allocation-free and LINQ-free.** Allocate at recompilation only. *Why:* the garbage collector pauses every managed thread, Godot's included; CI checks zero allocations.
 - **Deterministic parts.** Take time and randomness from the contract (simulated time, the seeded source). *Why:* replaying a seed and comparing records depend on it.
 - **Save format changes ship with a migration** and an old-version file in the tests. *Why:* careers must survive every update (ADR-0005).
