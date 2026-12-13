@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
-"""Installs the pinned Godot .NET editor, its export templates and the .NET SDK under .tools/.
+"""Installs the pinned .NET SDK under .tools/dotnet/.
 
-Nothing global: no package manager, no PATH change, nothing in %APPDATA% or ~/.local. The editor
-runs in self-contained mode (a `._sc_` file beside it), so its settings and the export templates
-live in `.tools/<engine>/editor_data/`. Launch it through tools/godot.ps1 / tools/godot.sh, which
-put the local SDK first.
+Nothing global: no package manager, no PATH change, nothing in %APPDATA% or ~/.local. Run the SDK
+through tools/dotnet.ps1 / tools/dotnet.sh, which put it first and keep its caches in .tools/.
 
-The pins (URL, hash, version) are read from Docs/DEPENDENCIES.md, the one source of truth. Every
+The pin (URL, hash, version) is read from Docs/DEPENDENCIES.md, the one source of truth. The
 archive is cached in .tools/ and checked against its hash, downloaded or cached; a mismatching
-download is discarded. Existing files are never overwritten, so a second run only verifies.
-Only the x86_64 export templates of the host platform are extracted (the archive holds every
-platform).
+download is discarded. An existing SDK is never overwritten, so a second run only verifies.
 
 Linux x86_64 and Windows x64. Entry points: tools/install.ps1 and tools/install.sh (thin
 wrappers). Standard library only.
@@ -30,11 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from pinned_download import InstallError, entry_target, fetch_verified  # noqa: E402
 from toolchain import (  # noqa: E402
-    INSTALL_HINT, PLATFORMS, archive_name, dotnet_environment, engine_dir, engine_path,
-    load_pins, platform_key, project_root, tools_dir,
+    INSTALL_HINT, archive_name, dotnet_environment, load_pins, platform_key, project_root, sdk_path,
+    tools_dir,
 )
-
-TEMPLATES_ROOT = "templates/"
 
 
 def fetch(pin: dict, base: str) -> str:
@@ -79,20 +73,9 @@ def extract_tar(archive: str, destination: str) -> None:
         tarred.extractall(destination)
 
 
-def install_engine(root: str, pins: dict, key: str) -> str:
-    archive = fetch(pins["engine"], tools_dir(root))
-    extract_zip(archive, tools_dir(root))
-    engine = engine_path(root, pins, key)
-    if not os.path.isfile(engine):
-        raise InstallError(f"The engine was not found at {engine} after extraction.")
-    # Self-contained mode: settings, cache and export templates stay beside the editor.
-    open(os.path.join(engine_dir(root, pins), "._sc_"), "a").close()
-    return engine
-
-
 def install_sdk(root: str, pins: dict, key: str) -> str:
-    sdk_dir = os.path.join(tools_dir(root), "dotnet")
-    sdk_exe = os.path.join(sdk_dir, PLATFORMS[key]["sdk_exe"])
+    sdk_exe = sdk_path(root, key)
+    sdk_dir = os.path.dirname(sdk_exe)
     archive = fetch(pins["sdk"], tools_dir(root))
     if not os.path.isfile(sdk_exe):  # never extract over an existing SDK
         os.makedirs(sdk_dir, exist_ok=True)
@@ -101,29 +84,6 @@ def install_sdk(root: str, pins: dict, key: str) -> str:
         else:
             extract_tar(archive, sdk_dir)
     return sdk_exe
-
-
-def install_templates(root: str, pins: dict, key: str) -> str:
-    """Extracts version.txt and the host platform's x86_64 templates into
-    editor_data/export_templates/<version.txt>/. Returns that folder."""
-    archive = fetch(pins["templates"], tools_dir(root))
-    prefix = TEMPLATES_ROOT + PLATFORMS[key]["template_prefix"]
-    with zipfile.ZipFile(archive) as zipped:
-        try:
-            version = zipped.read(TEMPLATES_ROOT + "version.txt").decode("utf-8").strip()
-        except KeyError as error:
-            raise InstallError(f"{archive} has no {TEMPLATES_ROOT}version.txt.") from error
-        destination = os.path.join(engine_dir(root, pins), "editor_data", "export_templates", version)
-        wanted = [entry for entry in zipped.infolist()
-                  if entry.filename == TEMPLATES_ROOT + "version.txt"
-                  or (entry.filename.startswith(prefix) and "x86_64" in entry.filename
-                      and not entry.is_dir())]
-        if len(wanted) < 2:
-            raise InstallError(f"{archive} has no {prefix}* templates.")
-        for entry in wanted:
-            relative = entry.filename[len(TEMPLATES_ROOT):]
-            write_member(zipped, entry, entry_target(destination, relative))
-    return destination
 
 
 def run_version(argv: list, env: Optional[dict] = None) -> str:
@@ -140,23 +100,16 @@ def install(root: str) -> int:
     pins = load_pins(root, key)
     os.makedirs(tools_dir(root), exist_ok=True)
 
-    engine = install_engine(root, pins, key)
     sdk_exe = install_sdk(root, pins, key)
-    templates = install_templates(root, pins, key)
 
     env = dict(os.environ, **dotnet_environment(root))
-    version = run_version([engine, "--headless", "--version"], env)
-    if not (version.startswith(pins["engine"]["version"]) and "mono" in version):
-        raise InstallError(f"Expected Godot {pins['engine']['version']} .NET, got {version!r}")
     sdk_version = run_version([sdk_exe, "--version"], env)
     if sdk_version != pins["sdk"]["version"]:
         raise InstallError(f"Expected .NET SDK {pins['sdk']['version']}, got {sdk_version!r}")
 
-    print(f"Installed Godot {version} at {engine}")
     print(f"Installed .NET SDK {sdk_version} at {sdk_exe}")
-    print(f"Installed export templates at {templates}")
-    launcher = "tools\\godot.ps1" if key == "windows" else "bash tools/godot.sh"
-    print(f"Next: {launcher} -e opens the editor with the local SDK (see Docs/DEPENDENCIES.md).")
+    launcher = "tools\\dotnet.ps1" if key == "windows" else "bash tools/dotnet.sh"
+    print(f"Next: {launcher} test runs the tests with the local SDK (see Docs/DEPENDENCIES.md).")
     print(f"(Run {INSTALL_HINT[key]} again any time: it only verifies what is already there.)")
     return 0
 

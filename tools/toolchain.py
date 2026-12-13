@@ -1,4 +1,4 @@
-"""Where the pinned toolchain lives under .tools/, shared by tools/install.py and tools/godot.py.
+"""Where the pinned toolchain lives under .tools/, shared by tools/install.py and tools/dotnet.py.
 
 The pins (URL, hash, version) are read from the table of Docs/DEPENDENCIES.md, the one source
 of truth: editing a pin there is enough. Linux x86_64 and Windows x64. Standard library only.
@@ -16,20 +16,9 @@ from pinned_download import InstallError, pin_of, table_rows
 
 # Per platform: the labels of its rows in Docs/DEPENDENCIES.md and the name of the dotnet binary.
 PLATFORMS = {
-    "linux": {
-        "engine_label": "Godot engine, .NET edition (Linux x86_64",
-        "sdk_label": ".NET SDK (Linux x64",
-        "sdk_exe": "dotnet",
-        "template_prefix": "linux_",
-    },
-    "windows": {
-        "engine_label": "Godot engine, .NET edition (Windows x64",
-        "sdk_label": ".NET SDK (Windows x64",
-        "sdk_exe": "dotnet.exe",
-        "template_prefix": "windows_",
-    },
+    "linux": {"sdk_label": ".NET SDK (Linux x64", "sdk_exe": "dotnet"},
+    "windows": {"sdk_label": ".NET SDK (Windows x64", "sdk_exe": "dotnet.exe"},
 }
-TEMPLATES_LABEL = "Godot export templates, .NET edition"
 INSTALL_HINT = {"linux": "bash tools/install.sh", "windows": "tools\\install.ps1"}
 
 
@@ -53,9 +42,8 @@ def platform_key() -> Optional[str]:
 
 
 def read_pins(text: str, key: str) -> Dict[str, dict]:
-    """{'engine', 'templates', 'sdk'} -> {'url', 'algorithm', 'hash', 'version'} for one platform."""
-    layout = PLATFORMS[key]
-    labels = {"engine": layout["engine_label"], "templates": TEMPLATES_LABEL, "sdk": layout["sdk_label"]}
+    """{'sdk'} -> {'url', 'algorithm', 'hash', 'version'} for one platform."""
+    labels = {"sdk": PLATFORMS[key]["sdk_label"]}
     pins: Dict[str, dict] = {}
     for cells, line in table_rows(text):
         for name, label in labels.items():
@@ -81,24 +69,13 @@ def archive_name(pin: dict) -> str:
     return os.path.basename(urlparse(pin["url"]).path)
 
 
-def engine_dir(root: str, pins: dict) -> str:
-    """The folder the engine zip extracts to: the archive name without .zip."""
-    return os.path.join(tools_dir(root), archive_name(pins["engine"])[: -len(".zip")])
-
-
-def engine_path(root: str, pins: dict, key: str) -> str:
-    """The engine executable: the _console exe on Windows, so output and exit codes reach the
-    calling terminal."""
-    folder = engine_dir(root, pins)
-    stem = os.path.basename(folder)
-    if key == "windows":
-        return os.path.join(folder, stem + "_console.exe")
-    return os.path.join(folder, stem.replace("_linux_x86_64", "_linux.x86_64"))
+def sdk_path(root: str, key: str) -> str:
+    return os.path.join(tools_dir(root), "dotnet", PLATFORMS[key]["sdk_exe"])
 
 
 def dotnet_environment(root: str) -> Dict[str, str]:
     """The local .NET environment: the SDK and its caches stay under .tools/, so a system .NET is
-    never picked up silently, by the editor, a C# build or an export."""
+    never picked up silently by a build, a test run or a publish."""
     base = tools_dir(root)
     dotnet_root = os.path.join(base, "dotnet")
     return {
