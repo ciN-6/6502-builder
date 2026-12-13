@@ -94,10 +94,22 @@ _Avoid_: Clock speed, game speed
 
 **Workbench**:
 A surface where the player places parts; what stands on it is a build. The main build has one, and each product in progress has its own. Only the workbench on screen is simulated.
-_Avoid_: Bench, board, slot
+_Avoid_: Bench, table, slot
+
+**Breadboard**:
+A part that holds other parts: its strips and rails join what is plugged into them into nets. A workbench can hold several, joined by wires. It moves with everything it holds, and goes back to the inventory only once it is empty.
+_Avoid_: Board, protoboard, support
+
+**Circuit board**:
+A part made from a board design: its parts soldered on, its nets turned into traces, and a connector with one pin for each net that leaves it. Programmable chips on it can still go to the programmer; a soldered part that burns out is repaired for its price. Its grade (layers, ground plane) sets how cleanly its traces carry signals.
+_Avoid_: PCB, module, card
+
+**Board design**:
+What the player keeps to make circuit boards: a selection of a build that works, with the positions of its parts and the contents of its programmable chips. The player draws nothing; making a design costs a fixed fee, then each board costs its price. Changing the circuit means making a new design.
+_Avoid_: Layout, schematic, revision
 
 **Product**:
-What the player builds on a workbench to fill an order. It is delivered to the customer and leaves with its parts. On a breadboard each copy is wired again by hand; a printed circuit board lets a design be duplicated.
+What the player builds on a workbench to fill an order. It is delivered to the customer and leaves with its parts. On a breadboard each copy is wired again by hand; a product that is a single circuit board can be delivered in several copies once one of them has proved itself.
 _Avoid_: Item, copy, build
 
 **Customer**:
