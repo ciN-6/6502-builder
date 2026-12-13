@@ -5,5 +5,3 @@ __pycache__/
 Thumbs.db
 tests/data/
 
-# Old local toolchain from before global.json; the folder can be deleted
-.tools/
