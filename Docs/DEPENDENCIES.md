@@ -28,6 +28,7 @@ dotnet test
 | .NET SDK | 10.0.404, plus récent dans .NET 10 accepté | `global.json` |
 | Avalonia (et Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit) | 12.2.1 | [nuget.org](https://www.nuget.org/packages/Avalonia/12.2.1), dans les projets |
 | Avalonia.AvaloniaEdit | 12.0.0 | [nuget.org](https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0), dans les projets |
+| CommunityToolkit.Mvvm (aucune dépendance pour `net8.0` et plus, aucun toolkit graphique) | 8.4.2 | [nuget.org](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2), dans `RetroComputer.Presentation` |
 | SDL3-CS (liaisons, et natifs SDL 3.4.20 : SDL3-CS.Windows, SDL3-CS.Linux, plus tard SDL3-CS.MacOS) | 3.4.20 | [nuget.org](https://www.nuget.org/packages/SDL3-CS/3.4.20), dans `RetroComputer.View` |
 | SDL3-CS.Windows.Mixer, SDL3-CS.Linux.Mixer (natifs SDL_mixer 3.2.4), plus tard SDL3-CS.MacOS.Mixer | 3.2.4.15 | [nuget.org](https://www.nuget.org/packages/SDL3-CS.Windows.Mixer/3.2.4.15), dans `RetroComputer.View` |
 
