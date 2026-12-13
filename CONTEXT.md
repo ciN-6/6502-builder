@@ -9,7 +9,7 @@ The player's computer as placed on the bench: parts, wires, and the contents of 
 _Avoid_: Circuit, project, save
 
 **Validation**:
-A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies the inputs, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed, and knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, and the game only speaks up to announce that a tech is unlocked.
+A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies the inputs, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed, and knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current streak growing or starting over.
 _Avoid_: Workload, mission, objective, job, test
 
 **Work unit**:
@@ -48,6 +48,30 @@ _Avoid_: Random seed, graine
 Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
 _Avoid_: Component, item, piece
 
+**Desktop**:
+The player's computer, away from the workbenches, where they deal with everything that is not built: the editor and the consoles, buying parts and grades, customers and their orders, the tech tree with its records and hints.
+_Avoid_: Workstation, desk, menu, PC
+
+**Editor**:
+Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer.
+_Avoid_: IDE, code window
+
+**Console**:
+Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. Nothing in it is kept.
+_Avoid_: Terminal, serial monitor, log
+
+**Grade**:
+A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; equipment such as instruments and the programmer is bought once at a grade and kept, while parts used up in a build are paid for at their grade each time. A worse grade never fails at random; it only behaves worse.
+_Avoid_: Quality, tier, level, rarity
+
+**Instrument**:
+An off-board part the player wires to the build to watch it or drive it: an Arduino logging the bus, an oscilloscope, a multimeter, a power supply, a signal generator, a serial adapter. It reads only its own pins, and like any part it loads the circuit it touches.
+_Avoid_: Tool, probe, device
+
+**Programmer**:
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into it, writes it from the editor, and puts it back. Each programmable chip carries its own program, which goes with it.
+_Avoid_: Burner, flasher
+
 **Net**:
 A set of points in the build joined by bare metal (breadboard strips, rails, wires), which are therefore always at the same level. A resistor or an LED joins two different nets; it does not merge them.
 _Avoid_: Node, wire, connection
@@ -73,7 +97,7 @@ A customer's request for one or more products, such as a display that shows a gi
 _Avoid_: Mission, quest, contract
 
 **Money**:
-What parts cost: those put into a product and those that replace a burnt-out part. Customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first.
+What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
 
 **Sandbox**:
