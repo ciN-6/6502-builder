@@ -32,7 +32,7 @@ tests/
   data/                               downloaded test suites (Harte, Klaus), git-ignored
 bench/
   RetroComputer.Benchmarks/           BenchmarkDotNet, run by hand in Release
-tools/                                toolchain install and launch scripts (Docs/DEPENDENCIES.md)
+global.json                           the .NET SDK version (Docs/DEPENDENCIES.md)
 game/                                 the JavaScript prototype, reference only
 ```
 
@@ -177,10 +177,10 @@ xUnit v3, `dotnet test` from the root, no window needed.
 
 ## Toolchain and delivery
 
-- The pinned .NET SDK 10.0.405 installs into `.tools/` with `tools/install.ps1` and runs with `tools/dotnet.ps1`; pins live in `Docs/DEPENDENCIES.md`. No engine, no export templates: build, test and publish all go through `dotnet`.
-- CI on GitHub Actions: `dotnet test` on `ubuntu-latest`; `dotnet publish` of `RetroComputer.View` self-contained and untrimmed for `win-x64`, `linux-x64` and `osx-arm64` (mods may call any runtime API, ADR-0010); on a `v*` tag, GitHub releases and itch.io through butler. macOS needs an `.app` bundle, and unsigned builds are blocked by Gatekeeper.
+- The .NET 10 SDK, installed on the machine; `global.json` fixes its version (Docs/DEPENDENCIES.md). No engine, no export templates, no scripts: build, test and publish are plain `dotnet` commands.
+- CI on GitHub Actions: `actions/setup-dotnet` reading `global.json`, `dotnet test` on `ubuntu-latest`; `dotnet publish` of `RetroComputer.View` self-contained and untrimmed for `win-x64`, `linux-x64` and `osx-arm64` (mods may call any runtime API, ADR-0010); on a `v*` tag, GitHub releases and itch.io through butler. macOS needs an `.app` bundle, and unsigned builds are blocked by Gatekeeper.
 
-Tickets: [Installer Godot 4 .NET](https://github.com/ciN-6/6502-builder/issues/7) and [Build et export Godot .NET dans GitHub Actions](https://github.com/ciN-6/6502-builder/issues/6) (their SDK pin, tests and release steps; the Godot parts are gone), [Godot ou Avalonia pour la vue](https://github.com/ciN-6/6502-builder/issues/35).
+Tickets: [Installer Godot 4 .NET](https://github.com/ciN-6/6502-builder/issues/7) and [Build et export Godot .NET dans GitHub Actions](https://github.com/ciN-6/6502-builder/issues/6) (their tests and release steps; the Godot parts and the local toolchain scripts are gone), [Godot ou Avalonia pour la vue](https://github.com/ciN-6/6502-builder/issues/35).
 
 ## Left open
 

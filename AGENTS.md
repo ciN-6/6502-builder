@@ -15,7 +15,7 @@ Each rule says why; the compiler and the determinism analyzer already enforce wh
 - **Deterministic parts.** Take time and randomness from the contract (simulated time, the seeded source). *Why:* replaying a seed and comparing records depend on it.
 - **Save format changes ship with a migration** and an old-version file in the tests. *Why:* careers must survive every update (ADR-0005).
 - **Measure speed on a Release build.** *Why:* Debug turns off JIT optimisations.
-- **Toolchain:** install with `tools/install.ps1`, run `dotnet` through `tools/dotnet.ps1`; pins in `Docs/DEPENDENCIES.md`. *Why:* the pinned SDK and its caches stay in `.tools/`, never a system .NET.
+- **Toolchain:** the .NET 10 SDK installed on the machine, version fixed by `global.json`; plain `dotnet` commands. Package versions in `Docs/DEPENDENCIES.md`. *Why:* one toolchain builds, tests and publishes everything (ADR-0010).
 
 ## Agent skills
 
