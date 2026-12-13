@@ -132,7 +132,7 @@ The one interface every part goes through, the game's own included; when it is t
 - **Analog elements** (per terminal, a conductance and equivalent voltage until the next regime change), **conductor kinds** (L and C from geometry), **thermal parts**.
 - **Grades** on any part; **controls** (knob, switch, push-button, selector) the view drives through `SetControl`; **readings** of a fixed size the instrument fills in the simulation and draws itself.
 - **Drawing**: the package is declared in data, plus an optional `Draw(IPainter)` with toolkit-free primitives and translated, locale-formatted text. It runs in the view, on the UI thread, never in the simulation.
-- **Validations**: a class with a generator (inputs drawn from the seed, always through a part it hands the player) and a judge that reads only interface parts, never nets, wires or chip internals.
+- **Validations**: a class with an optional generator (inputs drawn from the seed, always through a part it hands the player; a validation that only watches has none) and a judge that reads only interface parts, never nets, wires or chip internals.
 - **Assembler engine**: source → bytes, address → line, errors as keys with line and column, highlighting as typed segments, optional disassembler. A CPU part names its assembler; `core`'s is table-driven, so a 6502-family mod supplies only its table.
 - **Versioned with semver**: another major version is refused, an older minor accepted.
 
@@ -149,7 +149,7 @@ All the game's content, loaded first, by the same loader as any mod.
 - **Parts**: chips, passives, the **Breadboard** (a part with grades whose strips and rails form nets), **Instruments** (Arduino with its tech-supplied sketches, oscilloscope, multimeter, power supply, signal generator, serial adapter), the **Programmer**.
 - **The CPU** (W65C02S): `game/js/cpu.js` ported to a per-cycle state machine (micro-steps per opcode, an index advanced on each PHI2 edge), no `yield`, no allocation. It talks only through its pins and declares the opcode table the assembler shares. The instruction set the assembler accepts follows the CPU part in the build.
 - **The assembler**: a small table-driven assembler for the subset of vasm oldstyle the scenarios use (dot directives always on). vasm is a byte-for-byte reference in tests only; its licence forbids shipping it.
-- **Techs** as data files: unlock conditions (Record thresholds, or a part placed on the main build for the tutorial's first steps), parts unlocked, the batch of parts, the simulation-speed ceiling, validation ids, order templates, text reference. Prerequisites are deduced from the validations the thresholds name and from the techs that unlock the parts placed; the graph is computed and checked at load.
+- **Techs** as data files: unlock conditions (Record thresholds, or a part placed on the main build for the tutorial's first steps), parts and grades unlocked, the batch of parts, the money paid on unlock, the parts of the desktop it opens (the editor, its assembly), the simulation-speed ceiling, validation ids, order templates, text reference. Prerequisites are deduced from the validations the thresholds name and from the techs that unlock the parts placed; the graph is computed and checked at load.
 - **Validations** and **order templates**.
 
 ## The rules layer (`RetroComputer.Game`)

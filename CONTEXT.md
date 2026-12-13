@@ -9,7 +9,7 @@ What is placed on one workbench: parts, wires, and the contents of programmable 
 _Avoid_: Circuit, project, save
 
 **Validation**:
-A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies the inputs, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed, and knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current streak growing or starting over.
+A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current streak growing or starting over.
 _Avoid_: Workload, mission, objective, job, test
 
 **Work unit**:
@@ -29,7 +29,7 @@ The best value a metric has reached. Records only rise when the build or its pro
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works.
+One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works. It may also open part of the desktop, such as the editor or its assembly.
 _Avoid_: Mission, objective, step, stage
 
 **Unlock condition**:
@@ -75,6 +75,10 @@ _Avoid_: Workstation, desk, menu, PC
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer.
 _Avoid_: IDE, code window
+
+**Assembly**:
+The editor's way of writing a chip's program as mnemonics, labels and directives, assembled into bytes, rather than typing the bytes in hex. A tech opens it once the player has written a program byte by byte.
+_Avoid_: Assembler mode, ASM editor, code mode
 
 **Console**:
 Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. Nothing in it is kept.
@@ -137,7 +141,7 @@ A customer's request for one or more products, such as a display that shows a gi
 _Avoid_: Mission, quest, contract
 
 **Money**:
-What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
+What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
 
 **Sandbox**:
