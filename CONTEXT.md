@@ -29,11 +29,15 @@ The best value a metric has reached. Records only rise when the build or its pro
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks when a record reaches its threshold; it carries the explanation of what to build or program next, and the validations that show whether it works.
+One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works.
 _Avoid_: Mission, objective, step, stage
 
+**Unlock condition**:
+What a tech waits for before it unlocks: a record reaching a threshold, or, in the first steps of a career only, a given part placed on the main build. Placing a part is a tutorial that hands out parts one at a time; it judges nothing, and whether the part is wired right is still left to validations. A tech with no unlock condition is unlocked when the career starts.
+_Avoid_: Gesture, trigger, requirement, milestone
+
 **Tech tree**:
-The graph of techs and their prerequisites; it is the only way the game advances.
+The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances.
 _Avoid_: Campaign, stages, levels
 
 **Hint**:

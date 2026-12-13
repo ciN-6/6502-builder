@@ -18,8 +18,8 @@ Because the judge only sees the interface, it cannot name a cause: the rule "the
 
 ## Consequences
 
-- A tech is either locked or unlocked; there is no "checked" state. It unlocks when all of its record thresholds are met, and its prerequisites follow from the validations those thresholds name.
-- The first steps of the prototype (seat the CPU, power it, tie its inputs, add the clock) are no longer techs of their own: they are the explanation of one tech, whose first validation succeeds only once all of them are in place.
+- A tech is either locked or unlocked; there is no "checked" state. It unlocks when all of its unlock conditions are met (ADR-0003), and its prerequisites follow from the validations its thresholds name and from the techs that unlock the parts it waits for.
+- The first steps of the prototype (seat the CPU, power it, tie its inputs, add the clock) have no check of their own. Placing one of their parts may unlock the next tech, as a tutorial (ADR-0003), but whether they are right is judged only by the first validation, which succeeds once all of them are in place.
 - The player only learns that everything is right when a streak completes, a record moves or a tech unlocks, so hints must be good enough to find the way.
 - Validations, orders and hints share one machinery: inputs drawn from the **seed**, a judge reading interface parts in simulated time, and the gaps it saw. Replaying the same seed reproduces a failure exactly.
 - Interface parts and validation classes become part of the modding contract.
