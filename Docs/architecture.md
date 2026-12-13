@@ -48,7 +48,7 @@ Dependencies point one way, down this list. The compiler enforces it: a project 
 | `RetroComputer.Simulation` | Modding | Circuit compilation, the event-driven engine, net levels, chip state, analog and thermal models, burn-out. |
 | `RetroComputer.Game` | Simulation, Modding | Career, workbenches and their builds, inventory, money, orders, tech tree, records, streaks, hints, undo, board designs, blueprints, persistence (a folder, not a project), mod loading, the logic thread and the three channels. |
 | `mods/core` | Modding **only** | Every part, grade, validation and tech of the game, CPU included. |
-| `RetroComputer.Presentation` | Game, Modding | The view models, one per screen or panel (CommunityToolkit.Mvvm): what each screen shows and the commands it sends. The `Localizer`: translation tables, locale-aware number and message formatting. Decoding instrument readings, mapping event keys to sounds and synthesising them. |
+| `RetroComputer.Presentation` | Game, Modding | The view models, one per screen or panel (CommunityToolkit.Mvvm): what each screen shows and the commands it sends. The `Localizer`: translation tables, locale-aware number and message formatting. Explanation documents parsed from a tech's Markdown (Markdig). Decoding instrument readings, mapping event keys to sounds and synthesising them. |
 | `RetroComputer.View` | Presentation | The Avalonia application: the window, XAML screens bound to the view models, controls drawn by code, `IPainter` over Avalonia's `DrawingContext`, the frame loop, input, sound output. Tested without a window (`Avalonia.Headless`). |
 
 Only `RetroComputer.View` references Avalonia (ADR-0010); `RetroComputer.Presentation` is plain C# and its tests run without it. CommunityToolkit.Mvvm depends on no UI toolkit: it generates `INotifyPropertyChanged` and `ICommand` code at build time. `mods/core` sees the contract and nothing else, so it can do exactly what any mod can (ADR-0006). The engine never sees a career, money or a tech (ADR-0007).
@@ -99,7 +99,20 @@ Nothing below `RetroComputer.Presentation` produces a sentence. The logic thread
 - **Message syntax**: named arguments (`{freq}`) and a small subset of ICU MessageFormat, `{count, plural, one {…} other {…}}` and `{kind, select, …}`. Plural rules for English and French are hard-coded; each new language adds its own.
 - **Fallback**: a key missing in the chosen language falls back to English, then to the key itself, so it shows; a test lists missing keys.
 - **The `Localizer`** in `RetroComputer.Presentation` holds the current language, the loaded tables and the culture numbers are formatted with. Static texts in XAML use a markup extension of the view, `{l:T key}`, bound to the `Localizer`'s indexer (notified as `Item[]`), so they re-translate themselves. Dynamic texts (events, verdicts, consoles) are kept by the view models as messages (key and typed arguments); a view model exposes the formatted text and notifies it again when the language changes.
-- A tech's long explanation is one text file per tech and per language (its markup is still open).
+
+### A tech's explanation
+
+A tech's long explanation is one Markdown file per tech and per language, `<mod>/lang/<language>/techs/<tech-id>.md`, beside the language's `.json`. It follows the same rules as keys: a mod can translate or replace another mod's explanation by shipping the same path for that tech (the last mod loaded wins), a missing language falls back to English, and a test lists missing explanations.
+
+- **Markup**: a subset of CommonMark, read by Markdig. Allowed: paragraphs, headings on two levels, bold and italic, inline code, fenced code blocks, bulleted and numbered lists, simple pipe tables. Raw HTML, images, web links and setext headings are refused, with file, line and column.
+- **References**: a link whose target is `part:<part-id>` or `pin:<part-id>/<pin-number>`, such as `[RESB](pin:core.w65c02s/40)`. Hovering it highlights the part or the pin on the workbench and in the Inventory. An unknown part or pin is a load error.
+- **Figures**: a fenced block whose info string names a figure kind is drawn by the game, not shown as code; the file stays valid CommonMark and reads as a code block on GitHub. M1 has one kind, `pinout <part-id> highlight=<pins>`, drawn from the part's data, so its pin names are never translated. Mods declare further kinds through the contract. An unknown kind is a load error.
+- **Values**: `{name}` inserts a named value, with the message syntax of the language files (`plural`, `select`), so `{core.clock-module.grade.fast.frequency}` reads `500 Hz`. Names carry the mod's prefix. Values are never replaced inside inline code or code blocks; `\{` writes a literal brace. Values come from data and settings only, never from the simulation's state: the text is rebuilt when it is shown, when the language changes and when a named value changes, never per frame.
+- **Hints** keep their written pointers as keys in `lang/<language>.json`, with the inline subset only (emphasis, inline code, references) and the same named values.
+- **Reading**: the logic thread names only the tech. `RetroComputer.Presentation` parses the file into an immutable **explanation document** (blocks and inlines, references resolved, values formatted by the `Localizer`), tested without Avalonia. `RetroComputer.View` only turns that document into controls (see "The view").
+- **An invalid file** in a mod (refused markup, unknown reference, value or figure kind) does not stop the mod from loading: the error shows in the mod list with file and line, and the game shows the English explanation if it is valid, otherwise the file's raw text. For `core`, a test fails the build.
+
+Ticket: [Balisage de l'explication d'une Tech](https://github.com/ciN-6/6502-builder/issues/48).
 
 ## The simulation engine (`RetroComputer.Simulation`)
 
@@ -134,6 +147,8 @@ The one interface every part goes through, the game's own included; when it is t
 - **Drawing**: the package is declared in data, plus an optional `Draw(IPainter)` with toolkit-free primitives and translated, locale-formatted text. It runs in the view, on the UI thread, never in the simulation.
 - **Validations**: a class with an optional generator (inputs drawn from the seed, always through a part it hands the player; a validation that only watches has none) and a judge that reads only interface parts, never nets, wires or chip internals.
 - **Assembler engine**: source → bytes, address → line, errors as keys with line and column, highlighting as typed segments, optional disassembler. A CPU part names its assembler; `core`'s is table-driven, so a 6502-family mod supplies only its table.
+- **Named values**: a registry of typed values (a number with a unit, money, a key to translate, a raw identifier) that explanations and hints insert by name. The game publishes the data of every part and tech (name, price, a grade's frequency, the money a tech pays, its thresholds), and later the player's settings; a mod adds its own, prefixed with its id. A value is data, never simulation state.
+- **Figure kinds** for explanations: a fenced-block info string and the code that draws it through `IPainter`. `core` declares `pinout`.
 - **Versioned with semver**: another major version is refused, an older minor accepted.
 
 `RetroComputer.Analyzers` forbids, in parts and the engine: unseeded randomness, wall-clock time, files, network, threads, mutable static state. Nothing is checked at load time.
@@ -195,6 +210,7 @@ The view is split in two (MVVM): `RetroComputer.Presentation` decides what is sh
   - Faces: the Arduino Mega's shows its pins with their live levels and the sketch it runs; the programmer's shows its socket with "Read chip → Editor" and "Write from Editor".
   - Gestures: drag a part from the Inventory onto the workbench to place it (it snaps to holes); drag from one hole to another to draw a wire; right click or Delete removes a part or a wire back to the inventory; drag a chip from a breadboard onto the programmer lying on the workbench, and back; a click on an instrument or the programmer opens its face in the top drawer; wheel to zoom, middle button or space and drag to pan.
   - The **Editor** is AvaloniaEdit, highlighted from the assembler's typed segments.
+  - The **Tech** panel draws the explanation document with the view's own renderer, not a Markdown control (they would parse the raw text again, past the references, values and figures): one `SelectableTextBlock` per block of text, a read-only AvaloniaEdit with the Editor's highlighting and a "copy" button per code block, a `Grid` per table, a control drawn by code per figure. Hovering a reference is found with `TextLayout.HitTestPoint`, since Avalonia has no hyperlink inline; the text stays selectable and wraps. Tested under `Avalonia.Headless` on the control tree it produces.
 - Sound: **SDL3 + SDL3_mixer through the `SDL3-CS` bindings** (zlib; pins in Docs/DEPENDENCIES.md). The mixing runs in native code, so a garbage collection pause never starves the sound card.
   - `RetroComputer.Presentation` maps event keys to sounds and synthesises their PCM (beeps, clicks, crackle, hum) in plain C#, with no audio files. Only `RetroComputer.View` references SDL, behind a small `ISoundOutput`.
   - One-shot effects come from the event queue, loops (fan, hum) from the snapshot. Effects, ambience and music are tagged tracks, so each category has its own volume (`MIX_SetTagGain`), under a master gain (`MIX_SetMixerGain`).
@@ -238,5 +254,4 @@ Not decided, so not to be decided inside an implementation ticket: these points 
 - The fate of the JavaScript prototype and the GitHub Pages site.
 - A performance budget at maximum simulation speed.
 - Arduino sketches written by the player.
-- The markup of a tech's long explanation.
 - Out of scope for this effort: tech tree content and balancing, the Sandbox mode, a browser build (ADR-0010), touch, online features.
