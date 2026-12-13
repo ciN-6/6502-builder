@@ -13,6 +13,6 @@ The game does not pay the player a balance for keeping the build running. It set
 ## Consequences
 
 - No offline extrapolation; saves hold records, money, debt, open orders and workbenches in progress, not a research rate.
-- Workloads, orders and validations share the same machinery: stimulus from the seed, a check, and a symptom (never the cause) on failure.
+- Workloads and orders share the same machinery: stimulus from the seed, a check, and a symptom (never the cause) on failure. There is no separate validation per tech; see ADR-0004.
 - Only the workbench on screen is simulated, so several open orders do not multiply the CPU load.
 - Prices, thresholds and order templates are balancing, outside this architecture.

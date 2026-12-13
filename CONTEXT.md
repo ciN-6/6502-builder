@@ -9,8 +9,8 @@ The player's computer as placed on the bench: parts, wires, and the contents of 
 _Avoid_: Circuit, project, save
 
 **Workload**:
-A task the game sets the build, such as a stream of small transactions to handle fast or a large volume of data to process; the game supplies the inputs and knows a correct answer when it sees one.
-_Avoid_: Mission, objective, job
+A task the game sets the build, such as a stream of small transactions to handle fast or a large volume of data to process; the game supplies the inputs, always through a part such as a chip, a drive or an Arduino, which the workload hands the player when needed, and knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, and the game only speaks up to announce that a tech is unlocked.
+_Avoid_: Mission, objective, job, validation, test
 
 **Work unit**:
 One correct answer the build gives to a workload.
@@ -25,16 +25,20 @@ The best value a metric has reached. Records only rise when the build or its pro
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks when a record reaches its threshold; it carries the explanation of what to build or program next.
+One node of the tech tree that the player unlocks when a record reaches its threshold; it carries the explanation of what to build or program next, and the workloads that show whether it works.
 _Avoid_: Mission, objective, step, stage
 
 **Tech tree**:
 The graph of techs and their prerequisites; it is the only way the game advances.
 _Avoid_: Campaign, stages, levels
 
-**Validation**:
-The check that the build does what an unlocked tech describes; when it fails it reports the symptom, never the cause, and the player finds the bug.
-_Avoid_: Test, grading, objective check
+**Hint**:
+Advice the player asks for, free and only on request, when a workload does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last.
+_Avoid_: Tip, help, clue, validation
+
+**Seed**:
+The number the game draws a workload's inputs and the build's noise from; the same seed gives exactly the same run, so the player can replay one to find a bug. Each power-up takes a new one.
+_Avoid_: Random seed, graine
 
 **Part**:
 Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
@@ -61,7 +65,7 @@ Someone who asks the player for a product built with techs already unlocked, and
 _Avoid_: Client, NPC
 
 **Order**:
-A customer's request for one or more products, such as a display that shows a given message or a logger that reads a sensor at a given rate, with a price. It is checked like a validation: when it fails, the customer describes the symptom, never the cause. It never expires and can be dropped at no cost.
+A customer's request for one or more products, such as a display that shows a given message or a logger that reads a sensor at a given rate, with a price. It is checked by running its workload on the product at delivery: the customer gives a verdict and explains the gaps between what was asked and what came back, never the cause. Each failed delivery lowers the profit, never below zero. It never expires and can be dropped at no cost.
 _Avoid_: Mission, quest, contract
 
 **Money**:
