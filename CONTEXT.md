@@ -5,7 +5,7 @@ An educational game where the player builds a 6502 computer on a breadboard and 
 ## Language
 
 **Build**:
-The player's computer as placed on the bench: parts, wires, and the contents of programmable chips. There is one continuous build that grows as the game advances.
+What is placed on one workbench: parts, wires, and the contents of programmable chips. It is what is saved, and what an undo takes back; whatever only exists while the power is on (levels, registers, memory) is not part of it. The **main build** is the player's computer, one continuous build that grows as the game advances; each product in progress has a build of its own.
 _Avoid_: Circuit, project, save
 
 **Validation**:
@@ -93,7 +93,7 @@ How much simulated time passes for each real second; it only changes how long th
 _Avoid_: Clock speed, game speed
 
 **Workbench**:
-A surface where the player places parts. The main build has one, and each product in progress has its own. Only the workbench on screen is simulated.
+A surface where the player places parts; what stands on it is a build. The main build has one, and each product in progress has its own. Only the workbench on screen is simulated.
 _Avoid_: Bench, board, slot
 
 **Product**:
