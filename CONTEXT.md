@@ -48,12 +48,16 @@ _Avoid_: Random seed, graine
 Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
 _Avoid_: Component, item, piece
 
+**Ghost part**:
+A part placed in a build that the game no longer knows as it was placed: its mod is missing from the career, or a mod has changed its shape. It keeps its place and its wires, nothing is lost, but its workbench cannot be switched on until the player removes it or brings the mod back.
+_Avoid_: Missing part, unknown part, placeholder
+
 **Inventory**:
 The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock
 
 **Career**:
-One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, and the mods it runs with. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
 _Avoid_: Save, slot, profile, game
 
 **Desktop**:
@@ -111,3 +115,7 @@ _Avoid_: Credits, coins, gold
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders. Builds are not copied between it and a regular career.
 _Avoid_: Free mode, creative mode
+
+**Mod**:
+A package that adds to the game, changes it or takes things out of it: parts with their grades, validations, techs. The game's own content is itself a mod, the core mod, and nothing in it works in a way a mod could not. Each career chooses its mods; whatever a mod took away or a missing mod brought stays in the career, unused, until it comes back.
+_Avoid_: Plugin, addon, extension, DLC
