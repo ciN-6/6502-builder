@@ -186,7 +186,7 @@ In `RetroComputer.Game/Persistence/`, pure C#, `System.Text.Json` with source ge
 
 - `<data>/saves/<career>/career.json` (rules state, `mode: "career"`, the drawers' layout) and one file per workbench. A build is saved **powered off** (ADR-0005): parts by namespaced id (`core:w65c02s`) plus grade and a shape fingerprint, wires, burnt-out parts, control values, each programmable chip's source and bytes (and whether they are out of sync), non-volatile chip contents, the last seed. Breadboards are positioned parts; a circuit board is a part that refers to its board design.
 - Writes are atomic (`.tmp` then rename, `.bak` of the previous file).
-- Each file has an integer `schemaVersion`; pure migrations `vN → vN+1` run on `JsonNode` before deserialising, each tested against an old-version file committed in the tests. A file newer than the game is refused with a message and never overwritten.
+- Each file has an integer `schemaVersion`; pure migrations `vN → vN+1` run on `JsonNode` before deserialising, each tested against an old-version file committed in the tests. A file newer than the game is refused with a message and never overwritten. The machinery exists from the first save; migrations are owed only from the first published release (the first `v*` tag) on, and until then the format changes freely at `schemaVersion` 1.
 - Saved every X minutes (setting, 2 by default, 1 to 10), on quitting, and when a tech unlocks. No manual save.
 - `<data>/settings.json`, outside careers, versioned the same way.
 
