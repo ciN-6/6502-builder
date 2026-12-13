@@ -48,6 +48,14 @@ _Avoid_: Random seed, graine
 Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
 _Avoid_: Component, item, piece
 
+**Inventory**:
+The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
+_Avoid_: Stock
+
+**Career**:
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
+_Avoid_: Save, slot, profile, game
+
 **Desktop**:
 The player's computer, away from the workbenches, where they deal with everything that is not built: the editor and the consoles, buying parts and grades, customers and their orders, the tech tree with its records and hints.
 _Avoid_: Workstation, desk, menu, PC
@@ -81,7 +89,7 @@ How much simulated time passes for each real second; it only changes how long th
 _Avoid_: Clock speed, game speed
 
 **Workbench**:
-A surface where the player places parts. The main build has one, the sandbox has one, and each product in progress has its own. Only the workbench on screen is simulated.
+A surface where the player places parts. The main build has one, and each product in progress has its own. Only the workbench on screen is simulated.
 _Avoid_: Bench, board, slot
 
 **Product**:
@@ -101,5 +109,5 @@ What parts cost: those put into a product, those that replace a burnt-out part, 
 _Avoid_: Credits, coins, gold
 
 **Sandbox**:
-A secondary build where the player experiments for free with the techs already unlocked; it sets no records and takes no orders, and builds can be copied between it and the main build.
+A separate game mode, a career of its own, where parts are free and there are no records and no orders. Builds are not copied between it and a regular career.
 _Avoid_: Free mode, creative mode
