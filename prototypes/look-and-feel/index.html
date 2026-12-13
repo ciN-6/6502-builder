@@ -288,8 +288,101 @@ function VariantC(root) {
   return e => { const m = { e: 'ed', '`': 'co', t: 'tt', b: 'sh' }[e.key.toLowerCase()]; if (m) toggle(m); if (e.key === 'Escape') document.querySelectorAll('.ov').forEach(o => o.style.display = 'none'); };
 }
 
+// ---------- Variant D: dockable drawers on all four sides (like VS Code) ----------
+// The bench is the centre. Every panel is a tab that lives in one of four drawers; drag a tab onto another
+// drawer (or its collapsed strip) to move it; click the active tab, or the toggles in the top bar, to fold a drawer;
+// drag a drawer's inner edge to resize it.
+function armFace() {
+  return `<div style="background:#00708a;border-radius:8px;padding:10px;height:100%;min-height:120px;position:relative">
+    <b>ARDUINO MEGA</b> <span class="small">· bus monitor sketch</span>
+    <div class="mono small" style="margin-top:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:3px">${
+      ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'D0', 'D1', 'D2', 'D3', 'R/W', 'PHI2', 'GND', '5V'].map((p, i) =>
+        `<span style="background:#004d5f;padding:2px;border-radius:2px;text-align:center">${p}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:3px;background:${i % 3 ? '#7CFC00' : '#234'}"></i></span>`).join('')}</div>
+    <div class="small" style="margin-top:6px">Writes to the Console · 115200 baud</div></div>`;
+}
+function progFace() {
+  return `<div style="background:#3a3b40;border-radius:8px;padding:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div style="width:140px;height:54px;background:#e0e0e0;border-radius:4px;padding:8px"><div style="background:#222;height:100%;border-radius:2px"></div></div>
+    <div><b>PROGRAMMER</b><div class="small muted">Socket empty · drag a chip here from the bench</div>
+    <div style="margin-top:6px;display:flex;gap:6px"><button>Read chip → Editor</button><button class="primary">Write from Editor</button></div></div></div>`;
+}
+const PANELS = {
+  inv: ['Inventory', () => inventoryHtml()],
+  tech: ['Tech', () => explainHtml(true)],
+  tree: ['Tech tree', () => techTreeHtml(false)],
+  shop: ['Shop', shopHtml],
+  editor: ['Editor', hexHtml],
+  console: ['Console', consoleHtml],
+  ard: ['Arduino Mega', armFace],
+  prog: ['Programmer', progFace],
+};
+function VariantD(root) {
+  const docks = { left: ['inv', 'tech', 'tree', 'shop'], right: ['editor'], bottom: ['console'], top: ['ard', 'prog'] };
+  const active = { left: 'tech', right: 'editor', bottom: 'console', top: 'ard' };
+  const open = { left: true, right: true, bottom: true, top: false };
+  const size = { left: 300, right: 460, bottom: 200, top: 190 };
+  root.innerHTML = `
+  <div class="app" id="d-app" style="display:grid;grid-template-rows:44px auto 1fr auto;grid-template-columns:auto 1fr auto">
+    <div style="grid-row:1;grid-column:1/4;background:#1f1f22;border-bottom:1px solid #333;display:flex;align-items:center;gap:16px;padding:0 12px;position:relative">
+      <button>☰</button><b>Main build</b>${powerHtml()}${streakHtml()}
+      <span style="margin-left:auto">${moneyHtml()}</span>
+      <span style="display:flex;gap:2px" id="d-toggles">${['left', 'top', 'bottom', 'right'].map(s =>
+        `<button data-s="${s}" title="Toggle ${s} drawer">${{ left: '◧', top: '⬒', bottom: '⬓', right: '◨' }[s]}</button>`).join('')}</span>
+      ${rl('Barre fixe : alimentation, seed, streak, argent, bascules des tiroirs', 'top:46px;left:40%')}
+    </div>
+    <div id="d-left" style="grid-row:2/5;grid-column:1"></div>
+    <div id="d-top" style="grid-row:2;grid-column:2"></div>
+    <div style="grid-row:3;grid-column:2;position:relative;min-height:0;min-width:0"><canvas class="bench" id="d-canvas"></canvas>
+      <div style="position:absolute;right:10px;bottom:70px;display:flex;flex-direction:column;gap:4px"><button>+</button><button>−</button><button>⤢</button></div>
+      <div class="toast" style="top:10px;left:50%;transform:translateX(-50%)">Tech unlocked: <b>Reset</b> · +$20</div>
+      ${rl('Workbench au centre, toujours', 'bottom:70px;left:10px')}</div>
+    <div id="d-bottom" style="grid-row:4;grid-column:2"></div>
+    <div id="d-right" style="grid-row:2/5;grid-column:3"></div>
+  </div>`;
+  const vertical = s => s === 'left' || s === 'right';
+  function renderDock(s) {
+    const el = document.getElementById('d-' + s), ids = docks[s];
+    if (!ids.includes(active[s])) active[s] = ids[0];
+    const isOpen = open[s] && ids.length > 0;
+    const border = { left: 'border-right', right: 'border-left', top: 'border-bottom', bottom: 'border-top' }[s];
+    el.style.cssText += `;background:#1f1f22;${border}:1px solid #333;position:relative;display:flex;min-width:0;min-height:0;` +
+      (vertical(s) ? `width:${isOpen ? size[s] : 30}px;flex-direction:${s === 'left' ? 'row' : 'row-reverse'}` : `height:${isOpen ? size[s] : 30}px;flex-direction:column`);
+    const tabs = ids.map(id => `<div draggable="true" data-id="${id}" class="d-tab" style="padding:5px 9px;cursor:pointer;white-space:nowrap;font-size:12px;
+      ${vertical(s) && !isOpen ? 'writing-mode:vertical-rl;' : ''}${id === active[s] && isOpen ? 'background:#2c2d31;color:#fff;box-shadow:inset 0 -2px #1e78e0' : 'color:#aaa'}">${PANELS[id][0]}</div>`).join('');
+    const strip = `<div class="d-strip" style="display:flex;${vertical(s) && !isOpen ? 'flex-direction:column;' : 'flex-wrap:wrap;'}background:#26272b;min-height:30px;min-width:30px">${tabs || `<span class="muted small" style="padding:6px">drop here</span>`}</div>`;
+    const body = isOpen ? `<div style="flex:1;padding:8px;overflow:auto;display:flex;flex-direction:column;min-height:0">${PANELS[active[s]][1]()}</div>` : '';
+    const grip = isOpen ? `<div class="d-grip" style="position:absolute;${{ left: 'right:-3px;top:0;bottom:0;width:6px;cursor:col-resize', right: 'left:-3px;top:0;bottom:0;width:6px;cursor:col-resize', top: 'bottom:-3px;left:0;right:0;height:6px;cursor:row-resize', bottom: 'top:-3px;left:0;right:0;height:6px;cursor:row-resize' }[s]};z-index:5"></div>` : '';
+    el.innerHTML = (vertical(s) ? `<div style="flex:1;display:flex;flex-direction:column;min-width:0">${isOpen ? strip + body : ''}</div>${isOpen ? '' : strip}` : strip + body) + grip +
+      rl({ left: 'Tiroir gauche', right: 'Tiroir droit', top: 'Tiroir haut', bottom: 'Tiroir bas' }[s], s === 'right' ? 'top:2px;right:4px' : s === 'top' ? 'top:2px;right:4px' : 'bottom:2px;right:4px');
+    el.querySelectorAll('.d-tab').forEach(t => {
+      t.onclick = () => { if (active[s] === t.dataset.id && open[s]) open[s] = false; else { active[s] = t.dataset.id; open[s] = true; } renderDock(s); };
+      t.ondragstart = e => e.dataTransfer.setData('text/plain', t.dataset.id);
+    });
+    el.ondragover = e => e.preventDefault();
+    el.ondrop = e => {
+      e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (!PANELS[id]) return;
+      for (const k in docks) docks[k] = docks[k].filter(x => x !== id);
+      docks[s].push(id); active[s] = id; open[s] = true; renderAll();
+    };
+    const g = el.querySelector('.d-grip');
+    if (g) g.onpointerdown = e => {
+      g.setPointerCapture(e.pointerId); const r = el.getBoundingClientRect();
+      g.onpointermove = m => {
+        size[s] = Math.max(120, { left: m.clientX - r.left, right: r.right - m.clientX, top: m.clientY - r.top, bottom: r.bottom - m.clientY }[s]);
+        el.style[vertical(s) ? 'width' : 'height'] = size[s] + 'px';
+      };
+      g.onpointerup = () => { g.onpointermove = null; renderDock(s); };
+    };
+  }
+  const renderAll = () => ['left', 'right', 'top', 'bottom'].forEach(renderDock);
+  document.querySelectorAll('#d-toggles button').forEach(b => b.onclick = () => { open[b.dataset.s] = !open[b.dataset.s]; renderDock(b.dataset.s); });
+  renderAll();
+  mountBench(document.getElementById('d-canvas'), { instruments: true });
+  return null;
+}
+
 // ---------- switcher (prototype only) ----------
-const VARIANTS = [['A', 'Deux pièces : Workbench | Desktop plein écran', VariantA], ['B', 'Établi + moniteur côte à côte', VariantB], ['C', 'Établi plein écran, Desktop en surimpression', VariantC]];
+const VARIANTS = [['A', 'Deux pièces : Workbench | Desktop plein écran', VariantA], ['B', 'Établi + moniteur côte à côte', VariantB], ['C', 'Établi plein écran, Desktop en surimpression', VariantC], ['D', 'Tiroirs dans les quatre directions (à la VS Code)', VariantD]];
 let keyHandler = null;
 let current = new URLSearchParams(location.search).get('variant') || 'A';
 function render() {
