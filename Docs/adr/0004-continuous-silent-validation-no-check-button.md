@@ -1,6 +1,6 @@
 # Continuous, silent validation instead of a check button per tech
 
-A tech does not come with a button that tells the player "this works" or "this is wrong". It comes with **validations** that run continuously and are the only judge. A validation sends its inputs through a **part** it hands the player when needed (a chip, a drive, an Arduino) and reads the answers through interface parts only, never nets, wires or the inside of a chip. It runs live whenever the computer runs and its part is wired, with nothing to start.
+A tech does not come with a button that tells the player "this works" or "this is wrong". It comes with **validations** that run continuously and are the only judge. A validation sends its inputs, if it has any, through a **part** it hands the player when needed (a chip, a drive, an Arduino); some have none and only watch a fixed program run. It reads the answers through interface parts only, never nets, wires or the inside of a chip. It runs live whenever the computer runs and its part is wired, with nothing to start.
 
 On the main build the judge is **silent**: a wrong answer simply does not count, the **streak** breaks and a new one starts, and the game speaks up only to announce that a tech is unlocked. The player is not told "this is wrong" while they are still building. Silent means no pop-up and no screen listing what is wrong; the progress of the current streak is shown discreetly, and falling back to zero is the only sign that an answer did not count. Feedback comes in two places only:
 
