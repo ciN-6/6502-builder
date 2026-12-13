@@ -13,7 +13,7 @@ Each rule says why; the compiler and the determinism analyzer already enforce wh
 - **The logic thread speaks in keys.** Emit message keys and typed arguments; `RetroComputer.Presentation` and the view translate and format. *Why:* switching language re-translates everything already shown.
 - **The simulation loop is allocation-free and LINQ-free.** Allocate at recompilation only. *Why:* the garbage collector pauses every managed thread, the UI thread included; CI checks zero allocations.
 - **Deterministic parts.** Take time and randomness from the contract (simulated time, the seeded source). *Why:* replaying a seed and comparing records depend on it.
-- **Save format changes ship with a migration** and an old-version file in the tests. *Why:* careers must survive every update (ADR-0005).
+- **Save format changes ship with a migration** and an old-version file in the tests, from the first published release (the first `v*` tag) on. Before it, the format changes freely: no player has a career to keep. *Why:* careers must survive every update (ADR-0005).
 - **Measure speed on a Release build.** *Why:* Debug turns off JIT optimisations.
 - **Toolchain:** the .NET 10 SDK installed on the machine, version fixed by `global.json`; plain `dotnet` commands. Package versions in `Docs/DEPENDENCIES.md`. *Why:* one toolchain builds, tests and publishes everything (ADR-0010).
 
