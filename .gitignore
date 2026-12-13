@@ -5,5 +5,3 @@ __pycache__/
 Thumbs.db
 tests/data/
 
-# Pinned toolchain (tools/install.py)
-.tools/
