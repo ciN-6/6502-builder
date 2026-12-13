@@ -65,12 +65,16 @@ The copies of parts the player owns but has not placed. Each tech adds a batch o
 _Avoid_: Stock
 
 **Career**:
-One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, and the mods it runs with. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, and where the panels of its drawers sit. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
 _Avoid_: Save, slot, profile, game
 
 **Desktop**:
-The player's computer, away from the workbenches, where they deal with everything that is not built: the editor and the consoles, buying parts and grades, customers and their orders, the tech tree with its records and hints.
+The player's computer, where they deal with everything that is not built: the editor and the consoles, buying parts and grades, customers and their orders, the tech tree with its records and hints. It is not a place apart from the workbench: each of these is a panel kept in a drawer around the workbench on screen.
 _Avoid_: Workstation, desk, menu, PC
+
+**Drawer**:
+One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs and shows one of them at a time: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
+_Avoid_: Dock, sidebar, pane, tray
 
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer.
