@@ -223,7 +223,7 @@ Tickets: [Installer Godot 4 .NET](https://github.com/ciN-6/6502-builder/issues/7
 
 ## Left open
 
-Not decided, so not to be decided inside an implementation ticket: raise it on the map instead.
+Not decided, so not to be decided inside an implementation ticket: these points are gathered in [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42); add a new one there.
 
 - Distribution channel and updates; mod distribution (Steam Workshop, mod.io).
 - Orders and customers added by a mod.
