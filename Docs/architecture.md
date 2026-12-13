@@ -1,0 +1,235 @@
+# Architecture
+
+How 6502 Builder is put together as a C# desktop game with an Avalonia view: the projects and which way they depend, the threads, what each layer owns, how it is tested and shipped. It is the map an agent reads before opening an implementation ticket.
+
+Three sources of truth, each holding one kind of thing:
+
+- **Words**: `CONTEXT.md`. Every bold term below (Build, Streak, Ghost part…) means exactly what the glossary says.
+- **Reasons**: `Docs/adr/`. This document states the structure and points at the ADR that explains it; it does not argue it again.
+- **Content**: `Docs/scenarios.md` and `Docs/transcripts/` say what there is to learn and build. The JavaScript prototype in `game/` is the reference behaviour, above all `game/js/cpu.js` (cycle-exact, passes the Harte and Klaus suites) and `game/js/breadboard.js` (board geometry, net analysis).
+
+Decisions were taken on the map [Carte : architecture de 6502 Builder en C# sur le bureau](https://github.com/ciN-6/6502-builder/issues/1); each section names the ticket that holds the detail.
+
+## Repository layout
+
+```
+RetroComputer.slnx                    one solution at the root, every project below
+modding/
+  RetroComputer.Modding/              the contract: depends on nothing
+  RetroComputer.Modding.Testing/      part test bench, shipped to modders
+  RetroComputer.Analyzers/            Roslyn determinism analyzer (netstandard2.0)
+  template/                           `dotnet new` template for a mod (points at the game by the MSBuild property GameDir)
+src/
+  RetroComputer.Simulation/           the engine: compiled circuit and powered-on state
+  RetroComputer.Game/                 the rules layer: career, builds, persistence, mod loading, the three channels
+  RetroComputer.Presentation/         view models and translation, plain C#, no UI toolkit
+  RetroComputer.View/                 the Avalonia application: XAML, drawn controls, input, sound
+mods/
+  core/                               the game's own content, as a mod
+tests/
+  RetroComputer.<Project>.Tests/      one per production project
+  RetroComputer.Integration.Tests/    the game driven through the three channels, no view
+  data/                               downloaded test suites (Harte, Klaus), git-ignored
+bench/
+  RetroComputer.Benchmarks/           BenchmarkDotNet, run by hand in Release
+global.json                           the .NET SDK version (Docs/DEPENDENCIES.md)
+game/                                 the JavaScript prototype, reference only
+```
+
+## Projects and dependencies
+
+Dependencies point one way, down this list. The compiler enforces it: a project only references what its row allows.
+
+| Project | References | Owns |
+|---|---|---|
+| `RetroComputer.Modding` | nothing | The public contract: chip interface, part data schema, grades, controls and readings, `IPainter`, validation base, assembler engine, analog elements, conductor kinds, thermal parts, simulated time and seeded random. |
+| `RetroComputer.Modding.Testing` | Modding | The part test bench: place a part, wire it, drive pins, advance simulated time, check levels. |
+| `RetroComputer.Analyzers` | Roslyn only | The determinism analyzer, applied to every mod (`core` included) and to `RetroComputer.Simulation`. |
+| `RetroComputer.Simulation` | Modding | Circuit compilation, the event-driven engine, net levels, chip state, analog and thermal models, burn-out. |
+| `RetroComputer.Game` | Simulation, Modding | Career, workbenches and their builds, inventory, money, orders, tech tree, records, streaks, hints, undo, board designs, blueprints, persistence (a folder, not a project), mod loading, the logic thread and the three channels. |
+| `mods/core` | Modding **only** | Every part, grade, validation and tech of the game, CPU included. |
+| `RetroComputer.Presentation` | Game, Modding | The view models, one per screen or panel (CommunityToolkit.Mvvm): what each screen shows and the commands it sends. The `Localizer`: translation tables, locale-aware number and message formatting. Decoding instrument readings, mapping event keys to sounds and synthesising them. |
+| `RetroComputer.View` | Presentation | The Avalonia application: the window, XAML screens bound to the view models, controls drawn by code, `IPainter` over Avalonia's `DrawingContext`, the frame loop, input, sound output. Tested without a window (`Avalonia.Headless`). |
+
+Only `RetroComputer.View` references Avalonia (ADR-0010); `RetroComputer.Presentation` is plain C# and its tests run without it. CommunityToolkit.Mvvm depends on no UI toolkit: it generates `INotifyPropertyChanged` and `ICommand` code at build time. `mods/core` sees the contract and nothing else, so it can do exactly what any mod can (ADR-0006). The engine never sees a career, money or a tech (ADR-0007).
+
+Ticket: [Découpage de la solution et stratégie de tests](https://github.com/ciN-6/6502-builder/issues/13).
+
+## Threads, loops and the three channels
+
+Two threads matter, each running its own loop. No engine supplies a game loop: both are ours.
+
+- **The UI thread** (Avalonia's dispatcher) runs the view. It never touches the engine or the rules directly.
+- **One logic thread**, a plain `System.Threading.Thread`, runs the rules layer and the simulation together (ADR-0007). It never touches a control.
+
+### The two loops
+
+**The logic loop**, on the logic thread: apply the queued commands; simulate one slice (at most 4 ms of simulated time, short in real time); advance the validations; publish a snapshot if one was requested; then pace against the target simulation speed.
+
+**The frame loop**, on the UI thread, in `RetroComputer.View`. `TopLevel.RequestAnimationFrame(callback)` calls back once, just before the next frame is rendered, with a timestamp; the callback asks for the next one, which makes the loop, in step with the display. Each frame, in this order:
+
+1. Drain the event queue into the `ShellViewModel` (one-shot sounds included).
+2. Take the latest snapshot, if one arrived.
+3. Hand it to the `ShellViewModel` and, directly, to the drawn controls, which invalidate themselves. Net levels and averages are too many and change too often to be notified properties, so they never go through a view model.
+4. Advance effects (smoke, particles) by the time elapsed since the previous frame, never by a fixed step: nothing assumes 60 frames per second.
+5. Call `RequestSnapshot`.
+6. Request the next frame.
+
+Controls of the Desktop animate with Avalonia's own transitions and animations. View models never see a thread or the dispatcher.
+
+While the window is minimised or hidden, Avalonia stops calling back and the view requests no snapshot; the simulation goes on at its set speed, so a streak under way runs to its end, and events wait in their queue (never one per cycle, so it stays small). Running earns nothing by itself (ADR-0003); the player switches the power off to stop.
+
+### The three channels
+
+The view and the logic thread talk through three channels and nothing else:
+
+1. **Commands**, view → logic. Immutable records numbered by the view, put on a `ConcurrentQueue`, applied between two slices of simulation (at most 4 ms of simulated time, and short in real time). Ids of parts and wires are chosen by the view. The logic thread alone decides: the view validates nothing ahead, and a refusal comes back as a `Rejected` event carrying the command number and a message key. Every desktop action (buying, orders, the editor, the programmer) is a command too. Instrument settings go through one generic `SetControl(partId, controlId, value)`.
+2. **Snapshot**, logic → view. Continuous state; skipping one loses nothing. Triple-buffered (`Interlocked.Exchange`). The view requests one per displayed frame (`RequestSnapshot` from a `TopLevel.RequestAnimationFrame` callback, waking an `AutoResetEvent`), and the logic thread publishes it at the end of its current slice. It holds: cycle, simulated time, target and achieved simulation speed, running and power flags, `LastCommandId`; an immutable `Topology` shared by reference with a version number (the view redraws the build only when it changes); each net's instantaneous level and its fraction of time at 1 since the previous snapshot; each part's visual values averaged over the same window (an LED's brightness); each instrument's fixed-size reading; the current streak's progress. The view keeps no snapshot past its next read.
+3. **Events**, logic → view. Discrete facts that must never be lost, on a queue: rejected command, short circuit (on transition only), simulation falling behind, power on, part burnt out, tech unlocked, order verdict, mod exception. Never one per cycle.
+
+The prototype of this boundary lives on the branch `prototype/frontiere-vue-logique` (`prototypes/frontiere-vue-logique/core/Contract.cs`); it is throwaway, and in it the engine owns the build, which ADR-0007 overturns.
+
+Tickets: [Frontière vue / logique](https://github.com/ciN-6/6502-builder/issues/11), [Rendu procédural et threads dans Godot C#](https://github.com/ciN-6/6502-builder/issues/5) (its threading only; the drawing moved to Avalonia), [Godot ou Avalonia pour la vue](https://github.com/ciN-6/6502-builder/issues/35).
+
+### Text crosses as keys
+
+Nothing below `RetroComputer.Presentation` produces a sentence. The logic thread emits a message key and typed arguments: a raw identifier shown as is (`a13`, `74HC161`), a key to translate (`core.part.kind.wire`), or a number with a unit that the view formats for the locale (`1.00 MHz` in English, `1,00 MHz` in French). Silkscreen markings and pin names are never translated; each part carries a `NameKey`. The view keeps events, not sentences, so switching language re-translates the whole log. English ships first.
+
+- **Files**: one per language per mod, `<mod>/lang/<language>.json`, a flat table of key → text. Keys are written in full with the mod's id as prefix (`core.part.kind.wire`), so a mod can translate another mod by shipping its own file. Language files follow the mod load order: on a conflict the last mod loaded wins, as for any content.
+- **Message syntax**: named arguments (`{freq}`) and a small subset of ICU MessageFormat, `{count, plural, one {…} other {…}}` and `{kind, select, …}`. Plural rules for English and French are hard-coded; each new language adds its own.
+- **Fallback**: a key missing in the chosen language falls back to English, then to the key itself, so it shows; a test lists missing keys.
+- **The `Localizer`** in `RetroComputer.Presentation` holds the current language, the loaded tables and the culture numbers are formatted with. Static texts in XAML use a markup extension of the view, `{l:T key}`, bound to the `Localizer`'s indexer (notified as `Item[]`), so they re-translate themselves. Dynamic texts (events, verdicts, consoles) are kept by the view models as messages (key and typed arguments); a view model exposes the formatted text and notifies it again when the language changes.
+- A tech's long explanation is one text file per tech and per language (its markup is still open).
+
+## The simulation engine (`RetroComputer.Simulation`)
+
+Three layers, each derived from the one before:
+
+1. The **Build**, owned by the rules layer: parts, wires (a wire is a path of points, since its length and distance to ground set its inductance), control values, chip contents.
+2. The **compiled circuit**: nets found by union-find over breadboard strips, rails, wires and circuit-board traces; each net's lumped RLC and each driver's edge shape, computed here once. Recompiled whenever the build changes, including while it runs; chips that stay in place keep their state.
+3. The **simulation state**: net values, chip internal state, temperatures, simulated time.
+
+Rules of the engine:
+
+- **Net value = level × strength**: `Strong0`, `Strong1`, `Weak0`, `Weak1`, `Z`, `X`. The strongest wins; two strong drivers that disagree give `X`, heat the chips and, past an energy threshold, burn one out.
+- **Event-driven in simulated nanoseconds.** Sources schedule their edges; at each event combinational logic settles with no delay through a worklist of chips whose inputs changed; a net that does not settle goes `X`. A chip with its own crystal computes its timing internally and schedules only what it needs.
+- **Hazards inside a cycle by local rules**, such as the CPU's addresses at `X` during tADS. Sensible wiring always works.
+- **Analog without a general solver** (ADR-0002): an analog net is one node relaxing in closed-form exponentials, scheduling an event when it crosses a pin threshold; back to logic through pin thresholds (noise in the band, Schmitt hysteresis). One thermal node per part, cooled by heatsinks and fans. Parasitics only add events on nets whose ringing or ground bounce crosses a threshold.
+- **Burn-out** is energy past a datasheet limit; a burnt part sets its outputs to `Z`, draws current and stays hot. An overloaded part reddens, smokes, then bursts; only that part is hurt.
+- **Determinism is total**: same build, same **Seed**, same input log, same result. Floating inputs read seeded noise; power-up fills RAM and registers from the seed. Parts get simulated time and randomness only through the contract.
+- **The loop does not allocate.** Allocation happens only at recompilation, because the garbage collector stops every managed thread, the UI thread included.
+- **A part's exception** switches its workbench off and raises an event naming the mod, the part and the exception; the same seed replays it.
+- Only the workbench on screen is simulated.
+
+Tickets: [Modèle de simulation du build](https://github.com/ciN-6/6502-builder/issues/2), [Modèles analogiques locaux](https://github.com/ciN-6/6502-builder/issues/8).
+
+## The contract (`RetroComputer.Modding`)
+
+The one interface every part goes through, the game's own included; when it is too slow or too narrow for a part of `core`, the contract changes, for everyone.
+
+- **A part = data + an optional C# class.** Data (JSON): typed pins (input, Schmitt input, push-pull, tri-state, open drain, bidirectional, power, NC, analog) with their limits, footprint, package, grades, price, declared controls, visual channels and reading layout. The class implements the chip interface.
+- **Chip interface**: two entry points, `OnInputsChanged` (during settling) and `OnScheduledEvent`; a context to read a pin, drive a pin (level or `Z`), schedule an event at t + delay, read an analog pin's voltage and list the passives wired between two of its pins. A chip sees neither nets nor other chips.
+- **Analog elements** (per terminal, a conductance and equivalent voltage until the next regime change), **conductor kinds** (L and C from geometry), **thermal parts**.
+- **Grades** on any part; **controls** (knob, switch, push-button, selector) the view drives through `SetControl`; **readings** of a fixed size the instrument fills in the simulation and draws itself.
+- **Drawing**: the package is declared in data, plus an optional `Draw(IPainter)` with toolkit-free primitives and translated, locale-formatted text. It runs in the view, on the UI thread, never in the simulation.
+- **Validations**: a class with a generator (inputs drawn from the seed, always through a part it hands the player) and a judge that reads only interface parts, never nets, wires or chip internals.
+- **Assembler engine**: source → bytes, address → line, errors as keys with line and column, highlighting as typed segments, optional disassembler. A CPU part names its assembler; `core`'s is table-driven, so a 6502-family mod supplies only its table.
+- **Versioned with semver**: another major version is refused, an older minor accepted.
+
+`RetroComputer.Analyzers` forbids, in parts and the engine: unseeded randomness, wall-clock time, files, network, threads, mutable static state. Nothing is checked at load time.
+
+The contract DLL, the analyzer and the `dotnet new` template ship with the game in a `modding/` folder; no NuGet package.
+
+Tickets: [Modding](https://github.com/ciN-6/6502-builder/issues/20) (ADR-0006), [Tech tree et Validation](https://github.com/ciN-6/6502-builder/issues/9), [Instruments du joueur](https://github.com/ciN-6/6502-builder/issues/10), [Assembleur intégré](https://github.com/ciN-6/6502-builder/issues/4).
+
+## The core mod (`mods/core`)
+
+All the game's content, loaded first, by the same loader as any mod.
+
+- **Parts**: chips, passives, the **Breadboard** (a part with grades whose strips and rails form nets), **Instruments** (Arduino with its tech-supplied sketches, oscilloscope, multimeter, power supply, signal generator, serial adapter), the **Programmer**.
+- **The CPU** (W65C02S): `game/js/cpu.js` ported to a per-cycle state machine (micro-steps per opcode, an index advanced on each PHI2 edge), no `yield`, no allocation. It talks only through its pins and declares the opcode table the assembler shares. The instruction set the assembler accepts follows the CPU part in the build.
+- **The assembler**: a small table-driven assembler for the subset of vasm oldstyle the scenarios use (dot directives always on). vasm is a byte-for-byte reference in tests only; its licence forbids shipping it.
+- **Techs** as data files: Record thresholds, parts unlocked, the batch of parts, the simulation-speed ceiling, validation ids, order templates, text reference. Prerequisites are deduced from the validations the thresholds name; the graph is computed and checked at load.
+- **Validations** and **order templates**.
+
+## The rules layer (`RetroComputer.Game`)
+
+Owns everything the player keeps (ADR-0007), and runs the logic thread.
+
+- **Career**: workbenches (the main build's, one per product in progress), inventory, money (may go negative; the next payment clears debt first; better equipment grades only out of a positive balance), bought equipment grades, records, unlocked techs, open orders, board designs, the career's blueprint book, its mod list.
+- **Editing a build**: update the build, push undo, break the streak, recompile, hand the circuit to the engine. Undo lives for the session and is cleared when a part burns out; the editor has its own undo.
+- **Validations** run live whenever the build runs and their part is wired. On the main build they judge silently: a **Streak** of N work units sets **Metrics**, a complete streak may raise a **Record**, a tech unlocks when all its thresholds are met (ADR-0003, ADR-0004). **Hints** on request; a new **Seed** at each power-up, with "replay the same seed".
+- **Orders**: "deliver" runs the validation over a streak on the product; the customer's verdict quotes at most three gaps, never a cause; each failed delivery lowers the profit, never below zero.
+- **Circuit boards** from a selection, **board designs** kept in the career, fabrication as a short real-time wait in the background (ADR-0008). **Blueprints** placed with a labour cost and a proportional wait outside the simulation, **Pending parts** for locked techs, a global and a per-career **Blueprint book**, strings as versioned deflate + base64 JSON (ADR-0009). Waits resume on load; nothing advances while the game is closed.
+- **Mod loading**: one `AssemblyLoadContext` per mod, resolving the contract from the game's own context so there is a single interface type; load order by dependencies then id, last wins on conflict, conflicts reported on the desktop; assemblies never unloaded, so opening a career with a different mod list restarts the game. Unknown ids are kept inert and rewritten unchanged; a placed part that is unknown or whose shape changed is a **Ghost part** and blocks power-on (ADR-0006).
+
+Tickets: [Mesure de la Research](https://github.com/ciN-6/6502-builder/issues/3), [Tech tree et Validation](https://github.com/ciN-6/6502-builder/issues/9), [Supports du Build : breadboard et circuit imprimé](https://github.com/ciN-6/6502-builder/issues/21), [Blueprints](https://github.com/ciN-6/6502-builder/issues/28).
+
+### Persistence
+
+In `RetroComputer.Game/Persistence/`, pure C#, `System.Text.Json` with source generation; the view only supplies the folder, the per-user application data folder (written `<data>/` below).
+
+- `<data>/saves/<career>/career.json` (rules state, `mode: "career"`) and one file per workbench. A build is saved **powered off** (ADR-0005): parts by namespaced id (`core:w65c02s`) plus grade and a shape fingerprint, wires, burnt-out parts, control values, each programmable chip's source and bytes (and whether they are out of sync), non-volatile chip contents, the last seed. Breadboards are positioned parts; a circuit board is a part that refers to its board design.
+- Writes are atomic (`.tmp` then rename, `.bak` of the previous file).
+- Each file has an integer `schemaVersion`; pure migrations `vN → vN+1` run on `JsonNode` before deserialising, each tested against an old-version file committed in the tests. A file newer than the game is refused with a message and never overwritten.
+- Saved every X minutes (setting, 2 by default, 1 to 10), on quitting, and when a tech unlocks. No manual save.
+- `<data>/settings.json`, outside careers, versioned the same way.
+
+Ticket: [Persistance](https://github.com/ciN-6/6502-builder/issues/12).
+
+## The view (`RetroComputer.Presentation` and `RetroComputer.View`)
+
+The view is split in two (MVVM): `RetroComputer.Presentation` decides what is shown, in plain C#; `RetroComputer.View` shows it, in Avalonia (ADR-0010).
+
+- **View models** (`RetroComputer.Presentation`, CommunityToolkit.Mvvm): one per screen or panel. They read the snapshot and the events the frame loop hands them, send commands, and expose what the screen shows; texts as described in "Text crosses as keys". They also decode instrument readings (SPI, serial bytes).
+- **Screens** (`RetroComputer.View`): XAML bound to the view models with compiled bindings only (`x:DataType`); code-behind only for what is purely visual (pointer handling on the Workbench, focus).
+- **Navigation**: a `ShellViewModel` exposes `CurrentScreen`, itself a view model. The window shows it in a `TransitioningContentControl` (a fade). View model types map to views through explicit `DataTemplate`s in `App.axaml`, never the template's reflection-based `ViewLocator`. Navigation is tested on the view models alone.
+- The Workbench is drawn by code in custom controls overriding `Render(DrawingContext)`, one per layer, each invalidated on its own: the static board (drawn once, the compositor keeps it), the build (when `Topology.Version` changes), the electrical state (each new snapshot), live instrument faces and effects such as smoke (each frame). They take the snapshot straight from the frame loop. Pens and brushes are immutable and cached. Zoom and pan are a transform on the layers' panel, with no redraw. Graphics are drawn by code, with no art assets.
+- **A mod's `Draw(IPainter)`** runs inside `Render`, on the UI thread, with `IPainter` implemented by the view directly over the `DrawingContext`: no intermediate draw list, since the compositor already keeps each control's drawing until it is invalidated. It reads the part's reading from the snapshot. If it throws, the view draws the part's package alone and writes the mod, the part and the exception to the view's log; nothing stops, since the simulation is untouched.
+- Screens: the **Workbench** (breadboards, instrument faces enlarged on a click, the programmer, power switch with "replay the same seed" beside it, streak progress in small), and the **Desktop** (editor, consoles, buying parts and grades, customers and orders, tech tree with records and hints, mod list, settings also reachable from the main menu). The **Editor** is AvaloniaEdit, highlighted from the assembler's typed segments.
+- Sound: **SDL3 + SDL3_mixer through the `SDL3-CS` bindings** (zlib; pins in Docs/DEPENDENCIES.md). The mixing runs in native code, so a garbage collection pause never starves the sound card.
+  - `RetroComputer.Presentation` maps event keys to sounds and synthesises their PCM (beeps, clicks, crackle, hum) in plain C#, with no audio files. Only `RetroComputer.View` references SDL, behind a small `ISoundOutput`.
+  - One-shot effects come from the event queue, loops (fan, hum) from the snapshot. Effects, ambience and music are tagged tracks, so each category has its own volume (`MIX_SetTagGain`), under a master gain (`MIX_SetMixerGain`).
+  - The device mixer (`MIX_CreateMixerDevice`) is opened on the UI thread, the only call SDL ties to the main thread. When no device opens it returns NULL, never throws: the view plays nothing and goes on. No managed callback runs on the audio thread.
+  - `SDL3-CS` mis-declares `MIX_LoadRawAudio` (a pointer to the spec pointer, which fails or plays garbage silently): the view declares its own `[LibraryImport]` taking `SDL_AudioSpec*`. `MIX_PlayTrack` takes its loop count from its options (`MIX_PROP_PLAY_LOOPS_NUMBER`), not from an earlier `MIX_SetTrackLoops`.
+
+  Tickets: [Bibliothèque audio pour la vue Avalonia](https://github.com/ciN-6/6502-builder/issues/36), [Essai jetable : SDL3_mixer publié et sans périphérique](https://github.com/ciN-6/6502-builder/issues/37) (throwaway spike on the branch `prototype/sdl3-mixer`).
+
+The prototype of this view lives on the branch `prototype/avalonia-vue`; it is throwaway.
+
+## Tests
+
+xUnit v3, `dotnet test` from the root, no window needed.
+
+- **CPU**: Harte 65C02 (a subset each run, the full suite on demand or nightly) and Klaus Dormann, run against the CPU as a `core` part through the chip interface. Data is downloaded by script into `tests/data/`, never committed (GPL), cached in CI; missing data fails with the command to run, never skips.
+- **Parts**: the `RetroComputer.Modding.Testing` bench, the same one modders get.
+- **A reference build per tech** of `core`: a JSON build that completes a streak on each of the tech's validations, proving no tech is impossible.
+- **Determinism**: same build, same seed, N cycles → a frozen state fingerprint.
+- **Integration without the view**, the pillar: a fake client talks to `RetroComputer.Game` only through the three channels, on the real logic thread, with the real mod loader loading `core`: career → streak → tech unlocked; save → reload; mod removed → ghost parts; order delivered → money.
+- **Migrations**: every old-version save file committed in the tests loads.
+- **View models**: plain xUnit, no Avalonia. Feed a view model snapshots and events, act on it, check what it exposes and the commands it sent; switch the language and check its texts. Most of the view's behaviour is tested here.
+- **Translations**: every key used by `core` exists in English; missing keys in other languages are listed.
+- **Mod drawing**: a part's `Draw` runs against a fake `IPainter` that records the calls.
+- **View**: `Avalonia.Headless` under xUnit v3, kept for what is visual: it opens real screens with no window, injects mouse and keyboard input (a click through the zoom), waits for the logic thread, checks the commands sent, and captures rendered frames with Skia. Pixels are reviewed by the author.
+- **Sound**: view tests use a fake `ISoundOutput` and check which sounds were asked for. One test drives the real SDL3_mixer with no device: a memory mixer (`MIX_CreateMixer` + `MIX_Generate`) must render a synthesised beep as non-silent PCM. A test that needs a device asks for SDL's `dummy` driver (`SDL_AUDIO_DRIVER=dummy`) before SDL starts; `ubuntu-latest` has no sound card.
+- **Performance**: BenchmarkDotNet in Release, by hand (CPU loop, full main build, recompilation). The one CI guard: zero allocations in the simulation loop over N cycles. Speed is measured on a Release build: Debug turns off JIT optimisations.
+
+## Toolchain and delivery
+
+- The .NET 10 SDK, installed on the machine; `global.json` fixes its version (Docs/DEPENDENCIES.md). No engine, no export templates, no scripts: build, test and publish are plain `dotnet` commands.
+- CI on GitHub Actions: `actions/setup-dotnet` reading `global.json`, `dotnet test` on `ubuntu-latest`; `dotnet publish` of `RetroComputer.View` self-contained and untrimmed for `win-x64`, `linux-x64` and `osx-arm64` (mods may call any runtime API, ADR-0010); the publish keeps only `SDL3` and `SDL3_mixer` from the SDL packages and drops their optional codec libraries (`gme` and `mpg123` are LGPL), since WAV, Ogg, FLAC and MP3 are built into SDL3_mixer; on a `v*` tag, GitHub releases and itch.io through butler. macOS needs an `.app` bundle, and unsigned builds are blocked by Gatekeeper.
+
+Tickets: [Installer Godot 4 .NET](https://github.com/ciN-6/6502-builder/issues/7) and [Build et export Godot .NET dans GitHub Actions](https://github.com/ciN-6/6502-builder/issues/6) (their tests and release steps; the Godot parts and the local toolchain scripts are gone), [Godot ou Avalonia pour la vue](https://github.com/ciN-6/6502-builder/issues/35).
+
+## Left open
+
+Not decided, so not to be decided inside an implementation ticket: raise it on the map instead.
+
+- Distribution channel and updates; mod distribution (Steam Workshop, mod.io).
+- Orders and customers added by a mod.
+- The fate of the JavaScript prototype and the GitHub Pages site.
+- A performance budget at maximum simulation speed.
+- Layout and look and feel of the instrument faces and the desktop.
+- Arduino sketches written by the player.
+- The markup of a tech's long explanation.
+- Out of scope for this effort: tech tree content and balancing, the Sandbox mode, a browser build (ADR-0010), touch, online features.
