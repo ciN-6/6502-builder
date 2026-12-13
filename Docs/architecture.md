@@ -158,7 +158,13 @@ Ticket: [Persistance](https://github.com/ciN-6/6502-builder/issues/12).
 - `RetroComputer.View` is an Avalonia application (ADR-0010): screens are XAML with code-behind, switched by replacing the window's content (`TransitioningContentControl` for a fade). Compiled bindings only.
 - The Workbench is drawn by code in custom controls overriding `Render(DrawingContext)`, one per layer, each invalidated on its own: the static board (drawn once, the compositor keeps it), the build (when `Topology.Version` changes), the electrical state (each new snapshot), live instrument faces and effects such as smoke (each frame). Pens and brushes are immutable and cached. Zoom and pan are a transform on the layers' panel, with no redraw. Graphics are drawn by code, with no art assets.
 - Screens: the **Workbench** (breadboards, instrument faces enlarged on a click, the programmer, power switch with "replay the same seed" beside it, streak progress in small), and the **Desktop** (editor, consoles, buying parts and grades, customers and orders, tech tree with records and hints, mod list, settings also reachable from the main menu). The **Editor** is AvaloniaEdit, highlighted from the assembler's typed segments.
-- Sound: the view maps event keys to sounds through an audio library, chosen in [Bibliothèque audio pour la vue Avalonia](https://github.com/ciN-6/6502-builder/issues/36).
+- Sound: **SDL3 + SDL3_mixer through the `SDL3-CS` bindings** (zlib; pins in Docs/DEPENDENCIES.md). The mixing runs in native code, so a garbage collection pause never starves the sound card.
+  - `RetroComputer.Presentation` maps event keys to sounds and synthesises their PCM (beeps, clicks, crackle, hum) in plain C#, with no audio files. Only `RetroComputer.View` references SDL, behind a small `ISoundOutput`.
+  - One-shot effects come from the event queue, loops (fan, hum) from the snapshot. Effects, ambience and music are tagged tracks, so each category has its own volume (`MIX_SetTagGain`), under a master gain (`MIX_SetMixerGain`).
+  - The device mixer (`MIX_CreateMixerDevice`) is opened on the UI thread, the only call SDL ties to the main thread. When no device opens it returns NULL, never throws: the view plays nothing and goes on. No managed callback runs on the audio thread.
+  - `SDL3-CS` mis-declares `MIX_LoadRawAudio` (a pointer to the spec pointer, which fails or plays garbage silently): the view declares its own `[LibraryImport]` taking `SDL_AudioSpec*`. `MIX_PlayTrack` takes its loop count from its options (`MIX_PROP_PLAY_LOOPS_NUMBER`), not from an earlier `MIX_SetTrackLoops`.
+
+  Tickets: [Bibliothèque audio pour la vue Avalonia](https://github.com/ciN-6/6502-builder/issues/36), [Essai jetable : SDL3_mixer publié et sans périphérique](https://github.com/ciN-6/6502-builder/issues/37) (throwaway spike on the branch `prototype/sdl3-mixer`).
 
 The prototype of this view lives on the branch `prototype/avalonia-vue`; it is throwaway.
 
@@ -173,12 +179,13 @@ xUnit v3, `dotnet test` from the root, no window needed.
 - **Integration without the view**, the pillar: a fake client talks to `RetroComputer.Game` only through the three channels, on the real logic thread, with the real mod loader loading `core`: career → streak → tech unlocked; save → reload; mod removed → ghost parts; order delivered → money.
 - **Migrations**: every old-version save file committed in the tests loads.
 - **View**: `Avalonia.Headless` under xUnit v3 opens real screens with no window, injects mouse and keyboard input, waits for the logic thread, checks controls and the commands sent, and captures rendered frames with Skia. Pixels are reviewed by the author.
+- **Sound**: view tests use a fake `ISoundOutput` and check which sounds were asked for. One test drives the real SDL3_mixer with no device: a memory mixer (`MIX_CreateMixer` + `MIX_Generate`) must render a synthesised beep as non-silent PCM. A test that needs a device asks for SDL's `dummy` driver (`SDL_AUDIO_DRIVER=dummy`) before SDL starts; `ubuntu-latest` has no sound card.
 - **Performance**: BenchmarkDotNet in Release, by hand (CPU loop, full main build, recompilation). The one CI guard: zero allocations in the simulation loop over N cycles. Speed is measured on a Release build: Debug turns off JIT optimisations.
 
 ## Toolchain and delivery
 
 - The .NET 10 SDK, installed on the machine; `global.json` fixes its version (Docs/DEPENDENCIES.md). No engine, no export templates, no scripts: build, test and publish are plain `dotnet` commands.
-- CI on GitHub Actions: `actions/setup-dotnet` reading `global.json`, `dotnet test` on `ubuntu-latest`; `dotnet publish` of `RetroComputer.View` self-contained and untrimmed for `win-x64`, `linux-x64` and `osx-arm64` (mods may call any runtime API, ADR-0010); on a `v*` tag, GitHub releases and itch.io through butler. macOS needs an `.app` bundle, and unsigned builds are blocked by Gatekeeper.
+- CI on GitHub Actions: `actions/setup-dotnet` reading `global.json`, `dotnet test` on `ubuntu-latest`; `dotnet publish` of `RetroComputer.View` self-contained and untrimmed for `win-x64`, `linux-x64` and `osx-arm64` (mods may call any runtime API, ADR-0010); the publish keeps only `SDL3` and `SDL3_mixer` from the SDL packages and drops their optional codec libraries (`gme` and `mpg123` are LGPL), since WAV, Ogg, FLAC and MP3 are built into SDL3_mixer; on a `v*` tag, GitHub releases and itch.io through butler. macOS needs an `.app` bundle, and unsigned builds are blocked by Gatekeeper.
 
 Tickets: [Installer Godot 4 .NET](https://github.com/ciN-6/6502-builder/issues/7) and [Build et export Godot .NET dans GitHub Actions](https://github.com/ciN-6/6502-builder/issues/6) (their tests and release steps; the Godot parts and the local toolchain scripts are gone), [Godot ou Avalonia pour la vue](https://github.com/ciN-6/6502-builder/issues/35).
 
@@ -192,6 +199,5 @@ Not decided, so not to be decided inside an implementation ticket: raise it on t
 - A performance budget at maximum simulation speed.
 - Layout and look and feel of the instrument faces and the desktop.
 - Arduino sketches written by the player.
-- The audio library ([Bibliothèque audio pour la vue Avalonia](https://github.com/ciN-6/6502-builder/issues/36)).
 - The markup of a tech's long explanation (BBCode was Godot's).
 - Out of scope for this effort: tech tree content and balancing, the Sandbox mode, a browser build (ADR-0010), touch, online features.

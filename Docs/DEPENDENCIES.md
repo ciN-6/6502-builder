@@ -28,3 +28,12 @@ dotnet test
 | .NET SDK | 10.0.404, plus récent dans .NET 10 accepté | `global.json` |
 | Avalonia (et Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit) | 12.2.1 | [nuget.org](https://www.nuget.org/packages/Avalonia/12.2.1), dans les projets |
 | Avalonia.AvaloniaEdit | 12.0.0 | [nuget.org](https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0), dans les projets |
+| SDL3-CS (liaisons, et natifs SDL 3.4.20 : SDL3-CS.Windows, SDL3-CS.Linux, plus tard SDL3-CS.MacOS) | 3.4.20 | [nuget.org](https://www.nuget.org/packages/SDL3-CS/3.4.20), dans `RetroComputer.View` |
+| SDL3-CS.Windows.Mixer, SDL3-CS.Linux.Mixer (natifs SDL_mixer 3.2.4), plus tard SDL3-CS.MacOS.Mixer | 3.2.4.15 | [nuget.org](https://www.nuget.org/packages/SDL3-CS.Windows.Mixer/3.2.4.15), dans `RetroComputer.View` |
+
+Le son passe par SDL3 et SDL3_mixer (zlib). Les natifs viennent des paquets NuGet, rien n'est à installer
+sous Windows. Sous Linux, SDL charge le client son du système (PipeWire, PulseAudio ou ALSA) : sans lui, ou
+sans carte son, le jeu reste muet sans erreur. La publication ne garde que `SDL3` et `SDL3_mixer` et retire
+les bibliothèques de codecs facultatives des paquets `.Mixer` (dont `gme` et `mpg123`, LGPL) : WAV, Ogg, FLAC
+et MP3 sont compilés dans SDL3_mixer. Pour monter de version, refaire tourner l'essai de la branche
+`prototype/sdl3-mixer` (publication, décodeurs, pilote `dummy`, déclaration de `MIX_LoadRawAudio`).
