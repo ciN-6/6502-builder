@@ -1,6 +1,6 @@
 # Progression by records, not by an accumulated currency
 
-The game does not pay the player a balance for keeping the build running. It sets the build **workloads** (a stream of small transactions to handle fast, a large volume of data to process), supplies their inputs from the seed, and checks every answer. It measures **metrics** in simulated time (work units per second, latency, cycles per work unit, energy lost per work unit) and keeps the **record** of each one, on the main build only. A record only counts over a sustained window with no wrong answer. A **tech** unlocks when a record reaches its threshold. Leaving the game running, or closing it, earns nothing: only a better circuit or a better program moves the game forward. Because metrics are taken in simulated time, the **simulation speed** never changes them; techs raise its ceiling as a comfort.
+The game does not pay the player a balance for keeping the build running. It runs **validations** on the build (a stream of small transactions to handle fast, a large volume of data to process), supplies their inputs from the seed, and checks every answer. It measures **metrics** in simulated time (work units per second, latency, cycles per work unit, energy lost per work unit) and keeps the **record** of each one, on the main build only. A record only counts over a **streak**, a sustained run with no wrong answer. A **tech** unlocks when a record reaches its threshold. Leaving the game running, or closing it, earns nothing: only a better circuit or a better program moves the game forward. Because metrics are taken in simulated time, the **simulation speed** never changes them; techs raise its ceiling as a comfort.
 
 **Money** comes from **customers** instead. Each unlocked tech adds parameterised **order** templates (a message to display, a sampling rate, sometimes a metric threshold or a quantity). The player builds each **product** on its own **workbench**, pays its parts from the stock in money, and delivers it; parts burnt along the way eat the margin, so mistakes send the player back to build more products, which is how the game makes them consolidate what they learned. On a breadboard every copy is wired again by hand; the printed circuit board later makes a design duplicable. Orders never expire, can be dropped at no cost, and money can go into debt, so the player is never stuck.
 
@@ -13,6 +13,6 @@ The game does not pay the player a balance for keeping the build running. It set
 ## Consequences
 
 - No offline extrapolation; saves hold records, money, debt, open orders and workbenches in progress, not a research rate.
-- Workloads, orders and validations share the same machinery: stimulus from the seed, a check, and a symptom (never the cause) on failure.
+- Validations and orders share the same machinery: stimulus from the seed, a check, and a symptom (never the cause) on failure. There is no check button per tech; see ADR-0004.
 - Only the workbench on screen is simulated, so several open orders do not multiply the CPU load.
 - Prices, thresholds and order templates are balancing, outside this architecture.
