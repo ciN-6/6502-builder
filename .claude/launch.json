@@ -4,8 +4,38 @@
     {
       "name": "game",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8502", "--directory", "game"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8502",
+        "--directory",
+        "game"
+      ],
       "port": 8502
+    },
+    {
+      "name": "avalonia-browser",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8503",
+        "--directory",
+        "prototypes/avalonia-vue/publish/browser/wwwroot"
+      ],
+      "port": 8503
+    },
+    {
+      "name": "avalonia-browser-aot",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8504",
+        "--directory",
+        "prototypes/avalonia-vue/publish/browser-aot/wwwroot"
+      ],
+      "port": 8504
     }
   ]
 }

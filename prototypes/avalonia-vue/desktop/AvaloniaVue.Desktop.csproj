@@ -1,0 +1,11 @@
+<!-- PROTOTYPE, jetable : l'exécutable de bureau. Exe (pas WinExe) pour voir les lignes STATS dans le terminal. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <ProjectReference Include="..\view\AvaloniaVue.csproj" />
+  </ItemGroup>
+</Project>

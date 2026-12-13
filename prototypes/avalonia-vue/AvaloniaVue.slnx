@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../frontiere-vue-logique/core/ProtoCore.csproj" />
+  <Project Path="view/AvaloniaVue.csproj" />
+  <Project Path="desktop/AvaloniaVue.Desktop.csproj" />
+  <Project Path="tests/AvaloniaVue.Tests.csproj" />
+</Solution>

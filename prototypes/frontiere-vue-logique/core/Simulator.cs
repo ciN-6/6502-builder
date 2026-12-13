@@ -23,18 +23,27 @@ public sealed class Simulator : IDisposable
     readonly AutoResetEvent _wake = new(false);
     int _snapshotRequested;
 
-    readonly Thread _thread;
+    readonly Thread? _thread;
     volatile bool _stop;
 
-    public Simulator(ulong seed)
+    /// threaded = false : pas de thread (navigateur WebAssembly sans threads) ; l'hôte appelle Pump à chaque image.
+    public Simulator(ulong seed, bool threaded = true)
     {
         _rng = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;
         Compile();
+        if (!threaded) return;
         _thread = new Thread(Run) { IsBackground = true, Name = "simulation" };
         _thread.Start();
     }
 
-    public void Dispose() { _stop = true; _wake.Set(); _thread.Join(); }
+    public void Dispose() { _stop = true; _wake.Set(); _thread?.Join(); }
+
+    /// Mode coopératif seulement : simule jusqu'à budgetSeconds de temps réel, sur le thread de l'appelant.
+    public void Pump(double budgetSeconds)
+    {
+        double end = _clock.Elapsed.TotalSeconds + budgetSeconds;
+        while (Tick() > 0 && _clock.Elapsed.TotalSeconds < end) { }
+    }
 
     // ---------- Build (thread de simulation seulement) ----------
     sealed record PartEntry(string Id, PartDef Def, Hole[] Pins);
@@ -78,56 +87,58 @@ public sealed class Simulator : IDisposable
     int _lastCommandId;
     ulong _rng;
 
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    double _baseTime, _lastLagEvent = -10, _rateTime, _achieved;
+    long _baseHalfSteps, _rateCycle;
+
     void Run()
     {
-        var clock = Stopwatch.StartNew();
-        double baseTime = 0, lastLagEvent = -10, rateTime = 0;
-        long baseHalfSteps = 0, rateCycle = 0;
-        double achieved = 0;
-
         while (!_stop)
         {
-            double now = clock.Elapsed.TotalSeconds;
-            bool rebase = DrainCommands();
-            if (rebase) { baseTime = now; baseHalfSteps = _halfSteps; }
-
-            long done = 0;
-            if (_running)
-            {
-                long target = baseHalfSteps + (long)((now - baseTime) * _hz * 2);
-                long todo = target - _halfSteps;
-                if (todo > _hz * 2 * 0.25) // plus de 250 ms de retard : on lâche le temps perdu
-                {
-                    if (now - lastLagEvent > 2)
-                    {
-                        lastLagEvent = now;
-                        Emit(EventKind.Warning, 0, new Message("sim.lagging", MsgArg.Hz("target", _hz), MsgArg.Hz("achieved", achieved)));
-                    }
-                    baseTime = now; baseHalfSteps = _halfSteps; todo = 0;
-                }
-                long chunk = Math.Max(1, (long)(_hz * 2 * 0.004)); // au plus 4 ms de temps simulé par tranche
-                done = Math.Min(todo, chunk);
-                for (long i = 0; i < done; i++) HalfStep();
-            }
-
-            if (now - rateTime >= 1)
-            {
-                long cycle = _halfSteps / 2;
-                achieved = (cycle - rateCycle) / (now - rateTime);
-                rateCycle = cycle; rateTime = now;
-            }
-
-            if (Interlocked.Exchange(ref _snapshotRequested, 0) == 1) Publish(achieved);
-
-            if (done == 0)
-            {
-                // Attente sur un événement : réveillée tout de suite par une demande d'instantané ou une commande,
-                // quelle que soit la résolution de la minuterie Windows (~15,6 ms pour Thread.Sleep).
-                double untilNextStep = _running ? 1 / (_hz * 2) : 1;
-                if (untilNextStep > 0.002) _wake.WaitOne(TimeSpan.FromSeconds(Math.Min(untilNextStep, 0.1)));
-                else Thread.Yield();
-            }
+            if (Tick() > 0) continue;
+            // Attente sur un événement : réveillée tout de suite par une demande d'instantané ou une commande,
+            // quelle que soit la résolution de la minuterie Windows (~15,6 ms pour Thread.Sleep).
+            double untilNextStep = _running ? 1 / (_hz * 2) : 1;
+            if (untilNextStep > 0.002) _wake.WaitOne(TimeSpan.FromSeconds(Math.Min(untilNextStep, 0.1)));
+            else Thread.Yield();
         }
+    }
+
+    /// Une tranche : commandes, au plus 4 ms de temps simulé, instantané si demandé. Retourne le nombre de demi-pas faits.
+    long Tick()
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        bool rebase = DrainCommands();
+        if (rebase) { _baseTime = now; _baseHalfSteps = _halfSteps; }
+
+        long done = 0;
+        if (_running)
+        {
+            long target = _baseHalfSteps + (long)((now - _baseTime) * _hz * 2);
+            long todo = target - _halfSteps;
+            if (todo > _hz * 2 * 0.25) // plus de 250 ms de retard : on lâche le temps perdu
+            {
+                if (now - _lastLagEvent > 2)
+                {
+                    _lastLagEvent = now;
+                    Emit(EventKind.Warning, 0, new Message("sim.lagging", MsgArg.Hz("target", _hz), MsgArg.Hz("achieved", _achieved)));
+                }
+                _baseTime = now; _baseHalfSteps = _halfSteps; todo = 0;
+            }
+            long chunk = Math.Max(1, (long)(_hz * 2 * 0.004)); // au plus 4 ms de temps simulé par tranche
+            done = Math.Min(todo, chunk);
+            for (long i = 0; i < done; i++) HalfStep();
+        }
+
+        if (now - _rateTime >= 1)
+        {
+            long cycle = _halfSteps / 2;
+            _achieved = (cycle - _rateCycle) / (now - _rateTime);
+            _rateCycle = cycle; _rateTime = now;
+        }
+
+        if (Interlocked.Exchange(ref _snapshotRequested, 0) == 1) Publish(_achieved);
+        return done;
     }
 
     /// Retourne vrai si l'horloge doit être recalée (vitesse, marche/arrêt).
@@ -157,7 +168,7 @@ public sealed class Simulator : IDisposable
                     }
                     break;
                 case SetRunning r: _running = r.Running; rebase = true; break;
-                case SetSpeed s: _hz = Math.Clamp(s.Hz, 0.1, 2_000_000); rebase = true; break;
+                case SetSpeed s: _hz = Math.Clamp(s.Hz, 0.1, 100_000_000); rebase = true; break;
                 case Step s:
                     if (_running) Reject(s, "cmd.rejected.step_while_running");
                     else for (int i = 0; i < s.Cycles * 2; i++) HalfStep();
@@ -209,6 +220,9 @@ public sealed class Simulator : IDisposable
 
     void Compile()
     {
+        // Les courts-circuits survivent à la recompilation par nom de Net : seul un vrai changement émet un événement.
+        var shortedNames = new HashSet<string>();
+        for (int n = 0; n < _short.Length; n++) if (_short[n]) shortedNames.Add(_topology.NetName[n]);
         var parent = new int[Board.StripCount];
         for (int i = 0; i < parent.Length; i++) parent[i] = i;
         int Find(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
@@ -286,7 +300,9 @@ public sealed class Simulator : IDisposable
             NetName = netName,
             VisualCount = visualCount,
         };
+        for (int n = 0; n < netCount; n++) _short[n] = shortedNames.Contains(netName[n]);
         Settle(); // le circuit recompilé à chaud repart de l'état courant
+        DetectShorts();
     }
     int[][] _counterPinNets = [];
 

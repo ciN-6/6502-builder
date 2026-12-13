@@ -1,0 +1,12 @@
+<!-- PROTOTYPE, jetable : la même vue dans le navigateur (WebAssembly, sans threads : simulation coopérative). -->
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="$(AvaloniaVersion)" />
+    <ProjectReference Include="..\view\AvaloniaVue.csproj" />
+  </ItemGroup>
+</Project>

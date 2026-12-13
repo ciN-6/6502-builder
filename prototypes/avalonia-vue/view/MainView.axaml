@@ -1,0 +1,84 @@
+<!-- PROTOTYPE, jetable. La Workbench à gauche (couches dessinées par code, zoom), le Desktop à droite (vrais contrôles). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:AvaloniaVue"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="AvaloniaVue.MainView">
+  <DockPanel>
+    <Border DockPanel.Dock="Right" Width="460" Background="#1f1f22">
+      <TabControl x:Name="Tabs" Padding="8,0">
+        <TabItem Header="{v:T ui.tab.bench}">
+          <ScrollViewer>
+            <StackPanel Spacing="8" Margin="0,4,8,8">
+              <TextBlock Text="{v:T ui.title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock x:Name="Stats" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12" TextWrapping="Wrap" />
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button x:Name="PowerButton" />
+                <Button x:Name="RunButton" />
+                <Button x:Name="StepButton" Content="{v:T ui.step}" />
+              </WrapPanel>
+              <TextBlock Text="{v:T ui.speed}" />
+              <Slider x:Name="Speed" Minimum="-1" Maximum="6.3" Value="0.602" />
+              <WrapPanel ItemSpacing="12">
+                <RadioButton x:Name="WireTool" GroupName="tool" IsChecked="True" Content="{v:T ui.tool.wire}" />
+                <RadioButton x:Name="LedTool" GroupName="tool" Content="{v:T ui.tool.led}" />
+                <RadioButton x:Name="DeleteTool" GroupName="tool" Content="{v:T ui.tool.delete}" />
+              </WrapPanel>
+              <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="#AAAAAA" />
+              <ToggleButton x:Name="LedMode" />
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button x:Name="ShortButton" Content="{v:T ui.short}" />
+                <Button x:Name="LangButton" Content="{v:T ui.lang}" />
+              </WrapPanel>
+              <TextBlock Text="{v:T ui.zoom}" TextWrapping="Wrap" Foreground="#888888" FontSize="11" />
+              <TextBlock Text="{v:T ui.events}" FontWeight="SemiBold" />
+              <ItemsControl x:Name="Events">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+        <TabItem Header="{v:T ui.tab.editor}">
+          <DockPanel>
+            <Button x:Name="AssembleButton" DockPanel.Dock="Top" Margin="0,4,0,6" Content="{v:T ui.assemble}" />
+            <ae:TextEditor x:Name="Editor" ShowLineNumbers="True" FontSize="13"
+                           FontFamily="Cascadia Mono,Consolas,monospace" Background="#1E1E1E" Foreground="#D4D4D4" />
+          </DockPanel>
+        </TabItem>
+        <TabItem Header="{v:T ui.tab.console}">
+          <Border Background="Black" Padding="8" CornerRadius="4" Margin="0,4,0,8">
+            <ScrollViewer x:Name="ConsoleScroll">
+              <SelectableTextBlock x:Name="ConsoleText" FontFamily="Cascadia Mono,Consolas,monospace"
+                                   FontSize="13" Foreground="#33FF66" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </Border>
+        </TabItem>
+        <TabItem Header="{v:T ui.tab.orders}">
+          <ListBox x:Name="Orders" Margin="0,4,0,8">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="v:OrderRow">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="2,4">
+                  <TextBlock Text="{Binding Product}" FontWeight="SemiBold" />
+                  <Border Grid.Column="1" Background="{Binding StatusBrush}" CornerRadius="8" Padding="8,1">
+                    <TextBlock Text="{Binding Status}" FontSize="11" />
+                  </Border>
+                  <TextBlock Grid.Row="1" Text="{Binding Customer}" Foreground="#AAAAAA" />
+                  <TextBlock Grid.Row="2" Text="{Binding Due}" Foreground="#888888" FontSize="11" />
+                  <TextBlock Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" VerticalAlignment="Center"
+                             Text="{Binding Reward}" Foreground="#E0C060" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </TabItem>
+      </TabControl>
+    </Border>
+    <Border x:Name="Viewport" ClipToBounds="True" Background="#2A2B2E">
+      <Panel x:Name="World" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0,0" />
+    </Border>
+  </DockPanel>
+</UserControl>

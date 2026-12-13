@@ -1,0 +1,59 @@
+keys,en,fr
+ui.title,View / logic boundary (PROTOTYPE),Frontière vue / logique (PROTOTYPE)
+ui.cycles,Cycles: {n},Cycles : {n}
+ui.sim_time,Simulated time: {t} s,Temps simulé : {t} s
+ui.target,Target speed: {hz},Vitesse visée : {hz}
+ui.achieved,Achieved: {hz},Atteinte : {hz}
+ui.rates,Snapshots/s: {snaps}   Frames/s: {fps},Instantanés/s : {snaps}   Images/s : {fps}
+ui.versions,Topology v{topo}   snapshot #{seq}   last command acked #{ack} (sent #{sent}),Topologie v{topo}   instantané n° {seq}   dernière commande reçue n° {ack} (envoyée n° {sent})
+ui.power_on,Power: ON,Alimentation : MARCHE
+ui.power_off,Power: OFF,Alimentation : ARRÊT
+ui.run,Run,Lancer
+ui.pause,Pause,Pause
+ui.step,Step 1 cycle,Avancer d'un cycle
+ui.speed,Speed (log scale),Vitesse (échelle log)
+ui.tool.wire,Wire,Fil
+ui.tool.led,LED,LED
+ui.tool.delete,Delete,Supprimer
+ui.led_duty,LEDs: average over the snapshot,LED : moyenne sur l'instantané
+ui.led_instant,LEDs: instant level,LED : niveau instantané
+ui.short,Short the top rails,Court-circuiter les rails du haut
+ui.lang,Français,English
+ui.events,Events,Événements
+ui.hint.wire,Wire: click two holes.,Fil : cliquer deux trous.
+ui.hint.led,"LED: click the anode hole, then the cathode hole.","LED : cliquer le trou de l'anode, puis celui de la cathode."
+ui.hint.delete,Delete: click a hole used by a wire or a part.,Supprimer : cliquer un trou occupé par un fil ou une pièce.
+part.kind.osc,oscillator,oscillateur
+part.kind.counter,counter,compteur
+part.kind.led,LED,LED
+part.kind.wire,wire,fil
+sim.power_on,Power on.,Mise sous tension.
+sim.power_off,Power off.,Mise hors tension.
+sim.lagging,The simulation cannot keep up: {achieved} instead of {target}.,La simulation ne suit pas : {achieved} au lieu de {target}.
+net.short,Short circuit on the net of {net}.,Court-circuit sur le Net de {net}.
+net.short_cleared,Short circuit gone on the net of {net}.,Fin du court-circuit sur le Net de {net}.
+cmd.rejected.hole_occupied,Cannot place the {kind}: hole {hole} is already used.,Impossible de placer le {kind} : le trou {hole} est déjà pris.
+cmd.rejected.off_board,Cannot place the {kind}: it goes off the board.,Impossible de placer le {kind} : il sort de la plaque.
+cmd.rejected.same_hole,A wire needs two different holes ({hole}).,Un fil relie deux trous différents ({hole}).
+cmd.rejected.unknown_id,Nothing called {id}.,Rien ne s'appelle {id}.
+cmd.rejected.unknown_kind,Unknown part kind {kind}.,Sorte de pièce inconnue : {kind}.
+cmd.rejected.step_while_running,Pause before stepping.,Mettre en pause avant d'avancer pas à pas.
+ui.tab.bench,Workbench,Workbench
+ui.tab.editor,Editor,Editor
+ui.tab.console,Console,Console
+ui.tab.orders,Orders,Orders
+ui.assemble,Assemble,Assembler
+ui.zoom,"Wheel: zoom. Middle button or right drag: pan.","Molette : zoom. Bouton du milieu ou glisser à droite : déplacer."
+asm.ok,Assembled {lines} lines without error.,{lines} lignes assemblées sans erreur.
+asm.unknown,Line {line} column {col}: unknown mnemonic {word}.,Ligne {line} colonne {col} : mnémonique inconnue {word}.
+console.count,Q3..Q0 = {bits},Q3..Q0 = {bits}
+order.customer.school,Lycée Ada,Lycée Ada
+order.customer.lab,Hobby lab,Club d'électronique
+order.customer.shop,Corner shop,Épicerie du coin
+order.product.counter,4-bit counter,Compteur 4 bits
+order.product.blinker,LED blinker,Clignotant à LED
+order.product.clock,Clock board,Carte d'horloge
+order.status.open,Open,Ouverte
+order.status.done,Delivered,Livrée
+order.reward,Reward: {money},Récompense : {money}
+order.due,Due in {days} days,Échéance dans {days} jours

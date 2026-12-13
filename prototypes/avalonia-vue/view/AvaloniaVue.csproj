@@ -1,0 +1,17 @@
+<!-- PROTOTYPE, jetable : la vue Avalonia, partagée par le bureau, le navigateur et les tests. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AvaloniaVue</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <ProjectReference Include="..\..\frontiere-vue-logique\core\ProtoCore.csproj" />
+    <InternalsVisibleTo Include="AvaloniaVue.Tests" />
+    <EmbeddedResource Include="messages.csv" LogicalName="messages.csv" />
+    <EmbeddedResource Include="asm6502.xshd" LogicalName="asm6502.xshd" />
+  </ItemGroup>
+</Project>
