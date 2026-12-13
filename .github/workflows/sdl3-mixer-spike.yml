@@ -1,0 +1,58 @@
+# PROTOTYPE, jetable : SDL3_mixer sur des runners sans carte son (ticket #37).
+name: SDL3_mixer spike
+
+on:
+  push:
+    branches: [prototype/sdl3-mixer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: prototypes/sdl3-mixer
+
+jobs:
+  spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: ./Spike
+          - os: windows-latest
+            rid: win-x64
+            exe: ./Spike.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: What the runner has for sound
+        if: runner.os == 'Linux'
+        run: |
+          ldconfig -p | grep -E 'libasound|libpulse|libpipewire|libjack|libsndio' || echo "no sound client library"
+          ls /dev/snd 2>/dev/null || echo "no /dev/snd"
+
+      - name: xUnit v3 tests (memory mixer, dummy driver)
+        run: dotnet test Sdl3Mixer.slnx -c Release
+
+      - name: Untrimmed self-contained publish
+        run: |
+          dotnet publish Spike -c Release -r ${{ matrix.rid }} -o publish/${{ matrix.rid }}
+          ls -la publish/${{ matrix.rid }} | grep -iE 'sdl|flac|gme|mpg|ogg|opus|vorbis|wav|xmp'
+
+      - name: Published spike, no SDL_AUDIO_DRIVER
+        working-directory: prototypes/sdl3-mixer/publish/${{ matrix.rid }}
+        run: ${{ matrix.exe }} info rawbug gen play
+
+      - name: Published spike, SDL_AUDIO_DRIVER=dummy
+        working-directory: prototypes/sdl3-mixer/publish/${{ matrix.rid }}
+        env:
+          SDL_AUDIO_DRIVER: dummy
+        run: ${{ matrix.exe }} gen play
