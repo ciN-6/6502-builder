@@ -102,7 +102,7 @@ Non vus : `(zp),y`, `(zp,x)`, `(abs)`, `bra`, `stz`, les instructions WDC `rmb`,
 | **Asm6502** (xoofx, C#) | dernière version 4.0.2, 28 octobre 2025 | BSD-2-Clause | aucune : c'est une API C# fluide (`asm.LDA(...)`), sans analyseur de texte ; 6502 et 6510 seulement | sans objet | NuGet, net8.0, NativeAOT |
 | **js65.interop** | 2.3.6, 1er décembre 2026 | non indiquée sur la page NuGet | syntaxe ca65 modifiée, orientée patch de ROM existante | non documenté | cœur TypeScript exécuté depuis C# |
 | **Patcher6502** (fork de 6502.Net) | abandonné : dernier push le 10 septembre 2018 | non déclarée | dialecte cc65 | — | — |
-| **Sous-ensemble maison** (C#) | à notre charge | celle du projet | exactement le sous-ensemble ci-dessus, règles vasm comprises | à nous : ligne, colonne, messages en français pensés pour le joueur | dans la bibliothèque cœur, net8+, sans dépendance |
+| **Sous-ensemble maison** (C#) | à notre charge | celle du projet | exactement le sous-ensemble ci-dessus, règles vasm comprises | à nous : ligne, colonne, messages pensés pour le joueur, émis en clés traduisibles | dans la bibliothèque cœur, net8+, sans dépendance |
 
 ### vasm
 
@@ -140,7 +140,7 @@ Non vus : `(zp),y`, `(zp,x)`, `(abs)`, `bra`, `stz`, les instructions WDC `rmb`,
 Écrire un assembleur maison dans la bibliothèque cœur.
 
 1. **Couverture exacte.** On implémente la grammaire ci-dessus, avec les règles de vasm `oldstyle` qui comptent pour la pédagogie : instruction indentée, colonne 1 = étiquette, `$` hexadécimal, choix automatique de la page zéro, image `-Fbin` remplie de zéros. Rien de plus, pour que tout ce qui assemble dans le jeu assemble aussi avec vasm.
-2. **Erreurs faites pour le joueur.** Ligne, colonne et étendue, messages en français, et des cas prévus pour les erreurs que les vidéos montrent : instruction en colonne 1, `.org` sans `-dotdir` si on garde ce réglage, `phx` sans 65C02, branche hors de portée, symbole inconnu.
+2. **Erreurs faites pour le joueur.** Ligne, colonne et étendue, messages émis en clés traduisibles (le jeu démarre en anglais, i18n prévue), et des cas prévus pour les erreurs que les vidéos montrent : instruction en colonne 1, `.org` sans `-dotdir` si on garde ce réglage, `phx` sans 65C02, branche hors de portée, symbole inconnu.
 3. **Une seule table d'opcodes.** L'émulateur et l'assembleur partagent la même description du 65C02 : mnémonique, mode, opcode, taille, cycles.
 4. **Carte adresse → ligne.** L'assembleur la produit dès le départ, pour le pas à pas et le moniteur façon Arduino des scénarios.
 5. **vasm comme oracle, pas comme dépendance.** Les tests assemblent les sources de référence (les quatre fichiers de Ben Eater plus un programme par stage) avec le vrai vasm (`-Fbin -dotdir -c02`) et comparent octet par octet. vasm reste un outil de développement, jamais distribué ni modifié, ce que sa licence permet.
