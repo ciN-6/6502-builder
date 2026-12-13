@@ -1,0 +1,156 @@
+# Roadmap
+
+The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 is cut into implementation issues; the milestones after it are only sketched and are cut when their turn comes.
+
+Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://github.com/ciN-6/6502-builder/issues/44); the reasons live in its tickets, named below. The architecture it builds on is `Docs/architecture.md`, its words `CONTEXT.md`, its reasons `Docs/adr/`.
+
+## How milestones are cut
+
+- **By content.** Each milestone covers an **arc** of `Docs/scenarios.md`: a skill the player could name, about the size of M1. Ticket: [Jalons après M1](https://github.com/ciN-6/6502-builder/issues/50).
+- **Systems arrive as vertical slices** in the milestone of the first stage that uses them. Systems no stage needs get a systems milestone of their own, slipped between two arcs.
+- **An instrument or a grade arrives with the first stage that uses it.**
+- **Vertical slices, not layers.** Inside a milestone, a part is one issue that crosses every layer: data and class in `core`, engine if needed, rules, view model, view, persistence, integration test. Too big for one session, it splits into "logic" then "view", the view blocked by the logic. Ticket: [Ordre des tranches et pistes de M1](https://github.com/ciN-6/6502-builder/issues/49).
+- **One GitHub Milestone per milestone.** Its issues are written in French, labelled `ready-for-agent`, test-first (`tdd`), and linked by native dependencies.
+- **Commitment.** The order is firm through M4 (M2, M3, Blueprints, M4); after that the list is indicative and reviewed at the end of each milestone.
+- **Releases.** M1 publishes builds but no tag. The first `v*` tag closes M2 and opens early access; from it on, every save format change ships with a migration (`AGENTS.md`, ADR-0005).
+
+## M1 — From the bare processor to assembly (stages 1 to 3)
+
+[GitHub Milestone M1](https://github.com/ciN-6/6502-builder/milestone/1).
+
+**Delivers.** The content of stages 1 to 3 of `Docs/scenarios.md` as the game's first six techs, playable on Windows, Linux and macOS: the W65C02S alone on a breadboard, then the clock, the reset circuit and the Arduino bus monitor, one part at a time; then a ROM, a NAND gate, a VIA and eight LEDs that blink; then the editor's assembly and LEDs that rotate. Underneath: the contract, the CPU, the assembler, the engine, the rules layer and its logic thread, the three channels, the mod loader with `core`, persistence, the career screen with its drawers, and the tech's explanation rendered from Markdown.
+
+**Techs** ([Techs du premier jalon](https://github.com/ciN-6/6502-builder/issues/46); unlock by placement from [Débloquer une Tech par un geste](https://github.com/ciN-6/6502-builder/issues/45), ADR-0003):
+
+| Tech | Unlock condition | Validation | Money |
+|---|---|---|---|
+| *The bare processor* | none (career start) | none | 20 |
+| *Clock* | W65C02S placed | none | 20 |
+| *Reset* | clock module placed | none | 20 |
+| *Bus monitor* | push-button placed | NOP | 20 |
+| *A ROM full of instructions* | NOP record > 0 | Blink | 50 |
+| *Assembly* | Blink record > 0 | Rotation | 50 |
+
+Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade starts the game and *Assembly* makes the 500 Hz grade available to buy. A shop exists, money can go into debt, and there are no orders. Every number is provisional.
+
+**Tracks.** One scaffolding issue alone on the critical path, then three tracks by layer up to a first junction, then one vertical slice per part, a single slice track at a time, while the other tracks go on with what touches other files.
+
+- **Track A, chips**: the chip contract and test bench, the determinism analyzer (before any part code), the W65C02S, its allocation guard and benchmark, then the assembler, which runs alongside the slices.
+- **Track B, logic**: the minimal engine, the rules layer with the logic thread and the three channels, then the mod loader, a minimal `core` and *The bare processor*.
+- **Track C, view**: the window, the shell and the `Localizer`, the career screen with its top bar and drawers, the drawn workbench with placing and wiring; then, alongside the slices, the tech's explanation document and the Tech panel.
+- **Junction J1**: *The bare processor* playable end to end; persistence comes right after it, and each later slice saves its own state.
+- **Slices**, in the order of the techs: clock module, reset, bus monitor (Arduino, console, NOP validation, hints), shop and debt, ROM (chip, hex editor, programmer), 74HC00, 65C22, LEDs and Blink, the editor's assembly, Rotation and the 500 Hz grade.
+- **Closing**: the PC-margin benchmark and the cross-platform publish.
+
+**Issues**, in order:
+
+| Issue | Track | Blocked by |
+|---|---|---|
+| [Échafaudage de la solution C#](https://github.com/ciN-6/6502-builder/issues/61) | — | — |
+| [Contrat des puces et banc d'essai](https://github.com/ciN-6/6502-builder/issues/62) | A | scaffolding |
+| [Analyseur de déterminisme](https://github.com/ciN-6/6502-builder/issues/63) | A | scaffolding |
+| [Port du W65C02S](https://github.com/ciN-6/6502-builder/issues/64) | A | chip contract |
+| [Garde du zéro allocation et banc du CPU](https://github.com/ciN-6/6502-builder/issues/65) | A | W65C02S |
+| [Assembleur](https://github.com/ciN-6/6502-builder/issues/66) | A | W65C02S |
+| [Moteur minimal](https://github.com/ciN-6/6502-builder/issues/67) | B | chip contract |
+| [Règles, fil logique et trois canaux](https://github.com/ciN-6/6502-builder/issues/68) | B | engine |
+| [Chargeur de mods, core minimal et *The bare processor*](https://github.com/ciN-6/6502-builder/issues/69) | B | rules, analyzer, W65C02S |
+| [Fenêtre, Shell et Localizer](https://github.com/ciN-6/6502-builder/issues/70) | C | scaffolding |
+| [Écran de Career : barre du haut et Drawers](https://github.com/ciN-6/6502-builder/issues/71) | C | window |
+| [Workbench dessinée, Inventory, pose et câblage](https://github.com/ciN-6/6502-builder/issues/72) | C | career screen, rules |
+| [Document d'explication d'une Tech](https://github.com/ciN-6/6502-builder/issues/73) | C | window, mod loader |
+| [Panneau Tech : rendu de l'explication](https://github.com/ciN-6/6502-builder/issues/74) | C | explanation document, workbench |
+| [Jonction : *The bare processor* jouable](https://github.com/ciN-6/6502-builder/issues/75) | J1 | mod loader, workbench |
+| [Persistance de la Career et du build](https://github.com/ciN-6/6502-builder/issues/76) | — | J1 |
+| [Tranche : clock module (Tech *Clock*)](https://github.com/ciN-6/6502-builder/issues/77) | slice | persistence |
+| [Tranche : résistance et bouton poussoir (Tech *Reset*)](https://github.com/ciN-6/6502-builder/issues/78) | slice | clock module |
+| [Bus monitor : Arduino Mega et son sketch](https://github.com/ciN-6/6502-builder/issues/79) | slice | reset |
+| [Bus monitor : Console et façade de l'Arduino](https://github.com/ciN-6/6502-builder/issues/80) | slice | Arduino |
+| [Bus monitor : Validation NOP, Streak, Metric et Record](https://github.com/ciN-6/6502-builder/issues/81) | slice | Arduino |
+| [Bus monitor : Hints et panneau Tech tree](https://github.com/ciN-6/6502-builder/issues/82) | slice | console, NOP, Tech panel |
+| [Tranche : boutique et dette](https://github.com/ciN-6/6502-builder/issues/83) | slice | hints |
+| [A ROM full of instructions : 28C256 et Tech](https://github.com/ciN-6/6502-builder/issues/84) | slice | shop |
+| [A ROM full of instructions : Editor hex](https://github.com/ciN-6/6502-builder/issues/85) | slice | 28C256 |
+| [A ROM full of instructions : Programmer](https://github.com/ciN-6/6502-builder/issues/86) | slice | hex editor |
+| [Tranche : 74HC00](https://github.com/ciN-6/6502-builder/issues/87) | slice | programmer |
+| [Tranche : 65C22 (ports et registres de direction)](https://github.com/ciN-6/6502-builder/issues/88) | slice | 74HC00 |
+| [Tranche : LED, 220 Ω et Validation Blink](https://github.com/ciN-6/6502-builder/issues/89) | slice | 65C22 |
+| [Assembly de l'Editor (Tech *Assembly*)](https://github.com/ciN-6/6502-builder/issues/90) | slice | Blink, assembler |
+| [Validation Rotation et Grade 500 Hz](https://github.com/ciN-6/6502-builder/issues/91) | slice | assembly |
+| [Banc de la marge du PC](https://github.com/ciN-6/6502-builder/issues/92) | closing | Rotation |
+| [Publication multiplateforme de M1](https://github.com/ciN-6/6502-builder/issues/93) | closing | Rotation |
+
+**Settled while writing the issues** (each stated in its issue, open to the author's review there):
+
+- Operating a control (`SetControl`: the step button, the frequency selector) is not a change to the build for the streak, or single-stepping would break every streak.
+- The snapshot also carries an immutable, versioned career summary (money, inventory, unlocked techs, records), shared by reference like the `Topology`.
+- In M1 a resistor drives the far side weakly to a strong level it sees; an LED is lit when its anode is at 1 and its cathode at 0. Current, heat and burn-out come with M2.
+- The Blink and Rotation judges read the eight LEDs of the main build ordered by their position along the breadboard, in either direction. Streaks: NOP 16, Blink 8, Rotation 18 work units.
+- Provisional prices for every M1 part, listed in the shop issue.
+- A part id is spelt `core.w65c02s` everywhere, saves included.
+
+**Measured, no threshold.** The PC's margin: simulated cycles per real second of *Assembly*'s reference build, in Release. The 1 MHz threshold belongs to M4. *Result: written here by the PC-margin benchmark issue.*
+
+**Not in M1.** Build undo, sound, French, orders and customers, parts that burn out, analog models, ghost parts and the mod list, blueprints.
+
+## After M1
+
+Sketched only. Each milestone lists the decisions to take before cutting it into issues.
+
+### M2 — Hello, world on an LCD (stage 4)
+
+**Delivers.** The 16×2 character LCD and its contrast potentiometer. **Orders and customers**: the product workbench, delivery and verdict; the first order asks for a display that shows a given message. **Parts that burn out** from excess current (an LED or a backlight without its resistor). **First sounds** (crackle, hum). **French**, the second language. M2 ends with **early access and the first `v*` tag**; save migrations are owed from that tag on.
+
+**Decide before cutting.** The distribution channel and updates, needed for the first `v*` tag; an open point of [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42), outside the implementation map.
+
+### M3 — Stack and RAM (stages 5 and 7)
+
+**Delivers.** The 62256 RAM and address decoding; **bus contention**, heating and a part that burns out from it.
+
+### Blueprints (systems milestone)
+
+**Delivers.** Blueprints, blueprint books and pending parts (ADR-0009).
+
+### M4 — 1 MHz (stages 8 and 9)
+
+**Delivers.** The crystal oscillator, a second breadboard, waiting on the LCD's busy flag; the **oscilloscope** and its bandwidth grade; the **wire grade**. Exit criterion: the build holds 1 MHz at ×1 with its instruments, on a reference machine.
+
+**Decide before cutting.** The reference machine for the 1 MHz threshold.
+
+*The order is indicative from here on.*
+
+### Circuit boards (systems milestone)
+
+**Delivers.** Circuit boards and board designs (ADR-0008).
+
+### M5 — Decimal and interrupts (stages 10 to 12)
+
+**Delivers.** Binary-to-decimal, hardware interrupts and interrupts through the VIA; the **simulation speed** ceiling raised above ×1.
+
+### M6 — PS/2 keyboard (stages 13 to 15)
+
+**Delivers.** The keyboard, on the interrupt line, typing on the screen; the **multimeter**; fine analog (RC, thresholds, noise, the 74HC14's hysteresis).
+
+### Modding (systems milestone)
+
+**Delivers.** The `modding/` folder, the `dotnet new` template, the versioned contract, open to all (ADR-0006).
+
+**Decide before cutting.** Orders and customers added by a mod; its first ticket settles them.
+
+### M7 — SPI and timers (stages 16 and 17)
+
+### M8 — Receiving RS-232 (stage 18)
+
+**Delivers.** The **serial adapter**.
+
+### M9 — Charge pump, MAX232 and 6551 (stages 19 to 22)
+
+**Delivers.** The charge pump's analog model at its heart, the MAX232, the 6551 UART and talking through it.
+
+### Sandbox, then 1.0
+
+A small Sandbox milestone; **1.0** is all 22 stages, Modding and Sandbox included.
+
+### Later, unplaced
+
+Arduino sketches written by the player, the signal generator, the power supply.
