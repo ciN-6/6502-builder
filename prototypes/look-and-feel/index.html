@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, jetable. Ticket « Look and feel de la Workbench, du Desktop et de l'Arduino » (#47).
+     Question : quelles régions de l'écran, et où sont les contrôles ? Le style graphique (plaque dessinée par code,
+     palette du prototype prototype/avalonia-vue) est acquis ; seules les dispositions diffèrent.
+     Trois variantes, ?variant=A|B|C, flèches ← → ou la barre en bas. Contenu : M1 en cours, Tech « Bus monitor ». -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Workbench / Desktop layouts</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2A2B2E; color: #ddd; font: 13px Inter, "Segoe UI", sans-serif; overflow: hidden; }
+  button { font: inherit; color: #eee; background: #3a3b40; border: 1px solid #4a4b50; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #46474d; }
+  button.primary { background: #1565c0; border-color: #1e78e0; }
+  .mono { font-family: "Cascadia Mono", Consolas, monospace; }
+  .muted { color: #999; } .small { font-size: 11px; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; }
+  canvas.bench { display: block; width: 100%; height: 100%; }
+  .app { position: absolute; inset: 0; }
+
+  /* shared widgets */
+  .power { display: flex; align-items: center; gap: 8px; }
+  .switch { width: 46px; height: 24px; border-radius: 12px; background: #555; position: relative; cursor: pointer; border: 1px solid #666; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #ddd; transition: left .15s; }
+  .switch.on { background: #2e7d32; } .switch.on::after { left: 24px; }
+  .streak { display: flex; align-items: center; gap: 6px; }
+  .streak .bar { width: 120px; height: 6px; background: #444; border-radius: 3px; overflow: hidden; }
+  .streak .bar i { display: block; height: 100%; width: 44%; background: #e0c060; }
+  .money { color: #e0c060; font-weight: 600; }
+  .inv { display: flex; flex-direction: column; gap: 4px; }
+  .inv .item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #2c2d31; border: 1px solid #3a3b40; border-radius: 4px; cursor: grab; }
+  .inv .item b { margin-left: auto; color: #aaa; font-weight: 500; }
+  .inv .chip { width: 22px; height: 12px; background: #111; border-radius: 2px; }
+  .hexed { background: #1E1E1E; padding: 8px; line-height: 1.6; white-space: pre; overflow: auto; color: #D4D4D4; }
+  .hexed .addr { color: #6a9955; }
+  .console { background: #000; color: #33FF66; padding: 8px; line-height: 1.45; white-space: pre; overflow: auto; }
+  .techs { display: flex; flex-direction: column; gap: 6px; }
+  .tech { padding: 6px 8px; border-radius: 4px; border: 1px solid #3a3b40; background: #2c2d31; }
+  .tech.done { border-color: #2e7d32; } .tech.cur { border-color: #1e78e0; background: #1d2a3a; } .tech.locked { opacity: .45; }
+  .explain h3 { margin: 0 0 6px; font-size: 15px; }
+  .explain p { margin: 0 0 8px; line-height: 1.45; }
+  .hint { padding: 6px 8px; background: #2c2d31; border-left: 3px solid #e0c060; margin-bottom: 4px; }
+  .shop .row { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #333; }
+  .shop .row span:first-child { flex: 1; }
+  .toast { position: absolute; background: #1d2a3a; border: 1px solid #1e78e0; border-radius: 6px; padding: 10px 14px; box-shadow: 0 6px 20px #0008; z-index: 20; }
+  .toast b { color: #8ec5ff; }
+
+  /* region labels (prototype annotation, not part of the design) */
+  .rl { position: absolute; z-index: 50; background: #ff3d7fcc; color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 3px; pointer-events: none; text-transform: uppercase; letter-spacing: .04em; }
+  body.nolabels .rl { display: none; }
+
+  /* switcher (prototype only) */
+  #switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 4px;
+    background: #fff; color: #111; border-radius: 22px; padding: 4px; box-shadow: 0 4px 18px #000a; font-weight: 600; }
+  #switcher button { background: #111; color: #fff; border: 0; border-radius: 18px; padding: 6px 12px; }
+  #switcher span { padding: 0 10px; min-width: 300px; text-align: center; }
+  #switcher label { font-weight: 400; font-size: 11px; padding-right: 8px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="switcher">
+  <button id="prev">←</button><span id="vlabel"></span><button id="next">→</button>
+  <label><input type="checkbox" id="labels" checked> régions</label>
+</div>
+
+<script>
+// ---------- shared content (M1, during the Tech "Bus monitor") ----------
+const INVENTORY = [
+  ['W65C02S', 0, 'chip'], ['Clock module', 0, 'chip'], ['Push button', 0, ''], ['1 kΩ', 9, ''],
+  ['Wire', 41, ''], ['Arduino Mega', 0, ''], ['Breadboard', 0, ''],
+];
+function inventoryHtml() {
+  return `<div class="inv">${INVENTORY.map(([n, c, k]) =>
+    `<div class="item" style="${c ? '' : 'opacity:.45'}">${k ? '<span class="chip"></span>' : '<span style="width:22px">▪</span>'}${n}<b>×${c}</b></div>`).join('')}</div>`;
+}
+function powerHtml() {
+  return `<div class="power"><div class="switch on" onclick="this.classList.toggle('on')"></div><span>Power</span>
+    <button title="Power-cycle with the seed of the last run">↻ Replay same seed</button><span class="muted small mono">seed 48213</span></div>`;
+}
+const streakHtml = () => `<div class="streak"><span class="small">NOP streak</span><div class="bar"><i></i></div><span class="small mono">7/16</span></div>`;
+const moneyHtml = () => `<span class="money">$ 62.40</span>`;
+function hexHtml() {
+  let s = '';
+  for (let a = 0x8000; a < 0x8100; a += 16) {
+    s += `<span class="addr">${a.toString(16).toUpperCase()}</span>  ${Array(16).fill('EA').join(' ')}\n`;
+  }
+  return `<div style="display:flex;gap:6px;margin-bottom:6px"><button>Fill with byte…</button><button>Read chip</button><button class="primary">Write to chip</button>
+    <span class="muted small" style="margin-left:auto;align-self:center">32 KiB image · hex</span></div><div class="hexed mono" style="flex:1">${s}</div>`;
+}
+function consoleHtml() {
+  const lines = ['0000 ea R', 'fffc 00 R', 'fffd 80 R', '8000 ea R', '8001 ea R', '8001 ea R', '8002 ea R', '8003 ea R', '8003 ea R', '8004 ea R'];
+  return `<div class="console mono" style="flex:1">Arduino Mega · bus monitor sketch · 115200\n\nADDR DATA R/W\n${lines.join('\n')}\n▌</div>`;
+}
+function techTreeHtml(withDetail = true) {
+  const t = [['The bare processor', 'done'], ['Clock', 'done'], ['Reset', 'done'], ['Bus monitor', 'cur'], ['A ROM full of instructions', 'locked'], ['Assembly', 'locked']];
+  const list = `<div class="techs">${t.map(([n, s]) => `<div class="tech ${s}">${s === 'done' ? '✓ ' : s === 'cur' ? '● ' : '🔒 '}${n}</div>`).join('')}</div>`;
+  if (!withDetail) return list;
+  return `<div style="display:flex;gap:14px;height:100%"><div style="width:220px">${list}</div><div style="flex:1;overflow:auto">${explainHtml(true)}</div></div>`;
+}
+function explainHtml(full) {
+  return `<div class="explain"><h3>Bus monitor</h3>
+    <p>Wire the Arduino Mega to the address bus (A0–A15), the data bus (D0–D7), R/W and PHI2. Its sketch writes one line to the Console on each rising edge of the clock.</p>
+    ${full ? `<p class="muted">Validation <b>NOP</b> · Record: work units per second — <span class="mono">0.0</span> (unlock at &gt; 0)</p>
+    <div class="hint">What the judge saw: a reset sequence, then reads that never reach <span class="mono">$EA</span>.</div>
+    <button>Show next hint (1/3)</button>` : `<div class="muted small">Validation NOP · hints on the Desktop</div>`}</div>`;
+}
+function shopHtml() {
+  const rows = [['W65C02S', '8.00'], ['1 kΩ resistor', '0.10'], ['Push button', '0.50'], ['Wire (×10)', '1.00'], ['Clock module · Grade 500 Hz', '🔒 Assembly']];
+  return `<div class="shop">${rows.map(([n, p]) => `<div class="row"><span>${n}</span><span class="money">${p}</span><button>Buy</button></div>`).join('')}</div>`;
+}
+const rl = (txt, style) => `<div class="rl" style="${style}">${txt}</div>`;
+
+// ---------- the bench, drawn by code (style taken from prototype/avalonia-vue) ----------
+// opts.instruments: draw the Arduino and the programmer on the bench surface (true) or not.
+function mountBench(canvas, opts = {}) {
+  const ctx = canvas.getContext('2d');
+  const W = opts.instruments ? 1420 : 900, H = 560;
+  function draw() {
+    const r = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const pad = opts.pad ?? 30;
+    const s = Math.min((r.width - 2 * pad) / W, (r.height - 2 * pad) / H) * dpr;
+    ctx.setTransform(s, 0, 0, s, (r.width * dpr - W * s) / 2, (r.height * dpr - H * s) / 2);
+    breadboard(40, 40, 830, 470);
+    if (opts.instruments) { arduino(960, 40); programmer(960, 330); }
+  }
+  function breadboard(x, y, w, h) {
+    ctx.fillStyle = '#EDE6D3'; round(x, y, w, h, 8); ctx.fill();
+    const cols = 30, dx = (w - 60) / (cols - 1);
+    const hole = (hx, hy) => { ctx.fillStyle = '#3a3a3a'; ctx.fillRect(hx - 3, hy - 3, 6, 6); };
+    for (const ry of [y + 18, y + 40, y + h - 40, y + h - 18]) for (let c = 0; c < cols; c++) hole(x + 30 + c * dx, ry);
+    line(x + 10, y + 10, x + w - 10, y + 10, '#e53935', 2); line(x + 10, y + 50, x + w - 10, y + 50, '#1e5fd8', 2);
+    line(x + 10, y + h - 50, x + w - 10, y + h - 50, '#e53935', 2); line(x + 10, y + h - 8, x + w - 10, y + h - 8, '#1e5fd8', 2);
+    const rows = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10];
+    for (const rr of rows) for (let c = 0; c < cols; c++) hole(x + 30 + c * dx, y + 85 + rr * 30);
+    ctx.fillStyle = '#d5ccb5'; ctx.fillRect(x, y + 85 + 5 * 30 - 4, w, 8);
+    // 5 V module at the left end
+    ctx.fillStyle = '#2b5d2b'; ctx.fillRect(x - 30, y + 6, 60, 56); text('5V', x - 18, y + 40, '#fff', 13);
+    // W65C02S, 40 pins, 20 columns
+    chip(x + 30 + 4 * dx - 8, y + 85 + 4 * 30 + 6, 19 * dx + 16, 48, 'W65C02S');
+    // clock module and reset button
+    ctx.fillStyle = '#1b3b6f'; round(x + 30 + 25 * dx - 10, y + 85 + 30, 4 * dx + 20, 90, 4); ctx.fill();
+    text('CLOCK', x + 30 + 25 * dx, y + 85 + 52, '#cfe0ff', 11); text('10 Hz', x + 30 + 25 * dx, y + 85 + 70, '#cfe0ff', 11);
+    ctx.fillStyle = '#e0c060'; ctx.beginPath(); ctx.arc(x + 30 + 27 * dx, y + 85 + 95, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.fillRect(x + 30 + 26 * dx - 10, y + 85 + 7 * 30 - 10, 20, 20);
+    ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(x + 30 + 26 * dx, y + 85 + 7 * 30, 6, 0, 7); ctx.fill();
+    // a few wires
+    for (const [c, col] of [[3, '#e53935'], [8, '#1e5fd8'], [22, '#e53935'], [24, '#1e5fd8']]) line(x + 30 + c * dx, y + 40, x + 30 + c * dx, y + 85 + (c % 2) * 30, col, 4);
+    line(x + 30 + 25 * dx, y + 85 + 3 * 30, x + 30 + 20 * dx, y + 85 + 3 * 30, '#f9a825', 4);
+    line(x + 30 + 26 * dx, y + 85 + 8 * 30, x + 30 + 26 * dx, y + h - 40, '#1e5fd8', 4);
+    if (opts.instruments) for (let i = 0; i < 6; i++) line(x + 30 + (5 + i * 3) * dx, y + 85 + 8 * 30, 990 + i * 30, 230, ['#8e24aa', '#00897b', '#f9a825', '#6d4c41', '#3949ab', '#d81b60'][i], 2);
+  }
+  function arduino(x, y) {
+    ctx.fillStyle = '#00708a'; round(x, y, 400, 200, 8); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.fillRect(x + 20, y + 150, 360, 16); ctx.fillRect(x + 360, y + 20, 16, 120);
+    ctx.fillStyle = '#ccc'; ctx.fillRect(x - 14, y + 30, 30, 34);
+    text('ARDUINO MEGA', x + 120, y + 70, '#fff', 18); text('click to enlarge', x + 140, y + 100, '#bfe9f2', 12);
+    ctx.fillStyle = '#7CFC00'; ctx.beginPath(); ctx.arc(x + 330, y + 40, 5, 0, 7); ctx.fill();
+  }
+  function programmer(x, y) {
+    ctx.fillStyle = '#3a3b40'; round(x, y, 300, 170, 8); ctx.fill();
+    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(x + 40, y + 40, 200, 70); ctx.fillStyle = '#222'; ctx.fillRect(x + 50, y + 55, 180, 40);
+    text('PROGRAMMER · empty socket', x + 40, y + 140, '#ddd', 13);
+  }
+  function chip(x, y, w, h, name) { ctx.fillStyle = '#151515'; round(x, y, w, h, 3); ctx.fill(); text(name, x + 20, y + h / 2 + 5, '#eee', 15); }
+  function line(a, b, c, d, col, wd) { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
+  function text(t, x, y, col, sz) { ctx.fillStyle = col; ctx.font = `${sz}px Inter, sans-serif`; ctx.fillText(t, x, y); }
+  function round(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+  new ResizeObserver(draw).observe(canvas);
+}
+
+// ---------- Variant A: two rooms ----------
+// Workbench and Desktop are two full screens; one key (Tab) or one button swaps them, with a fade.
+function VariantA(root) {
+  root.innerHTML = `
+  <div class="app" id="a-bench">
+    <div style="position:absolute;left:0;right:0;top:0;height:48px;background:#1f1f22;display:flex;align-items:center;gap:18px;padding:0 14px;border-bottom:1px solid #333">
+      <button>☰</button><b>Main build</b><span class="muted">Tech: Bus monitor</span>
+      <div style="margin-left:auto;display:flex;gap:18px;align-items:center">${powerHtml()}${streakHtml()}${moneyHtml()}
+      <button class="primary" id="a-go-desk">Desktop ⇥ <span class="small">Tab</span></button></div>
+    </div>
+    <div style="position:absolute;left:0;top:48px;bottom:0;width:200px;background:#232428;padding:10px;border-right:1px solid #333">
+      <div class="muted small" style="margin-bottom:6px">INVENTORY · drag onto the bench</div>${inventoryHtml()}</div>
+    <div style="position:absolute;left:200px;right:0;top:48px;bottom:0"><canvas class="bench" id="a-canvas"></canvas></div>
+    <div style="position:absolute;left:214px;bottom:64px;width:360px;background:#1f1f22ee;border:1px solid #444;border-radius:6px;padding:10px">${explainHtml(false)}</div>
+    <div style="position:absolute;right:14px;bottom:64px;display:flex;flex-direction:column;gap:4px"><button>+</button><button>−</button><button>⤢</button></div>
+    <div class="toast" style="top:60px;left:50%;transform:translateX(-50%)">Tech unlocked: <b>Reset</b> · +$20</div>
+    ${rl('Barre du haut : alimentation, seed, streak, argent, bascule', 'top:52px;right:14px')}
+    ${rl('Inventory à gauche', 'top:52px;left:6px')}
+    ${rl('Workbench : Arduino et Programmer posés sur la table', 'top:90px;left:50%')}
+    ${rl('Explication de la Tech (repliable)', 'bottom:150px;left:214px')}
+  </div>
+  <div class="app" id="a-desk" style="display:none;background:linear-gradient(#20304a,#14161c)">
+    <div class="win" style="position:absolute;left:30px;top:24px;width:46%;height:58%">${win('Editor — ROM image', hexHtml())}</div>
+    <div class="win" style="position:absolute;right:30px;top:24px;width:46%;height:40%">${win('Console — Arduino Mega', consoleHtml())}</div>
+    <div class="win" style="position:absolute;right:30px;top:calc(40% + 40px);width:46%;height:calc(60% - 110px)">${win('Tech tree', techTreeHtml())}</div>
+    <div class="win" style="position:absolute;left:30px;top:calc(58% + 40px);width:30%;height:calc(42% - 110px)">${win('Shop', shopHtml())}</div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:44px;background:#111;display:flex;align-items:center;gap:6px;padding:0 10px;border-top:1px solid #333">
+      <button class="primary" id="a-go-bench">⇤ Workbench <span class="small">Tab</span></button>
+      <button>Editor</button><button>Console</button><button>Tech tree</button><button>Shop</button><button>Settings</button>
+      <span style="margin-left:auto;display:flex;gap:14px;align-items:center">${streakHtml()}${moneyHtml()}</span></div>
+    ${rl('Desktop : un bureau d’ordinateur à fenêtres', 'top:6px;left:50%')}
+    ${rl('Barre des tâches : retour à la Workbench, apps', 'bottom:48px;left:10px')}
+  </div>`;
+  mountBench(document.getElementById('a-canvas'), { instruments: true });
+  const swap = () => { const b = document.getElementById('a-bench'), d = document.getElementById('a-desk'); const toDesk = b.style.display !== 'none'; b.style.display = toDesk ? 'none' : ''; d.style.display = toDesk ? '' : 'none'; };
+  document.getElementById('a-go-desk').onclick = swap; document.getElementById('a-go-bench').onclick = swap;
+  return e => { if (e.key === 'Tab') { e.preventDefault(); swap(); } };
+}
+function win(title, body) {
+  return `<div style="height:100%;display:flex;flex-direction:column;background:#1f1f22;border:1px solid #555;border-radius:6px;box-shadow:0 8px 24px #0009;overflow:hidden">
+    <div style="padding:5px 10px;background:#2c2d31;display:flex"><b>${title}</b><span style="margin-left:auto" class="muted">— ▢ ✕</span></div>
+    <div style="flex:1;padding:8px;display:flex;flex-direction:column;overflow:auto">${body}</div></div>`;
+}
+
+// ---------- Variant B: bench and monitor side by side ----------
+// One screen. The Desktop is a monitor at the right of the bench, always visible, with its own tabs; the split can be dragged.
+function VariantB(root) {
+  root.innerHTML = `
+  <div class="app" style="display:grid;grid-template-columns:1fr 6px var(--mon,560px);grid-template-rows:1fr 120px">
+    <div style="position:relative;grid-row:1;grid-column:1"><canvas class="bench" id="b-canvas"></canvas>
+      <div style="position:absolute;left:10px;top:10px;display:flex;gap:4px"><button>+</button><button>−</button><button>⤢</button></div>
+      ${rl('Workbench seule (sans instruments)', 'top:12px;left:120px')}</div>
+    <div style="grid-row:1/3;grid-column:2;background:#444;cursor:col-resize" id="b-split"></div>
+    <div style="grid-row:1/3;grid-column:3;background:#111;padding:14px;display:flex;flex-direction:column;position:relative">
+      <div style="flex:1;display:flex;flex-direction:column;background:#1f1f22;border:6px solid #2b2b2b;border-radius:10px;overflow:hidden">
+        <div style="display:flex;gap:2px;background:#2c2d31;padding:4px 6px 0" id="b-tabs">
+          ${['Editor', 'Console', 'Tech tree', 'Shop'].map((t, i) => `<button data-t="${i}" style="border-radius:4px 4px 0 0;${i === 1 ? 'background:#1f1f22' : ''}">${t}</button>`).join('')}
+          <span style="margin-left:auto;align-self:center" class="money">$ 62.40</span></div>
+        <div style="flex:1;padding:10px;display:flex;flex-direction:column;overflow:auto" id="b-body"></div>
+      </div>
+      <div class="toast" style="position:static;margin-top:10px">Tech unlocked: <b>Reset</b> · +$20</div>
+      ${rl('Desktop = moniteur toujours visible, onglets', 'top:18px;right:20px')}
+      ${rl('Notifications sous le moniteur', 'bottom:20px;right:20px')}
+    </div>
+    <div style="grid-row:2;grid-column:1;background:#1f1f22;border-top:1px solid #333;display:grid;grid-template-columns:260px 1fr 330px;gap:12px;padding:10px;position:relative">
+      <div style="display:flex;flex-direction:column;gap:10px">${powerHtml()}${streakHtml()}</div>
+      <div style="overflow-x:auto"><div class="muted small" style="margin-bottom:4px">INVENTORY</div>
+        <div style="display:flex;gap:6px">${INVENTORY.map(([n, c]) => `<div class="inv"><div class="item" style="${c ? '' : 'opacity:.45'};white-space:nowrap">${n}<b>×${c}</b></div></div>`).join('')}</div></div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1;background:#00708a;border-radius:6px;padding:6px;font-size:11px;cursor:pointer">ARDUINO MEGA<br><span class="small">connected · click to enlarge</span></div>
+        <div style="flex:1;background:#3a3b40;border-radius:6px;padding:6px;font-size:11px;cursor:pointer">PROGRAMMER<br><span class="small">empty socket</span></div></div>
+      ${rl('Tiroir du bas : alimentation, inventory, instruments', 'top:-18px;left:10px')}
+    </div>
+  </div>`;
+  mountBench(document.getElementById('b-canvas'), { instruments: false });
+  const bodies = [hexHtml, consoleHtml, techTreeHtml, shopHtml];
+  const tabs = [...document.querySelectorAll('#b-tabs button')];
+  const show = i => { tabs.forEach((t, j) => t.style.background = i === j ? '#1f1f22' : ''); document.getElementById('b-body').innerHTML = bodies[i](); };
+  tabs.forEach(t => t.onclick = () => show(+t.dataset.t)); show(1);
+  const app = root.firstElementChild, split = document.getElementById('b-split');
+  split.onpointerdown = e => { split.setPointerCapture(e.pointerId); split.onpointermove = m => app.style.setProperty('--mon', Math.max(260, innerWidth - m.clientX - 3) + 'px'); };
+  split.onpointerup = () => split.onpointermove = null;
+  return null;
+}
+
+// ---------- Variant C: the bench is the game, the Desktop comes in as overlays ----------
+// The bench fills the window; a HUD in the corners; parts in a hotbar; each Desktop app slides over the bench on its key.
+function VariantC(root) {
+  root.innerHTML = `
+  <div class="app">
+    <canvas class="bench" id="c-canvas"></canvas>
+    <div style="position:absolute;left:14px;top:14px;width:330px;background:#1f1f22e6;border:1px solid #444;border-radius:8px;padding:10px">
+      ${explainHtml(false)}<div style="margin-top:8px">${streakHtml()}</div></div>
+    <div style="position:absolute;right:14px;top:14px;background:#1f1f22e6;border:1px solid #444;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+      ${powerHtml()}${moneyHtml()}</div>
+    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:64px;display:flex;gap:6px;background:#1f1f22e6;border:1px solid #444;border-radius:8px;padding:6px">
+      ${INVENTORY.map(([n, c], i) => `<div style="width:84px;height:64px;background:#2c2d31;border:1px solid #3a3b40;border-radius:6px;padding:4px;font-size:10px;position:relative;${c ? '' : 'opacity:.45'}">
+        <span class="muted">${i + 1}</span><div style="margin-top:4px">${n}</div><b style="position:absolute;right:5px;bottom:3px">×${c}</b></div>`).join('')}</div>
+    <div style="position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px" id="c-dock">
+      <button data-o="ed">Editor <span class="muted small">E</span></button><button data-o="co">Console <span class="muted small">\`</span></button>
+      <button data-o="tt">Tech tree <span class="muted small">T</span></button><button data-o="sh">Shop <span class="muted small">B</span></button></div>
+    <div class="toast" style="top:14px;left:50%;transform:translateX(-50%)">Tech unlocked: <b>Reset</b> · +$20</div>
+    <div id="c-ed" class="ov" style="position:absolute;top:0;bottom:0;right:0;width:48%;background:#1f1f22;border-left:1px solid #555;padding:12px;display:none;flex-direction:column;box-shadow:-10px 0 30px #0008"><b style="margin-bottom:6px">Editor</b>${hexHtml()}</div>
+    <div id="c-co" class="ov" style="position:absolute;left:0;right:0;bottom:0;height:34%;background:#000;border-top:1px solid #33FF66;display:none;flex-direction:column">${consoleHtml()}</div>
+    <div id="c-tt" class="ov" style="position:absolute;inset:40px 80px;background:#1a1b1fef;border:1px solid #555;border-radius:10px;padding:20px;display:none;flex-direction:column">${techTreeHtml()}</div>
+    <div id="c-sh" class="ov" style="position:absolute;top:0;bottom:0;left:0;width:30%;background:#1f1f22;border-right:1px solid #555;padding:12px;display:none;flex-direction:column"><b style="margin-bottom:6px">Shop</b>${shopHtml()}</div>
+    ${rl('HUD : explication + streak', 'top:4px;left:14px')}${rl('HUD : alimentation, seed, argent', 'top:4px;right:14px')}
+    ${rl('Hotbar : inventory, touches 1–7', 'bottom:140px;left:50%')}${rl('Apps du Desktop par-dessus (E, `, T, B)', 'top:40%;right:120px')}
+    ${rl('Arduino et Programmer sur la table', 'top:200px;right:30%')}
+  </div>`;
+  mountBench(document.getElementById('c-canvas'), { instruments: true, pad: 90 });
+  const toggle = k => { const el = document.getElementById('c-' + k); el.style.display = el.style.display === 'flex' ? 'none' : 'flex'; };
+  document.querySelectorAll('#c-dock button').forEach(b => b.onclick = () => toggle(b.dataset.o));
+  return e => { const m = { e: 'ed', '`': 'co', t: 'tt', b: 'sh' }[e.key.toLowerCase()]; if (m) toggle(m); if (e.key === 'Escape') document.querySelectorAll('.ov').forEach(o => o.style.display = 'none'); };
+}
+
+// ---------- switcher (prototype only) ----------
+const VARIANTS = [['A', 'Deux pièces : Workbench | Desktop plein écran', VariantA], ['B', 'Établi + moniteur côte à côte', VariantB], ['C', 'Établi plein écran, Desktop en surimpression', VariantC]];
+let keyHandler = null;
+let current = new URLSearchParams(location.search).get('variant') || 'A';
+function render() {
+  const key = current;
+  const v = VARIANTS.find(x => x[0] === key) || VARIANTS[0];
+  document.getElementById('vlabel').textContent = `${v[0]} · ${v[1]}`;
+  const root = document.getElementById('root'); root.innerHTML = '';
+  keyHandler = v[2](root);
+}
+function go(d) {
+  const i = (VARIANTS.findIndex(x => x[0] === current) + d + VARIANTS.length) % VARIANTS.length;
+  current = VARIANTS[i][0];
+  try { history.replaceState(null, '', '?variant=' + current); } catch { /* file or data URL */ }
+  render();
+}
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('labels').onchange = e => document.body.classList.toggle('nolabels', !e.target.checked);
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') return go(-1);
+  if (e.key === 'ArrowRight') return go(1);
+  keyHandler && keyHandler(e);
+});
+render();
+</script>
+</body>
+</html>
