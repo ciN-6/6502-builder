@@ -52,6 +52,10 @@ _Avoid_: Component, item, piece
 A part placed in a build that the game no longer knows as it was placed: its mod is missing from the career, or a mod has changed its shape. It keeps its place and its wires, nothing is lost, but its workbench cannot be switched on until the player removes it or brings the mod back.
 _Avoid_: Missing part, unknown part, placeholder
 
+**Pending part**:
+A part a blueprint placed before the career unlocked the tech it comes from. It is drawn as an outline and takes no part in the simulation: its wires stay connected, its pins are left floating, and the workbench can still be switched on. It is installed by itself once its tech unlocks, taken from the inventory or bought, and can be removed for free until then.
+_Avoid_: Ghost part, placeholder, locked part
+
 **Inventory**:
 The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock
@@ -105,8 +109,16 @@ A part made from a board design: its parts soldered on, its nets turned into tra
 _Avoid_: PCB, module, card
 
 **Board design**:
-What the player keeps to make circuit boards: a selection of a build that works, with the positions of its parts and the contents of its programmable chips. The player draws nothing; making a design costs a fixed fee, then each board costs its price. Changing the circuit means making a new design.
+What the player keeps to make circuit boards: a blueprint of a build that works, with the positions of its parts and the contents of its programmable chips. The player draws nothing; making a design costs a fixed fee, then each board costs its price. Changing the circuit means making a new design.
 _Avoid_: Layout, schematic, revision
+
+**Blueprint**:
+A piece of a build saved to be placed again: the parts whose pins fall inside a selection, breadboards included when they lie wholly inside it, with their wires, settings and the contents of programmable chips. It belongs to no career and travels between games as a string to copy and paste. Placing one on a workbench is like paying someone to wire it: it saves the wiring, not the checking. A board design is made from a blueprint.
+_Avoid_: Template, prefab, macro
+
+**Blueprint book**:
+Where the player keeps blueprints. There is a global book, outside every career, whose blueprints are there in all of them, and each career has its own. A new blueprint goes into the career's book, and either book can copy a blueprint into the other.
+_Avoid_: Library, catalogue, notebook
 
 **Product**:
 What the player builds on a workbench to fill an order. It is delivered to the customer and leaves with its parts. On a breadboard each copy is wired again by hand; a product that is a single circuit board can be delivered in several copies once one of them has proved itself.
@@ -125,7 +137,7 @@ What parts cost: those put into a product, those that replace a burnt-out part, 
 _Avoid_: Credits, coins, gold
 
 **Sandbox**:
-A separate game mode, a career of its own, where parts are free and there are no records and no orders. Builds are not copied between it and a regular career.
+A separate game mode, a career of its own, where parts are free and there are no records and no orders.
 _Avoid_: Free mode, creative mode
 
 **Mod**:
