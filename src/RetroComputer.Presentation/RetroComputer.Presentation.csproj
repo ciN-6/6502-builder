@@ -5,4 +5,8 @@
     <ProjectReference Include="..\..\modding\RetroComputer.Modding\RetroComputer.Modding.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
 </Project>

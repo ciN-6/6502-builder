@@ -1,20 +1,43 @@
 using System.Globalization;
 using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace RetroComputer.Presentation.Localization;
 
 /// <summary>
 /// Holds the current language and the loaded translation tables, and turns message keys into text
-/// (Docs/architecture.md, "Text crosses as keys").
+/// (Docs/architecture.md, "Text crosses as keys"). Switching language notifies the indexer as
+/// <c>Item[]</c>, so every text bound to it re-translates itself.
 /// </summary>
-public sealed class Localizer
+public sealed class Localizer : ObservableObject
 {
     private readonly Dictionary<string, Dictionary<string, string>> _tables = new(StringComparer.Ordinal);
 
     /// <summary>The language every missing text falls back to; English ships first.</summary>
     public const string English = "en";
 
-    public string Language { get; set; } = English;
+    /// <summary>The indexer's name in property change notifications.</summary>
+    public const string IndexerName = "Item[]";
+
+    /// <summary>The current language, such as <c>en</c> or <c>fr</c>.</summary>
+    public string Language
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            OnPropertyChanged(nameof(Language));
+            OnPropertyChanged(nameof(Culture));
+            OnPropertyChanged(IndexerName);
+            LanguageChanged?.Invoke(this, EventArgs.Empty);
+        }
+    } = English;
+
+    /// <summary>Raised once the language has changed, after the property notifications.</summary>
+    public event EventHandler? LanguageChanged;
 
     /// <summary>
     /// The text of <paramref name="key"/> in the current language, else in English, else the key itself,
