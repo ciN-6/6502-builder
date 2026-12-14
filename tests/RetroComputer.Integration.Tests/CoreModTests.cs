@@ -27,6 +27,13 @@ public sealed partial class CoreModTests
     }
 
     [Fact]
+    public void The_core_mod_s_class_declares_the_pinout_figure_kind()
+    {
+        Assert.Equal(["pinout"], Loaded.FigureKinds.Keys);
+        Assert.Equal("mod:core", AssemblyLoadContext.GetLoadContext(Loaded.FigureKinds["pinout"].GetType().Assembly)?.Name);
+    }
+
+    [Fact]
     public void The_core_mod_targets_the_contract_the_game_runs()
     {
         Assert.Equal(ContractVersion.Current, Loaded.Mods.Single().Contract);
