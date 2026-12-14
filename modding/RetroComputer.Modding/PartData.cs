@@ -20,6 +20,7 @@ public sealed class PartData
     /// <param name="controls">The controls the player sets, ids unique within the part; none by default.</param>
     /// <param name="visualChannels">What the part shows, ids unique within the part; none by default.</param>
     /// <param name="reading">The layout of an instrument's reading; none by default.</param>
+    /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -30,7 +31,8 @@ public sealed class PartData
         IReadOnlyList<GradeData>? grades = null,
         IReadOnlyList<ControlData>? controls = null,
         IReadOnlyList<VisualChannelData>? visualChannels = null,
-        ReadingLayout? reading = null)
+        ReadingLayout? reading = null,
+        OpcodeTable? opcodes = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -66,6 +68,7 @@ public sealed class PartData
         Controls = [.. controls];
         VisualChannels = [.. visualChannels];
         Reading = reading;
+        Opcodes = opcodes;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -97,6 +100,12 @@ public sealed class PartData
 
     /// <summary>The layout of an instrument's reading, or <see langword="null"/> for a part that has none.</summary>
     public ReadingLayout? Reading { get; }
+
+    /// <summary>
+    /// For a processor, its opcode table, which the assembler shares; <see langword="null"/> for a part
+    /// that runs no program.
+    /// </summary>
+    public OpcodeTable? Opcodes { get; }
 
     private static void RequireUniqueIds(string partId, IEnumerable<string> ids, string what, string parameter)
     {
