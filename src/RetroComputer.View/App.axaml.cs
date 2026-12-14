@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
 
@@ -19,12 +20,16 @@ public sealed partial class App : Application
     /// <summary>The mods loaded at startup from <see cref="ModsFolder"/>: their parts and tech tree.</summary>
     public LoadedMods Mods { get; private set; } = null!;
 
+    /// <summary>The techs' explanations in the mods loaded, read once at startup for their errors.</summary>
+    public TechExplanations Explanations { get; private set; } = null!;
+
     public override void Initialize()
     {
         Mods = ModLoader.Load(ModsFolder);
         // Language files follow the load order: on a conflict, the last mod loaded wins.
         foreach (var mod in Mods.Mods)
             Localizer.AddModTables(mod.Folder);
+        Explanations = TechExplanations.Load(Mods, Localizer);
         AvaloniaXamlLoader.Load(this);
     }
 
@@ -45,7 +50,7 @@ public sealed partial class App : Application
 
     /// <summary>The window, on the main menu, talking to the logic thread through <paramref name="channels"/>; with none, commands go nowhere.</summary>
     public MainWindow CreateMainWindow(ILogicChannels? channels = null) =>
-        new() { DataContext = new ShellViewModel(Localizer, Quit, channels, Mods.Parts) };
+        new() { DataContext = new ShellViewModel(Localizer, Quit, channels, Mods.Parts, explanations: Explanations) };
 
     private void Quit()
     {
