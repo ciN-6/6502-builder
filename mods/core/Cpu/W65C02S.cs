@@ -54,6 +54,10 @@ public sealed class W65C02S : IChip
     private int _pointer, _low, _effective, _value;
     private bool _decimalExtra;
 
+    // What the buses show, as words: Floating when released.
+    private const int Floating = -1;
+    private int _shownAddress = Floating, _shownData = Floating;
+
     // Pins and halts.
     private bool _powered, _clockHigh, _busEnabled, _resetHeld, _nmiHigh, _soHigh, _irqLow, _nmiPending;
     private bool _stopped, _waiting;
@@ -168,6 +172,8 @@ public sealed class W65C02S : IChip
     private void PowerOff(IChipContext context)
     {
         _powered = false;
+        _shownAddress = Floating;
+        _shownData = Floating;
         for (var pin = 1; pin <= 40; pin++)
             Drive(context, pin, NetValue.Z);
     }
@@ -202,31 +208,16 @@ public sealed class W65C02S : IChip
         Advance(_write ? _dataOut : ReadDataBus(context));
     }
 
+    /// <summary>
+    /// Drives the outputs as the state says they should be. Only what changed since the last call is
+    /// driven again: the address and data buses are compared as words, bit by bit only where they differ.
+    /// </summary>
     private void DriveOutputs(IChipContext context)
     {
-        if (_busEnabled)
-        {
-            for (var bit = 0; bit < 16; bit++)
-                Drive(context, Address(bit), ((_address >> bit) & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
-
-            var writing = _write && !_resetHeld;
-            Drive(context, RWB, writing ? NetValue.Strong0 : NetValue.Strong1);
-            var driveData = writing && _clockHigh;
-            for (var bit = 0; bit < 8; bit++)
-            {
-                Drive(context, Data(bit), !driveData ? NetValue.Z
-                    : ((_dataOut >> bit) & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
-            }
-        }
-        else
-        {
-            for (var bit = 0; bit < 16; bit++)
-                Drive(context, Address(bit), NetValue.Z);
-            Drive(context, RWB, NetValue.Z);
-            for (var bit = 0; bit < 8; bit++)
-                Drive(context, Data(bit), NetValue.Z);
-        }
-
+        var writing = _write && !_resetHeld;
+        ShowAddress(context, _busEnabled ? _address : Floating);
+        Drive(context, RWB, !_busEnabled ? NetValue.Z : writing ? NetValue.Strong0 : NetValue.Strong1);
+        ShowData(context, _busEnabled && writing && _clockHigh ? _dataOut : Floating);
         Drive(context, SYNC, _sync && !_resetHeld ? NetValue.Strong1 : NetValue.Strong0);
         Drive(context, VPB, _vector ? NetValue.Strong0 : NetValue.Strong1);
         Drive(context, MLB, _lock ? NetValue.Strong0 : NetValue.Strong1);
@@ -234,6 +225,27 @@ public sealed class W65C02S : IChip
         Drive(context, PHI1O, _clockHigh ? NetValue.Strong0 : NetValue.Strong1);
     }
 
+    private void ShowAddress(IChipContext context, int address)
+    {
+        if (address == _shownAddress) return;
+
+        var changed = address < 0 || _shownAddress < 0 ? 0xFFFF : address ^ _shownAddress;
+        _shownAddress = address;
+        for (var bit = 0; bit < 16; bit++)
+        {
+            if (((changed >> bit) & 1) != 0)
+                Drive(context, Address(bit), address < 0 ? NetValue.Z : ((address >> bit) & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+        }
+    }
+
+    private void ShowData(IChipContext context, int data)
+    {
+        if (data == _shownData) return;
+
+        _shownData = data;
+        for (var bit = 0; bit < 8; bit++)
+            Drive(context, Data(bit), data < 0 ? NetValue.Z : ((data >> bit) & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+    }
     private void Drive(IChipContext context, int pin, NetValue value)
     {
         if (_driven[pin] == value) return;
@@ -256,8 +268,8 @@ public sealed class W65C02S : IChip
     private static bool Level(IChipContext context, int pin)
     {
         var value = context.Read(pin);
-        if (value.IsHigh()) return true;
-        if (value.IsLow()) return false;
+        if (value is NetValue.Strong1 or NetValue.Weak1) return true;
+        if (value is NetValue.Strong0 or NetValue.Weak0) return false;
         return context.Random.NextBoolean();
     }
 
