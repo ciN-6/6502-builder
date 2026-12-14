@@ -4,5 +4,6 @@
   "core.ui.menu.new-career": "New career",
   "core.ui.menu.quit": "Quit",
   "core.ui.career.main-menu": "Main menu",
-  "core.ui.career.title": "Career"
+  "core.ui.career.title": "Career",
+  "core.part.breadboard": "Breadboard"
 }
