@@ -170,7 +170,7 @@ public enum PinKind
     /// <summary>An input and a tri-state output on the same pin.</summary>
     Bidirectional,
 
-    /// <summary>A supply pin.</summary>
+    /// <summary>A positive supply pin: the part is powered while it is at 1 and its ground pins at 0.</summary>
     Power,
 
     /// <summary>Not connected inside the part.</summary>
@@ -178,6 +178,9 @@ public enum PinKind
 
     /// <summary>An analog pin.</summary>
     Analog,
+
+    /// <summary>A ground supply pin: the part is powered while it is at 0 and its power pins at 1.</summary>
+    Ground,
 }
 
 /// <summary>A grade of a part: a better or worse version of it, at its own price.</summary>

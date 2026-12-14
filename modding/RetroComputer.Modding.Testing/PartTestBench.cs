@@ -10,9 +10,10 @@ namespace RetroComputer.Modding.Testing;
 /// It follows the contract's rules (<see cref="IChip"/>, <see cref="IChipContext"/>, <see cref="NetDrivers"/>)
 /// without the engine. Every call that changes something settles the bench before it returns: nets
 /// whose drivers changed take their new value and the parts wired to them get
-/// <see cref="IChip.OnInputsChanged"/>, round after round, until nothing changes. A placed part gets one
-/// such call at once, and another each time one of its pins is wired. As in the engine, a net still
-/// changing after <see cref="MaxSettlingRounds"/> rounds goes <see cref="NetValue.X"/>.
+/// <see cref="IChip.OnInputsChanged"/>, round after round, until nothing changes. A placed part is
+/// powered on (<see cref="IChip.OnPowerOn"/>) and gets one such call at once, and another each time one
+/// of its pins is wired. As in the engine, a net still changing after <see cref="MaxSettlingRounds"/>
+/// rounds goes <see cref="NetValue.X"/>.
 /// </para>
 /// <para>
 /// Placing and wiring allocate; driving, reading, advancing time and what parts do through their context
@@ -57,7 +58,10 @@ public sealed class PartTestBench
         return new BenchNet(_nets.Count - 1);
     }
 
-    /// <summary>Places a part with its pins wired to nothing, and settles it.</summary>
+    /// <summary>
+    /// Places a part with its pins wired to nothing, powers it on (<see cref="IChip.OnPowerOn"/>: the bench
+    /// does not model supplies, so a placed part is always powered) and settles it.
+    /// </summary>
     public BenchPart Place(PartData data, IChip chip)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -67,6 +71,7 @@ public sealed class PartTestBench
         _parts.Add(part);
         _partsToSettle.EnsureCapacity(_parts.Count);
         _events.EnsureCapacity(_parts.Count * EventsReservedPerPart);
+        chip.OnPowerOn(part);
         QueueToSettle(part);
         Settle();
         return new BenchPart(part.Index);

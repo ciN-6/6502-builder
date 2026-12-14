@@ -16,6 +16,21 @@ internal static class TestParts
         [new(1, "OUT", PinKind.PushPull)],
         new ModulePackage(1), new Money(1));
 
+    /// <summary>An inverter in a 4-pin narrow DIP: A, GND, Y, VCC.</summary>
+    public static readonly PartData InverterData = new(
+        "test.inverter", "test.part.inverter",
+        [new(1, "A", PinKind.Input), new(2, "GND", PinKind.Ground), new(3, "Y", PinKind.PushPull), new(4, "VCC", PinKind.Power)],
+        new DipPackage(4, DipWidth.Narrow), new Money(1));
+
+    /// <summary>A D flip-flop in a 6-pin narrow DIP: D, CLK, GND, Q, NC, VCC.</summary>
+    public static readonly PartData FlipFlopData = new(
+        "test.flip-flop", "test.part.flip-flop",
+        [
+            new(1, "D", PinKind.Input), new(2, "CLK", PinKind.Input), new(3, "GND", PinKind.Ground),
+            new(4, "Q", PinKind.PushPull), new(5, "NC", PinKind.NotConnected), new(6, "VCC", PinKind.Power),
+        ],
+        new DipPackage(6, DipWidth.Narrow), new Money(1));
+
     /// <summary>A tie in a two-pin DIP: pin 1 drives, pin 2 is not connected.</summary>
     public static readonly PartData TieDipData = new(
         "test.tie-dip", "test.part.tie-dip",
@@ -41,4 +56,57 @@ internal sealed class Tie(NetValue value) : IChip
     public void OnInputsChanged(IChipContext context) => context.Drive(1, value);
 
     public void OnScheduledEvent(IChipContext context, int eventId) { }
+}
+
+
+/// <summary>Drives Y with the opposite of A, at once; X when A has no level.</summary>
+internal sealed class Inverter : IChip
+{
+    public int PowerOnCalls { get; private set; }
+
+    public int InputsChangedCalls { get; private set; }
+
+    public void OnPowerOn(IChipContext context) => PowerOnCalls++;
+
+    public void OnInputsChanged(IChipContext context)
+    {
+        InputsChangedCalls++;
+        var a = context.Read(1);
+        context.Drive(3, a.IsHigh() ? NetValue.Strong0 : a.IsLow() ? NetValue.Strong1 : NetValue.X);
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+}
+
+/// <summary>
+/// On a rising edge of CLK, latches D and drives it on Q after <see cref="DelayNs"/>. At power-on, Q
+/// takes a level drawn from the seed, as a real flip-flop's does.
+/// </summary>
+internal sealed class FlipFlop : IChip
+{
+    public const long DelayNs = 10;
+
+    private bool _clockWasHigh;
+    private NetValue _latched;
+
+    public void OnPowerOn(IChipContext context)
+    {
+        _latched = context.Random.NextBoolean() ? NetValue.Strong1 : NetValue.Strong0;
+        _clockWasHigh = context.Read(2).IsHigh();
+        context.Drive(4, _latched);
+    }
+
+    public void OnInputsChanged(IChipContext context)
+    {
+        var clockIsHigh = context.Read(2).IsHigh();
+        if (clockIsHigh && !_clockWasHigh)
+        {
+            var d = context.Read(1);
+            _latched = d.IsHigh() ? NetValue.Strong1 : d.IsLow() ? NetValue.Strong0 : NetValue.X;
+            context.Schedule(DelayNs, 0);
+        }
+        _clockWasHigh = clockIsHigh;
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) => context.Drive(4, _latched);
 }

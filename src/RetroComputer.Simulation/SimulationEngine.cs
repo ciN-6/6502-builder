@@ -155,6 +155,7 @@ public sealed class SimulationEngine
             var part = due.Part;
             if (due.Generation != part.Generation) continue;
 
+
             EventCount++;
             part.Chip!.OnScheduledEvent(part, due.EventId);
             Settle();
@@ -206,8 +207,36 @@ public sealed class SimulationEngine
             {
                 var part = DequeueToSettle();
                 part.QueuedToSettle = false;
-                part.Chip!.OnInputsChanged(part);
+                Settle(part);
             }
+        }
+    }
+
+    /// <summary>
+    /// One of the part's nets changed: switch it on or off if its supply came or went, otherwise tell
+    /// it, if it is on.
+    /// </summary>
+    private static void Settle(PartSlot part)
+    {
+        var chip = part.Chip!;
+        var supplyIsRight = part.SupplyIsRight();
+        if (supplyIsRight && !part.IsOn)
+        {
+            part.IsOn = true;
+            part.Generation++;
+            part.ReleaseAll();
+            chip.OnPowerOn(part);
+            chip.OnInputsChanged(part);
+        }
+        else if (!supplyIsRight && part.IsOn)
+        {
+            part.IsOn = false;
+            part.Generation++;
+            part.ReleaseAll();
+        }
+        else if (part.IsOn)
+        {
+            chip.OnInputsChanged(part);
         }
     }
 
