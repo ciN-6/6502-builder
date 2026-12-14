@@ -42,7 +42,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
-        Workbench = new WorkbenchViewModel(channels ?? NoLogic.Instance, parts ?? new PartRegistry(), localizer, OnCommandRefused, log);
+        Workbench = new WorkbenchViewModel(channels ?? NoLogic.Instance, parts ?? new PartRegistry(), localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
     }
 

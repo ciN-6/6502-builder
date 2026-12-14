@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
@@ -11,7 +13,7 @@ public sealed class CareerTests
 {
     private readonly ManualTime _time = new();
 
-    private CareerViewModel NewCareer()
+    private CareerViewModel NewCareer(ILogicChannels? channels = null)
     {
         var localizer = new Localizer();
         localizer.AddTable("en", """
@@ -22,7 +24,7 @@ public sealed class CareerTests
               "core.test.refused": "Switch the power off first"
             }
             """);
-        return new CareerViewModel(localizer, mainMenu: () => { }, time: _time);
+        return new CareerViewModel(localizer, mainMenu: () => { }, time: _time, channels: channels);
     }
 
     [Fact]
@@ -47,6 +49,16 @@ public sealed class CareerTests
 
         _time.Advance(TimeSpan.FromSeconds(10));
         Assert.Null(career.Announcement.Text);
+    }
+
+    [Fact]
+    public void The_logic_thread_s_tech_unlocked_event_is_announced()
+    {
+        var career = NewCareer(new Telling(new TechUnlocked("core.reset", "core.tech.reset.name")));
+
+        career.Workbench.TakeEvents();
+
+        Assert.Equal("Tech unlocked: Reset", career.Announcement.Text?.Text);
     }
 
     [Fact]
@@ -114,5 +126,23 @@ public sealed class CareerTests
         career.StreakProgress = 4;
 
         Assert.Equal(0.25, career.StreakFraction);
+    }
+
+    /// <summary>Channels that tell the given events, and nothing else.</summary>
+    private sealed class Telling(params GameEvent[] events) : ILogicChannels
+    {
+        private readonly Queue<GameEvent> _events = new(events);
+
+        public void Send(Command command) { }
+
+        public void RequestSnapshot() { }
+
+        public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
+        {
+            snapshot = null;
+            return false;
+        }
+
+        public bool TryTakeEvent([NotNullWhen(true)] out GameEvent? gameEvent) => _events.TryDequeue(out gameEvent);
     }
 }
