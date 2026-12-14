@@ -45,6 +45,9 @@ public sealed class SimulationEngine
     private SimulationReport[] _reports = new SimulationReport[64];
     private int _reportCount;
 
+    /// <summary>The part whose chip is being called, to name it if it throws.</summary>
+    private PartSlot? _calling;
+
     /// <summary>Starts an engine with nothing to run at time 0, its random source drawn from the seed.</summary>
     public SimulationEngine(ulong seed)
     {
@@ -65,6 +68,15 @@ public sealed class SimulationEngine
     /// </summary>
     public ReadOnlySpan<SimulationReport> Reports => _reports.AsSpan(0, _reportCount);
 
+    /// <summary>
+    /// Whether a part threw: the engine stopped cleanly at that moment, as <see cref="Fault"/> says, and
+    /// runs no further. The same seed replays it.
+    /// </summary>
+    public bool IsStopped => Fault is not null;
+
+    /// <summary>The exception that stopped the engine and the part that threw it, or <see langword="null"/>.</summary>
+    public PartFault? Fault { get; private set; }
+
     /// <summary>Forgets the reports read.</summary>
     public void ClearReports()
     {
@@ -78,10 +90,14 @@ public sealed class SimulationEngine
     /// and its pending events, and hears about its nets only if their values changed. A new part's chip is
     /// called at once; a part no longer in the circuit is dropped with its events.
     /// </summary>
+    /// <remarks>A part that throws stops the engine (<see cref="IsStopped"/>); the exception does not come out of the call.</remarks>
     /// <exception cref="ArgumentException">The circuit names a part, a pin or a hole that does not exist.</exception>
+    /// <exception cref="InvalidOperationException">The engine stopped; power on again with a new one.</exception>
     public void Load(Circuit circuit)
     {
         ArgumentNullException.ThrowIfNull(circuit);
+        if (IsStopped)
+            throw new InvalidOperationException("The engine stopped on a part's exception; power on again with a new engine.");
         var compiled = new CompiledCircuit(circuit);
 
         // What each pin of a part staying in place saw, to tell it only about the nets that change.
@@ -164,7 +180,14 @@ public sealed class SimulationEngine
         foreach (var slot in newSlots)
             QueueToSettle(slot);
 
-        Settle();
+        try
+        {
+            Settle();
+        }
+        catch (Exception exception) when (_calling is not null)
+        {
+            Stop(exception);
+        }
     }
 
     /// <summary>
@@ -172,24 +195,37 @@ public sealed class SimulationEngine
     /// <paramref name="nanoseconds"/> in the order <see cref="IChipContext.Schedule"/> documents, and
     /// settling after each.
     /// </summary>
+    /// <remarks>
+    /// A part that throws stops the engine at that moment (<see cref="IsStopped"/>); the exception does
+    /// not come out of the call. A stopped engine does not advance.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The time is negative.</exception>
     public void Advance(long nanoseconds)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(nanoseconds);
+        if (IsStopped) return;
 
         var target = Now + nanoseconds;
-        while (_events.TryDequeueDue(target, out var due))
+        try
         {
-            Now = due.Time;
-            var part = due.Part;
-            if (due.Generation != part.Generation) continue;
+            while (_events.TryDequeueDue(target, out var due))
+            {
+                Now = due.Time;
+                var part = due.Part;
+                if (due.Generation != part.Generation) continue;
 
-
-            EventCount++;
-            part.Chip!.OnScheduledEvent(part, due.EventId);
-            Settle();
+                EventCount++;
+                _calling = part;
+                part.Chip!.OnScheduledEvent(part, due.EventId);
+                _calling = null;
+                Settle();
+            }
+            Now = target;
         }
-        Now = target;
+        catch (Exception exception) when (_calling is not null)
+        {
+            Stop(exception);
+        }
     }
 
     /// <summary>The value of the net a hole or pin is on; <see cref="NetValue.Z"/> if no pin is on it.</summary>
@@ -245,9 +281,10 @@ public sealed class SimulationEngine
     /// One of the part's nets changed: switch it on or off if its supply came or went, otherwise tell
     /// it, if it is on.
     /// </summary>
-    private static void Settle(PartSlot part)
+    private void Settle(PartSlot part)
     {
         var chip = part.Chip!;
+        _calling = part;
         var supplyIsRight = part.SupplyIsRight();
         if (supplyIsRight && !part.IsOn)
         {
@@ -267,6 +304,18 @@ public sealed class SimulationEngine
         {
             chip.OnInputsChanged(part);
         }
+        _calling = null;
+    }
+
+    /// <summary>The part being called threw: stop here and report it.</summary>
+    private void Stop(Exception exception)
+    {
+        var part = _calling!;
+        _calling = null;
+        Fault = new PartFault(part.Data.ModId, part.Data.Id, part.Id, exception);
+        Report(new SimulationReport(SimulationReportKind.PartException, Now, part.Id, 0, Fault));
+        while (_settleCount > 0)
+            DequeueToSettle().QueuedToSettle = false;
     }
 
     /// <summary>The nets that changed in the last round go X, and settling stops.</summary>

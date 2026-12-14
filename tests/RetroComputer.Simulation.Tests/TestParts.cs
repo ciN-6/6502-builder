@@ -28,6 +28,12 @@ internal static class TestParts
         [new(1, "IN", PinKind.Input)],
         new ModulePackage(1), new Money(1));
 
+    /// <summary>A part with a bug, an off-board module: IN.</summary>
+    public static readonly PartData ThrowerData = new(
+        "test.thrower", "test.part.thrower",
+        [new(1, "IN", PinKind.Input)],
+        new ModulePackage(1), new Money(1));
+
     /// <summary>An inverter in a 4-pin narrow DIP: A, GND, Y, VCC.</summary>
     public static readonly PartData InverterData = new(
         "test.inverter", "test.part.inverter",
@@ -162,5 +168,31 @@ internal sealed class Probe : IChip
     {
         Reads.Add(context.Read(1));
         context.Schedule(PeriodNs, 0);
+    }
+}
+
+/// <summary>Throws <see cref="Thrown"/> from the entry point it is told to, at the time it is told to.</summary>
+internal sealed class Thrower(string where, long atNs = 0) : IChip
+{
+    public InvalidOperationException Thrown { get; } = new("A part's bug.");
+
+    public int ScheduledEventCalls { get; private set; }
+
+    public void OnPowerOn(IChipContext context)
+    {
+        if (where == nameof(OnPowerOn)) throw Thrown;
+        context.Schedule(atNs, 0);
+    }
+
+    public void OnInputsChanged(IChipContext context)
+    {
+        if (where == nameof(OnInputsChanged)) throw Thrown;
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        ScheduledEventCalls++;
+        if (where == nameof(OnScheduledEvent)) throw Thrown;
+        context.Schedule(atNs, 0);
     }
 }
