@@ -40,6 +40,31 @@ public static class PackageGeometry
         return pins;
     }
 
+    /// <summary>How much higher than its controls a module's board goes, for its name.</summary>
+    public const int ModuleNameMargin = 160;
+
+    /// <summary>
+    /// The board of a module: above its pins, wide enough for them, and grown to hold the controls the part's data
+    /// places on it with a margin around them, and its name above them.
+    /// </summary>
+    private static PaintRectangle ModuleBoard(PartData data, ModulePackage module)
+    {
+        var board = new PaintRectangle(-Pitch, -7 * Pitch, (module.PinCount + 1) * Pitch, 7 * Pitch - 60);
+        var placed = false;
+        foreach (var control in data.Controls)
+        {
+            if (control.Bounds is not { } bounds)
+                continue;
+            var around = bounds.Inflate(60);
+            var (left, top) = (Math.Min(board.X, around.X), Math.Min(board.Y, around.Y));
+            var (right, bottom) = (Math.Max(board.Right, around.Right), Math.Max(board.Bottom, around.Bottom));
+            board = new PaintRectangle(left, top, right - left, bottom - top);
+            placed = true;
+        }
+
+        return placed ? board with { Y = board.Y - ModuleNameMargin, Height = board.Height + ModuleNameMargin } : board;
+    }
+
     /// <summary>
     /// The rectangle the part's body covers, from its origin; for a part with two leads, around the leads
     /// at <paramref name="pins"/>, where they are planted.
@@ -55,7 +80,7 @@ public static class PackageGeometry
                 return new PaintRectangle(-Pitch / 2.0, -rows + 45, length + Pitch, rows - 90);
             }
             case ModulePackage module:
-                return new PaintRectangle(-Pitch, -7 * Pitch, (module.PinCount + 1) * Pitch, 7 * Pitch - 60);
+                return ModuleBoard(data, module);
             case TwoLeadPackage when pins.Count == 2:
                 return PaintRectangle.Between(pins[0], pins[1]).Inflate(60);
         }

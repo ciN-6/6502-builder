@@ -39,6 +39,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private readonly Action<Message> _refused;
     private readonly Action<string>? _techUnlocked;
     private int _nextPlacedId = 1;
+    private IReadOnlyDictionary<string, string> _equipmentGrades = new Dictionary<string, string>();
+
+    /// <summary>The push-button held down by the pointer, released when the pointer lets go.</summary>
+    private LaidControl? _held;
     private long _topologyVersion = -1;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -123,6 +127,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void OnSnapshot(Snapshot snapshot)
     {
         Inventory.Update(snapshot.Career);
+        _equipmentGrades = snapshot.Career.EquipmentGrades;
         var topology = snapshot.Topology;
         if (topology.Version == _topologyVersion)
             return;
@@ -188,7 +193,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// A part dragged from the Inventory and dropped at <paramref name="at"/>, which the pointer held it by
     /// the middle of its body. A DIP snaps to holes, straddling a breadboard's groove with pin 1 bottom
-    /// left; any other part lies on the workbench, on the pin pitch's grid.
+    /// left; a module dropped near holes plugs its connector into them, each pin on its own strip; any other
+    /// part, or one dropped away from holes, lies on the workbench, on the pin pitch's grid. Equipment is
+    /// placed at the grade the career owns.
     /// </summary>
     public void DropPart(string partId, PaintPoint at)
     {
@@ -198,7 +205,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var data = part.Data;
         var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
         var origin = at - body.Centre;
-        if (data.Package is DipPackage && Layout.SnapDip(data, origin) is { } placement)
+        if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin) is { } placement)
         {
             Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(data), placement.Position, placement.PlantedPins));
             return;
@@ -233,6 +240,38 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (wire?.Data is not { } wireData)
             return;
         Send(id => new AddWire(id, NextPlacedId(), wireData.Id, GradeOf(wireData), start.Point, end.Point));
+    }
+
+    /// <summary>
+    /// The pointer pressed on the workbench: if it is on a control of a part, operates it as a hand would. A
+    /// selector turns to its next open position, back to the first after the last; a switch flips; a push-button is
+    /// pressed until <see cref="ReleaseControl"/>. Each sends <see cref="SetControl"/>.
+    /// </summary>
+    /// <returns>Whether a control was under the pointer, so the press is no other gesture.</returns>
+    public bool PressControl(PaintPoint at)
+    {
+        if (Layout.ControlAt(at) is not { } laid)
+            return false;
+
+        var value = laid.Control.Kind switch
+        {
+            ControlKind.Selector => (laid.Value + 1) % laid.Values,
+            ControlKind.Switch => 1 - laid.Value,
+            _ => 1,
+        };
+        if (laid.Control.Kind == ControlKind.PushButton)
+            _held = laid;
+        Send(id => new SetControl(id, laid.PlacedId, laid.Control.Id, value));
+        return true;
+    }
+
+    /// <summary>The pointer let go: a push-button it held is released.</summary>
+    public void ReleaseControl()
+    {
+        if (_held is not { } held)
+            return;
+        _held = null;
+        Send(id => new SetControl(id, held.PlacedId, held.Control.Id, 0));
     }
 
     /// <summary>A click on the workbench: selects the part or wire under the pointer, or nothing.</summary>
@@ -339,8 +378,18 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private bool Exists(WorkbenchItem item) =>
         item.IsWire ? Layout.Wires.Any(wire => wire.Wire.Wire.Id == item.PlacedId) : Layout.Part(item.PlacedId) is not null;
 
-    /// <summary>The grade a part is placed at: its first, until the Inventory tells grades apart.</summary>
-    private static string? GradeOf(PartData data) => data.Grades.Count > 0 ? data.Grades[0].Id : null;
+    /// <summary>
+    /// The grade a part is placed at: for equipment, the one the career owns; otherwise its first, until the
+    /// Inventory tells grades apart.
+    /// </summary>
+    private string? GradeOf(PartData data)
+    {
+        if (data.Grades.Count == 0)
+            return null;
+        if (data.IsEquipment && _equipmentGrades.TryGetValue(data.Id, out var owned))
+            return owned;
+        return data.Grades[0].Id;
+    }
 
     private static int OnGrid(double mils) => (int)Math.Round(mils / Package.PinPitchMils) * Package.PinPitchMils;
 

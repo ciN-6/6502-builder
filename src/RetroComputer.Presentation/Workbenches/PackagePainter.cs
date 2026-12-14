@@ -94,7 +94,10 @@ public static class PackagePainter
             painter.Rectangle(new PaintRectangle(pin.X - 16, pin.Y - 16, 32, 32), HeaderPin);
         }
 
-        painter.Text(PaintText.Translated(data.NameKey), body.Centre, 90, ChipMarking, TextAlignment.Centre);
+        // A module with controls on it has its name above them; any other, across its middle.
+        var hasControls = data.Controls.Any(control => control.Bounds is not null);
+        var at = hasControls ? new PaintPoint(body.Centre.X, body.Y + PackageGeometry.ModuleNameMargin / 2.0 + 20) : body.Centre;
+        painter.Text(PaintText.Translated(data.NameKey), at, 90, ChipMarking, TextAlignment.Centre);
     }
 
     private static void TwoLeads(IPainter painter, IReadOnlyList<PaintPoint> pins)

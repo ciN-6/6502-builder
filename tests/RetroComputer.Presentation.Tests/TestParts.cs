@@ -39,6 +39,7 @@ internal static class TestParts
         var registry = new PartRegistry();
         foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Resistor, Module])
             registry.Register(part);
+        registry.Register(ClockModule.Data, () => new ClockModule());
         return registry;
     }
 
