@@ -17,9 +17,7 @@
     <ProjectReference Include="..\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>
 
-  <!-- Until mods are loaded, the core mod's language files ship beside the executable, in mods/core/lang. -->
-  <ItemGroup>
-    <None Include="..\..\mods\core\lang\*.json" Link="mods\core\lang\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <!-- The core mod, in mods/core/ beside the executable, loaded by the mod loader at startup as any mod. -->
+  <Import Project="..\..\mods\core\CoreMod.targets" />
 
 </Project>
