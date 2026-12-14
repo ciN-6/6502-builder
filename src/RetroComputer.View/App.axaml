@@ -1,0 +1,29 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:screens="using:RetroComputer.Presentation.Screens"
+             xmlns:views="using:RetroComputer.View.Screens"
+             x:Class="RetroComputer.View.App"
+             RequestedThemeVariant="Dark">
+
+  <!-- One explicit template per screen view model, never the reflection-based ViewLocator. -->
+  <Application.DataTemplates>
+    <DataTemplate DataType="screens:MainMenuViewModel">
+      <views:MainMenuView />
+    </DataTemplate>
+    <DataTemplate DataType="screens:CareerViewModel">
+      <views:CareerView />
+    </DataTemplate>
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <SolidColorBrush x:Key="PanelBrush" Color="#1F1F22" />
+    <SolidColorBrush x:Key="WorkbenchBrush" Color="#2A2B2E" />
+    <SolidColorBrush x:Key="EdgeBrush" Color="#3A3B40" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#E0C060" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#AAAAAA" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+  </Application.Styles>
+</Application>

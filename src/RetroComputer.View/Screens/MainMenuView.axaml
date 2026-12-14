@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:screens="using:RetroComputer.Presentation.Screens"
+             x:Class="RetroComputer.View.Screens.MainMenuView"
+             x:DataType="screens:MainMenuViewModel"
+             Background="{StaticResource PanelBrush}">
+
+  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+    <TextBlock Text="{l:T core.ui.title}" HorizontalAlignment="Center"
+               FontSize="48" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+    <TextBlock Text="{l:T core.ui.menu.tagline}" HorizontalAlignment="Center"
+               FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,28" />
+    <Button x:Name="NewCareerButton" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}"
+            Classes="accent" Width="260" Height="40" FontSize="15"
+            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+    <Button x:Name="QuitButton" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}"
+            Width="260" Height="40" FontSize="15"
+            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+  </StackPanel>
+</UserControl>

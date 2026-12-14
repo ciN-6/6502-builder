@@ -27,7 +27,7 @@ dotnet test
 |---|---|---|
 | .NET SDK, et `dotnet test` en mode Microsoft Testing Platform (`"test": { "runner": "Microsoft.Testing.Platform" }`) | 10.0.404, plus récent dans .NET 10 accepté | `global.json` |
 | xunit.v3.mtp-v2 (xUnit v3 sur MTP v2 ; amène xunit.v3.assert 3.2.2, xunit.analyzers, Microsoft.Testing.Platform 2.0.2). Rester en 3.x : Avalonia.Headless.XUnit 12.2.1 échoue avec xUnit 4.x. Ni `Microsoft.NET.Test.Sdk` ni `xunit.runner.visualstudio` | 3.2.2 | [nuget.org](https://www.nuget.org/packages/xunit.v3.mtp-v2/3.2.2), dans `tests/Directory.Build.props` |
-| Avalonia (et Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit) | 12.2.1 | [nuget.org](https://www.nuget.org/packages/Avalonia/12.2.1), dans les projets |
+| Avalonia (et Avalonia.Desktop, Avalonia.Skia, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit) | 12.2.1 | [nuget.org](https://www.nuget.org/packages/Avalonia/12.2.1), dans les projets |
 | Avalonia.AvaloniaEdit | 12.0.0 | [nuget.org](https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0), dans les projets |
 | Markdig (aucune dépendance pour `net8.0` et plus ; HTML, images et titres soulignés retirés du pipeline) | 1.6.0 | [nuget.org](https://www.nuget.org/packages/Markdig/1.6.0), dans `RetroComputer.Presentation` |
 | CommunityToolkit.Mvvm (aucune dépendance pour `net8.0` et plus, aucun toolkit graphique) | 8.4.2 | [nuget.org](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2), dans `RetroComputer.Presentation` |
