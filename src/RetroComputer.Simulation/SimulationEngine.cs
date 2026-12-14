@@ -1,0 +1,267 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Simulation;
+
+/// <summary>
+/// The engine: runs a compiled circuit in simulated nanoseconds. Sources schedule their edges; after each
+/// event, combinational logic settles with no delay through a worklist of the chips one of whose nets
+/// changed. A net's value follows <see cref="NetDrivers"/>: the strongest drivers win.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The engine owns only what exists while the power is on: net values, chip state, simulated time
+/// (ADR-0007). The rules layer hands it a <see cref="Circuit"/> with <see cref="Load"/> at power-on and
+/// again at each change to the build, even while it runs; chips that stay in place keep their state.
+/// </para>
+/// <para>
+/// <see cref="Load"/> allocates; <see cref="Advance"/>, <see cref="Read(int)"/> and what chips do through
+/// their context do not, as long as no more than <see cref="EventsReservedPerPart"/> events per part are
+/// pending at once.
+/// </para>
+/// </remarks>
+public sealed class SimulationEngine
+{
+    /// <summary>Rounds of settling after which a net that still changes goes <see cref="NetValue.X"/>.</summary>
+    public const int MaxSettlingRounds = 1000;
+
+    /// <summary>Room in the event queue reserved for each part, so that scheduling does not allocate.</summary>
+    public const int EventsReservedPerPart = 64;
+
+    private readonly EventQueue _events = new();
+    private readonly Dictionary<int, PartSlot> _slotById = [];
+
+    private CompiledCircuit? _circuit;
+    private PartSlot[] _slots = [];
+    private NetValue[] _netValues = [];
+    private bool[] _netDirty = [];
+    private int[] _dirtyNets = [];
+    private int _dirtyCount;
+    private int[] _changedNets = [];
+    private int _changedCount;
+    private PartSlot[] _settleQueue = [];
+    private int _settleHead;
+    private int _settleCount;
+
+    /// <summary>Starts an engine with nothing to run at time 0, its random source drawn from the seed.</summary>
+    public SimulationEngine(ulong seed)
+    {
+        Random = new SeededRandom(seed);
+    }
+
+    /// <summary>The simulated time, in nanoseconds since power-on.</summary>
+    public long Now { get; private set; }
+
+    /// <summary>How many scheduled events have been delivered since power-on.</summary>
+    public long EventCount { get; private set; }
+
+    internal SeededRandom Random { get; }
+
+    /// <summary>
+    /// Compiles the circuit into nets and runs it from now on, then settles. A part with the same id and
+    /// the same chip instance as in the previous circuit stays in place: it keeps its state, its drives
+    /// and its pending events, and hears about its nets only if their values changed. A new part's chip is
+    /// called at once; a part no longer in the circuit is dropped with its events.
+    /// </summary>
+    /// <exception cref="ArgumentException">The circuit names a part, a pin or a hole that does not exist.</exception>
+    public void Load(Circuit circuit)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        var compiled = new CompiledCircuit(circuit);
+
+        // What each pin of a part staying in place saw, to tell it only about the nets that change.
+        var seenBefore = new List<(PartSlot Slot, NetValue[] Seen)>();
+        var kept = new HashSet<PartSlot>(ReferenceEqualityComparer.Instance);
+        var slots = new PartSlot[circuit.Parts.Count];
+        var newSlots = new List<PartSlot>();
+        for (var p = 0; p < slots.Length; p++)
+        {
+            var part = circuit.Parts[p];
+            if (_slotById.TryGetValue(part.Id, out var slot) && StaysInPlace(slot, part))
+            {
+                var seen = new NetValue[slot.NetOfPin.Length];
+                for (var pin = 0; pin < seen.Length; pin++)
+                    seen[pin] = slot.NetOfPin[pin] < 0 ? NetValue.Z : _netValues[slot.NetOfPin[pin]];
+                seenBefore.Add((slot, seen));
+                kept.Add(slot);
+                slots[p] = slot;
+            }
+            else
+            {
+                slots[p] = new PartSlot(this, part);
+                newSlots.Add(slots[p]);
+            }
+            slots[p].Rewire(compiled.NetOfPin[p]);
+        }
+
+        foreach (var old in _slots)
+        {
+            if (!kept.Contains(old))
+                old.Generation++;
+        }
+
+        _circuit = compiled;
+        _slots = slots;
+        _slotById.Clear();
+        foreach (var slot in slots)
+            _slotById.Add(slot.Id, slot);
+
+        var netCount = compiled.NetCount;
+        _netValues = new NetValue[netCount];
+        _netDirty = new bool[netCount];
+        _dirtyNets = new int[netCount];
+        _dirtyCount = 0;
+        _changedNets = new int[netCount];
+        _changedCount = 0;
+        _settleQueue = new PartSlot[slots.Length];
+        _settleHead = 0;
+        _settleCount = 0;
+        _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
+
+        for (var net = 0; net < netCount; net++)
+            _netValues[net] = Resolve(net);
+
+        foreach (var (slot, seen) in seenBefore)
+        {
+            for (var pin = 0; pin < seen.Length; pin++)
+            {
+                var now = slot.NetOfPin[pin] < 0 ? NetValue.Z : _netValues[slot.NetOfPin[pin]];
+                if (now != seen[pin])
+                {
+                    QueueToSettle(slot);
+                    break;
+                }
+            }
+        }
+        foreach (var slot in newSlots)
+            QueueToSettle(slot);
+
+        Settle();
+    }
+
+    /// <summary>
+    /// Advances simulated time, delivering every event due up to <see cref="Now"/> plus
+    /// <paramref name="nanoseconds"/> in the order <see cref="IChipContext.Schedule"/> documents, and
+    /// settling after each.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The time is negative.</exception>
+    public void Advance(long nanoseconds)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(nanoseconds);
+
+        var target = Now + nanoseconds;
+        while (_events.TryDequeueDue(target, out var due))
+        {
+            Now = due.Time;
+            var part = due.Part;
+            if (due.Generation != part.Generation) continue;
+
+            EventCount++;
+            part.Chip!.OnScheduledEvent(part, due.EventId);
+            Settle();
+        }
+        Now = target;
+    }
+
+    /// <summary>The value of the net a hole or pin is on; <see cref="NetValue.Z"/> if no pin is on it.</summary>
+    /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
+    public NetValue Read(CircuitPoint point)
+    {
+        if (_circuit is null)
+            throw new ArgumentException($"No circuit is loaded: {point}.", nameof(point));
+
+        var net = _circuit.NetOf(point);
+        return net < 0 ? NetValue.Z : _netValues[net];
+    }
+
+    internal NetValue ValueOfNet(int net) => _netValues[net];
+
+    internal void MarkDirty(int net)
+    {
+        if (_netDirty[net]) return;
+        _netDirty[net] = true;
+        _dirtyNets[_dirtyCount++] = net;
+    }
+
+    internal void Schedule(PartSlot part, long delayNanoseconds, int eventId) =>
+        _events.Enqueue(Now + delayNanoseconds, part, part.Generation, eventId);
+
+    private static bool StaysInPlace(PartSlot slot, CircuitPart part) =>
+        ReferenceEquals(slot.Data, part.Data) && slot.Chip is not null && ReferenceEquals(slot.Chip, part.Chip);
+
+    private void Settle()
+    {
+        var rounds = 0;
+        while (true)
+        {
+            ResolveDirtyNets();
+            if (_settleCount == 0) return;
+
+            if (++rounds > MaxSettlingRounds)
+            {
+                GiveUpOnChangingNets();
+                return;
+            }
+
+            for (var count = _settleCount; count > 0; count--)
+            {
+                var part = DequeueToSettle();
+                part.QueuedToSettle = false;
+                part.Chip!.OnInputsChanged(part);
+            }
+        }
+    }
+
+    /// <summary>The nets that changed in the last round go X, and settling stops.</summary>
+    private void GiveUpOnChangingNets()
+    {
+        for (var i = 0; i < _changedCount; i++)
+            _netValues[_changedNets[i]] = NetValue.X;
+
+        while (_settleCount > 0)
+            DequeueToSettle().QueuedToSettle = false;
+    }
+
+    private void ResolveDirtyNets()
+    {
+        _changedCount = 0;
+        var circuit = _circuit!;
+        for (var i = 0; i < _dirtyCount; i++)
+        {
+            var net = _dirtyNets[i];
+            _netDirty[net] = false;
+
+            var value = Resolve(net);
+            if (value == _netValues[net]) continue;
+
+            _netValues[net] = value;
+            _changedNets[_changedCount++] = net;
+            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+                QueueToSettle(_slots[circuit.NetPinPart[p]]);
+        }
+        _dirtyCount = 0;
+    }
+
+    private NetValue Resolve(int net)
+    {
+        var circuit = _circuit!;
+        var drivers = new NetDrivers();
+        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+            drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        return drivers.Value;
+    }
+
+    private void QueueToSettle(PartSlot part)
+    {
+        if (part.QueuedToSettle || part.Chip is null) return;
+        part.QueuedToSettle = true;
+        _settleQueue[(_settleHead + _settleCount++) % _settleQueue.Length] = part;
+    }
+
+    private PartSlot DequeueToSettle()
+    {
+        var part = _settleQueue[_settleHead];
+        _settleHead = (_settleHead + 1) % _settleQueue.Length;
+        _settleCount--;
+        return part;
+    }
+}

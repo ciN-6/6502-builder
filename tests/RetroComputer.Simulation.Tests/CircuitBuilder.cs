@@ -1,0 +1,70 @@
+using RetroComputer.Modding;
+using RetroComputer.Mods.Core;
+
+namespace RetroComputer.Simulation.Tests;
+
+/// <summary>
+/// Builds circuit descriptions the way the rules layer will from a build: parts with their ids, pins
+/// planted in a breadboard's holes, wires between holes and pins. Each <see cref="Build"/> gives a new
+/// description of the same parts, chip instances included, so a test can edit and recompile.
+/// </summary>
+internal sealed class CircuitBuilder
+{
+    private readonly List<CircuitPart> _parts = [];
+    private readonly List<CircuitWire> _wires = [];
+    private int _nextId = 1;
+
+    /// <summary>Adds an 830-point breadboard and returns its id.</summary>
+    public int AddBreadboard()
+    {
+        var id = _nextId++;
+        _parts.Add(new CircuitPart(id, Breadboard.Data, null));
+        return id;
+    }
+
+    /// <summary>Adds an off-board module, its pins reached by wires only, and returns its id.</summary>
+    public int AddModule(PartData data, IChip chip)
+    {
+        var id = _nextId++;
+        _parts.Add(new CircuitPart(id, data, chip));
+        return id;
+    }
+
+    /// <summary>
+    /// Plants a DIP across the groove of a breadboard, pin 1 at row f of the column, pins running right
+    /// along row f and back along row e, and returns its id.
+    /// </summary>
+    public int AddDip(PartData data, IChip chip, int board, int column)
+    {
+        var id = _nextId++;
+        var count = data.Pins.Count;
+        var planted = new List<PlantedPin>();
+        for (var pin = 1; pin <= count; pin++)
+        {
+            var hole = pin <= count / 2 ? $"f{column + pin - 1}" : $"e{column + count - pin}";
+            planted.Add(new PlantedPin(pin, board, hole));
+        }
+        _parts.Add(new CircuitPart(id, data, chip, planted));
+        return id;
+    }
+
+    /// <summary>Adds a wire and returns its id.</summary>
+    public int Wire(CircuitPoint from, CircuitPoint to)
+    {
+        var id = _nextId++;
+        _wires.Add(new CircuitWire(id, from, to));
+        return id;
+    }
+
+    /// <summary>Takes a wire out.</summary>
+    public void RemoveWire(int id) => _wires.RemoveAll(wire => wire.Id == id);
+
+    /// <summary>Takes a part out.</summary>
+    public void RemovePart(int id) => _parts.RemoveAll(part => part.Id == id);
+
+    public Circuit Build() => new([.. _parts], [.. _wires]);
+
+    public static CircuitPoint Hole(int board, string hole) => CircuitPoint.AtHole(board, hole);
+
+    public static CircuitPoint Pin(int part, int pin) => CircuitPoint.AtPin(part, pin);
+}
