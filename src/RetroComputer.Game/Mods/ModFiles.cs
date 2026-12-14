@@ -18,6 +18,8 @@ internal sealed class ManifestFile
     public List<string>? Dependencies { get; init; }
 
     public string? Assembly { get; init; }
+
+    public string? Class { get; init; }
 }
 
 /// <summary>A part, <c>parts/*.json</c>.</summary>

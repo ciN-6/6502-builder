@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RetroComputer.Modding;
 
 namespace RetroComputer.Presentation.Localization;
 
@@ -15,6 +16,9 @@ public sealed class Localizer : ObservableObject
 
     /// <summary>The language every missing text falls back to; English ships first.</summary>
     public const string English = "en";
+
+    /// <summary>The key of how money is written, its <c>{amount}</c> a number with two decimals: <c>$ {amount}</c>.</summary>
+    public const string MoneyKey = "core.ui.money";
 
     /// <summary>The indexer's name in property change notifications.</summary>
     public const string IndexerName = "Item[]";
@@ -55,12 +59,23 @@ public sealed class Localizer : ObservableObject
         return new MessageFormatter(this, language, text, message).Format();
     }
 
+    /// <summary>
+    /// A pattern written in <paramref name="language"/>, with the message's arguments put in, such as the
+    /// <c>{name, plural, …}</c> of a named value in an explanation.
+    /// </summary>
+    internal string FormatPattern(string pattern, string language, Message message) =>
+        new MessageFormatter(this, language, pattern, message).Format();
+
     /// <summary>The culture numbers are formatted with, the current language's.</summary>
     public CultureInfo Culture => CultureInfo.GetCultureInfo(Language);
 
     /// <summary>A number with <paramref name="decimals"/> decimals, formatted for the language.</summary>
     public string FormatNumber(double value, int decimals) =>
         value.ToString("N" + decimals.ToString(CultureInfo.InvariantCulture), Culture);
+
+    /// <summary>An amount of money, written as <see cref="MoneyKey"/> says in the language (<c>$ 8.00</c>).</summary>
+    public string FormatMoney(Money amount) =>
+        Format(new Message(MoneyKey, MessageArgument.Number("amount", amount.Cents / 100.0, 2)));
 
     /// <summary>
     /// A number with a unit: scaled to the SI prefix that leaves between 1 and 1000 before the unit,

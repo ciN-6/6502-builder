@@ -1,5 +1,6 @@
 {
   "core.ui.title": "6502 Builder",
+  "core.ui.money": "$ {amount}",
   "core.ui.menu.tagline": "Build a computer, one chip at a time.",
   "core.ui.menu.new-career": "New career",
   "core.ui.menu.quit": "Quit",

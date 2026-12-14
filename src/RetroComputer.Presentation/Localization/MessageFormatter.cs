@@ -88,6 +88,7 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
         {
             NumberArgument number => (number.Value, number.Decimals),
             QuantityArgument quantity => (quantity.Value, quantity.Decimals),
+            MoneyArgument money => (money.Amount.Cents / 100.0, 2),
             _ => (double.NaN, 0),
         };
 
@@ -166,6 +167,7 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
         KeyArgument key => localizer[key.TextKey],
         NumberArgument number => localizer.FormatNumber(number.Value, number.Decimals),
         QuantityArgument quantity => localizer.FormatQuantity(quantity.Value, quantity.Unit, quantity.Decimals),
+        MoneyArgument money => localizer.FormatMoney(money.Amount),
         _ => throw new NotSupportedException($"Argument kind {argument.GetType().Name}."),
     };
 

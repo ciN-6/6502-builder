@@ -1,14 +1,15 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Explanations;
+using RetroComputer.Presentation.Localization;
 
 namespace RetroComputer.Integration.Tests;
 
 /// <summary>The core mod, copied beside the tests by the build and loaded by the real mod loader as any mod.</summary>
-public sealed partial class CoreModTests
+public sealed class CoreModTests
 {
     private static LoadedMods Loaded => CoreMod.Loaded;
 
@@ -24,6 +25,13 @@ public sealed partial class CoreModTests
             ["core.breadboard", "core.power-module", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(["core.the-bare-processor"], Loaded.Techs.Techs.Select(tech => tech.Id));
+    }
+
+    [Fact]
+    public void The_core_mod_s_class_declares_the_pinout_figure_kind()
+    {
+        Assert.Equal(["pinout"], Loaded.FigureKinds.Keys);
+        Assert.Equal("mod:core", AssemblyLoadContext.GetLoadContext(Loaded.FigureKinds["pinout"].GetType().Assembly)?.Name);
     }
 
     [Fact]
@@ -90,25 +98,57 @@ public sealed partial class CoreModTests
     }
 
     [Fact]
-    public void Every_tech_of_core_has_an_English_explanation_whose_references_name_known_parts_and_pins()
+    public void Every_explanation_of_core_reads_with_no_error()
     {
-        foreach (var tech in Loaded.Techs.Techs)
-        {
-            var file = Path.Combine(CoreFolder, "lang", "en", "techs", tech.Id["core.".Length..] + ".md");
-            Assert.True(File.Exists(file), $"No English explanation for {tech.Id}: {file}");
+        var explanations = Explanations();
 
-            var references = Reference().Matches(File.ReadAllText(file));
-            Assert.NotEmpty(references);
-            foreach (Match reference in references)
-            {
-                var partId = reference.Groups["part"].Value;
-                Assert.True(Loaded.Parts.TryGet(partId, out var part), $"{file}: unknown part {partId}");
-                if (reference.Groups["pin"].Success)
-                    Assert.InRange(int.Parse(reference.Groups["pin"].Value, System.Globalization.CultureInfo.InvariantCulture), 1, part.Data.Pins.Count);
-            }
-        }
+        Assert.True(explanations.Errors.Count == 0, string.Join(Environment.NewLine, explanations.Errors.Select(error => error.Error)));
     }
 
-    [GeneratedRegex(@"\]\((?:part:(?<part>[^)\s]+)|pin:(?<part>[^)/\s]+)/(?<pin>\d+))\)")]
-    private static partial Regex Reference();
+    [Fact]
+    public void No_tech_of_core_misses_an_explanation_in_a_language_core_ships()
+    {
+        var explanations = Explanations();
+        var languages = explanations.Languages.Append(Localizer.English).Distinct();
+
+        var missing = languages
+            .SelectMany(language => explanations.Missing(language).Select(tech => $"{language}: {tech}"))
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Explanations missing: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void The_bare_processor_s_explanation_draws_the_pinout_of_its_processor_and_references_its_parts()
+    {
+        var document = Explanations().Document("core.the-bare-processor")!;
+
+        var figure = Assert.Single(document.Blocks.OfType<Figure>());
+        Assert.Equal(("pinout", "core.w65c02s highlight=2,4,6,8,21,36,38"), (figure.Kind, figure.Arguments));
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 8), References(document.Blocks));
+        Assert.Contains(new ReferenceTarget("core.power-module"), References(document.Blocks));
+    }
+
+    private static TechExplanations Explanations()
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        return TechExplanations.Load(Loaded, localizer);
+    }
+
+    private static IEnumerable<ReferenceTarget> References(IEnumerable<ExplanationBlock> blocks) => blocks.SelectMany(block => block switch
+    {
+        Heading heading => References(heading.Inlines),
+        Paragraph paragraph => References(paragraph.Inlines),
+        ExplanationList list => list.Items.SelectMany(item => References(item.Blocks)),
+        Table table => table.Rows.SelectMany(row => row.Cells.SelectMany(References)),
+        _ => [],
+    });
+
+    private static IEnumerable<ReferenceTarget> References(IEnumerable<ExplanationInline> inlines) => inlines.SelectMany(inline => inline switch
+    {
+        Reference reference => References(reference.Inlines).Prepend(reference.Target),
+        Emphasis emphasis => References(emphasis.Inlines),
+        _ => [],
+    });
 }

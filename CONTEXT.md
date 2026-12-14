@@ -44,6 +44,14 @@ _Avoid_: Campaign, stages, levels
 Advice the player asks for, free and only on request, when a validation does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last.
 _Avoid_: Tip, help, clue
 
+**Explanation**:
+What a tech says of what to build or program next, one text per language, written by the mod that brings the tech or by a mod that translates it: headings, paragraphs, lists, tables and code, references that point at a part or one of its pins on the workbench and in the inventory, figures the game draws from a part's data (such as its pinout), and named values. The game shows the English one when the player's language has none.
+_Avoid_: Description, lesson, help page
+
+**Named value**:
+A value of the game's data that an explanation or a hint quotes by name, such as a part's price or the money a tech pays, so the text never repeats a number that may change; it is shown in the player's language. It comes from data and settings only, never from what the build is doing.
+_Avoid_: Variable, placeholder, constant
+
 **Seed**:
 The number the game draws a validation's inputs and the build's noise from; the same seed gives exactly the same run, so the player can replay one to find a bug. Each power-up takes a new one.
 _Avoid_: Random seed, graine
