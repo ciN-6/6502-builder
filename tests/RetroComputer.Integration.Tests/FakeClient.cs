@@ -2,6 +2,7 @@ using System.Diagnostics;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Integration.Tests;
@@ -23,9 +24,12 @@ internal sealed class FakeClient : IDisposable
     }
 
     /// <summary>A client of a career played with the mods loaded: their parts and their tech tree.</summary>
-    public FakeClient(LoadedMods mods, Career career)
+    /// <param name="mods">The mods loaded.</param>
+    /// <param name="career">The career played from the start; none until a command gives one.</param>
+    /// <param name="data">Where careers are saved and opened from; none unless given.</param>
+    public FakeClient(LoadedMods mods, Career? career, DataFolder? data = null)
     {
-        _logic = new LogicThread(mods.Parts, career, techs: mods.Techs);
+        _logic = new LogicThread(mods.Parts, career, techs: mods.Techs, data: data);
     }
 
     /// <summary>Every event taken so far, in order.</summary>
