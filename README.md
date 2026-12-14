@@ -10,9 +10,17 @@ It needs the .NET 10 SDK; `global.json` fixes the version (`Docs/DEPENDENCIES.md
 dotnet build
 ```
 
+The CPU tests run the Harte and Klaus Dormann suites, which are GPL and never committed: download them once into `tests/data/` (Git Bash on Windows). Without them those tests fail and say so.
+
+```sh
+sh tests/fetch-tests.sh
+```
+
 ```powershell
 dotnet test
 ```
+
+`HARTE_FULL=1` runs every Harte test downloaded rather than the first hundred per opcode; `sh tests/fetch-tests.sh full` downloads the whole suite (about 1 GB).
 
 ```powershell
 dotnet run --project src/RetroComputer.View
