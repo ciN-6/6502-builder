@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game;
+using RetroComputer.Game.Drawers;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
@@ -22,6 +23,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private readonly ViewChannels _channels;
     private bool _isPowered;
     private long _powerCommandId;
+    private bool _layoutChanged;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -44,6 +46,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         // makes them useful.
         foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Tech, CorePanels.TechTree])
             Drawers.ShowPanel(id);
+        Drawers.LayoutChanged += OnLayoutChanged;
 
         WorkbenchName = new MessageText(localizer, new Message("core.ui.workbench.main-build"));
         MoneyText = MoneyMessage(Money);
@@ -61,8 +64,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The Tech panel: the current tech's explanation.</summary>
     public TechPanelViewModel Tech { get; }
 
-    /// <summary>The four drawers and their panels.</summary>
-    public DrawersViewModel Drawers { get; }
+    /// <summary>The four drawers and their panels; rearranged once, when a saved career comes back.</summary>
+    [ObservableProperty]
+    public partial DrawersViewModel Drawers { get; private set; }
 
     /// <summary>The name of the workbench on screen, in the top bar.</summary>
     public MessageText WorkbenchName { get; }
@@ -121,6 +125,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
+        SendLayoutIfChanged();
         Money = snapshot.Career.Money;
         StreakProgress = snapshot.StreakProgress;
         CanReplaySameSeed = snapshot.Seed != 0;
@@ -134,13 +139,55 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Tech.Update(snapshot.Career);
     }
 
-    /// <summary>An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained.</summary>
+    /// <summary>
+    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a saved career's
+    /// drawers arranged as it left them, a failed save told.
+    /// </summary>
     public void OnEvent(GameEvent gameEvent)
     {
-        if (gameEvent is TechUnlocked unlocked)
-            Tech.OnTechUnlocked(unlocked.TechId);
-        Workbench.OnEvent(gameEvent);
+        switch (gameEvent)
+        {
+            case TechUnlocked unlocked:
+                Tech.OnTechUnlocked(unlocked.TechId);
+                Workbench.OnEvent(gameEvent);
+                break;
+            case CareerOpened opened:
+                OnCareerOpened(opened.DrawerLayout);
+                break;
+            case SaveFailed failed:
+                Refusal.Show(new Message(failed.MessageKey, [.. failed.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]));
+                break;
+            default:
+                Workbench.OnEvent(gameEvent);
+                break;
+        }
     }
+
+    /// <summary>A saved career came back: its drawers are arranged as it left them, or by default if it kept no layout.</summary>
+    public void OnCareerOpened(DrawerLayout? layout)
+    {
+        if (layout is null)
+            return;
+        Drawers.LayoutChanged -= OnLayoutChanged;
+        Drawers = Drawers.Rearranged(layout);
+        Drawers.LayoutChanged += OnLayoutChanged;
+        _layoutChanged = false;
+    }
+
+    /// <summary>
+    /// Sends the drawers' layout to be saved with the career if it changed since it was last sent: at most once a
+    /// frame, however many steps a drawer is resized by.
+    /// </summary>
+    public void SendLayoutIfChanged()
+    {
+        if (!_layoutChanged)
+            return;
+        _layoutChanged = false;
+        var layout = Drawers.ToLayout();
+        _channels.Send(id => new SetDrawerLayout(id, layout));
+    }
+
+    private void OnLayoutChanged(object? sender, EventArgs e) => _layoutChanged = true;
 
     /// <summary>The event of a tech unlocking, named by the key of its name.</summary>
     public void OnTechUnlocked(string techNameKey) =>
@@ -171,6 +218,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [RelayCommand]
     private void MainMenu()
     {
+        SendLayoutIfChanged();
         IsPowered = false;
         Tech.Dispose();
         _mainMenu();

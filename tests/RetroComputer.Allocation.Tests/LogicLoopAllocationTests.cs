@@ -1,5 +1,6 @@
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Simulation;
@@ -27,7 +28,8 @@ public sealed class LogicLoopAllocationTests
     /// <summary>
     /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
     /// through an inverter powered from the rails runs for many slices, each publishing the snapshot asked
-    /// for, which is taken, with the allocation counter unchanged.
+    /// for, which is taken, with the allocation counter unchanged. Its career is saved to a data folder, and
+    /// waiting for the next save allocates nothing either.
     /// </summary>
     [Fact]
     public void The_logic_loop_powered_on_without_commands_does_not_allocate()
@@ -44,7 +46,9 @@ public sealed class LogicLoopAllocationTests
         career.Inventory.Add(WireData.Id, 10);
 
         var clock = new SliceClock();
-        var loop = new LogicLoop(registry, career, clock, () => 5);
+        // The folder is never written: the career changed, but the save interval does not pass.
+        var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
+        var loop = new LogicLoop(registry, career, clock, () => 5, data: data);
         const int board = 1, supply = 2, source = 3, inverter = 4;
         var id = 0L;
         loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
@@ -74,6 +78,7 @@ public sealed class LogicLoopAllocationTests
         Assert.True(last.EventCount > 100_000, $"{last.EventCount} events");
         Assert.False(loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
         Assert.Equal(0, after - before);
+        Assert.False(Directory.Exists(data.Path));
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>

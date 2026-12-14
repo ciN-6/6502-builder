@@ -11,11 +11,33 @@
                FontSize="48" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
     <TextBlock Text="{l:T core.ui.menu.tagline}" HorizontalAlignment="Center"
                FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,28" />
+    <Border x:Name="Refusal" IsVisible="{Binding IsRefused}" Width="420" Padding="12,8" CornerRadius="4"
+            Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}" BorderThickness="1">
+      <TextBlock Text="{Binding Refusal.Text, FallbackValue=''}" TextWrapping="Wrap" FontSize="14" />
+    </Border>
+    <Button x:Name="ContinueButton" Content="{l:T core.ui.menu.continue}" Command="{Binding ContinueCommand}"
+            IsVisible="{Binding HasCareers}" Classes="accent" Width="260" Height="40" FontSize="15"
+            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
     <Button x:Name="NewCareerButton" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}"
-            Classes="accent" Width="260" Height="40" FontSize="15"
+            Width="260" Height="40" FontSize="15"
             HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
     <Button x:Name="QuitButton" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}"
             Width="260" Height="40" FontSize="15"
             HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+    <StackPanel IsVisible="{Binding HasCareers}" Spacing="4" Margin="0,20,0,0" Width="420">
+      <TextBlock Text="{l:T core.ui.menu.careers}" FontSize="13" Foreground="{StaticResource MutedBrush}" />
+      <ScrollViewer MaxHeight="220">
+        <ItemsControl x:Name="Careers" ItemsSource="{Binding Careers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="screens:SavedCareerViewModel">
+              <Button Classes="saved-career" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Background="Transparent" Padding="8,4">
+                <TextBlock Text="{Binding Text.Text}" FontSize="13" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </StackPanel>
   </StackPanel>
 </UserControl>

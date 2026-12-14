@@ -1,0 +1,346 @@
+using System.Text.Json.Nodes;
+using RetroComputer.Game.Drawers;
+using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
+using RetroComputer.Modding;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Game.Tests;
+
+/// <summary>The files of the data folder: a career saved powered off and loaded back, versions, migrations, atomic writes, settings.</summary>
+public sealed class SaveFileTests : IDisposable
+{
+    private static readonly DateTimeOffset Noon = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly TemporaryFolder _folder = new();
+    private readonly DataFolder _data;
+
+    public SaveFileTests()
+    {
+        _data = new DataFolder(_folder.Path);
+    }
+
+    public void Dispose() => _folder.Dispose();
+
+    /// <summary>A career with a little of everything: a build with planted pins, a bent wire and a control set, techs, a condition met, a layout.</summary>
+    private static Career SomeCareer()
+    {
+        var career = TestParts.Career();
+        var build = career.MainWorkbench.Build;
+        build.Add(new PlacedPart(1, TestParts.Board.Id, null, new WorkbenchPoint(100, 200), []));
+        build.Add(new PlacedPart(2, TestParts.High.Id, null, default, [new(1, 1, "a1"), new(2, 1, "c1")]));
+        build.Add(new PlacedPart(3, TestParts.Knob.Id, "good", new WorkbenchPoint(-500, 0), []));
+        build.Add(new PlacedWire(4, TestParts.Wire.Id, null, CircuitPoint.AtHole(1, "b1"), CircuitPoint.AtPin(3, 1), [new(50, 60)]));
+        build.SetControl(3, "mode", 2);
+        career.MainWorkbench.LastSeed = 0xDEAD_BEEF_0000_0001;
+        career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
+        career.PartPlaced(career.MainWorkbench, TestParts.High.Id, TestTechs.Tree(TestTechs.HighAndLow));
+        career.DrawerLayout = new DrawerLayout([
+            new DrawerState(DrawerSide.Left, ["core.tech", "core.inventory"], "core.tech", false, 333),
+            new DrawerState(DrawerSide.Bottom, ["core.console"], null, true, 180),
+        ]);
+        return career;
+    }
+
+    private static string Describe(Career career)
+    {
+        var workbench = career.MainWorkbench;
+        var parts = workbench.Build.Parts.Select(part =>
+            $"{part.Id} {part.PartId} {part.Grade} {part.Position} [{string.Join(", ", part.PlantedPins)}]");
+        var wires = workbench.Build.Wires.Select(wire =>
+            $"{wire.Id} {wire.PartId} {wire.Grade} {wire.From} {wire.To} [{string.Join(", ", wire.Bends)}]");
+        var controls = workbench.Build.Controls.OrderBy(control => control.Key.PartId).Select(control => $"{control.Key} = {control.Value}");
+        var placed = career.PartsPlaced.Select(entry => $"{entry.Key}: {string.Join(",", entry.Value)}");
+        var layout = career.DrawerLayout?.Drawers.Select(drawer =>
+            $"{drawer.Side} {string.Join(",", drawer.Panels)} {drawer.ActivePanel} {drawer.IsOpen} {drawer.Size}");
+        return string.Join("\n", [
+            $"money {career.Money}", $"seed {workbench.LastSeed}",
+            .. career.Inventory.Copies.Select(copies => $"inventory {copies.Key} {copies.Value}"),
+            .. career.UnlockedTechs.Select(tech => $"unlocked {tech}"),
+            .. placed, .. parts, .. wires, .. controls, .. layout ?? []]);
+    }
+
+    [Fact]
+    public void A_career_saved_and_loaded_comes_back_as_it_was_placed()
+    {
+        var career = SomeCareer();
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry());
+
+        Assert.Equal(Describe(career), Describe(loaded));
+        Assert.Contains("unlocked test.start", Describe(loaded));
+        Assert.Contains("test.high-and-low: test.high", Describe(loaded));
+    }
+
+    [Fact]
+    public void The_career_file_holds_the_rules_state_and_the_workbench_file_the_build()
+    {
+        _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
+
+        var career = JsonNode.Parse(File.ReadAllText(_data.CareerFile("career-1")))!.AsObject();
+        Assert.Equal("schemaVersion", career.First().Key);
+        Assert.Equal(1, (int)career["schemaVersion"]!);
+        Assert.Equal("career", (string)career["mode"]!);
+        Assert.Equal(12_000, (long)career["money"]!);
+        Assert.Equal("Left", (string)career["drawers"]![0]!["side"]!);
+        Assert.Equal(["main"], career["workbenches"]!.AsArray().Select(id => (string)id!));
+
+        var workbench = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!.AsObject();
+        Assert.Equal(1, (int)workbench["schemaVersion"]!);
+        var cpu = workbench["parts"]![1]!;
+        Assert.Equal("test.high", (string)cpu["part"]!);
+        Assert.Equal(ShapeFingerprint.Of(TestParts.High), (string)cpu["shape"]!);
+        Assert.Equal(16, ((string)cpu["shape"]!).Length);
+        Assert.Equal(0xDEAD_BEEF_0000_0001, (ulong)workbench["lastSeed"]!);
+    }
+
+    [Fact]
+    public void A_build_is_saved_powered_off_with_nothing_that_only_lives_while_it_runs()
+    {
+        _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
+
+        var workbench = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!.AsObject();
+        Assert.Equal(["schemaVersion", "lastSeed", "parts", "wires", "controls"], workbench.Select(member => member.Key));
+    }
+
+    [Fact]
+    public void The_drawer_layout_makes_the_round_trip_unknown_panel_ids_included_for_the_view_to_drop()
+    {
+        var career = new Career
+        {
+            DrawerLayout = new DrawerLayout([new DrawerState(DrawerSide.Top, ["some-mod.retired", "core.console"], "some-mod.retired", true, 250)]),
+        };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout;
+
+        var top = Assert.Single(loaded!.Drawers);
+        Assert.Equal((DrawerSide.Top, "some-mod.retired", true, 250.0), (top.Side, top.ActivePanel, top.IsOpen, top.Size));
+        Assert.Equal(["some-mod.retired", "core.console"], top.Panels);
+    }
+
+    [Fact]
+    public void A_career_without_a_layout_comes_back_with_the_default_one()
+    {
+        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
+
+        Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout);
+        Assert.DoesNotContain("drawers", File.ReadAllText(_data.CareerFile("career-1")));
+    }
+
+    // ---- Versions and migrations. ----
+
+    [Fact]
+    public void A_file_of_a_newer_schema_version_is_refused_and_left_untouched()
+    {
+        _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
+        var path = _data.CareerFile("career-1");
+        var newer = File.ReadAllText(path).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2", StringComparison.Ordinal);
+        File.WriteAllText(path, newer);
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
+        Assert.Equal(RejectionKeys.SaveNewer, refused.MessageKey);
+        Assert.Equal(EventArgument.Raw("file", "career.json"), Assert.Single(refused.Arguments));
+
+        var overwrite = Assert.Throws<SaveRefusedException>(() => _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon));
+        Assert.Equal(RejectionKeys.SaveNewer, overwrite.MessageKey);
+        Assert.Equal(newer, File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void A_migration_rewrites_an_old_file_on_its_json_before_it_is_read()
+    {
+        // Version 1 of this test's schema called the money "cash"; version 2 calls it "money".
+        var migrated = new List<int>();
+        var schema = new SaveSchema([file =>
+        {
+            migrated.Add((int)file["schemaVersion"]!);
+            var cash = file["cash"]!.DeepClone();
+            file.Remove("cash");
+            file["money"] = cash;
+            return file;
+        }]);
+        var data = new DataFolder(_folder.Path, SaveSchemas.Current with { Career = schema });
+        _folder.Write("saves/career-1/career.json", """
+            { "schemaVersion": 1, "mode": "career", "savedAt": "2026-12-14T12:00:00+00:00", "cash": 4321 }
+            """);
+
+        var career = data.LoadCareer("career-1", TestParts.Registry());
+
+        Assert.Equal([1], migrated);
+        Assert.Equal(new Money(4321), career.Money);
+        Assert.Equal(2, schema.Version);
+        data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        Assert.Equal(2, VersionedFile.VersionOf(data.CareerFile("career-1")));
+    }
+
+    [Fact]
+    public void A_file_whose_members_this_game_does_not_know_is_refused_as_unreadable()
+    {
+        _folder.Write("saves/career-1/career.json", """{ "schemaVersion": 1, "mode": "career", "gold": 3 }""");
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
+
+        Assert.Equal(RejectionKeys.SaveUnreadable, refused.MessageKey);
+    }
+
+    // ---- Atomic writes. ----
+
+    [Fact]
+    public void An_interrupted_write_leaves_the_previous_file_readable()
+    {
+        var career = SomeCareer();
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var path = _data.CareerFile("career-1");
+        var before = File.ReadAllText(path);
+
+        // The game dies half way through writing the next save.
+        Assert.Throws<IOException>(() => AtomicFile.Write(path, stream =>
+        {
+            stream.Write("{ \"schemaVersion\": 1, \"mo"u8);
+            throw new IOException("The power went off.");
+        }));
+
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal(Describe(career), Describe(_data.LoadCareer("career-1", TestParts.Registry())));
+    }
+
+    [Fact]
+    public void Each_write_keeps_the_previous_file_beside_it()
+    {
+        _data.SaveCareer("career-1", new Career(new Money(100)), TestParts.Registry(), Noon);
+        _data.SaveCareer("career-1", new Career(new Money(200)), TestParts.Registry(), Noon);
+
+        var path = _data.CareerFile("career-1");
+        Assert.Contains("\"money\": 200", File.ReadAllText(path));
+        Assert.Contains("\"money\": 100", File.ReadAllText(path + ".bak"));
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void A_file_lost_or_cut_short_is_read_from_the_previous_one()
+    {
+        _data.SaveCareer("career-1", new Career(new Money(100)), TestParts.Registry(), Noon);
+        _data.SaveCareer("career-1", new Career(new Money(200)), TestParts.Registry(), Noon);
+        var path = _data.CareerFile("career-1");
+
+        File.WriteAllText(path, "{ \"schemaVersion\": 1, \"mo");
+        Assert.Equal(new Money(100), _data.LoadCareer("career-1", TestParts.Registry()).Money);
+
+        File.Delete(path);
+        Assert.Equal(new Money(100), _data.LoadCareer("career-1", TestParts.Registry()).Money);
+    }
+
+    // ---- Parts the game no longer knows. ----
+
+    [Fact]
+    public void A_placed_part_no_mod_provides_any_more_refuses_the_career()
+    {
+        _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
+        var registry = new PartRegistry();
+        registry.Register(TestParts.Board);
+        registry.Register(TestParts.Wire);
+        registry.Register(TestParts.Knob);
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", registry));
+
+        Assert.Equal(RejectionKeys.SaveUnknownPart, refused.MessageKey);
+        Assert.Equal(EventArgument.Raw("part", TestParts.High.Id), Assert.Single(refused.Arguments));
+    }
+
+    [Fact]
+    public void A_placed_part_whose_shape_a_mod_changed_refuses_the_career()
+    {
+        _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
+        var registry = TestParts.Registry();
+        registry.Register(new PartData(
+            TestParts.High.Id, TestParts.High.NameKey,
+            [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected), new(3, "NC", PinKind.NotConnected), new(4, "NC", PinKind.NotConnected)],
+            new DipPackage(4, DipWidth.Narrow), new Money(100)));
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", registry));
+
+        Assert.Equal(RejectionKeys.SaveChangedPart, refused.MessageKey);
+        Assert.Equal(EventArgument.Key("part", TestParts.High.NameKey), Assert.Single(refused.Arguments));
+    }
+
+    [Fact]
+    public void A_part_s_price_or_name_may_change_without_changing_its_shape()
+    {
+        var renamed = new PartData(TestParts.High.Id, "test.part.renamed", TestParts.High.Pins, TestParts.High.Package, new Money(999));
+
+        Assert.Equal(ShapeFingerprint.Of(TestParts.High), ShapeFingerprint.Of(renamed));
+        Assert.NotEqual(ShapeFingerprint.Of(TestParts.High), ShapeFingerprint.Of(TestParts.Low));
+        Assert.NotEqual(ShapeFingerprint.Of(TestParts.Board), ShapeFingerprint.Of(TestParts.Wire));
+    }
+
+    // ---- The list of careers. ----
+
+    [Fact]
+    public void Careers_are_listed_the_most_recently_saved_first_those_this_game_cannot_open_last()
+    {
+        Assert.Empty(_data.ListCareers());
+        Assert.Equal("career-1", _data.NewCareerId());
+
+        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
+        _data.SaveCareer("career-2", new Career(), TestParts.Registry(), Noon.AddMinutes(5));
+        _data.SaveCareer("career-3", new Career(), TestParts.Registry(), Noon.AddMinutes(1));
+        _folder.Write("saves/career-9/career.json", """{ "schemaVersion": 7 }""");
+        _folder.Write("saves/career-4/career.json", "not json");
+        Directory.CreateDirectory(Path.Combine(_data.SavesFolder, "stray"));
+
+        var careers = _data.ListCareers();
+        Assert.Equal(
+            [("career-2", SavedCareerStatus.Ready), ("career-3", SavedCareerStatus.Ready), ("career-1", SavedCareerStatus.Ready)],
+            careers.Take(3).Select(career => (career.Id, career.Status)));
+        Assert.Equal(
+            [("career-4", SavedCareerStatus.Unreadable), ("career-9", SavedCareerStatus.Newer)],
+            careers.Skip(3).Select(career => (career.Id, career.Status)).OrderBy(career => career.Id));
+        Assert.Equal(Noon.AddMinutes(5), _data.ListCareers()[0].SavedAt);
+        Assert.Equal("career-10", _data.NewCareerId());
+    }
+
+    [Fact]
+    public void A_career_that_is_not_there_is_refused()
+    {
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-5", TestParts.Registry()));
+
+        Assert.Equal(RejectionKeys.NoSuchCareer, refused.MessageKey);
+    }
+
+    // ---- Settings. ----
+
+    [Fact]
+    public void Settings_default_to_english_and_two_minutes_and_make_the_round_trip()
+    {
+        Assert.Equal(GameSettings.Default, _data.LoadSettings());
+        Assert.Equal(TimeSpan.FromMinutes(2), GameSettings.Default.SaveInterval);
+
+        Assert.True(_data.SaveSettings(new GameSettings("fr", 7)));
+
+        Assert.Equal(new GameSettings("fr", 7), _data.LoadSettings());
+        Assert.Equal(1, VersionedFile.VersionOf(_data.SettingsFile));
+        Assert.Equal(Path.Combine(_folder.Path, "settings.json"), _data.SettingsFile);
+    }
+
+    [Fact]
+    public void The_save_interval_is_kept_between_one_and_ten_minutes()
+    {
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "language": "en", "saveIntervalMinutes": 60 }""");
+
+        Assert.Equal(10, _data.LoadSettings().SaveIntervalMinutes);
+        Assert.Equal(TimeSpan.FromMinutes(1), new GameSettings("en", 0).SaveInterval);
+    }
+
+    [Fact]
+    public void Newer_settings_are_not_read_and_never_written_over()
+    {
+        var newer = _folder.Write("settings.json", """{ "schemaVersion": 2, "language": "fr", "colour": "green" }""");
+
+        Assert.Equal(GameSettings.Default, _data.LoadSettings());
+        Assert.False(_data.SaveSettings(new GameSettings("en", 3)));
+        Assert.Equal("""{ "schemaVersion": 2, "language": "fr", "colour": "green" }""", File.ReadAllText(newer));
+    }
+}

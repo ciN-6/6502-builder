@@ -30,6 +30,28 @@ public sealed class TheBareProcessorTests
             start.Career.Inventory.Select(copies => (copies.Key, copies.Value)));
         Assert.Equal(new TechUnlocked("core.the-bare-processor", "core.tech.the-bare-processor"), Assert.Single(client.Events));
 
+        PlaceMainBuild(client);
+        var built = client.WaitForAllCommands();
+        Assert.Equal(3, built.Topology.Parts.Length);
+        Assert.Equal(7, built.Topology.Wires.Length);
+        Assert.Equal(53, built.Career.Inventory["core.wire"]);
+
+        client.Send(id => new SetPower(id, On: true));
+        var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
+
+        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("VDD")));
+        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("RDY")));
+        Assert.Equal(NetValue.Strong0, FakeClient.ValueAtPin(on, Cpu, Pin("VSS")));
+        Assert.Empty(client.Events.OfType<Rejected>());
+        Assert.Empty(client.Events.OfType<PartExceptionThrown>());
+    }
+
+    /// <summary>
+    /// Sends the main build of <em>The bare processor</em>: the breadboard, the power module and the CPU, and seven
+    /// wires from the CPU's supply and inputs to the rails. Ids: board 1, power 2, CPU 3, wires 10 to 16.
+    /// </summary>
+    internal static void PlaceMainBuild(FakeClient client)
+    {
         client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
         client.Send(id => new PlacePart(id, Power, "core.power-module", null, new WorkbenchPoint(-300, 0),
             [new(1, Board, "tp1"), new(2, Board, "tn1"), new(3, Board, "bp1"), new(4, Board, "bn1")]));
@@ -51,19 +73,6 @@ public sealed class TheBareProcessorTests
         Wire("NMIB", "bp5");
         Wire("BE", "tp2");
         Wire("SOB", "tp3");
-        var built = client.WaitForAllCommands();
-        Assert.Equal(3, built.Topology.Parts.Length);
-        Assert.Equal(7, built.Topology.Wires.Length);
-        Assert.Equal(53, built.Career.Inventory["core.wire"]);
-
-        client.Send(id => new SetPower(id, On: true));
-        var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
-
-        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("VDD")));
-        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("RDY")));
-        Assert.Equal(NetValue.Strong0, FakeClient.ValueAtPin(on, Cpu, Pin("VSS")));
-        Assert.Empty(client.Events.OfType<Rejected>());
-        Assert.Empty(client.Events.OfType<PartExceptionThrown>());
     }
 
     private static int Pin(string name)

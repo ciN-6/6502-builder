@@ -42,6 +42,9 @@ public sealed class Build
     /// <summary>Whether nothing is plugged into a hole.</summary>
     public bool IsFree(int holderId, string hole) => !_occupants.ContainsKey((holderId, hole));
 
+    /// <summary>Every control the player set, by part and control id, with its value.</summary>
+    public IEnumerable<KeyValuePair<(int PartId, string ControlId), int>> Controls => _controls;
+
     /// <summary>The value a control of a part is set to; 0 until the player sets it.</summary>
     public int ControlValue(int partId, string controlId) => _controls.GetValueOrDefault((partId, controlId));
 

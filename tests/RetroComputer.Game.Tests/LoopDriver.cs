@@ -1,4 +1,5 @@
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
 
@@ -16,20 +17,22 @@ internal sealed class LoopDriver
 
     private readonly Career? _career;
 
-    public LoopDriver(Career? career = null, Func<ulong>? newSeed = null, TechTree? techs = null)
+    public LoopDriver(
+        Career? career = null, Func<ulong>? newSeed = null, TechTree? techs = null, DataFolder? data = null, TimeSpan? saveInterval = null)
     {
         _career = career ?? TestParts.Career();
-        Loop = new LogicLoop(TestParts.Registry(), _career, Clock, newSeed, techs);
+        Loop = new LogicLoop(TestParts.Registry(), _career, Clock, newSeed, techs, data: data, saveInterval: saveInterval);
     }
 
-    private LoopDriver(TechTree? techs, Func<Career> newCareer)
+    private LoopDriver(TechTree? techs, Func<Career> newCareer, DataFolder? data, Func<ulong>? newSeed)
     {
-        Loop = new LogicLoop(TestParts.Registry(), career: null, Clock, newSeed: null, techs, newCareer);
+        Loop = new LogicLoop(TestParts.Registry(), career: null, Clock, newSeed, techs, newCareer, data);
     }
 
-    /// <summary>A loop started as the game starts, with no career until a <see cref="NewCareer"/> command makes one.</summary>
-    public static LoopDriver WithoutCareer(TechTree? techs = null, Func<Career>? newCareer = null) =>
-        new(techs, newCareer ?? TestParts.Career);
+    /// <summary>A loop started as the game starts, with no career until a <see cref="NewCareer"/> or <see cref="OpenCareer"/> command gives one.</summary>
+    public static LoopDriver WithoutCareer(
+        TechTree? techs = null, Func<Career>? newCareer = null, DataFolder? data = null, Func<ulong>? newSeed = null) =>
+        new(techs, newCareer ?? TestParts.Career, data, newSeed);
 
     public ManualClock Clock { get; } = new();
 

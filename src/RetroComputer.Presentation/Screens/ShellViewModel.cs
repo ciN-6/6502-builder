@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Screens;
 
@@ -19,19 +21,24 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly PartRegistry _parts;
     private readonly TimeProvider? _time;
     private readonly TechExplanations? _explanations;
+    private readonly DataFolder? _data;
 
     /// <summary>The number of the command that started the career shown; what came before belongs to another.</summary>
     private long _careerStart = long.MaxValue;
+
+    /// <summary>The number of the command opening a saved career, until the logic thread answers it.</summary>
+    private long _opening;
 
     /// <param name="localizer">Translates the screens' texts.</param>
     /// <param name="quit">Ends the application; the view supplies it.</param>
     /// <param name="channels">The three channels to the logic thread; with none, a career's commands go nowhere.</param>
     /// <param name="parts">The parts the game knows, from the mods loaded; none unless given.</param>
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
+    /// <param name="data">Where the careers are saved, which the main menu lists; with none, it lists none.</param>
     /// <param name="explanations">The techs' explanations, from the mods loaded; none unless given.</param>
     public ShellViewModel(
         Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null,
-        TechExplanations? explanations = null)
+        DataFolder? data = null, TechExplanations? explanations = null)
     {
         _localizer = localizer;
         _quit = quit;
@@ -39,6 +46,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _parts = parts ?? new PartRegistry();
         _time = time;
         _explanations = explanations;
+        _data = data;
         CurrentScreen = MainMenu();
     }
 
@@ -54,6 +62,18 @@ public sealed partial class ShellViewModel : ObservableObject
         while (_channels.TryTakeEvent(out var gameEvent))
         {
             if (CurrentScreen is not CareerViewModel career)
+                continue;
+            if (gameEvent is Rejected refused && refused.CommandId == _opening)
+            {
+                // The career asked for cannot be opened: back to the menu, which says why.
+                _opening = 0;
+                _careerStart = long.MaxValue;
+                CurrentScreen = MainMenu(new Message(refused.MessageKey, [.. refused.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]));
+                continue;
+            }
+            if (gameEvent is CareerOpened opened && opened.CommandId == _opening)
+                _opening = 0;
+            else if (gameEvent is CareerOpened)
                 continue;
             if (gameEvent is Rejected rejected && rejected.CommandId < _careerStart)
                 continue;
@@ -83,13 +103,29 @@ public sealed partial class ShellViewModel : ObservableObject
 
     // ---- Screens. ----
 
-    private MainMenuViewModel MainMenu() => new(newCareer: NewCareer, quit: _quit);
+    /// <summary>The main menu, listing the careers saved, and saying why the last one asked for was refused, if it was.</summary>
+    private MainMenuViewModel MainMenu(Message? refusal = null) =>
+        new(NewCareer, _quit, _localizer, _data?.ListCareers() ?? [], OpenCareer, refusal);
 
     /// <summary>Starts a new career on the logic thread and shows it; its screen follows it once the command is applied.</summary>
     private void NewCareer()
     {
         _careerStart = _channels.Send(id => new NewCareer(id));
+        _opening = 0;
+        ShowCareer();
+    }
+
+    /// <summary>
+    /// Opens a saved career on the logic thread and shows it, with every workbench switched off; its screen follows
+    /// it once the command is applied. If the logic thread refuses it, the main menu comes back and says why.
+    /// </summary>
+    private void OpenCareer(string careerId)
+    {
+        _careerStart = _opening = _channels.Send(id => new OpenCareer(id, careerId));
+        ShowCareer();
+    }
+
+    private void ShowCareer() =>
         CurrentScreen = new CareerViewModel(
             _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations);
-    }
 }

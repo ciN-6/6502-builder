@@ -2,6 +2,11 @@
   "core.ui.title": "6502 Builder",
   "core.ui.money": "$ {amount}",
   "core.ui.menu.tagline": "Build a computer, one chip at a time.",
+  "core.ui.menu.continue": "Continue",
+  "core.ui.menu.careers": "Careers",
+  "core.ui.menu.career": "{career}, saved {saved}",
+  "core.ui.menu.career-newer": "{career}: saved by a newer version of the game",
+  "core.ui.menu.career-unreadable": "{career}: cannot be read",
   "core.ui.menu.new-career": "New career",
   "core.ui.menu.quit": "Quit",
   "core.ui.career.main-menu": "Main menu",
@@ -50,5 +55,11 @@
   "core.rejected.no-seed-to-replay": "There is no seed to replay yet: switch on once first.",
   "core.rejected.no-such-control": "This part has no control {control}.",
   "core.rejected.no-such-control-value": "This control cannot be set to {value}.",
-  "core.rejected.no-career": "Start a career first."
+  "core.rejected.no-career": "Start a career first.",
+  "core.rejected.no-such-career": "There is no career {career}.",
+  "core.rejected.save-newer": "{file} was saved by a newer version of the game: update the game to open it. It is left untouched.",
+  "core.rejected.save-unreadable": "{file} cannot be read. It is left untouched.",
+  "core.rejected.save-unknown-part": "The career holds {part}, which no mod loaded provides.",
+  "core.rejected.save-changed-part": "The career holds {part}, which a mod has changed since it was placed.",
+  "core.save-failed": "The career could not be saved: {reason}"
 }
