@@ -196,3 +196,20 @@ internal sealed class Thrower(string where, long atNs = 0) : IChip
         context.Schedule(atNs, 0);
     }
 }
+
+/// <summary>A clock whose every half period lasts 100 to 149 ns, drawn from the seed.</summary>
+internal sealed class JitteryClock : IChip
+{
+    private bool _high;
+
+    public void OnPowerOn(IChipContext context) => context.Schedule(100 + context.Random.NextInt32(50), 0);
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        _high = !_high;
+        context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
+        context.Schedule(100 + context.Random.NextInt32(50), 0);
+    }
+}

@@ -239,6 +239,41 @@ public sealed class SimulationEngine
         return net < 0 ? NetValue.Z : _netValues[net];
     }
 
+    /// <summary>
+    /// A fingerprint of the simulation state: simulated time, events delivered, every net's value and
+    /// short, every part's power and drives. The same circuit with the same seed after the same events
+    /// always gives the same fingerprint, on every machine; tests freeze it to catch a change of behaviour.
+    /// </summary>
+    /// <remarks>FNV-1a over 64 bits; it does not see inside chips, only what they drive.</remarks>
+    public ulong StateFingerprint()
+    {
+        var hash = FnvOffset;
+        hash = Mix(hash, (ulong)Now);
+        hash = Mix(hash, (ulong)EventCount);
+        for (var net = 0; net < _netValues.Length; net++)
+            hash = Mix(hash, (ulong)_netValues[net] | (_netShorted[net] ? 0x100UL : 0));
+        foreach (var slot in _slots)
+        {
+            hash = Mix(hash, (ulong)(uint)slot.Id);
+            hash = Mix(hash, slot.IsOn ? 1UL : 0);
+            foreach (var drive in slot.Drives)
+                hash = Mix(hash, (ulong)drive);
+        }
+        return hash;
+    }
+
+    private const ulong FnvOffset = 0xCBF29CE484222325UL, FnvPrime = 0x100000001B3UL;
+
+    private static ulong Mix(ulong hash, ulong value)
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            hash ^= (byte)(value >> (8 * i));
+            hash *= FnvPrime;
+        }
+        return hash;
+    }
+
     internal NetValue ValueOfNet(int net) => _netValues[net];
 
     internal void MarkDirty(int net)
