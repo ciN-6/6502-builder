@@ -48,6 +48,11 @@ public sealed record SimulationLate(double TargetSpeed) : GameEvent;
 /// <param name="Exception">What it threw.</param>
 public sealed record PartExceptionThrown(string ModId, string PartId, int PlacedId, Exception Exception) : GameEvent;
 
+/// <summary>A tech unlocked: its batch is in the inventory and its money paid.</summary>
+/// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
+/// <param name="NameKey">The key of its translated name.</param>
+public sealed record TechUnlocked(string TechId, string NameKey) : GameEvent;
+
 /// <summary>A named, typed argument of an event's message, which the view formats.</summary>
 /// <param name="Name">Its name in the message, such as <c>hole</c> for <c>{hole}</c>.</param>
 /// <param name="Kind">What it is.</param>

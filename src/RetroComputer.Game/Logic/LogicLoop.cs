@@ -39,6 +39,7 @@ public sealed class LogicLoop : ILogicChannels
     private int _snapshotRequested;
 
     private readonly PartRegistry _registry;
+    private readonly TechTree _techs;
     private readonly Career _career;
     private readonly TimeProvider _time;
     private readonly Func<ulong> _newSeed;
@@ -69,15 +70,19 @@ public sealed class LogicLoop : ILogicChannels
     /// <param name="career">The career, which only the logic thread touches from now on.</param>
     /// <param name="time">The real clock the simulation speed is kept against; the system's unless a test passes its own.</param>
     /// <param name="newSeed">Draws a new seed at power-on; random unless a test passes its own.</param>
-    public LogicLoop(PartRegistry registry, Career career, TimeProvider? time = null, Func<ulong>? newSeed = null)
+    /// <param name="techs">The tech tree; none unless given. Every tech whose unlock conditions are met, those with none first of all, unlocks as the loop takes the career.</param>
+    public LogicLoop(PartRegistry registry, Career career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(career);
         _registry = registry;
+        _techs = techs ?? TechTree.Empty;
         _career = career;
         _time = time ?? TimeProvider.System;
         _newSeed = newSeed ?? (() => (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
+        UnlockReadyTechs();
         _careerSummary = CareerSummary.Of(career, version: 1);
+        _careerChanged = false;
         if (Build.PartCount > 0 || Build.WireCount > 0)
             Recompile();
     }
@@ -276,6 +281,7 @@ public sealed class LogicLoop : ILogicChannels
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
+        PartPlaced(command.PartId);
     }
 
     private void Add(AddWire command)
@@ -291,6 +297,24 @@ public sealed class LogicLoop : ILogicChannels
         _career.Inventory.TryTake(command.PartId);
         Build.Add(new PlacedWire(command.PlacedId, command.PartId, command.Grade, command.From, command.To, [.. command.Bends ?? []]));
         _buildChanged = _careerChanged = true;
+        PartPlaced(command.PartId);
+    }
+
+    /// <summary>A part placed on the workbench on screen, the main build's, may meet unlock conditions.</summary>
+    private void PartPlaced(string partId)
+    {
+        _career.PartPlaced(_career.MainWorkbench, partId, _techs);
+        UnlockReadyTechs();
+    }
+
+    /// <summary>Unlocks every tech whose unlock conditions are met, and tells the view.</summary>
+    private void UnlockReadyTechs()
+    {
+        foreach (var tech in _career.UnlockReadyTechs(_techs))
+        {
+            _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
+            _careerChanged = true;
+        }
     }
 
     private void Remove(RemovePart command)

@@ -14,10 +14,10 @@ internal sealed class LoopDriver
 
     private long _nextCommand = 1;
 
-    public LoopDriver(Career? career = null, Func<ulong>? newSeed = null)
+    public LoopDriver(Career? career = null, Func<ulong>? newSeed = null, TechTree? techs = null)
     {
         Career = career ?? TestParts.Career();
-        Loop = new LogicLoop(TestParts.Registry(), Career, Clock, newSeed);
+        Loop = new LogicLoop(TestParts.Registry(), Career, Clock, newSeed, techs);
     }
 
     public ManualClock Clock { get; } = new();
