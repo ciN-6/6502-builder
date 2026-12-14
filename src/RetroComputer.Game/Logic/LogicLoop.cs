@@ -17,7 +17,7 @@ namespace RetroComputer.Game.Logic;
 /// for. Powered on with no command, a slice allocates nothing: allocation happens only when the build
 /// changes, when the power is switched, and when an event is told.
 /// </remarks>
-public sealed class LogicLoop
+public sealed class LogicLoop : ILogicChannels
 {
     /// <summary>The most simulated time one slice runs: 4 ms.</summary>
     public const long SliceNanoseconds = 4_000_000;
