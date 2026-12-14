@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace RetroComputer.Presentation.Drawers;
+namespace RetroComputer.Game.Drawers;
 
 /// <summary>The edge of the screen a drawer sits on, around the workbench (ADR-0011).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DrawerSide>))]

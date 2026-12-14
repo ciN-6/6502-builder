@@ -1,3 +1,4 @@
+using RetroComputer.Game.Drawers;
 using RetroComputer.Presentation.Localization;
 
 namespace RetroComputer.Presentation.Drawers;
@@ -26,7 +27,7 @@ public sealed class DrawersViewModel
         foreach (var panel in panels)
             _known[panel.Id] = panel;
 
-        var arrangement = Arrange(panels, layout ?? DrawerLayout.Default(panels));
+        var arrangement = Arrange(panels, layout ?? DefaultDrawerLayout.Of(panels));
         Left = new DrawerViewModel(arrangement[DrawerSide.Left]);
         Right = new DrawerViewModel(arrangement[DrawerSide.Right]);
         Top = new DrawerViewModel(arrangement[DrawerSide.Top]);
@@ -111,7 +112,7 @@ public sealed class DrawersViewModel
     {
         var known = panels.Select(panel => panel.Id).ToHashSet(StringComparer.Ordinal);
         var placed = new HashSet<string>(StringComparer.Ordinal);
-        var defaults = DrawerLayout.Default(panels).Drawers.ToDictionary(state => state.Side);
+        var defaults = DefaultDrawerLayout.Of(panels).Drawers.ToDictionary(state => state.Side);
         var states = new Dictionary<DrawerSide, DrawerState>();
 
         foreach (var side in Enum.GetValues<DrawerSide>())
