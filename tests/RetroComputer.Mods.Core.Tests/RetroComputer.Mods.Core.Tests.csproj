@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
+  </ItemGroup>
+
+</Project>

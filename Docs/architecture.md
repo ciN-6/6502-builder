@@ -29,6 +29,7 @@ mods/
 tests/
   RetroComputer.<Project>.Tests/      one per production project
   RetroComputer.Integration.Tests/    the game driven through the three channels, no view
+  RetroComputer.Allocation.Tests/     the zero-allocation guard, tiered compilation off
   data/                               downloaded test suites (Harte, Klaus), git-ignored
 bench/
   RetroComputer.Benchmarks/           BenchmarkDotNet, run by hand in Release

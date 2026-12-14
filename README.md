@@ -12,6 +12,22 @@ python -m http.server 8502 --directory game
 
 Then open http://localhost:8502. There's no build step and there are no dependencies.
 
+## The C# desktop game
+
+The game is being rewritten as a C# desktop application with an Avalonia view (`Docs/architecture.md`). It needs the .NET 10 SDK; `global.json` fixes the version (`Docs/DEPENDENCIES.md`). From the repository root:
+
+```powershell
+dotnet build
+```
+
+```powershell
+dotnet test
+```
+
+```powershell
+dotnet run --project src/RetroComputer.View
+```
+
 ## How it plays
 
 You build the circuit yourself, the way you would on a real breadboard:
