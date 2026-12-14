@@ -104,6 +104,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             case nameof(WorkbenchViewModel.Selected) or nameof(WorkbenchViewModel.Layout):
                 Effects.Selection = SelectionOutline();
                 break;
+            case nameof(WorkbenchViewModel.Highlights):
+                Effects.Highlights = _workbench!.Highlights;
+                Effects.InvalidateVisual();
+                break;
         }
     }
 
