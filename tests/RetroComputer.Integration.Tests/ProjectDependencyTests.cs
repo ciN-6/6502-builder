@@ -26,7 +26,12 @@ public sealed class ProjectDependencyTests
 
     private static readonly string[] ProductionFolders = ["modding", "src", "mods"];
 
+    private const string ViewProject = "RetroComputer.View";
+
     public static TheoryData<string> ProductionProjects => new(AllowedProjectReferences.Keys);
+
+    public static TheoryData<string> ProjectsOtherThanTheView =>
+        new(AllowedProjectReferences.Keys.Where(project => project != ViewProject));
 
     [Fact]
     public void Every_production_project_has_a_row()
@@ -53,18 +58,22 @@ public sealed class ProjectDependencyTests
         Assert.Empty(PackageReferences(project));
     }
 
-    [Theory]
-    [MemberData(nameof(ProductionProjects))]
-    public void Only_the_view_references_Avalonia(string project)
+    [Fact]
+    public void The_view_references_Avalonia()
     {
-        var avalonia = PackageReferences(project)
-            .Where(package => package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase));
-
-        if (project == "RetroComputer.View")
-            Assert.NotEmpty(avalonia);
-        else
-            Assert.Empty(avalonia);
+        Assert.NotEmpty(AvaloniaPackages(ViewProject));
     }
+
+    [Theory]
+    [MemberData(nameof(ProjectsOtherThanTheView))]
+    public void A_project_other_than_the_view_references_no_Avalonia_package(string project)
+    {
+        Assert.Empty(AvaloniaPackages(project));
+    }
+
+    private static IEnumerable<string> AvaloniaPackages(string project) =>
+        PackageReferences(project)
+            .Where(package => package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase));
 
     private static IEnumerable<string> ProjectReferences(string project) =>
         Items(project, "ProjectReference")

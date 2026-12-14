@@ -39,7 +39,7 @@ game/                                 the JavaScript prototype, reference only
 
 ## Projects and dependencies
 
-Dependencies point one way, down this list. The compiler enforces it: a project only references what its row allows.
+Dependencies point one way, down this list: a project only references what its row allows. The compiler stops code from using a project it does not reference, and an architecture test in `RetroComputer.Integration.Tests` checks each project file against its row.
 
 | Project | References | Owns |
 |---|---|---|
