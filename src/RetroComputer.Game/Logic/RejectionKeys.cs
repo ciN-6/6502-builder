@@ -51,11 +51,14 @@ public static class RejectionKeys
     /// <summary>The control has no such value: <c>{value}</c>.</summary>
     public const string NoSuchControlValue = "core.rejected.no-such-control-value";
 
+    /// <summary>A command came before any career was started.</summary>
+    public const string NoCareer = "core.rejected.no-career";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, NoSeedToReplay, NoSuchControl,
-        NoSuchControlValue,
+        NoSuchControlValue, NoCareer,
     ];
 }

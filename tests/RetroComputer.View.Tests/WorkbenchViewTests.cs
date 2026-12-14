@@ -15,6 +15,7 @@ using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
 using RetroComputer.Simulation;
+using RetroComputer.View.Screens;
 using RetroComputer.View.Workbenches;
 using static RetroComputer.View.Tests.Ui;
 
@@ -24,22 +25,20 @@ namespace RetroComputer.View.Tests;
 public sealed class WorkbenchViewTests
 {
     private const int BoardId = 1;
-    private readonly FakeChannels _channels = new(TestParts.Registry(), TestParts.Career());
+    private readonly FakeChannels _channels = new(TestParts.Registry(), TestParts.Career);
     private readonly Window _window;
     private readonly CareerViewModel _career;
 
     public WorkbenchViewTests()
     {
         CurrentApp.Localizer.AddTable("en", TestParts.Names);
-        _career = new CareerViewModel(CurrentApp.Localizer, mainMenu: () => { }, channels: _channels, parts: TestParts.Registry());
-        _window = new Window
-        {
-            Width = 1280,
-            Height = 720,
-            Content = _career,
-            Background = (Avalonia.Media.IBrush)CurrentApp.Resources["PanelBrush"]!,
-        };
+        var shell = new ShellViewModel(CurrentApp.Localizer, quit: () => { }, _channels, TestParts.Registry());
+        _window = new MainWindow { DataContext = shell };
         _window.Show();
+        Click(_window, Find<Button>(_window, "NewCareerButton"));
+        _career = Assert.IsType<CareerViewModel>(shell.CurrentScreen);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1)
+            && !_window.GetVisualDescendants().OfType<MainMenuView>().Any());
         Frames(3);
     }
 

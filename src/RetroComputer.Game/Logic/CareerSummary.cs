@@ -15,6 +15,10 @@ namespace RetroComputer.Game.Logic;
 public sealed record CareerSummary(
     long Version, Money Money, ImmutableSortedDictionary<string, int> Inventory, ImmutableSortedSet<string> UnlockedTechs)
 {
+    /// <summary>The summary shown before any career is played: nothing, at version 0.</summary>
+    internal static CareerSummary None { get; } = new(
+        0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal));
+
     /// <summary>The summary of a career as it stands.</summary>
     internal static CareerSummary Of(Career career, long version) => new(
         version,

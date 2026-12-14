@@ -14,15 +14,27 @@ internal sealed class LoopDriver
 
     private long _nextCommand = 1;
 
+    private readonly Career? _career;
+
     public LoopDriver(Career? career = null, Func<ulong>? newSeed = null, TechTree? techs = null)
     {
-        Career = career ?? TestParts.Career();
-        Loop = new LogicLoop(TestParts.Registry(), Career, Clock, newSeed, techs);
+        _career = career ?? TestParts.Career();
+        Loop = new LogicLoop(TestParts.Registry(), _career, Clock, newSeed, techs);
     }
+
+    private LoopDriver(TechTree? techs, Func<Career> newCareer)
+    {
+        Loop = new LogicLoop(TestParts.Registry(), career: null, Clock, newSeed: null, techs, newCareer);
+    }
+
+    /// <summary>A loop started as the game starts, with no career until a <see cref="NewCareer"/> command makes one.</summary>
+    public static LoopDriver WithoutCareer(TechTree? techs = null, Func<Career>? newCareer = null) =>
+        new(techs, newCareer ?? TestParts.Career);
 
     public ManualClock Clock { get; } = new();
 
-    public Career Career { get; }
+    /// <summary>The career the loop was started on.</summary>
+    public Career Career => _career ?? throw new InvalidOperationException("The loop was started with no career.");
 
     public LogicLoop Loop { get; }
 

@@ -3,24 +3,23 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.View.Workbenches;
 
 /// <summary>
-/// The workbench on screen. It runs the frame loop (events, then the latest snapshot to the view model and
-/// to the layers, then effects, then the next snapshot asked for) and turns the pointer and the keyboard
-/// into the view model's gestures: drag from hole to hole, click to select, right click or Delete to
+/// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
+/// it turns the pointer and the keyboard into the view model's gestures: drag from hole to hole, click to select, right click or Delete to
 /// remove, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
-public sealed partial class WorkbenchView : UserControl
+public sealed partial class WorkbenchView : UserControl, IFrameTarget
 {
     /// <summary>How far the pointer goes, in device-independent pixels, before a press on a hole becomes a wire.</summary>
     private const double DragThreshold = 4;
 
-    private TopLevel? _topLevel;
-    private TimeSpan? _lastFrame;
+    private FrameLoop? _frameLoop;
     private WorkbenchViewModel? _workbench;
 
     private bool _spaceHeld;
@@ -74,39 +73,26 @@ public sealed partial class WorkbenchView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _topLevel = TopLevel.GetTopLevel(this);
-        _lastFrame = null;
-        _topLevel?.RequestAnimationFrame(OnFrame);
+        _frameLoop = (TopLevel.GetTopLevel(this) as MainWindow)?.FrameLoop;
+        _frameLoop?.Add(this);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _topLevel = null;
+        _frameLoop?.Remove(this);
+        _frameLoop = null;
     }
 
-    /// <summary>One frame, just before it is rendered.</summary>
-    private void OnFrame(TimeSpan time)
+    /// <summary>A snapshot of the career shown, straight to the layers that draw it: each decides whether to draw again.</summary>
+    public void OnSnapshot(Snapshot snapshot)
     {
-        if (_topLevel is null)
-            return;
-
-        if (_workbench is { } workbench)
-        {
-            workbench.TakeEvents();
-            if (workbench.TryTakeSnapshot(out var snapshot))
-            {
-                Build.OnSnapshot(snapshot);
-                ElectricalState.OnSnapshot(snapshot);
-            }
-
-            Effects.Advance(_lastFrame is { } last ? time - last : TimeSpan.Zero);
-            workbench.RequestSnapshot();
-        }
-
-        _lastFrame = time;
-        _topLevel.RequestAnimationFrame(OnFrame);
+        Build.OnSnapshot(snapshot);
+        ElectricalState.OnSnapshot(snapshot);
     }
+
+    /// <summary>Moves the effects on by the real time since the previous frame.</summary>
+    public void Advance(TimeSpan elapsed) => Effects.Advance(elapsed);
 
     private void OnWorkbenchChanged(object? sender, PropertyChangedEventArgs e)
     {
