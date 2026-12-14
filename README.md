@@ -25,3 +25,5 @@ dotnet test
 ```powershell
 dotnet run --project src/RetroComputer.View
 ```
+
+The CPU benchmark (simulated cycles per real second) runs by hand, never in CI, and only in Release because Debug turns the JIT optimisations off: `dotnet run -c Release --project bench/RetroComputer.Benchmarks` (`-- --job short` for a quick run).
