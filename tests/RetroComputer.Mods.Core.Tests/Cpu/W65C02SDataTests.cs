@@ -51,7 +51,7 @@ public sealed class W65C02SDataTests
     [InlineData("D0", PinKind.Bidirectional)]
     [InlineData("D7", PinKind.Bidirectional)]
     [InlineData("VDD", PinKind.Power)]
-    [InlineData("VSS", PinKind.Power)]
+    [InlineData("VSS", PinKind.Ground)]
     [InlineData("NC", PinKind.NotConnected)]
     public void Each_pin_has_its_kind(string name, PinKind kind)
     {

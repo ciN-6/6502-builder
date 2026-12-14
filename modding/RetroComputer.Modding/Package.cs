@@ -74,6 +74,13 @@ public sealed record ModulePackage : Package
     public override int PinCount { get; }
 }
 
+/// <summary>A part with no pins that holds other parts in its holes, such as a breadboard.</summary>
+public sealed record BoardPackage : Package
+{
+    /// <inheritdoc/>
+    public override int PinCount => 0;
+}
+
 /// <summary>A part with two leads, such as a resistor or an LED.</summary>
 public sealed record TwoLeadPackage : Package
 {

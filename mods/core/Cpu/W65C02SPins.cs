@@ -25,7 +25,7 @@ internal static class W65C02SPins
         Set(pins, NMIB, "NMIB", PinKind.Input);
         Set(pins, SYNC, "SYNC", PinKind.PushPull);
         Set(pins, VDD, "VDD", PinKind.Power);
-        Set(pins, VSS, "VSS", PinKind.Power);
+        Set(pins, VSS, "VSS", PinKind.Ground);
         for (var bit = 0; bit < 16; bit++)
             Set(pins, Address(bit), "A" + bit, PinKind.TriState);
         for (var bit = 0; bit < 8; bit++)

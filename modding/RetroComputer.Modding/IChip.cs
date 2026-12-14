@@ -12,8 +12,19 @@ namespace RetroComputer.Modding;
 public interface IChip
 {
     /// <summary>
+    /// Called when the chip is powered on: when it is placed with its supply pins at the right level
+    /// (<see cref="PinKind.Power"/> pins at 1, <see cref="PinKind.Ground"/> pins at 0; a chip with no
+    /// supply pin is powered as soon as it is placed), and each time they come back to it. Its pins are
+    /// all released and its pending events dropped; draw its power-up state (registers, memory) from
+    /// <see cref="IChipContext.Random"/> here. <see cref="OnInputsChanged"/> follows at once. Does
+    /// nothing by default.
+    /// </summary>
+    /// <remarks>While its supply is not at the right level the chip is off: its pins are released and it is not called.</remarks>
+    void OnPowerOn(IChipContext context) { }
+
+    /// <summary>
     /// Called during settling, at no simulated delay, when the value of a net wired to one of the chip's
-    /// pins has changed; also once when the chip is placed, so it can drive its outputs.
+    /// pins has changed; also once right after <see cref="OnPowerOn"/>, so it can drive its outputs.
     /// </summary>
     void OnInputsChanged(IChipContext context);
 

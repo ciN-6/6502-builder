@@ -1,0 +1,201 @@
+using RetroComputer.Modding;
+using RetroComputer.Mods.Core;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Allocation.Tests;
+
+public sealed class SimulationEngineAllocationTests
+{
+    private static readonly PartData SupplyData = new(
+        "test.supply", "test.part.supply",
+        [new(1, "+5V", PinKind.PushPull), new(2, "GND", PinKind.PushPull)],
+        new ModulePackage(2), new Money(1));
+
+    private static readonly PartData ModuleData = new(
+        "test.module", "test.part.module",
+        [new(1, "IO", PinKind.Bidirectional)],
+        new ModulePackage(1), new Money(1));
+
+    private static readonly PartData InverterData = new(
+        "test.inverter", "test.part.inverter",
+        [new(1, "A", PinKind.Input), new(2, "GND", PinKind.Ground), new(3, "Y", PinKind.PushPull), new(4, "VCC", PinKind.Power)],
+        new DipPackage(4, DipWidth.Narrow), new Money(1));
+
+    private static readonly PartData FlipFlopData = new(
+        "test.flip-flop", "test.part.flip-flop",
+        [
+            new(1, "D", PinKind.Input), new(2, "CLK", PinKind.Input), new(3, "GND", PinKind.Ground),
+            new(4, "Q", PinKind.PushPull), new(5, "NC", PinKind.NotConnected), new(6, "VCC", PinKind.Power),
+        ],
+        new DipPackage(6, DipWidth.Narrow), new Money(1));
+
+    /// <summary>
+    /// The engine's loop and the context it hands chips allocate nothing: on a breadboard, a divider by
+    /// two (a clock, a flip-flop powered from the rails, an inverter), a probe reading a floating strip
+    /// and a short circuit starting at each edge of a second clock run for thousands of events, read and reported,
+    /// with the allocation counter unchanged.
+    /// </summary>
+    [Fact]
+    public void Simulation_events_do_not_allocate()
+    {
+        const int board = 1, supply = 2, clock = 3, flipFlop = 4, inverter = 5, probe = 6, low = 7, shorted = 8;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(board, Breadboard.Data, null),
+                new CircuitPart(supply, SupplyData, new Supply()),
+                new CircuitPart(clock, ModuleData, new Clock()),
+                new CircuitPart(flipFlop, FlipFlopData, new FlipFlop(), Dip(6, board, column: 20)),
+                new CircuitPart(inverter, InverterData, new Inverter(), Dip(4, board, column: 30)),
+                new CircuitPart(probe, ModuleData, new Probe()),
+                new CircuitPart(low, ModuleData, new Low()),
+                new CircuitPart(shorted, ModuleData, new Clock()),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(supply, 1), Hole(board, "tp1")),
+                Wire(2, CircuitPoint.AtPin(supply, 2), Hole(board, "tn1")),
+                Wire(3, Hole(board, "tp20"), Hole(board, "a20")),
+                Wire(4, Hole(board, "tn22"), Hole(board, "j22")),
+                Wire(5, Hole(board, "tp30"), Hole(board, "a30")),
+                Wire(6, Hole(board, "tn31"), Hole(board, "j31")),
+                Wire(7, CircuitPoint.AtPin(clock, 1), Hole(board, "j21")),
+                Wire(8, Hole(board, "a22"), Hole(board, "j30")),
+                Wire(9, Hole(board, "a31"), Hole(board, "j20")),
+                Wire(10, CircuitPoint.AtPin(probe, 1), Hole(board, "a60")),
+                Wire(11, CircuitPoint.AtPin(low, 1), Hole(board, "a45")),
+                Wire(12, CircuitPoint.AtPin(shorted, 1), Hole(board, "e45")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        Slice(engine);
+
+        var eventsBefore = engine.EventCount;
+        var shorts = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var slice = 0; slice < 100; slice++)
+            shorts += Slice(engine);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(engine.EventCount - eventsBefore > 10_000, $"{engine.EventCount - eventsBefore} events");
+        Assert.True(shorts > 100, $"{shorts} short circuits");
+        Assert.False(engine.IsStopped);
+        Assert.Equal(0, after - before);
+    }
+
+    /// <summary>
+    /// One slice of simulation as the logic loop runs it: advance, read, take the reports. Returns how
+    /// many short circuits started. No xUnit assertion here: they allocate.
+    /// </summary>
+    private static int Slice(SimulationEngine engine)
+    {
+        engine.Advance(10_000);
+        _ = engine.Read(Hole(1, "b22"));
+        _ = engine.StateFingerprint();
+        var shorts = 0;
+        foreach (var report in engine.Reports)
+        {
+            if (report.Kind != SimulationReportKind.ShortCircuit)
+                throw new InvalidOperationException($"Unexpected report: {report.Kind}.");
+            shorts++;
+        }
+        engine.ClearReports();
+        return shorts;
+    }
+
+    private static CircuitPoint Hole(int board, string hole) => CircuitPoint.AtHole(board, hole);
+
+    private static CircuitWire Wire(int id, CircuitPoint from, CircuitPoint to) => new(id, from, to);
+
+    /// <summary>A DIP across the groove, pin 1 at row f of the column.</summary>
+    private static PlantedPin[] Dip(int pins, int board, int column)
+    {
+        var planted = new PlantedPin[pins];
+        for (var pin = 1; pin <= pins; pin++)
+            planted[pin - 1] = new PlantedPin(pin, board, pin <= pins / 2 ? $"f{column + pin - 1}" : $"e{column + pins - pin}");
+        return planted;
+    }
+
+    private sealed class Supply : IChip
+    {
+        public void OnInputsChanged(IChipContext context)
+        {
+            context.Drive(1, NetValue.Strong1);
+            context.Drive(2, NetValue.Strong0);
+        }
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
+    }
+
+    private sealed class Low : IChip
+    {
+        public void OnInputsChanged(IChipContext context) => context.Drive(1, NetValue.Strong0);
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
+    }
+
+    private sealed class Clock : IChip
+    {
+        private bool _high;
+
+        public void OnPowerOn(IChipContext context) => context.Schedule(500, 0);
+
+        public void OnInputsChanged(IChipContext context) { }
+
+        public void OnScheduledEvent(IChipContext context, int eventId)
+        {
+            _high = !_high;
+            context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
+            context.Schedule(500 + context.Random.NextInt32(3), 0);
+        }
+    }
+
+    private sealed class Probe : IChip
+    {
+        public int Highs { get; private set; }
+
+        public void OnPowerOn(IChipContext context) => context.Schedule(10, 0);
+
+        public void OnInputsChanged(IChipContext context) { }
+
+        public void OnScheduledEvent(IChipContext context, int eventId)
+        {
+            if (context.Read(1).IsHigh()) Highs++;
+            context.Schedule(10, 0);
+        }
+    }
+
+    private sealed class Inverter : IChip
+    {
+        public void OnInputsChanged(IChipContext context)
+        {
+            var a = context.Read(1);
+            context.Drive(3, a.IsHigh() ? NetValue.Strong0 : a.IsLow() ? NetValue.Strong1 : NetValue.X);
+        }
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
+    }
+
+    private sealed class FlipFlop : IChip
+    {
+        private bool _clockWasHigh;
+        private NetValue _latched;
+
+        public void OnPowerOn(IChipContext context)
+        {
+            _latched = context.Random.NextBoolean() ? NetValue.Strong1 : NetValue.Strong0;
+            context.Drive(4, _latched);
+        }
+
+        public void OnInputsChanged(IChipContext context)
+        {
+            var clockIsHigh = context.Read(2).IsHigh();
+            if (clockIsHigh && !_clockWasHigh)
+            {
+                _latched = context.Read(1).IsHigh() ? NetValue.Strong1 : NetValue.Strong0;
+                context.Schedule(2, 0);
+            }
+            _clockWasHigh = clockIsHigh;
+        }
+
+        public void OnScheduledEvent(IChipContext context, int eventId) => context.Drive(4, _latched);
+    }
+}

@@ -18,8 +18,9 @@ namespace RetroComputer.Mods.Core.Cpu;
 /// bus if the cycle writes; on the next falling edge it latches the data bus if the cycle reads. RESB,
 /// RDY, IRQB, NMIB and SOB are sampled on the falling edge: RESB low holds the CPU at the start of its
 /// seven-cycle reset sequence, RDY low repeats the cycle, a falling edge on NMIB or SOB is caught there.
-/// BE low floats the address bus, the data bus and RWB at once. Without VDD and VSS the CPU does nothing
-/// and floats every output; at power-on its registers come from the seed.
+/// BE low floats the address bus, the data bus and RWB at once. At power-on (<see cref="OnPowerOn"/>, or
+/// VDD at 1 and VSS at 0 seen on its pins, since the part test bench does not model supplies) its
+/// registers come from the seed; without VDD and VSS it does nothing and floats every output.
 /// </para>
 /// <para>
 /// An input that is neither high nor low (floating on the part test bench, or contended) reads as a bit
@@ -112,6 +113,12 @@ public sealed class W65C02S : IChip
         BeginInstruction();
     }
 
+    /// <summary>
+    /// Powered on, every pin released: the registers come from the seed, and the CPU starts with an opcode
+    /// fetch at a random address.
+    /// </summary>
+    public void OnPowerOn(IChipContext context) => PowerOn(context);
+
     /// <inheritdoc/>
     public void OnInputsChanged(IChipContext context)
     {
@@ -145,6 +152,9 @@ public sealed class W65C02S : IChip
     private void PowerOn(IChipContext context)
     {
         _powered = true;
+        Array.Clear(_driven);
+        _shownAddress = Floating;
+        _shownData = Floating;
         var random = context.Random;
         _pc = random.NextInt32(0x10000);
         _s = random.NextInt32(0x100);

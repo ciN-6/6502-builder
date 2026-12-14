@@ -27,7 +27,7 @@ public sealed partial class App : Application
     }
 
     /// <summary>The window, on the main menu.</summary>
-    public MainWindow CreateMainWindow() => new() { DataContext = new ShellViewModel(Quit) };
+    public MainWindow CreateMainWindow() => new() { DataContext = new ShellViewModel(Localizer, Quit) };
 
     private void Quit()
     {

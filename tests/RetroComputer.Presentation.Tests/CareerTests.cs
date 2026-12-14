@@ -1,0 +1,117 @@
+using RetroComputer.Modding;
+using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Screens;
+
+namespace RetroComputer.Presentation.Tests;
+
+/// <summary>The career's one screen: its top bar, its drawers and the centre around the workbench.</summary>
+public sealed class CareerTests
+{
+    private readonly ManualTime _time = new();
+
+    private CareerViewModel NewCareer()
+    {
+        var localizer = new Localizer();
+        localizer.AddTable("en", """
+            {
+              "core.ui.career.tech-unlocked": "Tech unlocked: {tech}",
+              "core.ui.career.money": "$ {amount}",
+              "core.tech.reset.name": "Reset",
+              "core.test.refused": "Switch the power off first"
+            }
+            """);
+        return new CareerViewModel(localizer, mainMenu: () => { }, time: _time);
+    }
+
+    [Fact]
+    public void A_new_career_shows_the_panels_of_its_start_and_keeps_the_others_for_later()
+    {
+        var career = NewCareer();
+
+        Assert.Equal([CorePanels.Inventory, CorePanels.Shop], career.Drawers.Left.Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.Tech, CorePanels.TechTree], career.Drawers.Right.Tabs.Select(tab => tab.Id));
+        Assert.Empty(career.Drawers.Bottom.Tabs);
+        Assert.Empty(career.Drawers.Top.Tabs);
+    }
+
+    [Fact]
+    public void A_tech_unlocked_is_announced_then_the_announcement_goes()
+    {
+        var career = NewCareer();
+        Assert.Null(career.Announcement.Text);
+
+        career.OnTechUnlocked("core.tech.reset.name");
+        Assert.Equal("Tech unlocked: Reset", career.Announcement.Text?.Text);
+
+        _time.Advance(TimeSpan.FromSeconds(10));
+        Assert.Null(career.Announcement.Text);
+    }
+
+    [Fact]
+    public void A_refused_command_shows_its_reason_briefly()
+    {
+        var career = NewCareer();
+
+        career.OnCommandRefused(new Message("core.test.refused"));
+        Assert.Equal("Switch the power off first", career.Refusal.Text?.Text);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(career.Refusal.Text);
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Null(career.Refusal.Text);
+    }
+
+    [Fact]
+    public void A_second_refusal_shows_for_its_full_time()
+    {
+        var career = NewCareer();
+        career.OnCommandRefused(new Message("core.test.refused"));
+        _time.Advance(TimeSpan.FromSeconds(2));
+
+        career.OnCommandRefused(new Message("core.test.refused"));
+        _time.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.NotNull(career.Refusal.Text);
+    }
+
+    [Fact]
+    public void The_zoom_controls_zoom_in_and_out_within_bounds_and_back_to_the_whole_workbench()
+    {
+        var career = NewCareer();
+        Assert.Equal(1, career.Zoom);
+
+        career.ZoomInCommand.Execute(null);
+        Assert.True(career.Zoom > 1);
+
+        for (var i = 0; i < 50; i++)
+            career.ZoomOutCommand.Execute(null);
+        Assert.Equal(CareerViewModel.MinimumZoom, career.Zoom);
+
+        career.ZoomToFitCommand.Execute(null);
+        Assert.Equal(1, career.Zoom);
+    }
+
+    [Fact]
+    public void The_top_bar_shows_the_money_for_the_language()
+    {
+        var career = NewCareer();
+
+        career.Money = new Money(6240);
+
+        Assert.Equal("$ 62.40", career.MoneyText.Text);
+    }
+
+    [Fact]
+    public void The_streak_bar_is_empty_while_no_validation_runs_and_fills_as_the_streak_grows()
+    {
+        var career = NewCareer();
+        Assert.Equal(0, career.StreakFraction);
+
+        career.StreakLength = 16;
+        career.StreakProgress = 4;
+
+        Assert.Equal(0.25, career.StreakFraction);
+    }
+}

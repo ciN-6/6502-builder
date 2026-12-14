@@ -20,6 +20,8 @@ public sealed class PartData
     /// <param name="controls">The controls the player sets, ids unique within the part; none by default.</param>
     /// <param name="visualChannels">What the part shows, ids unique within the part; none by default.</param>
     /// <param name="reading">The layout of an instrument's reading; none by default.</param>
+    /// <param name="holes">The holes other parts plug into, names unique within the part; none by default.</param>
+    /// <param name="holeGroups">The holes joined by metal, each hole in one group at most; none by default.</param>
     /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
@@ -32,6 +34,8 @@ public sealed class PartData
         IReadOnlyList<ControlData>? controls = null,
         IReadOnlyList<VisualChannelData>? visualChannels = null,
         ReadingLayout? reading = null,
+        IReadOnlyList<HoleData>? holes = null,
+        IReadOnlyList<HoleGroupData>? holeGroups = null,
         OpcodeTable? opcodes = null)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -59,6 +63,11 @@ public sealed class PartData
         RequireUniqueIds(id, controls.Select(control => control.Id), "control", nameof(controls));
         RequireUniqueIds(id, visualChannels.Select(channel => channel.Id), "visual channel", nameof(visualChannels));
 
+        holes ??= [];
+        holeGroups ??= [];
+        RequireUniqueIds(id, holes.Select(hole => hole.Name), "hole", nameof(holes));
+        RequireHoleGroupsOfKnownHoles(id, holes, holeGroups);
+
         Id = id;
         NameKey = nameKey;
         Pins = [.. pins];
@@ -68,6 +77,8 @@ public sealed class PartData
         Controls = [.. controls];
         VisualChannels = [.. visualChannels];
         Reading = reading;
+        Holes = [.. holes];
+        HoleGroups = [.. holeGroups];
         Opcodes = opcodes;
     }
 
@@ -101,11 +112,34 @@ public sealed class PartData
     /// <summary>The layout of an instrument's reading, or <see langword="null"/> for a part that has none.</summary>
     public ReadingLayout? Reading { get; }
 
+    /// <summary>The holes other parts plug into, such as a breadboard's; empty for most parts.</summary>
+    public IReadOnlyList<HoleData> Holes { get; }
+
+    /// <summary>The holes joined by metal, such as a breadboard's strips and rails.</summary>
+    public IReadOnlyList<HoleGroupData> HoleGroups { get; }
+
     /// <summary>
     /// For a processor, its opcode table, which the assembler shares; <see langword="null"/> for a part
     /// that runs no program.
     /// </summary>
     public OpcodeTable? Opcodes { get; }
+
+    private static void RequireHoleGroupsOfKnownHoles(
+        string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups)
+    {
+        var known = holes.Select(hole => hole.Name).ToHashSet(StringComparer.Ordinal);
+        var grouped = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            foreach (var hole in group.Holes)
+            {
+                if (!known.Contains(hole))
+                    throw new ArgumentException($"A hole group of '{partId}' names the hole '{hole}', which it does not have.", "holeGroups");
+                if (!grouped.Add(hole))
+                    throw new ArgumentException($"The hole '{hole}' of '{partId}' is in two hole groups.", "holeGroups");
+            }
+        }
+    }
 
     private static void RequireUniqueIds(string partId, IEnumerable<string> ids, string what, string parameter)
     {
@@ -145,7 +179,7 @@ public enum PinKind
     /// <summary>An input and a tri-state output on the same pin.</summary>
     Bidirectional,
 
-    /// <summary>A supply pin.</summary>
+    /// <summary>A positive supply pin: the part is powered while it is at 1 and its ground pins at 0.</summary>
     Power,
 
     /// <summary>Not connected inside the part.</summary>
@@ -153,6 +187,9 @@ public enum PinKind
 
     /// <summary>An analog pin.</summary>
     Analog,
+
+    /// <summary>A ground supply pin: the part is powered while it is at 0 and its power pins at 1.</summary>
+    Ground,
 }
 
 /// <summary>A grade of a part: a better or worse version of it, at its own price.</summary>

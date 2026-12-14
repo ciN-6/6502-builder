@@ -35,6 +35,7 @@ internal sealed class CpuOnBus : IChipContext
             _inputs[pin] = NetValue.Strong1;
         _inputs[21] = NetValue.Strong0;
         _inputs[PHI2] = NetValue.Strong0;
+        Cpu.OnPowerOn(this);
         Cpu.OnInputsChanged(this);
     }
 
