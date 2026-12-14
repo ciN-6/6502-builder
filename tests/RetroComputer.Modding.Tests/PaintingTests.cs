@@ -50,6 +50,8 @@ public sealed class PaintingTests
         Assert.False(raw.IsKey);
         Assert.Equal("74HC00", raw.Text);
         Assert.Empty(raw.Arguments);
+        Assert.Equal(PaintText.Translated("test.key", TextArgument.Number("n", 1)), PaintText.Translated("test.key", TextArgument.Number("n", 1)));
+        Assert.NotEqual(PaintText.Translated("test.key"), PaintText.Raw("test.key"));
     }
 
     [Fact]

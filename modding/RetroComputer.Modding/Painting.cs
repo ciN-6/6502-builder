@@ -119,6 +119,12 @@ public sealed record PaintText
     /// <summary>The arguments of the key's message; none for a marking.</summary>
     public IReadOnlyList<TextArgument> Arguments { get; }
 
+    /// <summary>The same kind of text, the same text, the same arguments in the same order.</summary>
+    public bool Equals(PaintText? other) =>
+        other is not null && Text == other.Text && IsKey == other.IsKey && Arguments.SequenceEqual(other.Arguments);
+
+    public override int GetHashCode() => HashCode.Combine(Text, IsKey, Arguments.Count);
+
     /// <summary>A key, translated and formatted in the player's language with its arguments.</summary>
     public static PaintText Translated(string key, params IReadOnlyList<TextArgument> arguments)
     {
@@ -190,6 +196,10 @@ public sealed class PaintPathBuilder
     /// <summary>An arc of a circle of <paramref name="radius"/> to <paramref name="to"/>.</summary>
     public PaintPathBuilder ArcTo(PaintPoint to, double radius, bool clockwise, bool isLargeArc = false) =>
         Add(new ArcTo(to, radius, radius, clockwise, isLargeArc));
+
+    /// <summary>An arc of an ellipse of radii <paramref name="radiusX"/> and <paramref name="radiusY"/> to <paramref name="to"/>.</summary>
+    public PaintPathBuilder ArcTo(PaintPoint to, double radiusX, double radiusY, bool clockwise, bool isLargeArc) =>
+        Add(new ArcTo(to, radiusX, radiusY, clockwise, isLargeArc));
 
     public PaintPathBuilder QuadraticTo(PaintPoint control, PaintPoint to) => Add(new QuadraticTo(control, to));
 
