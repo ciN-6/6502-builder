@@ -21,6 +21,13 @@
     <SolidColorBrush x:Key="EdgeBrush" Color="#3A3B40" />
     <SolidColorBrush x:Key="AccentBrush" Color="#E0C060" />
     <SolidColorBrush x:Key="MutedBrush" Color="#AAAAAA" />
+    <SolidColorBrush x:Key="StripBrush" Color="#26272B" />
+    <SolidColorBrush x:Key="TabHoverBrush" Color="#323338" />
+    <SolidColorBrush x:Key="TabActiveBrush" Color="#2C2D31" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#1E78E0" />
+    <SolidColorBrush x:Key="AnnouncementBrush" Color="#1D2A3A" />
+    <SolidColorBrush x:Key="RefusalBrush" Color="#3A1F22" />
+    <SolidColorBrush x:Key="RefusalEdgeBrush" Color="#C0504D" />
   </Application.Resources>
 
   <Application.Styles>
