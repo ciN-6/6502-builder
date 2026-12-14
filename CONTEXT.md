@@ -112,6 +112,10 @@ _Avoid_: Clock speed, game speed
 A surface where the player places parts; what stands on it is a build. The main build has one, and each product in progress has its own. Only the workbench on screen is simulated.
 _Avoid_: Bench, table, slot
 
+**Part test bench**:
+A small simulator of its own, shipped to modders, on which a test places a part, wires its pins to nets, drives them, advances simulated time and reads the levels, with a fixed seed. It is a tool for writing parts, not a place in the game: the player never sees it, and it is not a workbench.
+_Avoid_: Workbench, test harness, sandbox
+
 **Breadboard**:
 A part that holds other parts: its strips and rails join what is plugged into them into nets. A workbench can hold several, joined by wires. It moves with everything it holds, and goes back to the inventory only once it is empty.
 _Avoid_: Board, protoboard, support
