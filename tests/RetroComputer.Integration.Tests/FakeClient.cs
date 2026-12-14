@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Integration.Tests;
@@ -19,6 +20,12 @@ internal sealed class FakeClient : IDisposable
     public FakeClient(PartRegistry registry, Career career)
     {
         _logic = new LogicThread(registry, career);
+    }
+
+    /// <summary>A client of a career played with the mods loaded: their parts and their tech tree.</summary>
+    public FakeClient(LoadedMods mods, Career career)
+    {
+        _logic = new LogicThread(mods.Parts, career, techs: mods.Techs);
     }
 
     /// <summary>Every event taken so far, in order.</summary>

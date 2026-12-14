@@ -1,0 +1,74 @@
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Integration.Tests;
+
+/// <summary>
+/// The first tech of a career, played through the three channels on the real logic thread, with the core
+/// mod loaded by the real mod loader: scenarios, stage 1, steps 1 to 3.
+/// </summary>
+public sealed class TheBareProcessorTests
+{
+    private const int Board = 1, Power = 2, Cpu = 3;
+
+    // The CPU straddles the groove from column 10: pins 1–20 along row f (columns 10–29), pins 21–40
+    // back along row e (columns 29–10). A wire goes from the free end of a pin's strip to a rail.
+    private const int Column = 10;
+
+    [Fact]
+    public void A_new_career_wires_the_bare_processor_and_powers_it_on()
+    {
+        using var client = new FakeClient(CoreMod.Loaded, new Career());
+
+        var start = client.WaitFor(_ => true);
+        Assert.Equal(["core.the-bare-processor"], start.Career.UnlockedTechs);
+        Assert.Equal(new Money(2000), start.Career.Money);
+        Assert.Equal(
+            [("core.breadboard", 1), ("core.power-module", 1), ("core.w65c02s", 1), ("core.wire", 60)],
+            start.Career.Inventory.Select(copies => (copies.Key, copies.Value)));
+        Assert.Equal(new TechUnlocked("core.the-bare-processor", "core.tech.the-bare-processor"), Assert.Single(client.Events));
+
+        client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
+        client.Send(id => new PlacePart(id, Power, "core.power-module", null, new WorkbenchPoint(-300, 0),
+            [new(1, Board, "tp1"), new(2, Board, "tn1"), new(3, Board, "bp1"), new(4, Board, "bn1")]));
+        client.Send(id => new PlacePart(id, Cpu, "core.w65c02s", null, default,
+            [.. Enumerable.Range(1, 40).Select(pin => new PlantedPin(pin, Board, pin <= 20 ? $"f{Column + pin - 1}" : $"e{Column + 40 - pin}"))]));
+
+        var wire = 10;
+        void Wire(string name, string rail)
+        {
+            var pin = Pin(name);
+            var hole = pin <= 20 ? $"j{Column + pin - 1}" : $"a{Column + 40 - pin}";
+            var placed = wire++;
+            client.Send(id => new AddWire(id, placed, "core.wire", null, CircuitPoint.AtHole(Board, hole), CircuitPoint.AtHole(Board, rail)));
+        }
+        Wire("VDD", "bp2");
+        Wire("VSS", "tn2");
+        Wire("RDY", "bp3");
+        Wire("IRQB", "bp4");
+        Wire("NMIB", "bp5");
+        Wire("BE", "tp2");
+        Wire("SOB", "tp3");
+        var built = client.WaitForAllCommands();
+        Assert.Equal(3, built.Topology.Parts.Length);
+        Assert.Equal(7, built.Topology.Wires.Length);
+        Assert.Equal(53, built.Career.Inventory["core.wire"]);
+
+        client.Send(id => new SetPower(id, On: true));
+        var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
+
+        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("VDD")));
+        Assert.Equal(NetValue.Strong1, FakeClient.ValueAtPin(on, Cpu, Pin("RDY")));
+        Assert.Equal(NetValue.Strong0, FakeClient.ValueAtPin(on, Cpu, Pin("VSS")));
+        Assert.Empty(client.Events.OfType<Rejected>());
+        Assert.Empty(client.Events.OfType<PartExceptionThrown>());
+    }
+
+    private static int Pin(string name)
+    {
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.w65c02s", out var cpu));
+        return cpu.Data.Pins.Single(pin => pin.Name == name).Number;
+    }
+}
