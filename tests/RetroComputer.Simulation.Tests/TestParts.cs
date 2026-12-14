@@ -22,6 +22,12 @@ internal static class TestParts
         [new(1, "OUT", PinKind.PushPull)],
         new ModulePackage(1), new Money(1));
 
+    /// <summary>A probe, an off-board module: IN.</summary>
+    public static readonly PartData ProbeData = new(
+        "test.probe", "test.part.probe",
+        [new(1, "IN", PinKind.Input)],
+        new ModulePackage(1), new Money(1));
+
     /// <summary>An inverter in a 4-pin narrow DIP: A, GND, Y, VCC.</summary>
     public static readonly PartData InverterData = new(
         "test.inverter", "test.part.inverter",
@@ -138,5 +144,23 @@ internal sealed class Clock : IChip
         _high = !_high;
         context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
         context.Schedule(HalfPeriodNs, 0);
+    }
+}
+
+/// <summary>Reads IN every <see cref="PeriodNs"/> from power-on and keeps what it read.</summary>
+internal sealed class Probe : IChip
+{
+    public const long PeriodNs = 10;
+
+    public List<NetValue> Reads { get; } = [];
+
+    public void OnPowerOn(IChipContext context) => context.Schedule(PeriodNs, 0);
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        Reads.Add(context.Read(1));
+        context.Schedule(PeriodNs, 0);
     }
 }

@@ -84,11 +84,17 @@ internal sealed class PartSlot : IChipContext
 
     public SeededRandom Random => _engine.Random;
 
+    /// <summary>
+    /// The value of the pin's net. A floating input, on no net or on a net no one drives, is a CMOS
+    /// input left in the air: it reads noise, a weak 0 or 1 drawn from the seed at each read.
+    /// </summary>
     public NetValue Read(int pin)
     {
         CheckPin(pin);
         var net = NetOfPin[pin - 1];
-        return net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
+        var value = net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
+        if (value != NetValue.Z) return value;
+        return _engine.Random.NextBoolean() ? NetValue.Weak1 : NetValue.Weak0;
     }
 
     public void Drive(int pin, NetValue value)
