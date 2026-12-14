@@ -17,3 +17,10 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test
+      # Frames the view tests render, for the author to review.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: view-screenshots
+          path: tests/RetroComputer.View.Tests/bin/*/*/screenshots/*.png
+          if-no-files-found: warn
