@@ -25,19 +25,19 @@ public sealed class TechTree
         ArgumentNullException.ThrowIfNull(techs);
         ArgumentNullException.ThrowIfNull(parts);
 
-        Techs = [.. techs];
-        foreach (var tech in Techs)
+        List<TechData> loaded = [.. techs];
+        foreach (var tech in loaded)
         {
             if (!_byId.TryAdd(tech.Id, tech))
                 throw new ModLoadException(tech.Source, $"a second tech has the id '{tech.Id}'.");
         }
 
-        foreach (var tech in Techs)
-            _prerequisites[tech.Id] = Prerequisites(tech, parts);
-        RequireNoCycle();
+        foreach (var tech in loaded)
+            _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts);
+        Techs = InTreeOrder(loaded);
     }
 
-    /// <summary>The techs, in load order.</summary>
+    /// <summary>The techs in tree order: each after its prerequisites, otherwise in load order.</summary>
     public IReadOnlyList<TechData> Techs { get; }
 
     /// <summary>The tech with this id.</summary>
@@ -46,7 +46,7 @@ public sealed class TechTree
     /// <summary>The ids of the techs <paramref name="techId"/> needs before it, in id order.</summary>
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];
 
-    private IReadOnlyList<string> Prerequisites(TechData tech, PartRegistry parts)
+    private static IReadOnlyList<string> Prerequisites(TechData tech, List<TechData> techs, PartRegistry parts)
     {
         foreach (var part in tech.Batch)
         {
@@ -62,7 +62,7 @@ public sealed class TechTree
                 case PartPlaced placed:
                     if (!parts.TryGet(placed.PartId, out _))
                         throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown part '{placed.PartId}' to be placed.");
-                    foreach (var other in Techs)
+                    foreach (var other in techs)
                     {
                         if (other.Batch.Any(part => part.PartId == placed.PartId))
                             prerequisites.Add(other.Id);
@@ -70,7 +70,7 @@ public sealed class TechTree
                     break;
 
                 case RecordThreshold threshold:
-                    var carriers = Techs.Where(other => other.Validations.Contains(threshold.ValidationId)).ToList();
+                    var carriers = techs.Where(other => other.Validations.Contains(threshold.ValidationId)).ToList();
                     if (carriers.Count == 0)
                         throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for a record of the unknown validation '{threshold.ValidationId}'.");
                     foreach (var carrier in carriers)
@@ -81,15 +81,18 @@ public sealed class TechTree
         return [.. prerequisites];
     }
 
-    private void RequireNoCycle()
+    /// <summary>The techs, each after its prerequisites; a cycle is an error.</summary>
+    private List<TechData> InTreeOrder(List<TechData> loaded)
     {
         var done = new HashSet<string>(StringComparer.Ordinal);
         var path = new List<string>();
-        foreach (var tech in Techs)
-            Visit(tech.Id, done, path);
+        var order = new List<TechData>(loaded.Count);
+        foreach (var tech in loaded)
+            Visit(tech.Id, done, path, order);
+        return order;
     }
 
-    private void Visit(string id, HashSet<string> done, List<string> path)
+    private void Visit(string id, HashSet<string> done, List<string> path, List<TechData> order)
     {
         if (done.Contains(id)) return;
 
@@ -102,8 +105,9 @@ public sealed class TechTree
 
         path.Add(id);
         foreach (var prerequisite in _prerequisites[id])
-            Visit(prerequisite, done, path);
+            Visit(prerequisite, done, path, order);
         path.RemoveAt(path.Count - 1);
         done.Add(id);
+        order.Add(_byId[id]);
     }
 }

@@ -16,6 +16,15 @@ namespace RetroComputer.Modding.Testing;
 /// rounds goes <see cref="NetValue.X"/>.
 /// </para>
 /// <para>
+/// By default the bench does not model supplies: a placed part is always powered. A bench made with
+/// <c>modelsSupplies</c> powers a part as the engine does: only while its <see cref="PinKind.Power"/> pins are
+/// at 1 and its <see cref="PinKind.Ground"/> pins at 0; off, its pins are released and its pending events dropped.
+/// </para>
+/// <para>
+/// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
+/// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would.
+/// </para>
+/// <para>
 /// Placing and wiring allocate; driving, reading, advancing time and what parts do through their context
 /// do not, as long as no more than <see cref="EventsReservedPerPart"/> events per placed part are pending
 /// at once (past that the queue grows, which allocates). An exception a part throws comes out of the
@@ -40,10 +49,18 @@ public sealed class PartTestBench
     private readonly List<int> _changedNets = [];
     private readonly EventQueue _events = new();
 
+    private readonly bool _modelsSupplies;
+
     /// <summary>Starts an empty bench at time 0, its random source drawn from the seed.</summary>
-    public PartTestBench(ulong seed)
+    /// <param name="seed">The seed of its random source.</param>
+    /// <param name="modelsSupplies">
+    /// Whether a part is powered only while its supply pins are at the right level, as in the engine; otherwise,
+    /// the default, a placed part is always powered.
+    /// </param>
+    public PartTestBench(ulong seed, bool modelsSupplies = false)
     {
         _random = new SeededRandom(seed);
+        _modelsSupplies = modelsSupplies;
     }
 
     /// <summary>The simulated time, in nanoseconds.</summary>
@@ -59,23 +76,70 @@ public sealed class PartTestBench
     }
 
     /// <summary>
-    /// Places a part with its pins wired to nothing, powers it on (<see cref="IChip.OnPowerOn"/>: the bench
-    /// does not model supplies, so a placed part is always powered) and settles it.
+    /// Places a part with its pins wired to nothing and settles it: it is powered on at once
+    /// (<see cref="IChip.OnPowerOn"/>), unless the bench models supplies and the part has supply pins, which are
+    /// not yet at the right level.
     /// </summary>
-    public BenchPart Place(PartData data, IChip chip)
+    /// <param name="data">The part's data.</param>
+    /// <param name="chip">Its chip.</param>
+    /// <param name="grade">The id of the grade it is placed at; none by default, or the part has no grades.</param>
+    /// <exception cref="ArgumentException">The part has no such grade.</exception>
+    public BenchPart Place(PartData data, IChip chip, string? grade = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(chip);
+        GradeData? placedGrade = null;
+        if (grade is not null)
+            placedGrade = data.Grade(grade) ?? throw new ArgumentException($"'{data.Id}' has no grade '{grade}'.", nameof(grade));
 
-        var part = new PlacedPart(this, _parts.Count, data, chip);
+        var part = new PlacedPart(this, _parts.Count, data, chip, placedGrade);
         _parts.Add(part);
         _partsToSettle.EnsureCapacity(_parts.Count);
         _events.EnsureCapacity(_parts.Count * EventsReservedPerPart);
-        chip.OnPowerOn(part);
         QueueToSettle(part);
         Settle();
         return new BenchPart(part.Index);
     }
+
+    /// <summary>
+    /// Operates one of a part's controls, by its id, as the player would: sets its value and, while the part is
+    /// powered, tells its chip (<see cref="IChip.OnControlChanged"/>), then settles. Setting the value it already
+    /// has does nothing.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="controlId">The control's id, as the part's data declares it.</param>
+    /// <param name="value">For a selector the index of its position, for a switch or a push-button 1 for on, 0 for off.</param>
+    /// <exception cref="ArgumentException">The part has no such control.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The control takes no such value.</exception>
+    public void SetControl(BenchPart part, string controlId, int value)
+    {
+        var placed = _parts[part.Index];
+        var index = placed.Data.ControlIndex(controlId);
+        if (index < 0)
+            throw new ArgumentException($"'{placed.Data.Id}' has no control '{controlId}'.", nameof(controlId));
+        if (value < 0 || value >= placed.Data.Controls[index].ValueCount)
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"The control '{controlId}' takes values 0 to {placed.Data.Controls[index].ValueCount - 1}.");
+        if (placed.Controls[index] == value) return;
+
+        placed.Controls[index] = value;
+        if (placed.IsOn)
+            placed.Chip.OnControlChanged(placed, index);
+        Settle();
+    }
+
+    /// <summary>The value a control of a part is set to, by its id.</summary>
+    /// <exception cref="ArgumentException">The part has no such control.</exception>
+    public int ControlValue(BenchPart part, string controlId)
+    {
+        var placed = _parts[part.Index];
+        var index = placed.Data.ControlIndex(controlId);
+        if (index < 0)
+            throw new ArgumentException($"'{placed.Data.Id}' has no control '{controlId}'.", nameof(controlId));
+        return placed.Controls[index];
+    }
+
+    /// <summary>Whether the part is powered: always, unless the bench models supplies.</summary>
+    public bool IsPowered(BenchPart part) => _parts[part.Index].IsOn;
 
     /// <summary>Wires a pin, by its number, to a net, and settles.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
@@ -146,6 +210,7 @@ public sealed class PartTestBench
         {
             Now = due.Time;
             var part = _parts[due.Part];
+            if (due.Generation != part.Generation) continue;
             part.Chip.OnScheduledEvent(part, due.EventId);
             Settle();
         }
@@ -170,8 +235,35 @@ public sealed class PartTestBench
             {
                 var part = _parts[_partsToSettle.Dequeue()];
                 part.QueuedToSettle = false;
-                part.Chip.OnInputsChanged(part);
+                Settle(part);
             }
+        }
+    }
+
+    /// <summary>
+    /// One of the part's nets changed, or it was just placed: switch it on or off if its supply came or went,
+    /// otherwise tell it, if it is on.
+    /// </summary>
+    private void Settle(PlacedPart part)
+    {
+        var supplyIsRight = !_modelsSupplies || part.SupplyIsRight();
+        if (supplyIsRight && !part.IsOn)
+        {
+            part.IsOn = true;
+            part.Generation++;
+            part.ReleaseAll();
+            part.Chip.OnPowerOn(part);
+            part.Chip.OnInputsChanged(part);
+        }
+        else if (!supplyIsRight && part.IsOn)
+        {
+            part.IsOn = false;
+            part.Generation++;
+            part.ReleaseAll();
+        }
+        else if (part.IsOn)
+        {
+            part.Chip.OnInputsChanged(part);
         }
     }
 
@@ -242,15 +334,17 @@ public sealed class PartTestBench
     {
         private readonly PartTestBench _bench;
 
-        public PlacedPart(PartTestBench bench, int index, PartData data, IChip chip)
+        public PlacedPart(PartTestBench bench, int index, PartData data, IChip chip, GradeData? grade)
         {
             _bench = bench;
             Index = index;
             Data = data;
             Chip = chip;
+            Grade = grade;
             Drives = new NetValue[data.Pins.Count];
             NetOfPin = new int[data.Pins.Count];
             Array.Fill(NetOfPin, Unwired);
+            Controls = new int[data.Controls.Count];
         }
 
         public int Index { get; }
@@ -259,8 +353,39 @@ public sealed class PartTestBench
         public NetValue[] Drives { get; }
         public int[] NetOfPin { get; }
         public bool QueuedToSettle { get; set; }
+        public int[] Controls { get; }
+        public bool IsOn { get; set; }
+        public int Generation { get; set; }
+
+        public GradeData? Grade { get; }
 
         public long Now => _bench.Now;
+
+        public int Control(int index)
+        {
+            if ((uint)index >= (uint)Controls.Length)
+                ThrowNoSuchControl(index);
+            return Controls[index];
+        }
+
+        public bool SupplyIsRight()
+        {
+            for (var pin = 0; pin < Drives.Length; pin++)
+            {
+                var kind = Data.Pins[pin].Kind;
+                if (kind is not (PinKind.Power or PinKind.Ground)) continue;
+                var net = NetOfPin[pin];
+                var value = net == Unwired ? NetValue.Z : _bench._nets[net].Value;
+                if (kind == PinKind.Power ? !value.IsHigh() : !value.IsLow()) return false;
+            }
+            return true;
+        }
+
+        public void ReleaseAll()
+        {
+            for (var pin = 1; pin <= Drives.Length; pin++)
+                Drive(pin, NetValue.Z);
+        }
 
         public SeededRandom Random => _bench._random;
 
@@ -285,7 +410,7 @@ public sealed class PartTestBench
         public void Schedule(long delayNanoseconds, int eventId)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(delayNanoseconds);
-            _bench._events.Enqueue(_bench.Now + delayNanoseconds, Index, eventId);
+            _bench._events.Enqueue(_bench.Now + delayNanoseconds, Index, Generation, eventId);
         }
 
         public void CheckPin(int pin)
@@ -293,6 +418,9 @@ public sealed class PartTestBench
             if ((uint)(pin - 1) >= (uint)Drives.Length)
                 ThrowNoSuchPin(pin);
         }
+
+        private void ThrowNoSuchControl(int index) =>
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
 
         private void ThrowNoSuchPin(int pin) =>
             throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {Drives.Length}.");

@@ -16,7 +16,8 @@ public sealed class NamedValuePublishingTests
             {
               "id": "shop.wire", "nameKey": "shop.part.wire",
               "package": { "kind": "wire" },
-              "grades": [ { "id": "solid", "nameKey": "shop.grade.solid", "price": 0.25 } ]
+              "grades": [ { "id": "solid", "nameKey": "shop.grade.solid", "price": 0.25,
+                            "quantities": [ { "id": "resistance", "value": 0.05, "unit": "Ω" } ] } ]
             }
             """);
 
@@ -26,6 +27,7 @@ public sealed class NamedValuePublishingTests
         Assert.Equal(NamedValue.Money("shop.cpu.price", new Money(800)), Get(values, "shop.cpu.price"));
         Assert.Equal(NamedValue.Key("shop.wire.grade.solid.name", "shop.grade.solid"), Get(values, "shop.wire.grade.solid.name"));
         Assert.Equal(NamedValue.Money("shop.wire.grade.solid.price", new Money(25)), Get(values, "shop.wire.grade.solid.price"));
+        Assert.Equal(NamedValue.Quantity("shop.wire.grade.solid.resistance", 0.05, "Ω", 2), Get(values, "shop.wire.grade.solid.resistance"));
     }
 
     [Fact]

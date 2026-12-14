@@ -38,4 +38,15 @@ public interface IChipContext
     /// <param name="eventId">Any value; handed back to the chip with the event.</param>
     /// <exception cref="ArgumentOutOfRangeException">The delay is negative.</exception>
     void Schedule(long delayNanoseconds, int eventId);
+
+    /// <summary>
+    /// The value of one of the part's controls, by its index in the order the part's data declares them: for a
+    /// selector the index of its position, for a switch or a push-button 1 for on and 0 for off. 0 until the
+    /// player sets it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such control.</exception>
+    int Control(int index) => throw new ArgumentOutOfRangeException(nameof(index), index, "This context has no controls.");
+
+    /// <summary>The grade the part is placed at, or <see langword="null"/> for a part without grades.</summary>
+    GradeData? Grade => null;
 }

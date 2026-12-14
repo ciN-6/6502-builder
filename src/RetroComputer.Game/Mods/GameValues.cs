@@ -7,7 +7,8 @@ namespace RetroComputer.Game.Mods;
 /// insert by name (Docs/architecture.md, "A tech's explanation"). Each name starts with the part's or the
 /// tech's id:
 /// <list type="bullet">
-/// <item><c>&lt;part&gt;.name</c>, <c>&lt;part&gt;.price</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.name</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.price</c>;</item>
+/// <item><c>&lt;part&gt;.name</c>, <c>&lt;part&gt;.price</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.name</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.price</c>
+/// and, for each quantity of a grade, <c>&lt;part&gt;.grade.&lt;grade&gt;.&lt;quantity&gt;</c> (a clock module's frequency);</item>
 /// <item><c>&lt;tech&gt;.name</c>, <c>&lt;tech&gt;.money</c>, <c>&lt;tech&gt;.simulation-speed-ceiling</c>,
 /// <c>&lt;tech&gt;.batch.&lt;part&gt;</c> (how many copies) and
 /// <c>&lt;tech&gt;.threshold.&lt;validation&gt;.&lt;metric&gt;</c> (a record threshold it waits for).</item>
@@ -31,6 +32,8 @@ public static class GameValues
             {
                 values.Set(NamedValue.Key($"{data.Id}.grade.{grade.Id}.name", grade.NameKey));
                 values.Set(NamedValue.Money($"{data.Id}.grade.{grade.Id}.price", grade.Price));
+                foreach (var quantity in grade.Quantities)
+                    values.Set(NamedValue.Quantity($"{data.Id}.grade.{grade.Id}.{quantity.Id}", quantity.Value, quantity.Unit, Decimals(quantity.Value)));
             }
         }
 

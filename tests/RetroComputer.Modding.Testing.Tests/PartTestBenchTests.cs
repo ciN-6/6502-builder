@@ -361,4 +361,51 @@ public sealed class PartTestBenchTests
 
         public void OnScheduledEvent(IChipContext context, int eventId) { }
     }
+
+    [Fact]
+    public void A_control_operated_on_the_bench_reaches_the_chip_which_sees_its_grade()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var output = bench.AddNet();
+        var chip = new Switch();
+        var part = bench.Place(TestParts.SwitchData, chip, grade: "strong");
+        bench.Connect(part, "OUT", output);
+        Assert.Equal(NetValue.Strong0, bench.Read(output));
+
+        bench.SetControl(part, "on", 1);
+        Assert.Equal(NetValue.Strong1, bench.Read(output));
+        Assert.Equal(1, bench.ControlValue(part, "on"));
+
+        bench.SetControl(part, "on", 1);
+        Assert.Equal([0], chip.ControlsChanged);
+        Assert.Throws<ArgumentException>(() => bench.SetControl(part, "off", 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bench.SetControl(part, "on", 2));
+        Assert.Throws<ArgumentException>(() => bench.Place(TestParts.SwitchData, new Switch(), grade: "medium"));
+    }
+
+    [Fact]
+    public void A_bench_that_models_supplies_powers_a_part_only_while_its_supply_is_right()
+    {
+        var bench = new PartTestBench(seed: 1, modelsSupplies: true);
+        var (ground, vcc, output) = (bench.AddNet(), bench.AddNet(), bench.AddNet());
+        var chip = new Switch();
+        var part = bench.Place(TestParts.SwitchData, chip);
+        bench.Connect(part, "GND", ground);
+        bench.Connect(part, "VCC", vcc);
+        bench.Connect(part, "OUT", output);
+
+        Assert.False(bench.IsPowered(part));
+        Assert.Equal(NetValue.Z, bench.Read(output));
+        bench.SetControl(part, "on", 1);
+        Assert.Empty(chip.ControlsChanged);
+
+        bench.Drive(ground, NetValue.Strong0);
+        bench.Drive(vcc, NetValue.Strong1);
+        Assert.True(bench.IsPowered(part));
+        Assert.Equal(NetValue.Weak1, bench.Read(output));
+
+        bench.Drive(vcc, NetValue.Z);
+        Assert.False(bench.IsPowered(part));
+        Assert.Equal(NetValue.Z, bench.Read(output));
+    }
 }

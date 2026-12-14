@@ -235,6 +235,42 @@ public sealed class SimulationEngine
         }
     }
 
+    /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
+    public bool HasPart(int partId) => _slotById.ContainsKey(partId);
+
+    /// <summary>
+    /// The player operated a control of a part: its new value is kept and, while the part is powered on, its chip
+    /// hears of it (<see cref="IChip.OnControlChanged"/>), then the circuit settles. No simulated time passes.
+    /// Setting the value it already has does nothing.
+    /// </summary>
+    /// <remarks>A part that throws stops the engine (<see cref="IsStopped"/>); the exception does not come out of the call.</remarks>
+    /// <param name="partId">The part's id in the build.</param>
+    /// <param name="control">The control's index, in the order the part's data declares them.</param>
+    /// <param name="value">Its new value.</param>
+    /// <exception cref="ArgumentException">No part of the circuit has that id, or that control.</exception>
+    public void SetControl(int partId, int control, int value)
+    {
+        if (!_slotById.TryGetValue(partId, out var part))
+            throw new ArgumentException($"No part {partId} is in the circuit.", nameof(partId));
+        if ((uint)control >= (uint)part.Controls.Length)
+            throw new ArgumentException($"'{part.Data.Id}' has no control {control}.", nameof(control));
+        if (part.Controls[control] == value) return;
+
+        part.Controls[control] = value;
+        if (IsStopped || !part.IsOn || part.Chip is null) return;
+        try
+        {
+            _calling = part;
+            part.Chip.OnControlChanged(part, control);
+            _calling = null;
+            Settle();
+        }
+        catch (Exception exception) when (_calling is not null)
+        {
+            Stop(exception);
+        }
+    }
+
     /// <summary>The value of the net a hole or pin is on; <see cref="NetValue.Z"/> if no pin is on it.</summary>
     /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
     public NetValue Read(CircuitPoint point)

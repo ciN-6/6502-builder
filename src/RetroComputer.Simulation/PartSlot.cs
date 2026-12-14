@@ -20,6 +20,15 @@ internal sealed class PartSlot : IChipContext
         Id = part.Id;
         Data = part.Data;
         Chip = part.Chip;
+        Grade = part.Grade;
+        Controls = new int[part.Data.Controls.Count];
+        if (part.Controls is { } controls)
+        {
+            if (controls.Count != Controls.Length)
+                throw new ArgumentException($"'{part.Data.Id}' has {Controls.Length} controls, not {controls.Count}.", nameof(part));
+            for (var i = 0; i < Controls.Length; i++)
+                Controls[i] = controls[i];
+        }
         Drives = new NetValue[part.Data.Pins.Count];
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
@@ -38,6 +47,11 @@ internal sealed class PartSlot : IChipContext
     public int Id { get; }
     public PartData Data { get; }
     public IChip? Chip { get; }
+
+    public GradeData? Grade { get; }
+
+    /// <summary>The value of each of its controls, in the order its data declares them.</summary>
+    public int[] Controls { get; }
 
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
@@ -84,6 +98,13 @@ internal sealed class PartSlot : IChipContext
 
     public SeededRandom Random => _engine.Random;
 
+    public int Control(int index)
+    {
+        if ((uint)index >= (uint)Controls.Length)
+            ThrowNoSuchControl(index);
+        return Controls[index];
+    }
+
     /// <summary>
     /// The value of the pin's net. A floating input, on no net or on a net no one drives, is a CMOS
     /// input left in the air: it reads noise, a weak 0 or 1 drawn from the seed at each read.
@@ -125,6 +146,9 @@ internal sealed class PartSlot : IChipContext
         if ((uint)(pin - 1) >= (uint)Drives.Length)
             ThrowNoSuchPin(pin);
     }
+
+    private void ThrowNoSuchControl(int index) =>
+        throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
 
     private void ThrowNoSuchPin(int pin) =>
         throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {Drives.Length}.");

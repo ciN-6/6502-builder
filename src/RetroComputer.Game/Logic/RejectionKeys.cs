@@ -15,6 +15,9 @@ public static class RejectionKeys
     /// <summary>The part has grades, and none was given: <c>{part}</c> (name key).</summary>
     public const string GradeNeeded = "core.rejected.grade-needed";
 
+    /// <summary>The part is equipment the career owns at another grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
+    public const string GradeNotOwned = "core.rejected.grade-not-owned";
+
     /// <summary>No copy of the part is left in the inventory: <c>{part}</c> (name key).</summary>
     public const string NotInInventory = "core.rejected.not-in-inventory";
 
@@ -72,7 +75,7 @@ public static class RejectionKeys
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
+        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
     ];

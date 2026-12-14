@@ -28,3 +28,11 @@ public sealed class PowerModulePart : IPartClass
 {
     public IChip? CreateChip() => new PowerModule();
 }
+
+/// <summary>The class of <c>core.clock-module</c>: its chip and its drawing.</summary>
+public sealed class ClockModulePart : IPartClass
+{
+    public IChip? CreateChip() => new ClockModule();
+
+    public IPartDrawing? Drawing => ClockModule.Data.Drawing;
+}

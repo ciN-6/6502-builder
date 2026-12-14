@@ -26,6 +26,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private Point? _panningFrom;
     private Point _pressedAt;
     private bool _pressed;
+    private bool _controlHeld;
     private PaintPoint? _wireFrom;
     private bool _dragged;
 
@@ -135,6 +136,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             e.Handled = true;
             return;
         }
+        else if (point.Properties.IsLeftButtonPressed && workbench.PressControl(workbench.ToWorkbench(at.X, at.Y)))
+        {
+            // A control operated: held until the pointer lets go, for a push-button.
+            _controlHeld = true;
+        }
         else if (point.Properties.IsLeftButtonPressed)
         {
             _pressed = true;
@@ -233,6 +239,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
     private void EndGesture()
     {
+        if (_controlHeld)
+        {
+            _controlHeld = false;
+            _workbench?.ReleaseControl();
+        }
         _panningFrom = null;
         _pressed = false;
         _dragged = false;

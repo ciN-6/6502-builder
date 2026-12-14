@@ -61,6 +61,12 @@ public sealed class Snapshot
     /// <summary>The current streak's work units so far; 0 until validations run.</summary>
     public int StreakProgress { get; internal set; }
 
+    /// <summary>
+    /// When the current streak started, in simulated nanoseconds since power-on: at power-on, or when the build last
+    /// changed while it ran. Operating a control does not start a new one.
+    /// </summary>
+    public long StreakStart { get; internal set; }
+
     /// <summary>Each net's value at the end of the slice, by net number; <see cref="NetValue.Z"/> while switched off.</summary>
     public ReadOnlySpan<NetValue> NetValues => _netValues.AsSpan(0, _netCount);
 

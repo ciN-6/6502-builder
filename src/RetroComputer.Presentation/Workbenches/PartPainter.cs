@@ -6,10 +6,22 @@ namespace RetroComputer.Presentation.Workbenches;
 /// Hands a part's drawing a painter in the part's own coordinates: every point it draws is moved by the
 /// part's origin on the workbench before it reaches the painter underneath.
 /// </summary>
-public sealed class PartPainter(IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins) : IPainter
+/// <param name="workbench">The painter in the workbench's coordinates.</param>
+/// <param name="origin">The part's origin on the workbench.</param>
+/// <param name="pins">Where its pins are on the workbench.</param>
+/// <param name="controls">The values of its controls, as the build holds them; none by default.</param>
+/// <param name="grade">The grade it is placed at; none by default.</param>
+public sealed class PartPainter(
+    IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<int>? controls = null, GradeData? grade = null) : IPainter
 {
     /// <summary>The pins, from the part's origin.</summary>
     public IReadOnlyList<PaintPoint> Pins { get; } = [.. pins.Select(pin => pin - origin)];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> Controls { get; } = controls ?? [];
+
+    /// <inheritdoc/>
+    public GradeData? Grade { get; } = grade;
 
     public void Line(PaintPoint from, PaintPoint to, PaintStroke stroke) => workbench.Line(from + origin, to + origin, stroke);
 

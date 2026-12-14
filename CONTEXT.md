@@ -5,7 +5,7 @@ An educational game where the player builds a 6502 computer on a breadboard and 
 ## Language
 
 **Build**:
-What is placed on one workbench: parts, wires, and the contents of programmable chips. It is what is saved, and what an undo takes back; whatever only exists while the power is on (levels, registers, memory) is not part of it. The **main build** is the player's computer, one continuous build that grows as the game advances; each product in progress has a build of its own.
+What is placed on one workbench: parts, wires, where their controls are set, and the contents of programmable chips. It is what is saved, and what an undo takes back; whatever only exists while the power is on (levels, registers, memory) is not part of it. The **main build** is the player's computer, one continuous build that grows as the game advances; each product in progress has a build of its own.
 _Avoid_: Circuit, project, save
 
 **Validation**:
@@ -17,7 +17,7 @@ One correct answer the build gives to a validation.
 _Avoid_: Point, task
 
 **Streak**:
-A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. A record only counts from a complete streak.
+A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. A record only counts from a complete streak.
 _Avoid_: Window, batch, packet
 
 **Metric**:
@@ -95,6 +95,14 @@ _Avoid_: Assembler mode, ASM editor, code mode
 **Console**:
 Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log
+
+**Control**:
+A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the streak runs on. A grade may open only some positions of a selector.
+_Avoid_: Setting, knob, input, widget
+
+**Equipment**:
+A part bought once at a grade and kept, such as an instrument, the programmer or the clock module, as opposed to a part used up in a build and paid for each time. The career remembers the grade it owns, and the part is placed at that grade.
+_Avoid_: Tool, device, gear
 
 **Grade**:
 A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; equipment such as instruments and the programmer is bought once at a grade and kept, while parts used up in a build are paid for at their grade each time. A worse grade never fails at random; it only behaves worse.

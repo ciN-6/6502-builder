@@ -154,6 +154,9 @@ public sealed class DataFolder
             Money = career.Money.Cents,
             Inventory = new SortedDictionary<string, int>(career.Inventory.Copies.ToDictionary(), StringComparer.Ordinal),
             UnlockedTechs = [.. career.UnlockedTechs],
+            EquipmentGrades = career.EquipmentGrades.Count > 0
+                ? new SortedDictionary<string, string>(career.EquipmentGrades.ToDictionary(), StringComparer.Ordinal)
+                : null,
             PartsPlaced = new SortedDictionary<string, List<string>>(
                 career.PartsPlaced.ToDictionary(entry => entry.Key, entry => entry.Value.ToList()), StringComparer.Ordinal),
             Drawers = career.DrawerLayout is { } layout
@@ -195,6 +198,8 @@ public sealed class DataFolder
                 career.Inventory.Add(partId, count);
             foreach (var tech in file.UnlockedTechs ?? [])
                 career.RestoreUnlocked(tech);
+            foreach (var (partId, grade) in file.EquipmentGrades ?? [])
+                career.OwnGrade(partId, grade);
             foreach (var (tech, parts) in file.PartsPlaced ?? [])
             {
                 foreach (var part in parts)

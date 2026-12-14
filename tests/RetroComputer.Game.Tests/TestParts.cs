@@ -57,6 +57,26 @@ internal static class TestParts
         grades: [new("cheap", "test.grade.cheap", new Money(100)), new("good", "test.grade.good", new Money(300))],
         controls: [new ControlData("mode", "test.control.mode", ControlKind.Selector, ["test.mode.a", "test.mode.b", "test.mode.c"])]);
 
+    /// <summary>
+    /// Equipment with a selector of three positions, its basic grade opening only the first two, and a push-button:
+    /// OUT drives the selector's position, strongly at the pro grade, and goes high while the button is held.
+    /// </summary>
+    public static readonly PartData Lever = new(
+        "test.lever", "test.part.lever",
+        [new(1, "OUT", PinKind.PushPull)],
+        new ModulePackage(1), default,
+        grades:
+        [
+            new("basic", "test.grade.basic", new Money(100)) { SelectorLimits = [new SelectorLimit("level", 2)] },
+            new("pro", "test.grade.pro", new Money(900)),
+        ],
+        controls:
+        [
+            new ControlData("level", "test.control.level", ControlKind.Selector, ["test.level.0", "test.level.1", "test.level.2"]),
+            new ControlData("push", "test.control.push", ControlKind.PushButton),
+        ],
+        isEquipment: true);
+
     /// <summary>A registry holding every test part.</summary>
     public static PartRegistry Registry()
     {
@@ -69,6 +89,7 @@ internal static class TestParts
         registry.Register(Noise, () => new NoiseChip());
         registry.Register(Thrower, () => new ThrowerChip());
         registry.Register(Knob, () => new Tie(NetValue.Strong0));
+        registry.Register(Lever, () => new LeverChip());
         return registry;
     }
 
@@ -141,4 +162,17 @@ internal sealed class ThrowerChip : IChip
     }
 
     public void OnScheduledEvent(IChipContext context, int eventId) { }
+}
+
+/// <summary>Drives OUT high while its selector is past its first position or its button is held.</summary>
+internal sealed class LeverChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) => Drive(context);
+
+    public void OnControlChanged(IChipContext context, int control) => Drive(context);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+
+    private static void Drive(IChipContext context) =>
+        context.Drive(1, context.Control(0) > 0 || context.Control(1) == 1 ? NetValue.Strong1 : NetValue.Strong0);
 }

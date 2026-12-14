@@ -33,6 +33,7 @@ public sealed class SaveFileTests : IDisposable
         build.Add(new PlacedWire(4, TestParts.Wire.Id, null, CircuitPoint.AtHole(1, "b1"), CircuitPoint.AtPin(3, 1), [new(50, 60)]));
         build.SetControl(3, "mode", 2);
         career.MainWorkbench.LastSeed = 0xDEAD_BEEF_0000_0001;
+        career.OwnGrade(TestParts.Knob.Id, "good");
         career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
         career.PartPlaced(career.MainWorkbench, TestParts.High.Id, TestTechs.Tree(TestTechs.HighAndLow));
         career.DrawerLayout = new DrawerLayout([
@@ -57,6 +58,7 @@ public sealed class SaveFileTests : IDisposable
             $"money {career.Money}", $"seed {workbench.LastSeed}",
             .. career.Inventory.Copies.Select(copies => $"inventory {copies.Key} {copies.Value}"),
             .. career.UnlockedTechs.Select(tech => $"unlocked {tech}"),
+            .. career.EquipmentGrades.Select(owned => $"owned {owned.Key} {owned.Value}"),
             .. placed, .. parts, .. wires, .. controls, .. layout ?? []]);
     }
 
@@ -71,6 +73,8 @@ public sealed class SaveFileTests : IDisposable
         Assert.Equal(Describe(career), Describe(loaded));
         Assert.Contains("unlocked test.start", Describe(loaded));
         Assert.Contains("test.high-and-low: test.high", Describe(loaded));
+        Assert.Contains("owned test.knob good", Describe(loaded));
+        Assert.Contains("(3, mode) = 2", Describe(loaded));
     }
 
     [Fact]
@@ -85,6 +89,7 @@ public sealed class SaveFileTests : IDisposable
         Assert.Equal(12_000, (long)career["money"]!);
         Assert.Equal("Left", (string)career["drawers"]![0]!["side"]!);
         Assert.Equal(["main"], career["workbenches"]!.AsArray().Select(id => (string)id!));
+        Assert.Equal("good", (string)career["equipmentGrades"]!["test.knob"]!);
 
         var workbench = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!.AsObject();
         Assert.Equal(1, (int)workbench["schemaVersion"]!);

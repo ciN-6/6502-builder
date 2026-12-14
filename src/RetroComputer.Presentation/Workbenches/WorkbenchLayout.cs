@@ -120,6 +120,29 @@ public sealed class WorkbenchLayout
         return nearest;
     }
 
+    /// <summary>The control under <paramref name="point"/>, on a part on top of the others, if any.</summary>
+    public LaidControl? ControlAt(PaintPoint point)
+    {
+        for (var i = Parts.Count - 1; i >= 0; i--)
+        {
+            var part = Parts[i];
+            var data = part.Part.Data;
+            for (var c = 0; c < data.Controls.Count; c++)
+            {
+                if (data.Controls[c].Bounds is not { } bounds || !bounds.Contains(point - part.Origin))
+                    continue;
+                var control = data.Controls[c];
+                var values = control.ValueCount;
+                if (control.Kind == ControlKind.Selector && data.Grade(part.Part.Part.Grade) is { } grade)
+                    values = grade.OpenPositions(control.Id, values);
+                var value = c < part.Part.ControlValues.Length ? part.Part.ControlValues[c] : 0;
+                return new LaidControl(part.Part.Part.Id, c, control, value, values);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>What is under <paramref name="point"/>: a wire first, then a part on top of the others, then a part holding them.</summary>
     public WorkbenchItem? ItemAt(PaintPoint point)
     {
@@ -154,14 +177,14 @@ public sealed class WorkbenchLayout
     }
 
     /// <summary>
-    /// Where a DIP whose pin 1 is wanted at <paramref name="pin1"/> snaps to: the nearest hole for pin 1 from
-    /// which every pin falls in a hole, no two on the same piece of metal, so that it straddles a
-    /// breadboard's groove. <see langword="null"/> when there is none near.
+    /// Where a DIP or a module whose pin 1 is wanted at <paramref name="pin1"/> snaps to: the nearest hole for pin
+    /// 1 from which every pin falls in a hole, no two on the same piece of metal, so that a DIP straddles a
+    /// breadboard's groove and a module's connector sits across strips. <see langword="null"/> when there is none near.
     /// </summary>
-    public DipPlacement? SnapDip(PartData data, PaintPoint pin1)
+    public PinPlacement? SnapPins(PartData data, PaintPoint pin1)
     {
         var offsets = PackageGeometry.PinOffsets(data);
-        DipPlacement? best = null;
+        PinPlacement? best = null;
         var bestDistance = SnapReachMils * SnapReachMils;
         foreach (var start in Holes)
         {
@@ -172,7 +195,7 @@ public sealed class WorkbenchLayout
             if (TryPlant(start, offsets) is { } planted)
             {
                 bestDistance = distance;
-                best = new DipPlacement(new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y)), planted);
+                best = new PinPlacement(new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y)), planted);
             }
         }
 
@@ -302,5 +325,13 @@ public sealed record LaidHole(int HolderId, string Name, PaintPoint At, int Grou
 /// <summary>A part or a wire of the build, by its id.</summary>
 public sealed record WorkbenchItem(int PlacedId, bool IsWire);
 
-/// <summary>Where a DIP goes: its origin, pin 1, and each pin's hole.</summary>
-public sealed record DipPlacement(WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);
+/// <summary>Where a DIP or a module goes: its origin, pin 1, and each pin's hole.</summary>
+public sealed record PinPlacement(WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);
+
+/// <summary>A control of a part of the build, where the player operates it.</summary>
+/// <param name="PlacedId">The part's id in the build.</param>
+/// <param name="Index">The control's index, in the order the part's data declares them.</param>
+/// <param name="Control">The control.</param>
+/// <param name="Value">Its value, as the build holds it.</param>
+/// <param name="Values">How many values it takes at the part's grade: a selector's open positions, two otherwise.</param>
+public sealed record LaidControl(int PlacedId, int Index, ControlData Control, int Value, int Values);

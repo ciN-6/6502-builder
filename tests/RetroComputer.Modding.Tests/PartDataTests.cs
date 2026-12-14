@@ -160,6 +160,61 @@ public sealed class PartDataTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ReadingField("log", ReadingFieldKind.Bytes, 0));
     }
 
+    [Fact]
+    public void A_grade_carries_its_quantities_and_how_far_it_opens_a_selector()
+    {
+        ControlData[] controls =
+        [
+            new("frequency", "test.control.frequency", ControlKind.Selector, ["test.1hz", "test.2hz", "test.5hz"], new PaintRectangle(0, -300, 200, 200)),
+            new("step", "test.control.step", ControlKind.PushButton),
+        ];
+        GradeData[] grades =
+        [
+            new("slow", "test.grade.slow", new Money(900))
+            {
+                Quantities = [new GradeQuantity("frequency", 2, "Hz")],
+                SelectorLimits = [new SelectorLimit("frequency", 2)],
+            },
+            new("fast", "test.grade.fast", new Money(2500)),
+        ];
+
+        var part = Inverter(grades: grades, controls: controls);
+
+        Assert.Equal(new GradeQuantity("frequency", 2, "Hz"), part.Grade("slow")!.Quantity("frequency"));
+        Assert.Null(part.Grade("slow")!.Quantity("voltage"));
+        Assert.Equal(2, part.Grade("slow")!.OpenPositions("frequency", 3));
+        Assert.Equal(3, part.Grade("fast")!.OpenPositions("frequency", 3));
+        Assert.Null(part.Grade("medium"));
+        Assert.Equal((0, 1, -1), (part.ControlIndex("frequency"), part.ControlIndex("step"), part.ControlIndex("mode")));
+        Assert.Equal((3, 2), (part.Controls[0].ValueCount, part.Controls[1].ValueCount));
+        Assert.Equal(new PaintRectangle(0, -300, 200, 200), part.Controls[0].Bounds);
+        Assert.Null(part.Controls[1].Bounds);
+    }
+
+    [Theory]
+    [InlineData("step", 1)]
+    [InlineData("speed", 1)]
+    [InlineData("frequency", 0)]
+    [InlineData("frequency", 4)]
+    public void A_grade_limits_only_a_selector_of_the_part_to_some_of_its_positions(string control, int positions)
+    {
+        ControlData[] controls =
+        [
+            new("frequency", "test.control.frequency", ControlKind.Selector, ["test.1hz", "test.2hz", "test.5hz"]),
+            new("step", "test.control.step", ControlKind.PushButton),
+        ];
+        GradeData[] grades = [new("slow", "test.grade.slow", new Money(900)) { SelectorLimits = [new SelectorLimit(control, positions)] }];
+
+        Assert.Throws<ArgumentException>(() => Inverter(grades: grades, controls: controls));
+    }
+
+    [Fact]
+    public void A_part_is_used_up_in_a_build_unless_it_is_equipment()
+    {
+        Assert.False(Inverter().IsEquipment);
+        Assert.True(new PartData("test.scope", "test.part.scope", [], new BoardPackage(), new Money(1), isEquipment: true).IsEquipment);
+    }
+
     private static PartData Inverter(
         string id = "test.inverter",
         PinData[]? pins = null,

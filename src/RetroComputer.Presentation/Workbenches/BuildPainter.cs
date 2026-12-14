@@ -21,8 +21,8 @@ public sealed class BuildPainter(ViewLog log)
         var threw = false;
         foreach (var part in layout.Parts)
         {
-            var painter = new PartPainter(workbench, part.Origin, part.Pins);
             var data = part.Part.Data;
+            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade));
             PackagePainter.Draw(painter, data);
 
             var id = part.Part.Part.Id;

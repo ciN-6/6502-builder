@@ -1,7 +1,7 @@
 namespace RetroComputer.Modding;
 
 /// <summary>
-/// The chip interface: the class of a part, which the simulation calls through its two entry points.
+/// The chip interface: the class of a part, which the simulation calls through its entry points.
 /// </summary>
 /// <remarks>
 /// A chip sees neither nets nor other chips, only its own pins through the <see cref="IChipContext"/> it
@@ -34,4 +34,12 @@ public interface IChip
     /// <param name="context">The chip's view of its pins, time and randomness.</param>
     /// <param name="eventId">The id the chip gave when it scheduled the event.</param>
     void OnScheduledEvent(IChipContext context, int eventId);
+
+    /// <summary>
+    /// Called, while the chip is powered on, when the player operated one of its part's controls: its new value is
+    /// in <see cref="IChipContext.Control"/>. Settling follows, at no simulated delay. Does nothing by default.
+    /// </summary>
+    /// <param name="context">The chip's view of its pins, controls, time and randomness.</param>
+    /// <param name="control">The control's index, in the order the part's data declares them.</param>
+    void OnControlChanged(IChipContext context, int control) { }
 }
