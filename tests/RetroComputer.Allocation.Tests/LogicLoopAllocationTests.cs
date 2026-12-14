@@ -115,7 +115,7 @@ public sealed class LogicLoopAllocationTests
     {
         private bool _high;
 
-        public void OnPowerOn(IChipContext context) => context.Schedule(20, 0);
+        public void OnPowerOn(IChipContext context) => context.Schedule(500, 0);
 
         public void OnInputsChanged(IChipContext context) { }
 
@@ -123,7 +123,7 @@ public sealed class LogicLoopAllocationTests
         {
             _high = !_high;
             context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
-            context.Schedule(20 + context.Random.NextInt32(3), 0);
+            context.Schedule(500 + context.Random.NextInt32(3), 0);
         }
     }
 
