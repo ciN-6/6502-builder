@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace RetroComputer.Presentation.Localization;
@@ -20,6 +21,40 @@ public sealed class Localizer
     /// so that a missing text still shows.
     /// </summary>
     public string this[string key] => Find(key) ?? key;
+
+    /// <summary>The text of a message: its key's text, with its arguments put in.</summary>
+    public string Format(Message message) =>
+        new MessageFormatter(this, this[message.Key], message).Format();
+
+    /// <summary>The culture numbers are formatted with, the current language's.</summary>
+    public CultureInfo Culture => CultureInfo.GetCultureInfo(Language);
+
+    /// <summary>A number with <paramref name="decimals"/> decimals, formatted for the language.</summary>
+    public string FormatNumber(double value, int decimals) =>
+        value.ToString("N" + decimals.ToString(CultureInfo.InvariantCulture), Culture);
+
+    /// <summary>
+    /// A number with a unit: scaled to the SI prefix that leaves between 1 and 1000 before the unit,
+    /// then formatted for the language (<c>1.00 MHz</c>, <c>1,00 MHz</c>).
+    /// </summary>
+    public string FormatQuantity(double value, Unit unit, int decimals)
+    {
+        var prefix = 0;
+        if (value != 0)
+        {
+            prefix = (int)Math.Floor(Math.Log10(Math.Abs(value)) / 3);
+            prefix = Math.Clamp(prefix, -SiPrefixes.Smallest, SiPrefixes.Largest);
+        }
+
+        var scaled = Math.Round(value / Math.Pow(1000, prefix), decimals);
+        if (Math.Abs(scaled) >= 1000 && prefix < SiPrefixes.Largest)
+        {
+            prefix++;
+            scaled = Math.Round(value / Math.Pow(1000, prefix), decimals);
+        }
+
+        return FormatNumber(scaled, decimals) + " " + SiPrefixes.Symbol(prefix) + unit.Symbol;
+    }
 
     /// <summary>
     /// Adds every table of a mod, one per <c>&lt;mod&gt;/lang/&lt;language&gt;.json</c>. Mods are added in
