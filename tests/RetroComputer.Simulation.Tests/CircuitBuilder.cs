@@ -59,8 +59,12 @@ internal sealed class CircuitBuilder
     /// <summary>Takes a wire out.</summary>
     public void RemoveWire(int id) => _wires.RemoveAll(wire => wire.Id == id);
 
-    /// <summary>Takes a part out.</summary>
-    public void RemovePart(int id) => _parts.RemoveAll(part => part.Id == id);
+    /// <summary>Takes a part out, with the wires plugged onto its pins or into its holes.</summary>
+    public void RemovePart(int id)
+    {
+        _parts.RemoveAll(part => part.Id == id);
+        _wires.RemoveAll(wire => wire.From.PartId == id || wire.To.PartId == id);
+    }
 
     public Circuit Build() => new([.. _parts], [.. _wires]);
 

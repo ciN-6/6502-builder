@@ -16,6 +16,12 @@ internal static class TestParts
         [new(1, "OUT", PinKind.PushPull)],
         new ModulePackage(1), new Money(1));
 
+    /// <summary>A clock source, an off-board module: OUT.</summary>
+    public static readonly PartData ClockData = new(
+        "test.clock", "test.part.clock",
+        [new(1, "OUT", PinKind.PushPull)],
+        new ModulePackage(1), new Money(1));
+
     /// <summary>An inverter in a 4-pin narrow DIP: A, GND, Y, VCC.</summary>
     public static readonly PartData InverterData = new(
         "test.inverter", "test.part.inverter",
@@ -109,4 +115,28 @@ internal sealed class FlipFlop : IChip
     }
 
     public void OnScheduledEvent(IChipContext context, int eventId) => context.Drive(4, _latched);
+}
+
+/// <summary>A clock source: OUT starts low at power-on and toggles every <see cref="HalfPeriodNs"/>.</summary>
+internal sealed class Clock : IChip
+{
+    public const long HalfPeriodNs = 500;
+
+    private bool _high;
+
+    public void OnPowerOn(IChipContext context)
+    {
+        _high = false;
+        context.Drive(1, NetValue.Strong0);
+        context.Schedule(HalfPeriodNs, 0);
+    }
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        _high = !_high;
+        context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
+        context.Schedule(HalfPeriodNs, 0);
+    }
 }
