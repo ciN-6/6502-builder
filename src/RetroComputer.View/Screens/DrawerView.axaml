@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:drawers="using:RetroComputer.Presentation.Drawers"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:views="using:RetroComputer.View.Screens"
              x:Class="RetroComputer.View.Screens.DrawerView"
              x:DataType="drawers:DrawerViewModel">
 
@@ -53,14 +55,18 @@
       </Border>
       <Border x:Name="Grip" Background="Transparent" IsVisible="{Binding IsExpanded}" />
       <Border x:Name="Body" IsVisible="{Binding IsExpanded}" Padding="12,10" ClipToBounds="True">
-        <!-- Each panel is an empty shell until its own issue fills it. -->
-        <ContentControl Content="{Binding ActiveTab}">
-          <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="drawers:PanelViewModel">
-              <TextBlock Text="{Binding Title.Text}" FontSize="15" FontWeight="SemiBold" />
-            </DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
+        <!-- A panel shows its content; one still empty shows its title until its own issue fills it. -->
+        <Panel>
+          <TextBlock Text="{Binding ActiveTab.Title.Text}" FontSize="15" FontWeight="SemiBold"
+                     IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
+          <ContentControl Content="{Binding ActiveTab.Content}">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="panels:InventoryViewModel">
+                <views:InventoryView />
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+        </Panel>
       </Border>
     </DockPanel>
   </Border>

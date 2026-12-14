@@ -23,6 +23,7 @@ public sealed class PartData
     /// <param name="holes">The holes other parts plug into, names unique within the part; none by default.</param>
     /// <param name="holeGroups">The holes joined by metal, each hole in one group at most; none by default.</param>
     /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
+    /// <param name="drawing">What the part draws over its package; none by default, and the package alone is drawn.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -36,7 +37,8 @@ public sealed class PartData
         ReadingLayout? reading = null,
         IReadOnlyList<HoleData>? holes = null,
         IReadOnlyList<HoleGroupData>? holeGroups = null,
-        OpcodeTable? opcodes = null)
+        OpcodeTable? opcodes = null,
+        IPartDrawing? drawing = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -80,6 +82,7 @@ public sealed class PartData
         Holes = [.. holes];
         HoleGroups = [.. holeGroups];
         Opcodes = opcodes;
+        Drawing = drawing;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -123,6 +126,10 @@ public sealed class PartData
     /// that runs no program.
     /// </summary>
     public OpcodeTable? Opcodes { get; }
+    /// What the part draws over its package, run by the view; <see langword="null"/> for a part whose
+    /// package, declared above, is all there is to draw.
+    /// </summary>
+    public IPartDrawing? Drawing { get; }
 
     private static void RequireHoleGroupsOfKnownHoles(
         string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups)

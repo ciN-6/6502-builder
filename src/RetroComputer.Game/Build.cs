@@ -1,0 +1,124 @@
+using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Game;
+
+/// <summary>
+/// What is placed on one workbench: parts, wires and the values of the parts' controls. It is data the
+/// rules layer edits; the engine only runs a circuit compiled from it (ADR-0007). Parts and wires share
+/// one space of ids, chosen by the view: a wire is a part like the others.
+/// </summary>
+/// <remarks>Parts and wires are kept in the order of their ids, so the same build always compiles to the same circuit.</remarks>
+public sealed class Build
+{
+    private readonly SortedDictionary<int, PlacedPart> _parts = [];
+    private readonly SortedDictionary<int, PlacedWire> _wires = [];
+    private readonly Dictionary<(int PartId, string ControlId), int> _controls = [];
+
+    /// <summary>What occupies each hole, by the id of the part holding it: a planted pin's part or a wire.</summary>
+    private readonly Dictionary<(int HolderId, string Hole), int> _occupants = [];
+
+    /// <summary>The parts placed, wires aside, in the order of their ids.</summary>
+    public IEnumerable<PlacedPart> Parts => _parts.Values;
+
+    /// <summary>The wires, in the order of their ids.</summary>
+    public IEnumerable<PlacedWire> Wires => _wires.Values;
+
+    /// <summary>How many parts are placed, wires aside.</summary>
+    public int PartCount => _parts.Count;
+
+    /// <summary>How many wires are placed.</summary>
+    public int WireCount => _wires.Count;
+
+    /// <summary>Whether a part or a wire has this id.</summary>
+    public bool HasId(int id) => _parts.ContainsKey(id) || _wires.ContainsKey(id);
+
+    /// <summary>The part with this id, wires aside.</summary>
+    public bool TryGetPart(int id, [NotNullWhen(true)] out PlacedPart? part) => _parts.TryGetValue(id, out part);
+
+    /// <summary>The wire with this id.</summary>
+    public bool TryGetWire(int id, [NotNullWhen(true)] out PlacedWire? wire) => _wires.TryGetValue(id, out wire);
+
+    /// <summary>Whether nothing is plugged into a hole.</summary>
+    public bool IsFree(int holderId, string hole) => !_occupants.ContainsKey((holderId, hole));
+
+    /// <summary>The value a control of a part is set to; 0 until the player sets it.</summary>
+    public int ControlValue(int partId, string controlId) => _controls.GetValueOrDefault((partId, controlId));
+
+    /// <summary>
+    /// Whether nothing else hangs on the part: no pin planted in its holes, no wire plugged into its holes
+    /// or onto its pins. Only such a part can be removed.
+    /// </summary>
+    public bool IsFree(int partId)
+    {
+        foreach (var (holder, _) in _occupants.Keys)
+        {
+            if (holder == partId) return false;
+        }
+        foreach (var wire in _wires.Values)
+        {
+            if (wire.From.PartId == partId || wire.To.PartId == partId) return false;
+        }
+        return true;
+    }
+
+    internal void Add(PlacedPart part)
+    {
+        _parts.Add(part.Id, part);
+        foreach (var pin in part.PlantedPins)
+            _occupants.Add((pin.HolderId, pin.Hole), part.Id);
+    }
+
+    internal void Add(PlacedWire wire)
+    {
+        _wires.Add(wire.Id, wire);
+        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
+        {
+            if (end.Hole is not null)
+                _occupants.Add((end.PartId, end.Hole), wire.Id);
+        }
+    }
+
+    internal void RemovePart(int id)
+    {
+        var part = _parts[id];
+        _parts.Remove(id);
+        foreach (var pin in part.PlantedPins)
+            _occupants.Remove((pin.HolderId, pin.Hole));
+        foreach (var key in _controls.Keys.Where(key => key.PartId == id).ToList())
+            _controls.Remove(key);
+    }
+
+    internal void RemoveWire(int id)
+    {
+        var wire = _wires[id];
+        _wires.Remove(id);
+        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
+        {
+            if (end.Hole is not null)
+                _occupants.Remove((end.PartId, end.Hole));
+        }
+    }
+
+    internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
+}
+
+/// <summary>A part placed in a build, wires aside.</summary>
+/// <param name="Id">Its id in the build, chosen by the view.</param>
+/// <param name="PartId">The id of the part, prefixed with its mod's id: <c>core.w65c02s</c>.</param>
+/// <param name="Grade">The id of its grade, or <see langword="null"/> for a part without grades.</param>
+/// <param name="Position">Where it lies on the workbench, in thousandths of an inch.</param>
+/// <param name="PlantedPins">Its pins planted in the holes of other parts, such as a breadboard's; empty for a part reached by wires only.</param>
+public sealed record PlacedPart(int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);
+
+/// <summary>
+/// A wire placed in a build: a path of points from one end to the other, each end plugged into a hole or
+/// onto a pin. It is a part, taken from the inventory like the others.
+/// </summary>
+/// <param name="Id">Its id in the build, chosen by the view.</param>
+/// <param name="PartId">The id of the part it is, such as a jumper wire.</param>
+/// <param name="Grade">The id of its grade, or <see langword="null"/> for a part without grades.</param>
+/// <param name="From">Where one end plugs in.</param>
+/// <param name="To">Where the other end plugs in.</param>
+/// <param name="Bends">The points it passes through between its ends, on the workbench.</param>
+public sealed record PlacedWire(int Id, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint> Bends);

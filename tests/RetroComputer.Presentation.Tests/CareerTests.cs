@@ -2,6 +2,7 @@ using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Tests;
 
@@ -79,18 +80,18 @@ public sealed class CareerTests
     [Fact]
     public void The_zoom_controls_zoom_in_and_out_within_bounds_and_back_to_the_whole_workbench()
     {
-        var career = NewCareer();
-        Assert.Equal(1, career.Zoom);
+        var workbench = NewCareer().Workbench;
+        Assert.Equal(1, workbench.Zoom);
 
-        career.ZoomInCommand.Execute(null);
-        Assert.True(career.Zoom > 1);
+        workbench.ZoomInCommand.Execute(null);
+        Assert.True(workbench.Zoom > 1);
 
         for (var i = 0; i < 50; i++)
-            career.ZoomOutCommand.Execute(null);
-        Assert.Equal(CareerViewModel.MinimumZoom, career.Zoom);
+            workbench.ZoomOutCommand.Execute(null);
+        Assert.Equal(WorkbenchViewModel.MinimumZoom, workbench.Zoom);
 
-        career.ZoomToFitCommand.Execute(null);
-        Assert.Equal(1, career.Zoom);
+        workbench.ZoomToFitCommand.Execute(null);
+        Assert.Equal(1, workbench.Zoom);
     }
 
     [Fact]

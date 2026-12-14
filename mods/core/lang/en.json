@@ -27,5 +27,21 @@
   "core.ui.panel.arduino-mega": "Arduino Mega",
   "core.ui.panel.programmer": "Programmer",
   "core.part.breadboard": "Breadboard",
-  "core.part.w65c02s": "W65C02S microprocessor"
+  "core.part.w65c02s": "W65C02S microprocessor",
+  "core.rejected.id-taken": "The id {id} is already taken.",
+  "core.rejected.unknown-part": "No part is called {part}.",
+  "core.rejected.unknown-grade": "{part} has no grade {grade}.",
+  "core.rejected.grade-needed": "Choose a grade of {part}.",
+  "core.rejected.not-in-inventory": "No {part} left in the inventory.",
+  "core.rejected.hole-occupied": "Hole {hole} is already taken.",
+  "core.rejected.no-such-hole": "There is no hole {hole} there.",
+  "core.rejected.no-such-pin": "There is no pin {pin} there.",
+  "core.rejected.pin-planted-twice": "Pin {pin} cannot go into two holes.",
+  "core.rejected.no-such-part": "There is no part {id} on the workbench.",
+  "core.rejected.no-such-wire": "There is no wire {id} on the workbench.",
+  "core.rejected.part-not-free": "Take off what is plugged into {part} first.",
+  "core.rejected.wire-ends-together": "Both ends of a wire cannot go to the same place.",
+  "core.rejected.no-seed-to-replay": "There is no seed to replay yet: switch on once first.",
+  "core.rejected.no-such-control": "This part has no control {control}.",
+  "core.rejected.no-such-control-value": "This control cannot be set to {value}."
 }

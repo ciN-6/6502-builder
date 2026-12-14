@@ -1,0 +1,80 @@
+using System.Diagnostics;
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Integration.Tests;
+
+/// <summary>
+/// A client standing where the view will: it talks to the real logic thread through the three channels
+/// and nothing else, numbering its commands from 1.
+/// </summary>
+internal sealed class FakeClient : IDisposable
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly LogicThread _logic;
+    private long _nextCommand = 1;
+
+    public FakeClient(PartRegistry registry, Career career)
+    {
+        _logic = new LogicThread(registry, career);
+    }
+
+    /// <summary>Every event taken so far, in order.</summary>
+    public List<GameEvent> Events { get; } = [];
+
+    /// <summary>Sends a command made with the next number, and returns that number.</summary>
+    public long Send(Func<long, Command> command)
+    {
+        var id = _nextCommand++;
+        _logic.Send(command(id));
+        return id;
+    }
+
+    /// <summary>
+    /// Asks for snapshots, as the view does once per frame, until one meets the condition, taking the
+    /// events as they come. The snapshot is the client's until its next request.
+    /// </summary>
+    public Snapshot WaitFor(Func<Snapshot, bool> condition)
+    {
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < Patience)
+        {
+            _logic.RequestSnapshot();
+            Thread.Sleep(1);
+            TakeEvents();
+            if (_logic.TryTakeSnapshot(out var snapshot) && condition(snapshot))
+                return snapshot;
+        }
+        throw new TimeoutException("The logic thread did not publish the snapshot waited for.");
+    }
+
+    /// <summary>Waits for a snapshot in which every command sent so far was applied.</summary>
+    public Snapshot WaitForAllCommands(Func<Snapshot, bool>? condition = null) =>
+        WaitFor(snapshot => snapshot.LastCommandId == _nextCommand - 1 && (condition?.Invoke(snapshot) ?? true));
+
+    public void RequestSnapshot() => _logic.RequestSnapshot();
+
+    public bool TryTakeSnapshot(out Snapshot? snapshot) => _logic.TryTakeSnapshot(out snapshot);
+
+    public void TakeEvents()
+    {
+        while (_logic.TryTakeEvent(out var gameEvent))
+            Events.Add(gameEvent);
+    }
+
+    public void Dispose() => _logic.Dispose();
+
+    /// <summary>The value of a pin's net in a snapshot.</summary>
+    public static NetValue ValueAtPin(Snapshot snapshot, int placedId, int pin)
+    {
+        foreach (var part in snapshot.Topology.Parts)
+        {
+            if (part.Part.Id != placedId) continue;
+            var net = part.NetOfPin[pin - 1];
+            return net < 0 ? NetValue.Z : snapshot.NetValues[net];
+        }
+        throw new ArgumentException($"No part {placedId} in the topology.", nameof(placedId));
+    }
+}

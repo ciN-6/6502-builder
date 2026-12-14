@@ -1,8 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Screens;
 
@@ -12,17 +15,18 @@ namespace RetroComputer.Presentation.Screens;
 /// </summary>
 public sealed partial class CareerViewModel : ScreenViewModel
 {
-    public const double MinimumZoom = 0.25;
-    public const double MaximumZoom = 4;
-    private const double ZoomStep = 1.25;
-
     private readonly Localizer _localizer;
     private readonly Action _mainMenu;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
-    public CareerViewModel(Localizer localizer, Action mainMenu, TimeProvider? time = null)
+    /// <param name="channels">The three channels to the logic thread; until the game runs one, none, and commands go nowhere.</param>
+    /// <param name="parts">The parts the game knows; none unless given.</param>
+    /// <param name="log">The view's log; a new one unless given.</param>
+    public CareerViewModel(
+        Localizer localizer, Action mainMenu, TimeProvider? time = null,
+        ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null)
     {
         _localizer = localizer;
         _mainMenu = mainMenu;
@@ -38,7 +42,12 @@ public sealed partial class CareerViewModel : ScreenViewModel
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
+        Workbench = new WorkbenchViewModel(channels ?? NoLogic.Instance, parts ?? new PartRegistry(), localizer, OnCommandRefused, log);
+        Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
     }
+
+    /// <summary>The workbench on screen, in the centre.</summary>
+    public WorkbenchViewModel Workbench { get; }
 
     /// <summary>The four drawers and their panels.</summary>
     public DrawersViewModel Drawers { get; }
@@ -71,10 +80,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [ObservableProperty]
     public partial MessageText MoneyText { get; private set; }
 
-    /// <summary>The workbench's zoom: 1 shows it whole.</summary>
-    [ObservableProperty]
-    public partial double Zoom { get; private set; } = 1;
-
     /// <summary>"Tech unlocked", at the top centre.</summary>
     public Notice Announcement { get; }
 
@@ -100,12 +105,25 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [RelayCommand]
     private void MainMenu() => _mainMenu();
 
-    [RelayCommand]
-    private void ZoomIn() => Zoom = Math.Min(Zoom * ZoomStep, MaximumZoom);
+    /// <summary>The channels of a career with no logic thread behind it yet: commands go nowhere, nothing comes back.</summary>
+    private sealed class NoLogic : ILogicChannels
+    {
+        public static NoLogic Instance { get; } = new();
 
-    [RelayCommand]
-    private void ZoomOut() => Zoom = Math.Max(Zoom / ZoomStep, MinimumZoom);
+        public void Send(Command command) { }
 
-    [RelayCommand]
-    private void ZoomToFit() => Zoom = 1;
+        public void RequestSnapshot() { }
+
+        public bool TryTakeSnapshot([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Snapshot? snapshot)
+        {
+            snapshot = null;
+            return false;
+        }
+
+        public bool TryTakeEvent([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameEvent? gameEvent)
+        {
+            gameEvent = null;
+            return false;
+        }
+    }
 }
