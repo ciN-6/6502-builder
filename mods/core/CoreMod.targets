@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    Imported by a project that loads the core mod as the game does (the integration tests; later the
+    executable): builds mods/core and copies it, as a mod folder, into mods/core/ beside the project's output.
+    The project does not reference the core assembly itself, so the only copy it runs is the mod loader's.
+  -->
+
+  <PropertyGroup>
+    <CoreModSource>$(MSBuildThisFileDirectory)</CoreModSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(CoreModSource)RetroComputer.Mods.Core.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyCoreMod" AfterTargets="Build">
+    <PropertyGroup>
+      <CoreModDestination>$(OutDir)mods/core/</CoreModDestination>
+    </PropertyGroup>
+
+    <MSBuild Projects="$(CoreModSource)RetroComputer.Mods.Core.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="CoreModAssembly" />
+    </MSBuild>
+
+    <ItemGroup>
+      <CoreModFile Include="@(CoreModAssembly)" />
+      <CoreModFile Include="@(CoreModAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" Condition="Exists('%(RootDir)%(Directory)%(Filename).pdb')" />
+      <CoreModFile Include="$(CoreModSource)mod.json" />
+      <CoreModData Include="$(CoreModSource)parts/**/*.json" Folder="parts/" />
+      <CoreModData Include="$(CoreModSource)techs/**/*.json" Folder="techs/" />
+      <CoreModData Include="$(CoreModSource)lang/**/*.json;$(CoreModSource)lang/**/*.md" Folder="lang/" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(CoreModFile)" DestinationFolder="$(CoreModDestination)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CoreModData)" DestinationFiles="@(CoreModData->'$(CoreModDestination)%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

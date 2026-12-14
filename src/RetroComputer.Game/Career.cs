@@ -3,12 +3,16 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game;
 
 /// <summary>
-/// One game the player has going. For now: the main build on its workbench, the inventory, the money and
-/// the unlocked techs. Once handed to the logic thread, only that thread touches it.
+/// One game the player has going. For now: the main build on its workbench, the inventory, the money,
+/// the unlocked techs and the unlock conditions already met. Once handed to the logic thread, only that
+/// thread touches it.
 /// </summary>
 public sealed class Career
 {
     private readonly SortedSet<string> _unlockedTechs = new(StringComparer.Ordinal);
+
+    /// <summary>For each locked tech, the parts of its "part placed" unlock conditions placed so far.</summary>
+    private readonly SortedDictionary<string, SortedSet<string>> _partsPlaced = new(StringComparer.Ordinal);
 
     /// <param name="money">The money it starts with.</param>
     public Career(Money money = default)
@@ -27,4 +31,72 @@ public sealed class Career
 
     /// <summary>The ids of the techs unlocked, which never lock again. Empty until techs exist.</summary>
     public IReadOnlyCollection<string> UnlockedTechs => _unlockedTechs;
+
+    /// <summary>
+    /// A part was placed on <paramref name="workbench"/>. On the main build, it fills for good the "part
+    /// placed" unlock condition of each locked tech waiting for that part, whatever its grade; the part
+    /// may be removed afterwards. Anywhere else it counts for nothing.
+    /// </summary>
+    /// <param name="workbench">Where it was placed.</param>
+    /// <param name="partId">The part's id: <c>core.w65c02s</c>.</param>
+    /// <param name="techs">The tech tree.</param>
+    public void PartPlaced(Workbench workbench, string partId, TechTree techs)
+    {
+        ArgumentNullException.ThrowIfNull(workbench);
+        ArgumentNullException.ThrowIfNull(techs);
+        if (workbench != MainWorkbench) return;
+
+        foreach (var tech in techs.Techs)
+        {
+            if (_unlockedTechs.Contains(tech.Id)) continue;
+            foreach (var condition in tech.UnlockConditions)
+            {
+                if (condition is not PartPlaced placed || placed.PartId != partId) continue;
+                if (!_partsPlaced.TryGetValue(tech.Id, out var parts))
+                    _partsPlaced[tech.Id] = parts = new SortedSet<string>(StringComparer.Ordinal);
+                parts.Add(partId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Unlocks every locked tech whose unlock conditions are all met, a tech with none included: its
+    /// batch goes into the inventory and its money is paid, which clears any debt first.
+    /// </summary>
+    /// <param name="techs">The tech tree.</param>
+    /// <returns>The techs unlocked, in the tree's order.</returns>
+    public IReadOnlyList<TechData> UnlockReadyTechs(TechTree techs)
+    {
+        ArgumentNullException.ThrowIfNull(techs);
+
+        var unlocked = new List<TechData>();
+        foreach (var tech in techs.Techs)
+        {
+            if (_unlockedTechs.Contains(tech.Id) || !AreMet(tech)) continue;
+
+            _unlockedTechs.Add(tech.Id);
+            _partsPlaced.Remove(tech.Id);
+            foreach (var part in tech.Batch)
+                Inventory.Add(part.PartId, part.Count);
+            Money = new Money(Money.Cents + tech.Money.Cents);
+            unlocked.Add(tech);
+        }
+        return unlocked;
+    }
+
+    private bool AreMet(TechData tech)
+    {
+        foreach (var condition in tech.UnlockConditions)
+        {
+            var met = condition switch
+            {
+                PartPlaced placed => _partsPlaced.TryGetValue(tech.Id, out var parts) && parts.Contains(placed.PartId),
+                // Records arrive with the validations: until then no threshold is met.
+                RecordThreshold => false,
+                _ => false,
+            };
+            if (!met) return false;
+        }
+        return true;
+    }
 }

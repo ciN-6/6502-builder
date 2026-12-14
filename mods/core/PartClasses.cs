@@ -1,0 +1,30 @@
+using RetroComputer.Modding;
+using RetroComputer.Mods.Core.Cpu;
+
+namespace RetroComputer.Mods.Core;
+
+// The classes the core mod's part files name: what a data file cannot say.
+
+/// <summary>The class of <c>core.w65c02s</c>: its chip and its opcode table.</summary>
+public sealed class W65C02SPart : IPartClass
+{
+    public IChip? CreateChip() => new W65C02S();
+
+    public OpcodeTable? Opcodes => W65C02S.Opcodes;
+}
+
+/// <summary>The class of <c>core.breadboard</c>: its generated holes and strips, and its drawing.</summary>
+public sealed class BreadboardPart : IPartClass
+{
+    public IPartDrawing? Drawing => Breadboard.Data.Drawing;
+
+    public IReadOnlyList<HoleData> Holes => Breadboard.Data.Holes;
+
+    public IReadOnlyList<HoleGroupData> HoleGroups => Breadboard.Data.HoleGroups;
+}
+
+/// <summary>The class of <c>core.power-module</c>: its chip.</summary>
+public sealed class PowerModulePart : IPartClass
+{
+    public IChip? CreateChip() => new PowerModule();
+}

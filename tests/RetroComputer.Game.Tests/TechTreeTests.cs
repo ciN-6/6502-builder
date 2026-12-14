@@ -1,0 +1,75 @@
+using RetroComputer.Game.Mods;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game.Tests;
+
+/// <summary>The tech tree: its prerequisites, computed from the unlock conditions and checked when it is built.</summary>
+public sealed class TechTreeTests
+{
+    [Fact]
+    public void Prerequisites_follow_from_the_parts_placed_and_the_validations_the_thresholds_name()
+    {
+        var tree = TestTechs.Tree(TestTechs.Start, TestTechs.HighAndLow, TestTechs.Validated, TestTechs.Recorded, Giver(TestParts.High.Id), Giver(TestParts.Low.Id));
+
+        Assert.Empty(tree.PrerequisitesOf("test.start"));
+        Assert.Equal(["test.give-test.high", "test.give-test.low"], tree.PrerequisitesOf("test.high-and-low"));
+        Assert.Equal(["test.high-and-low"], tree.PrerequisitesOf("test.validated"));
+        Assert.Equal(["test.validated"], tree.PrerequisitesOf("test.recorded"));
+    }
+
+    [Fact]
+    public void A_cycle_is_an_error_that_names_the_file()
+    {
+        var chicken = new TechData("test.chicken", "test.tech.chicken", [new PartPlaced(TestParts.High.Id)],
+            batch: [new(TestParts.Low.Id, 1)], source: "mods/test/techs/chicken.json");
+        var egg = new TechData("test.egg", "test.tech.egg", [new PartPlaced(TestParts.Low.Id)],
+            batch: [new(TestParts.High.Id, 1)], source: "mods/test/techs/egg.json");
+
+        var error = Assert.Throws<ModLoadException>(() => TestTechs.Tree(chicken, egg));
+
+        Assert.Contains("cycle", error.Message, StringComparison.Ordinal);
+        Assert.True(error.File is "mods/test/techs/chicken.json" or "mods/test/techs/egg.json");
+        Assert.StartsWith(error.File, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_tech_placing_a_part_only_it_gives_is_a_cycle()
+    {
+        var self = new TechData("test.self", "test.tech.self", [new PartPlaced(TestParts.High.Id)],
+            batch: [new(TestParts.High.Id, 1)], source: "self.json");
+
+        Assert.Equal("self.json", Assert.Throws<ModLoadException>(() => TestTechs.Tree(self)).File);
+    }
+
+    [Theory]
+    [InlineData("unknown-placed")]
+    [InlineData("unknown-batch")]
+    [InlineData("unknown-validation")]
+    public void An_unknown_id_is_an_error_that_names_the_file(string which)
+    {
+        var tech = which switch
+        {
+            "unknown-placed" => new TechData("test.bad", "test.tech.bad", [new PartPlaced("test.nothing")], source: "bad.json"),
+            "unknown-batch" => new TechData("test.bad", "test.tech.bad", [], batch: [new("test.nothing", 1)], source: "bad.json"),
+            _ => new TechData("test.bad", "test.tech.bad", [new RecordThreshold("test.nothing", "work-units-per-second", 0)], source: "bad.json"),
+        };
+
+        var error = Assert.Throws<ModLoadException>(() => TestTechs.Tree(TestTechs.Start, tech));
+
+        Assert.Equal("bad.json", error.File);
+        Assert.Contains("test.nothing", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Techs_keep_the_order_they_were_given()
+    {
+        var tree = TestTechs.Tree(TestTechs.HighAndLow, TestTechs.Start);
+
+        Assert.Equal(["test.high-and-low", "test.start"], tree.Techs.Select(tech => tech.Id));
+        Assert.True(tree.TryGet("test.start", out var start));
+        Assert.Same(TestTechs.Start, start);
+    }
+
+    private static TechData Giver(string partId) =>
+        new($"test.give-{partId}", "test.tech.give", [], batch: [new(partId, 1)], source: "give.json");
+}

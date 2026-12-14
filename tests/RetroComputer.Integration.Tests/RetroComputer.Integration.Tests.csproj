@@ -5,4 +5,7 @@
     <ProjectReference Include="..\..\src\RetroComputer.Game\RetroComputer.Game.csproj" />
   </ItemGroup>
 
+  <!-- The core mod, in mods/core/ beside the tests, loaded by the real mod loader. -->
+  <Import Project="..\..\mods\core\CoreMod.targets" />
+
 </Project>

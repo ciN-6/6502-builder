@@ -1,0 +1,6 @@
+{
+  "id": "core.wire",
+  "nameKey": "core.part.wire",
+  "price": 0.05,
+  "package": { "kind": "wire" }
+}

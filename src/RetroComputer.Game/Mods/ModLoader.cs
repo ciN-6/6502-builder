@@ -1,0 +1,335 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game.Mods;
+
+/// <summary>
+/// Loads every mod of a folder, the core mod as any other: one folder per mod, holding <c>mod.json</c>, its
+/// assembly, <c>parts/*.json</c>, <c>techs/*.json</c> and <c>lang/</c> (read by the view). Mods load after
+/// their dependencies, then by id; on a conflict the last loaded wins. A mod built against another major
+/// version of the contract is refused, and so are the mods that depend on it (ADR-0006).
+/// </summary>
+/// <remarks>
+/// Each mod's assembly is loaded in its own <see cref="System.Runtime.Loader.AssemblyLoadContext"/>, which
+/// resolves the contract from the game's context, and is never unloaded. Files are read in the order of
+/// their names.
+/// </remarks>
+public static class ModLoader
+{
+    /// <summary>The folder of a mod's parts.</summary>
+    public const string PartsFolder = "parts";
+
+    /// <summary>The folder of a mod's techs.</summary>
+    public const string TechsFolder = "techs";
+
+    /// <summary>Loads every mod of <paramref name="modsFolder"/>: each of its folders that holds a <c>mod.json</c>.</summary>
+    /// <exception cref="ModLoadException">A file is invalid, two mods have the same id, dependencies make a cycle, or the tech tree is invalid.</exception>
+    public static LoadedMods Load(string modsFolder)
+    {
+        ArgumentNullException.ThrowIfNull(modsFolder);
+
+        var manifests = new SortedDictionary<string, ModManifest>(StringComparer.Ordinal);
+        foreach (var folder in Directory.EnumerateDirectories(modsFolder).Order(StringComparer.Ordinal))
+        {
+            var file = Path.Combine(folder, ModManifest.FileName);
+            if (!File.Exists(file)) continue;
+            var manifest = ReadManifest(file);
+            if (!manifests.TryAdd(manifest.Id, manifest))
+                throw new ModLoadException(file, $"the mod id '{manifest.Id}' is already taken by {Path.Combine(manifests[manifest.Id].Folder, ModManifest.FileName)}.");
+        }
+
+        var refused = Refuse(manifests);
+        var order = LoadOrder(manifests, refused);
+
+        var parts = new PartRegistry();
+        var partMods = new Dictionary<string, string>(StringComparer.Ordinal);
+        var techs = new List<TechData>();
+        var techIndex = new Dictionary<string, (int Index, string Mod)>(StringComparer.Ordinal);
+        var conflicts = new List<ModConflict>();
+        var assemblies = new Dictionary<string, Assembly>(StringComparer.Ordinal);
+
+        foreach (var mod in order)
+        {
+            var assembly = LoadAssembly(mod, assemblies);
+            if (assembly is not null)
+                assemblies[mod.Id] = assembly;
+
+            foreach (var file in DataFiles(mod, PartsFolder))
+            {
+                var (data, createChip) = ReadPart(file, assembly);
+                if (partMods.TryGetValue(data.Id, out var overridden))
+                    conflicts.Add(new ModConflict(ModContent.Part, data.Id, overridden, mod.Id));
+                partMods[data.Id] = mod.Id;
+                parts.Register(data, createChip);
+            }
+
+            foreach (var file in DataFiles(mod, TechsFolder))
+            {
+                var tech = ReadTech(file);
+                if (techIndex.TryGetValue(tech.Id, out var existing))
+                {
+                    conflicts.Add(new ModConflict(ModContent.Tech, tech.Id, existing.Mod, mod.Id));
+                    techs[existing.Index] = tech;
+                    techIndex[tech.Id] = (existing.Index, mod.Id);
+                }
+                else
+                {
+                    techIndex[tech.Id] = (techs.Count, mod.Id);
+                    techs.Add(tech);
+                }
+            }
+        }
+
+        return new LoadedMods(order, [.. refused.Values], conflicts, parts, new TechTree(techs, parts));
+    }
+
+    // ---- Which mods load, and in which order. ----
+
+    /// <summary>The mods refused, by id: a contract they cannot run on, or a dependency missing or refused.</summary>
+    private static SortedDictionary<string, RefusedMod> Refuse(SortedDictionary<string, ModManifest> manifests)
+    {
+        var refused = new SortedDictionary<string, RefusedMod>(StringComparer.Ordinal);
+        foreach (var mod in manifests.Values)
+        {
+            if (!ContractVersion.Accepts(mod.Contract))
+                refused[mod.Id] = new RefusedMod(mod, ModRefusal.ContractVersion);
+        }
+
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var mod in manifests.Values)
+            {
+                if (refused.ContainsKey(mod.Id)) continue;
+                foreach (var dependency in mod.Dependencies)
+                {
+                    RefusedMod? refusal =
+                        !manifests.ContainsKey(dependency) ? new(mod, ModRefusal.MissingDependency, dependency)
+                        : refused.ContainsKey(dependency) ? new(mod, ModRefusal.RefusedDependency, dependency)
+                        : null;
+                    if (refusal is null) continue;
+                    refused[mod.Id] = refusal;
+                    changed = true;
+                    break;
+                }
+            }
+        } while (changed);
+        return refused;
+    }
+
+    /// <summary>The mods not refused, each after its dependencies, the lowest id first among those ready.</summary>
+    private static List<ModManifest> LoadOrder(SortedDictionary<string, ModManifest> manifests, SortedDictionary<string, RefusedMod> refused)
+    {
+        var waiting = manifests.Values.Where(mod => !refused.ContainsKey(mod.Id)).ToList();
+        var loaded = new HashSet<string>(StringComparer.Ordinal);
+        var order = new List<ModManifest>(waiting.Count);
+        while (waiting.Count > 0)
+        {
+            var next = waiting.FirstOrDefault(mod => mod.Dependencies.All(loaded.Contains))
+                ?? throw new ModLoadException(
+                    Path.Combine(waiting[0].Folder, ModManifest.FileName),
+                    $"the dependencies of the mods {string.Join(", ", waiting.Select(mod => mod.Id))} make a cycle.");
+            waiting.Remove(next);
+            loaded.Add(next.Id);
+            order.Add(next);
+        }
+        return order;
+    }
+
+    // ---- Files. ----
+
+    private static IEnumerable<string> DataFiles(ModManifest mod, string folder)
+    {
+        var path = Path.Combine(mod.Folder, folder);
+        return Directory.Exists(path)
+            ? Directory.EnumerateFiles(path, "*.json").Order(StringComparer.Ordinal).ToList()
+            : [];
+    }
+
+    private static T Read<T>(string file, JsonTypeInfo<T> type)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(file), type)
+                ?? throw new ModLoadException(file, "the file holds null.");
+        }
+        catch (JsonException exception)
+        {
+            throw new ModLoadException(file, exception.Message, exception);
+        }
+    }
+
+    private static ModManifest ReadManifest(string file)
+    {
+        var read = Read(file, ModFilesContext.Default.ManifestFile);
+        return new ModManifest(
+            read.Id,
+            ParseVersion(file, read.Version, "version"),
+            ParseVersion(file, read.Contract, "contract"),
+            [.. read.Dependencies ?? []],
+            read.Assembly,
+            Path.GetDirectoryName(file)!);
+    }
+
+    private static Version ParseVersion(string file, string text, string what) =>
+        Version.TryParse(text, out var version) && version.Build >= 0 && version.Revision < 0
+            ? version
+            : throw new ModLoadException(file, $"the {what} '{text}' is not a version major.minor.patch.");
+
+    private static Assembly? LoadAssembly(ModManifest mod, Dictionary<string, Assembly> loaded)
+    {
+        if (mod.Assembly is null) return null;
+
+        var file = Path.Combine(mod.Folder, ModManifest.FileName);
+        var path = Path.Combine(mod.Folder, mod.Assembly);
+        if (!File.Exists(path))
+            throw new ModLoadException(file, $"its assembly '{mod.Assembly}' is not in its folder.");
+
+        var dependencies = mod.Dependencies.Where(loaded.ContainsKey).Select(id => loaded[id]).ToList();
+        try
+        {
+            return new ModLoadContext(mod, dependencies).LoadFromAssemblyPath(Path.GetFullPath(path));
+        }
+        catch (Exception exception) when (exception is BadImageFormatException or FileLoadException)
+        {
+            throw new ModLoadException(file, $"its assembly '{mod.Assembly}' could not be loaded: {exception.Message}", exception);
+        }
+    }
+
+    private static (PartData Data, Func<IChip>? CreateChip) ReadPart(string file, Assembly? assembly)
+    {
+        var read = Read(file, ModFilesContext.Default.PartFile);
+        var partClass = read.Class is null ? null : CreatePartClass(file, read.Class, assembly);
+
+        try
+        {
+            var holes = read.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList();
+            var groups = read.HoleGroups?.Select(group => new HoleGroupData(group)).ToList();
+            if (partClass is not null)
+            {
+                if (partClass.Holes.Count > 0)
+                    holes = holes is null ? [.. partClass.Holes] : throw new ModLoadException(file, "its holes are both in the file and given by its class.");
+                if (partClass.HoleGroups.Count > 0)
+                    groups = groups is null ? [.. partClass.HoleGroups] : throw new ModLoadException(file, "its hole groups are both in the file and given by its class.");
+            }
+
+            var pins = read.Pins ?? [];
+            var data = new PartData(
+                read.Id,
+                read.NameKey,
+                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")))],
+                Package(file, read.Package),
+                MoneyOf(file, read.Price),
+                read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))).ToList(),
+                read.Controls?.Select(control => new ControlData(
+                    control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions)).ToList(),
+                read.VisualChannels?.Select(channel => new VisualChannelData(channel)).ToList(),
+                read.Reading is null ? null : new ReadingLayout(
+                    [.. read.Reading.Select(field => new ReadingField(field.Id, ParseKind<ReadingFieldKind>(file, field.Kind, "reading field kind"), field.Length))]),
+                holes,
+                groups,
+                partClass?.Opcodes,
+                partClass?.Drawing);
+
+            Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
+            return (data, createChip);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ModLoadException(file, exception.Message, exception);
+        }
+    }
+
+    private static IPartClass CreatePartClass(string file, string name, Assembly? assembly)
+    {
+        if (assembly is null)
+            throw new ModLoadException(file, $"its class '{name}' cannot be found: its mod has no assembly.");
+
+        var type = assembly.GetType(name, throwOnError: false)
+            ?? throw new ModLoadException(file, $"its class '{name}' is not in {assembly.GetName().Name}.");
+        if (!typeof(IPartClass).IsAssignableFrom(type))
+            throw new ModLoadException(file, $"its class '{name}' does not implement {nameof(IPartClass)} of the contract.");
+
+        try
+        {
+            return (IPartClass)Activator.CreateInstance(type)!;
+        }
+        catch (Exception exception) when (exception is MissingMethodException or TargetInvocationException or MemberAccessException)
+        {
+            throw new ModLoadException(file, $"its class '{name}' could not be made: {exception.InnerException?.Message ?? exception.Message}", exception);
+        }
+    }
+
+    private static Package Package(string file, PackageFile package)
+    {
+        int Pins() => package.Pins ?? throw new ModLoadException(file, $"a {package.Kind} package says how many pins it has.");
+
+        return package.Kind switch
+        {
+            "dip" => new DipPackage(Pins(), ParseKind<DipWidth>(file, package.Width ?? "", "DIP width")),
+            "module" => new ModulePackage(Pins()),
+            "board" => new BoardPackage(),
+            "two-lead" => new TwoLeadPackage(),
+            "wire" => new WirePackage(),
+            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead or wire."),
+        };
+    }
+
+    private static TechData ReadTech(string file)
+    {
+        var read = Read(file, ModFilesContext.Default.TechFile);
+        var conditions = new List<UnlockCondition>();
+        foreach (var condition in read.UnlockConditions ?? [])
+        {
+            conditions.Add((condition.PartPlaced, condition.Record) switch
+            {
+                ({ } part, null) => new PartPlaced(part),
+                (null, { } record) => new RecordThreshold(record.Validation, record.Metric, record.Threshold),
+                _ => throw new ModLoadException(file, "an unlock condition is either a part placed (partPlaced) or a record threshold (record)."),
+            });
+        }
+
+        try
+        {
+            return new TechData(
+                read.Id,
+                read.NameKey,
+                conditions,
+                read.Batch?.Select(part => new BatchPart(part.Part, part.Count)).ToList(),
+                MoneyOf(file, read.Money),
+                read.Panels,
+                read.SimulationSpeedCeiling ?? 1,
+                read.Validations,
+                file);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ModLoadException(file, exception.Message, exception);
+        }
+    }
+
+    /// <summary>An amount in the game's currency, such as <c>8.00</c>, exact to the cent.</summary>
+    private static Money MoneyOf(string file, decimal amount)
+    {
+        var cents = amount * 100;
+        return cents == decimal.Truncate(cents)
+            ? new Money((long)cents)
+            : throw new ModLoadException(file, $"the amount {amount} is not a whole number of cents.");
+    }
+
+    /// <summary>An enum value written in kebab case in the files: <c>push-pull</c> for <see cref="PinKind.PushPull"/>.</summary>
+    private static T ParseKind<T>(string file, string text, string what) where T : struct, Enum
+    {
+        foreach (var value in Enum.GetValues<T>())
+        {
+            if (KebabCase(value.ToString()) == text) return value;
+        }
+        throw new ModLoadException(file, $"'{text}' is not a {what}: {string.Join(", ", Enum.GetValues<T>().Select(value => KebabCase(value.ToString())))}.");
+    }
+
+    private static string KebabCase(string name) =>
+        string.Concat(name.Select((c, i) => char.IsUpper(c) ? (i > 0 ? "-" : "") + char.ToLowerInvariant(c) : c.ToString()));
+}

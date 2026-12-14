@@ -24,6 +24,9 @@ public sealed class PartRegistry
         _parts[data.Id] = new RegisteredPart(data, createChip);
     }
 
+    /// <summary>Every part registered, in the order of their ids.</summary>
+    public IEnumerable<RegisteredPart> Parts => _parts.Values.OrderBy(part => part.Data.Id, StringComparer.Ordinal);
+
     /// <summary>The part registered under <paramref name="id"/>, such as <c>core.w65c02s</c>.</summary>
     public bool TryGet(string id, [NotNullWhen(true)] out RegisteredPart? part) => _parts.TryGetValue(id, out part);
 }

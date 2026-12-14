@@ -29,4 +29,24 @@ public sealed class ContractVersionTests
 
         Assert.StartsWith(ContractVersion.Current.ToString(3), informational, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_mod_built_against_this_version_or_an_older_minor_one_is_accepted()
+    {
+        var current = ContractVersion.Current;
+
+        Assert.True(ContractVersion.Accepts(current));
+        Assert.True(ContractVersion.Accepts(new Version(current.Major, current.Minor, current.Build + 1)));
+        Assert.True(ContractVersion.Accepts(new Version(current.Major, 0, 0)));
+    }
+
+    [Fact]
+    public void A_mod_built_against_another_major_version_or_a_newer_minor_one_is_refused()
+    {
+        var current = ContractVersion.Current;
+
+        Assert.False(ContractVersion.Accepts(new Version(current.Major + 1, 0, 0)));
+        Assert.False(ContractVersion.Accepts(new Version(current.Major + 1, current.Minor, current.Build)));
+        Assert.False(ContractVersion.Accepts(new Version(current.Major, current.Minor + 1, 0)));
+    }
 }

@@ -10,6 +10,16 @@ public static class ContractVersion
     /// <summary>The version of this contract.</summary>
     public static Version Current { get; } = Read();
 
+    /// <summary>
+    /// Whether a mod built against <paramref name="target"/> runs on this contract: the same major
+    /// version, and a minor version no newer than this one's.
+    /// </summary>
+    public static bool Accepts(Version target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Major == Current.Major && target.Minor <= Current.Minor;
+    }
+
     private static Version Read()
     {
         var assembly = typeof(ContractVersion).Assembly.GetName().Version
