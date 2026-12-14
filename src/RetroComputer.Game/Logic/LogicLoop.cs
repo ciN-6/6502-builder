@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
 
@@ -13,9 +14,10 @@ namespace RetroComputer.Game.Logic;
 /// </summary>
 /// <remarks>
 /// Each slice: apply the queued commands; simulate at most <see cref="SliceNanoseconds"/> of simulated
-/// time, as much as the simulation speed owes since the last slice; publish a snapshot if one was asked
-/// for. Powered on with no command, a slice allocates nothing: allocation happens only when the build
-/// changes, when the power is switched, and when an event is told.
+/// time, as much as the simulation speed owes since the last slice; save the career when it is due; publish a
+/// snapshot if one was asked for. Powered on with no command, a slice allocates nothing: allocation happens
+/// only when the build changes, when the power is switched, when an event is told, and when the career is
+/// saved, every few minutes.
 /// </remarks>
 public sealed class LogicLoop : ILogicChannels
 {
@@ -42,6 +44,19 @@ public sealed class LogicLoop : ILogicChannels
     private readonly TechTree _techs;
     private readonly Func<Career> _newCareer;
     private Career? _career;
+    private readonly DataFolder? _data;
+    private readonly TimeSpan _saveInterval;
+
+    /// <summary>The id the career played is saved under; <see langword="null"/> until a new career's first save.</summary>
+    private string? _careerId;
+
+    /// <summary>The career changed since it was last saved.</summary>
+    private bool _unsaved;
+
+    /// <summary>The career is saved at the end of the slice, as when a tech unlocks.</summary>
+    private bool _saveNow;
+
+    private long _lastSave;
     private readonly TimeProvider _time;
     private readonly Func<ulong> _newSeed;
     private readonly Dictionary<int, IChip?> _chips = [];
@@ -55,8 +70,6 @@ public sealed class LogicLoop : ILogicChannels
     private int _streakProgress;
 
     private SimulationEngine? _engine;
-    private ulong _seed;
-    private bool _hasSeed;
     private long[] _timeAtOneAtSnapshot = [];
     private long _simulatedTimeAtSnapshot;
 
@@ -76,9 +89,14 @@ public sealed class LogicLoop : ILogicChannels
     /// <param name="newSeed">Draws a new seed at power-on; random unless a test passes its own.</param>
     /// <param name="techs">The tech tree; none unless given. Every tech whose unlock conditions are met, those with none first of all, unlocks as the loop takes a career.</param>
     /// <param name="newCareer">Makes the career a <see cref="NewCareer"/> command starts; an empty one unless a test passes its own.</param>
+    /// <param name="data">
+    /// Where careers are saved: every <paramref name="saveInterval"/> while it changed, when a tech unlocks, before
+    /// another career takes its place, and on <see cref="Quit"/>. With none, nothing is saved and no career opens.
+    /// </param>
+    /// <param name="saveInterval">How often a career that changed is saved; <see cref="GameSettings.Default"/>'s unless given.</param>
     public LogicLoop(
         PartRegistry registry, Career? career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null,
-        Func<Career>? newCareer = null)
+        Func<Career>? newCareer = null, DataFolder? data = null, TimeSpan? saveInterval = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
@@ -86,9 +104,11 @@ public sealed class LogicLoop : ILogicChannels
         _time = time ?? TimeProvider.System;
         _newSeed = newSeed ?? (() => (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
         _newCareer = newCareer ?? (() => new Career());
+        _data = data;
+        _saveInterval = saveInterval ?? GameSettings.Default.SaveInterval;
         _careerSummary = CareerSummary.None;
         if (career is not null)
-            Take(career);
+            Take(career, careerId: null);
     }
 
     /// <summary>The simulation speed asked for: real time, the ceiling of M1.</summary>
@@ -148,10 +168,24 @@ public sealed class LogicLoop : ILogicChannels
         if (_engine is not null)
             wait = Simulate();
 
+        if (_data is not null)
+            wait = SaveIfDue(wait);
+
         if (Interlocked.Exchange(ref _snapshotRequested, 0) == 1)
             Publish();
 
         return wait;
+    }
+
+    /// <summary>
+    /// The game is quitting, which cuts the power: the commands already sent are applied, then the career played
+    /// is switched off and saved if it changed. The loop runs no more slices after it.
+    /// </summary>
+    public void Quit()
+    {
+        ApplyCommands();
+        PowerOff();
+        SaveIfUnsaved();
     }
 
     private TimeSpan Simulate()
@@ -229,6 +263,8 @@ public sealed class LogicLoop : ILogicChannels
             _lastCommandId = command.Id;
         }
 
+        if (_buildChanged || _careerChanged)
+            _unsaved = true;
         if (_buildChanged)
         {
             _buildChanged = false;
@@ -246,7 +282,12 @@ public sealed class LogicLoop : ILogicChannels
     {
         if (command is NewCareer)
         {
-            Take(_newCareer());
+            Take(_newCareer(), careerId: null);
+            return;
+        }
+        if (command is OpenCareer open)
+        {
+            Open(open);
             return;
         }
         if (_career is null)
@@ -263,6 +304,7 @@ public sealed class LogicLoop : ILogicChannels
             case RemoveWire remove: Remove(remove); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
+            case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -318,18 +360,55 @@ public sealed class LogicLoop : ILogicChannels
         PartPlaced(command.PartId);
     }
 
+    /// <summary>Opens a saved career in place of the one played, saved first, or refuses and keeps it.</summary>
+    private void Open(OpenCareer command)
+    {
+        if (_data is null)
+        {
+            Reject(command, RejectionKeys.NoSuchCareer, EventArgument.Raw("career", command.CareerId));
+            return;
+        }
+
+        // The career played may be the one asked for: what changed since its last save is saved first.
+        SaveIfUnsaved();
+        Career career;
+        try
+        {
+            career = _data.LoadCareer(command.CareerId, _registry);
+        }
+        catch (SaveRefusedException refused)
+        {
+            Reject(command, refused.MessageKey, [.. refused.Arguments]);
+            return;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Reject(command, RejectionKeys.SaveUnreadable, EventArgument.Raw("file", command.CareerId));
+            return;
+        }
+
+        Take(career, command.CareerId);
+        _events.Enqueue(new CareerOpened(command.Id, command.CareerId, career.DrawerLayout));
+    }
+
     /// <summary>
-    /// Takes a career to play, in place of the one played if any, which is switched off and dropped: its build
-    /// is drawn no more, its seed cannot be replayed, and techs whose unlock conditions it meets unlock.
+    /// Takes a career to play, in place of the one played if any, which is saved if it changed, switched off and
+    /// dropped: its build is drawn no more. Techs whose unlock conditions it meets unlock.
     /// </summary>
-    private void Take(Career career)
+    /// <param name="career">The career.</param>
+    /// <param name="careerId">The id it is saved under; <see langword="null"/> for a new career, which gets one at its first save.</param>
+    private void Take(Career career, string? careerId)
     {
         var replacing = _career is not null;
         PowerOff();
+        if (replacing)
+            SaveIfUnsaved();
         _career = career;
+        _careerId = careerId;
+        _unsaved = careerId is null;
+        _saveNow = false;
+        _lastSave = _time.GetTimestamp();
         _chips.Clear();
-        _seed = 0;
-        _hasSeed = false;
         _buildChanged = false;
         UnlockReadyTechs();
         _careerChanged = false;
@@ -351,7 +430,7 @@ public sealed class LogicLoop : ILogicChannels
         foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
         {
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
-            _careerChanged = true;
+            _careerChanged = _unsaved = _saveNow = true;
         }
     }
 
@@ -396,7 +475,8 @@ public sealed class LogicLoop : ILogicChannels
             return;
         }
         if (_engine is not null) return;
-        if (command.ReplaySameSeed && !_hasSeed)
+        var workbench = PlayedCareer.MainWorkbench;
+        if (command.ReplaySameSeed && workbench.LastSeed is null)
         {
             Reject(command, RejectionKeys.NoSeedToReplay);
             return;
@@ -405,10 +485,10 @@ public sealed class LogicLoop : ILogicChannels
         if (!command.ReplaySameSeed)
         {
             var seed = _newSeed();
-            while (_hasSeed && seed == _seed)
+            while (seed == workbench.LastSeed)
                 seed = _newSeed();
-            _seed = seed;
-            _hasSeed = true;
+            workbench.LastSeed = seed;
+            _unsaved = true;
         }
         PowerOn(command.ReplaySameSeed);
     }
@@ -442,6 +522,12 @@ public sealed class LogicLoop : ILogicChannels
         if (Build.ControlValue(part.Id, control.Id) == command.Value) return;
         Build.SetControl(part.Id, control.Id, command.Value);
         _buildChanged = true;
+    }
+
+    private void SetDrawerLayout(SetDrawerLayout command)
+    {
+        PlayedCareer.DrawerLayout = command.Layout;
+        _unsaved = true;
     }
 
     /// <summary>Checks what placing any part or wire needs: a free id, a known part and grade, a copy in the inventory.</summary>
@@ -600,9 +686,10 @@ public sealed class LogicLoop : ILogicChannels
         foreach (var part in Build.Parts)
             _chips[part.Id] = _registry.TryGet(part.PartId, out var registered) ? registered.CreateChip() : null;
 
-        _engine = new SimulationEngine(_seed);
+        var seed = PlayedCareer.MainWorkbench.LastSeed!.Value;
+        _engine = new SimulationEngine(seed);
         BreakStreak();
-        _events.Enqueue(new PoweredOn(_seed, replayed));
+        _events.Enqueue(new PoweredOn(seed, replayed));
 
         _paceStart = _speedWindowStart = _time.GetTimestamp();
         _paceStartSimulatedTime = _speedWindowSimulatedTime = 0;
@@ -620,6 +707,60 @@ public sealed class LogicLoop : ILogicChannels
         BreakStreak();
     }
 
+    // ---- Saving. ----
+
+    /// <summary>
+    /// Saves the career when a tech unlocked, or when it changed and the interval has passed since the last save;
+    /// otherwise wakes the thread in time for the next one.
+    /// </summary>
+    private TimeSpan SaveIfDue(TimeSpan wait)
+    {
+        if (!_unsaved && !_saveNow) return wait;
+
+        var sinceLastSave = _time.GetElapsedTime(_lastSave);
+        if (_saveNow || sinceLastSave >= _saveInterval)
+        {
+            Save();
+            return wait;
+        }
+
+        var untilSave = _saveInterval - sinceLastSave;
+        if (untilSave < ShortestWait) untilSave = ShortestWait;
+        return wait == Timeout.InfiniteTimeSpan || untilSave < wait ? untilSave : wait;
+    }
+
+    private void SaveIfUnsaved()
+    {
+        // Commands of the batch being applied may have changed it already.
+        if (_buildChanged || _careerChanged)
+            _unsaved = true;
+        if (_unsaved || _saveNow)
+            Save();
+    }
+
+    /// <summary>Saves the career played, powered off; a failure is told, and the next save tries again.</summary>
+    private void Save()
+    {
+        _saveNow = false;
+        _lastSave = _time.GetTimestamp();
+        if (_data is null || _career is null) return;
+
+        _careerId ??= _data.NewCareerId();
+        try
+        {
+            _data.SaveCareer(_careerId, _career, _registry, _time.GetUtcNow());
+            _unsaved = false;
+        }
+        catch (SaveRefusedException refused)
+        {
+            _events.Enqueue(new SaveFailed(_careerId, refused.MessageKey, refused.Arguments));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _events.Enqueue(new SaveFailed(_careerId, SaveFailed.DiskRefusedKey, [EventArgument.Raw("reason", exception.Message)]));
+        }
+    }
+
     // ---- The snapshot. ----
 
     private void Publish()
@@ -629,7 +770,7 @@ public sealed class LogicLoop : ILogicChannels
         snapshot.LastCommandId = _lastCommandId;
         snapshot.IsPowered = _engine is not null;
         snapshot.IsRunning = _engine is not null && TargetSpeed > 0;
-        snapshot.Seed = _hasSeed ? _seed : 0;
+        snapshot.Seed = _career?.MainWorkbench.LastSeed ?? 0;
         snapshot.SimulatedTime = _engine?.Now ?? 0;
         snapshot.EventCount = _engine?.EventCount ?? 0;
         snapshot.TargetSpeed = TargetSpeed;

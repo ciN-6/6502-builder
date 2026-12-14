@@ -1,3 +1,5 @@
+using RetroComputer.Game.Drawers;
+
 namespace RetroComputer.Game.Logic;
 
 /// <summary>
@@ -52,6 +54,22 @@ public sealed record PartExceptionThrown(string ModId, string PartId, int Placed
 /// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 public sealed record TechUnlocked(string TechId, string NameKey) : GameEvent;
+
+/// <summary>A saved career was opened, every workbench switched off, in answer to an <see cref="OpenCareer"/> command.</summary>
+/// <param name="CommandId">The number of the command that opened it.</param>
+/// <param name="CareerId">The career's id.</param>
+/// <param name="DrawerLayout">Where the panels of its drawers sat; <see langword="null"/> for the default arrangement.</param>
+public sealed record CareerOpened(long CommandId, string CareerId, DrawerLayout? DrawerLayout) : GameEvent;
+
+/// <summary>The career could not be saved; the game goes on and tries again at the next save.</summary>
+/// <param name="CareerId">The career's id.</param>
+/// <param name="MessageKey">The key of the reason: <see cref="DiskRefusedKey"/>, or a refusal of a saved file such as <see cref="RejectionKeys.SaveNewer"/>.</param>
+/// <param name="Arguments">The reason's arguments.</param>
+public sealed record SaveFailed(string CareerId, string MessageKey, IReadOnlyList<EventArgument> Arguments) : GameEvent
+{
+    /// <summary>The key of a save the disk refused: <c>{reason}</c>, raw.</summary>
+    public const string DiskRefusedKey = "core.save-failed";
+}
 
 /// <summary>A named, typed argument of an event's message, which the view formats.</summary>
 /// <param name="Name">Its name in the message, such as <c>hole</c> for <c>{hole}</c>.</param>

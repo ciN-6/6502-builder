@@ -54,11 +54,26 @@ public static class RejectionKeys
     /// <summary>A command came before any career was started.</summary>
     public const string NoCareer = "core.rejected.no-career";
 
+    /// <summary>No career is saved under this id: <c>{career}</c>, raw.</summary>
+    public const string NoSuchCareer = "core.rejected.no-such-career";
+
+    /// <summary>A saved file was written by a newer version of the game; it is left untouched: <c>{file}</c>, raw.</summary>
+    public const string SaveNewer = "core.rejected.save-newer";
+
+    /// <summary>A saved file cannot be read; it is left untouched: <c>{file}</c>, raw.</summary>
+    public const string SaveUnreadable = "core.rejected.save-unreadable";
+
+    /// <summary>A saved build holds a part no mod loaded provides: <c>{part}</c>, raw.</summary>
+    public const string SaveUnknownPart = "core.rejected.save-unknown-part";
+
+    /// <summary>A saved build holds a part whose shape or grades a mod has changed since: <c>{part}</c> (name key).</summary>
+    public const string SaveChangedPart = "core.rejected.save-changed-part";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, NoSeedToReplay, NoSuchControl,
-        NoSuchControlValue, NoCareer,
+        NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
     ];
 }

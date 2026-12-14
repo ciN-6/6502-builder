@@ -1,11 +1,12 @@
+using RetroComputer.Game.Drawers;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Game;
 
 /// <summary>
 /// One game the player has going. For now: the main build on its workbench, the inventory, the money,
-/// the unlocked techs and the unlock conditions already met. Once handed to the logic thread, only that
-/// thread touches it.
+/// the unlocked techs and the unlock conditions already met, and where the panels of its drawers sit. Once
+/// handed to the logic thread, only that thread touches it.
 /// </summary>
 public sealed class Career
 {
@@ -31,6 +32,22 @@ public sealed class Career
 
     /// <summary>The ids of the techs unlocked, which never lock again. Empty until techs exist.</summary>
     public IReadOnlyCollection<string> UnlockedTechs => _unlockedTechs;
+
+    /// <summary>
+    /// For each locked tech, the parts of its "part placed" unlock conditions already placed on the main
+    /// build, which stay met.
+    /// </summary>
+    public IEnumerable<KeyValuePair<string, IReadOnlyCollection<string>>> PartsPlaced
+    {
+        get
+        {
+            foreach (var (tech, parts) in _partsPlaced)
+                yield return new(tech, parts);
+        }
+    }
+
+    /// <summary>Where the panels of its drawers sit; <see langword="null"/> for the default arrangement.</summary>
+    public DrawerLayout? DrawerLayout { get; set; }
 
     /// <summary>
     /// A part was placed on <paramref name="workbench"/>. On the main build, it fills for good the "part
@@ -82,6 +99,17 @@ public sealed class Career
             unlocked.Add(tech);
         }
         return unlocked;
+    }
+
+    /// <summary>A tech unlocked earlier, as a saved career brings it back: nothing is handed out again.</summary>
+    internal void RestoreUnlocked(string techId) => _unlockedTechs.Add(techId);
+
+    /// <summary>A "part placed" unlock condition met earlier, as a saved career brings it back.</summary>
+    internal void RestorePartPlaced(string techId, string partId)
+    {
+        if (!_partsPlaced.TryGetValue(techId, out var parts))
+            _partsPlaced[techId] = parts = new SortedSet<string>(StringComparer.Ordinal);
+        parts.Add(partId);
     }
 
     private bool AreMet(TechData tech)
