@@ -1,6 +1,11 @@
 {
   "core.ui.title": "6502 Builder",
   "core.ui.menu.tagline": "Build a computer, one chip at a time.",
+  "core.ui.menu.continue": "Continue",
+  "core.ui.menu.careers": "Careers",
+  "core.ui.menu.career": "{career}, saved {saved}",
+  "core.ui.menu.career-newer": "{career}: saved by a newer version of the game",
+  "core.ui.menu.career-unreadable": "{career}: cannot be read",
   "core.ui.menu.new-career": "New career",
   "core.ui.menu.quit": "Quit",
   "core.ui.career.main-menu": "Main menu",

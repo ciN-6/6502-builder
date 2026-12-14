@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
 
 namespace RetroComputer.Presentation.Tests;
 
@@ -14,9 +15,12 @@ internal sealed class LoopChannels : ILogicChannels
     private readonly LogicLoop _loop;
     private ulong _seed;
 
-    /// <summary>Seeds are 1, 2, 3… in the order of power-ons.</summary>
-    public LoopChannels(PartRegistry registry, Career? career, Func<Career>? newCareer = null) =>
-        _loop = new LogicLoop(registry, career, newSeed: () => ++_seed, newCareer: newCareer);
+    /// <summary>Seeds are 1, 2, 3… in the order of power-ons. Careers are saved to <paramref name="data"/>, if given.</summary>
+    public LoopChannels(PartRegistry registry, Career? career, Func<Career>? newCareer = null, DataFolder? data = null) =>
+        _loop = new LogicLoop(registry, career, newSeed: () => ++_seed, newCareer: newCareer, data: data);
+
+    /// <summary>The game quits: the commands sent are applied and the career played is saved.</summary>
+    public void Quit() => _loop.Quit();
 
     /// <summary>How many snapshots were asked for.</summary>
     public int Requests { get; private set; }
