@@ -1,2 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The contract's version, in semver (Docs/architecture.md, "The contract"). -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
 </Project>

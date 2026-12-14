@@ -1,0 +1,41 @@
+namespace RetroComputer.Modding;
+
+/// <summary>
+/// What a chip sees of the simulation during a call: its own pins, simulated time and the random source
+/// drawn from the seed. Valid only during the call it is handed to. No member allocates.
+/// </summary>
+/// <remarks>Pins are numbered from 1, as in the part's data and its datasheet.</remarks>
+public interface IChipContext
+{
+    /// <summary>The simulated time, in nanoseconds since the build was powered on.</summary>
+    long Now { get; }
+
+    /// <summary>The random source drawn from the seed. Draw from nothing else.</summary>
+    SeededRandom Random { get; }
+
+    /// <summary>
+    /// The value of the net wired to the pin. A floating input, wired to nothing or on a net no one drives,
+    /// reads what the simulation makes of it: the engine gives noise drawn from the seed, the part test
+    /// bench gives <see cref="NetValue.Z"/>, so a test sees the pin float.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    NetValue Read(int pin);
+
+    /// <summary>
+    /// Drives the pin: a strong or weak level, <see cref="NetValue.Z"/> to release it, or
+    /// <see cref="NetValue.X"/> for no defined level. The drive holds until the chip drives the pin again.
+    /// Net values follow once the call returns: reading the pin in the same call still gives the old value.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    void Drive(int pin, NetValue value);
+
+    /// <summary>
+    /// Schedules a call to <see cref="IChip.OnScheduledEvent"/> at <see cref="Now"/> plus the delay.
+    /// Events arrive in the order of simulated time; events due at the same time arrive in the order they
+    /// were scheduled, whichever chips scheduled them. Settling follows each event.
+    /// </summary>
+    /// <param name="delayNanoseconds">At least 0; 0 means now, after the events already due now.</param>
+    /// <param name="eventId">Any value; handed back to the chip with the event.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The delay is negative.</exception>
+    void Schedule(long delayNanoseconds, int eventId);
+}
