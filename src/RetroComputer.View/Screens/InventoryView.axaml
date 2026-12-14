@@ -23,6 +23,10 @@
       <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
     </Style>
+    <!-- A reference hovered in the Tech panel points at this part or one of its pins. -->
+    <Style Selector="Border.inventory-item.highlighted">
+      <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <DockPanel>
@@ -31,7 +35,7 @@
       <ItemsControl x:Name="Items" ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:InventoryItemViewModel">
-            <Border Classes="inventory-item" Classes.picked="{Binding IsPicked}">
+            <Border Classes="inventory-item" Classes.picked="{Binding IsPicked}" Classes.highlighted="{Binding IsHighlighted}">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Name.Text}" FontSize="13" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"

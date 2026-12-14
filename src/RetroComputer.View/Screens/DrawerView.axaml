@@ -64,6 +64,9 @@
               <DataTemplate DataType="panels:InventoryViewModel">
                 <views:InventoryView />
               </DataTemplate>
+              <DataTemplate DataType="panels:TechPanelViewModel">
+                <views:TechPanelView />
+              </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
         </Panel>

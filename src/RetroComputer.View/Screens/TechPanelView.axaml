@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:e="using:RetroComputer.View.Explanations"
+             x:Class="RetroComputer.View.Screens.TechPanelView"
+             x:DataType="panels:TechPanelViewModel">
+
+  <!-- The Tech panel: the current tech's explanation, drawn by the view's own renderer. -->
+  <Panel>
+    <TextBlock x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+               IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" Margin="0,0,8,12" />
+    </ScrollViewer>
+  </Panel>
+</UserControl>

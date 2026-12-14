@@ -111,12 +111,16 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
 }
 
 /// <summary>
-/// What moves every frame: the hole under the pointer, the wire being drawn, the selection; later smoke
-/// and live faces. Drawn again at each frame.
+/// What moves every frame: the hole under the pointer, the wire being drawn, the selection, what a
+/// reference hovered in an explanation points at; later smoke and live faces. Drawn again at each frame.
 /// </summary>
 public sealed class EffectsLayer : WorkbenchLayer
 {
     private static readonly PaintColor Highlight = new(0x1E, 0x78, 0xE0);
+    private static readonly PaintColor Referenced = new(0xF0, 0xB0, 0x30);
+
+    /// <summary>The parts and pins a reference hovered in an explanation points at.</summary>
+    public WorkbenchHighlights Highlights { get; set; } = WorkbenchHighlights.None;
 
     /// <summary>The hole or pin under the pointer, if any.</summary>
     public PaintPoint? Hovered { get; set; }
@@ -149,5 +153,13 @@ public sealed class EffectsLayer : WorkbenchLayer
 
         if (Hovered is { } hovered)
             painter.Ellipse(hovered, 30, 30, null, new PaintStroke(Highlight, 8));
+
+        foreach (var part in Highlights.Parts)
+            painter.Rectangle(part.Inflate(30), Referenced.WithAlpha(0x30), new PaintStroke(Referenced, 14), cornerRadius: 20);
+        foreach (var pin in Highlights.Pins)
+        {
+            painter.Ellipse(pin, 70, 70, Referenced.WithAlpha(0x50), new PaintStroke(Referenced, 14));
+            painter.Ellipse(pin, 24, 24, Referenced);
+        }
     }
 }

@@ -25,11 +25,15 @@ public sealed class TechExplanations
     private readonly Dictionary<(string Language, string TechId), ExplanationFile> _files = [];
     private readonly HashSet<string> _techs;
 
-    private TechExplanations(ExplanationContext context, IEnumerable<string> techs)
+    private TechExplanations(ExplanationContext context, IReadOnlyList<string> techs)
     {
         Context = context;
+        Techs = techs;
         _techs = new HashSet<string>(techs, StringComparer.Ordinal);
     }
+
+    /// <summary>The ids of the techs of the mods loaded, in the tree's order.</summary>
+    public IReadOnlyList<string> Techs { get; }
 
     /// <summary>What the explanations are read against.</summary>
     public ExplanationContext Context { get; }
@@ -45,7 +49,7 @@ public sealed class TechExplanations
     public static TechExplanations Load(LoadedMods mods, Localizer localizer)
     {
         ArgumentNullException.ThrowIfNull(mods);
-        var explanations = new TechExplanations(ExplanationContext.Of(mods, localizer), mods.Techs.Techs.Select(tech => tech.Id));
+        var explanations = new TechExplanations(ExplanationContext.Of(mods, localizer), [.. mods.Techs.Techs.Select(tech => tech.Id)]);
         var errors = new List<ModExplanationError>();
         foreach (var mod in mods.Mods)
         {

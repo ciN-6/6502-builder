@@ -32,6 +32,8 @@
   "core.ui.panel.console": "Console",
   "core.ui.panel.arduino-mega": "Arduino Mega",
   "core.ui.panel.programmer": "Programmer",
+  "core.ui.tech.none": "No tech to explain yet.",
+  "core.ui.tech.copy": "Copy",
   "core.part.breadboard": "Breadboard",
   "core.part.w65c02s": "W65C02S microprocessor",
   "core.part.power-module": "5 V power module",

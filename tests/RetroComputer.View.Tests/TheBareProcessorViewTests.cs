@@ -12,6 +12,7 @@ using RetroComputer.Mods.Core;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
+using RetroComputer.View.Explanations;
 using RetroComputer.View.Screens;
 using static RetroComputer.View.Tests.Ui;
 
@@ -125,6 +126,27 @@ public sealed class TheBareProcessorViewTests : IDisposable
         Until(() => !Career.Refusal.IsShown && !Career.Announcement.IsShown, seconds: 10);
         Render();
         Screenshots.Save(_window, "the-bare-processor.png");
+    }
+
+    [AvaloniaFact]
+    public void A_new_career_explains_the_bare_processor_in_the_Tech_panel()
+    {
+        // Tall enough for the author to read the whole explanation in the screenshot.
+        _window.Height = 1500;
+        Render();
+        Click(_window, Find<Button>(_window, "NewCareerButton"));
+        Until(() => _window.GetVisualDescendants().OfType<ExplanationView>().Any(view => view.Blocks.Count > 0)
+            && _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        var explanation = Find<ExplanationView>(_window, "Explanation");
+
+        Assert.Equal("The bare processor", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
+        Assert.Single(explanation.Blocks.OfType<FigureControl>());
+        Assert.Single(explanation.Blocks, block => block.Classes.Contains("table"));
+
+        Career.Drawers.Right.Resize(520);
+        Until(() => !Career.Announcement.IsShown, seconds: 10);
+        Render();
+        Screenshots.Save(_window, "the-bare-processor-tech-panel.png");
     }
 
     // ---- Gestures. ----
