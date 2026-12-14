@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RetroComputer.View\RetroComputer.View.csproj" />
+    <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>
 
 </Project>

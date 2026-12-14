@@ -3,6 +3,7 @@
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              xmlns:views="using:RetroComputer.View.Screens"
+             xmlns:w="using:RetroComputer.View.Workbenches"
              x:Class="RetroComputer.View.Screens.CareerView"
              x:DataType="screens:CareerViewModel">
 
@@ -110,8 +111,8 @@
         <views:DrawerView x:Name="BottomDrawer" Grid.Column="1" Grid.Row="2" DataContext="{Binding Drawers.Bottom}" />
 
         <Panel Grid.Column="1" Grid.Row="1" ClipToBounds="True">
-          <!-- The workbench on screen; drawn by its own issue. -->
-          <Border x:Name="Workbench" Background="{StaticResource WorkbenchBrush}" />
+          <!-- The workbench on screen, drawn by code. -->
+          <w:WorkbenchView x:Name="Workbench" DataContext="{Binding Workbench}" />
 
           <Border x:Name="Announcement" Classes="notice" IsVisible="{Binding Announcement.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
@@ -120,7 +121,7 @@
           </Border>
 
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
-                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
                   Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
             <TextBlock Text="{Binding Refusal.Text.Text}" />
           </Border>
@@ -141,7 +142,7 @@
       </Grid>
     </DockPanel>
 
-    <!-- A tab being dragged follows the pointer above everything. -->
+    <!-- A tab or a part being dragged follows the pointer above everything. -->
     <Canvas IsHitTestVisible="False">
       <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
               Background="{StaticResource TabActiveBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
