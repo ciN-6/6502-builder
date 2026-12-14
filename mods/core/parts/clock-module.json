@@ -1,0 +1,59 @@
+{
+  "id": "core.clock-module",
+  "nameKey": "core.part.clock-module",
+  "class": "RetroComputer.Mods.Core.ClockModulePart",
+  "price": 9.00,
+  "equipment": true,
+  "package": { "kind": "module", "pins": 3 },
+  "pins": [
+    { "name": "GND", "kind": "ground" },
+    { "name": "+5V", "kind": "power" },
+    { "name": "CLK", "kind": "push-pull" }
+  ],
+  "grades": [
+    {
+      "id": "slow",
+      "nameKey": "core.part.clock-module.grade.slow",
+      "price": 9.00,
+      "quantities": [ { "id": "frequency", "value": 10, "unit": "Hz" } ],
+      "selectorLimits": [ { "control": "frequency", "positions": 4 } ]
+    },
+    {
+      "id": "fast",
+      "nameKey": "core.part.clock-module.grade.fast",
+      "price": 25.00,
+      "quantities": [ { "id": "frequency", "value": 500, "unit": "Hz" } ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "frequency",
+      "nameKey": "core.part.clock-module.frequency",
+      "kind": "selector",
+      "positions": [
+        "core.part.clock-module.frequency.1hz",
+        "core.part.clock-module.frequency.2hz",
+        "core.part.clock-module.frequency.5hz",
+        "core.part.clock-module.frequency.10hz",
+        "core.part.clock-module.frequency.20hz",
+        "core.part.clock-module.frequency.50hz",
+        "core.part.clock-module.frequency.100hz",
+        "core.part.clock-module.frequency.200hz",
+        "core.part.clock-module.frequency.500hz"
+      ],
+      "bounds": { "x": -400, "y": -900, "width": 400, "height": 400 }
+    },
+    {
+      "id": "step-mode",
+      "nameKey": "core.part.clock-module.step-mode",
+      "kind": "switch",
+      "bounds": { "x": 100, "y": -900, "width": 300, "height": 180 }
+    },
+    {
+      "id": "step",
+      "nameKey": "core.part.clock-module.step",
+      "kind": "push-button",
+      "bounds": { "x": 100, "y": -620, "width": 300, "height": 300 }
+    }
+  ]
+}

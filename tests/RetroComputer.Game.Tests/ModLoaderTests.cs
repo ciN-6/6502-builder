@@ -213,8 +213,9 @@ public sealed class ModLoaderTests
 
         var techs = ModLoader.Load(mods.Path).Techs;
 
-        Assert.Equal(["full.clock", "full.start"], techs.Techs.Select(tech => tech.Id));
-        var clock = techs.Techs[0];
+        // In tree order: the clock needs the CPU that the start hands out.
+        Assert.Equal(["full.start", "full.clock"], techs.Techs.Select(tech => tech.Id));
+        var clock = techs.Techs[1];
         Assert.Equal("full.tech.clock", clock.NameKey);
         Assert.Equal([new PartPlaced("full.cpu"), new RecordThreshold("full.nop", "work-units-per-second", 0.5)], clock.UnlockConditions);
         Assert.Equal([new BatchPart("full.clock", 1)], clock.Batch);

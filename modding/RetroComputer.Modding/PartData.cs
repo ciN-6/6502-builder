@@ -276,9 +276,9 @@ public sealed record GradeData(string Id, string NameKey, Money Price)
     /// <summary>The quantity with this id, or <see langword="null"/>.</summary>
     public GradeQuantity? Quantity(string id)
     {
-        foreach (var quantity in Quantities)
+        for (var i = 0; i < Quantities.Count; i++)
         {
-            if (quantity.Id == id) return quantity;
+            if (Quantities[i].Id == id) return Quantities[i];
         }
         return null;
     }
@@ -291,9 +291,10 @@ public sealed record GradeData(string Id, string NameKey, Money Price)
     /// <param name="positions">How many positions the selector has.</param>
     public int OpenPositions(string controlId, int positions)
     {
-        foreach (var limit in SelectorLimits)
+        // Indexed, not foreach: a chip may call it on the simulation loop, where an enumerator would allocate.
+        for (var i = 0; i < SelectorLimits.Count; i++)
         {
-            if (limit.ControlId == controlId) return Math.Min(limit.Positions, positions);
+            if (SelectorLimits[i].ControlId == controlId) return Math.Min(SelectorLimits[i].Positions, positions);
         }
         return positions;
     }

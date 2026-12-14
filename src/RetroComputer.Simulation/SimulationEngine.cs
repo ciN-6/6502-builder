@@ -235,6 +235,9 @@ public sealed class SimulationEngine
         }
     }
 
+    /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
+    public bool HasPart(int partId) => _slotById.ContainsKey(partId);
+
     /// <summary>
     /// The player operated a control of a part: its new value is kept and, while the part is powered on, its chip
     /// hears of it (<see cref="IChip.OnControlChanged"/>), then the circuit settles. No simulated time passes.

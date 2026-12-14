@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using RetroComputer.Game;
 using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Explanations;
@@ -16,15 +17,15 @@ public sealed class CoreModTests
     private static string CoreFolder => Loaded.Mods.Single(mod => mod.Id == "core").Folder;
 
     [Fact]
-    public void The_core_mod_loads_its_parts_and_its_first_tech()
+    public void The_core_mod_loads_its_parts_and_its_techs()
     {
         Assert.Equal(["core"], Loaded.Mods.Select(mod => mod.Id));
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.breadboard", "core.power-module", "core.w65c02s", "core.wire"],
+            ["core.breadboard", "core.clock-module", "core.power-module", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
-        Assert.Equal(["core.the-bare-processor"], Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(["core.the-bare-processor", "core.clock"], Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
     [Fact]
@@ -58,6 +59,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Cpu.W65C02S")]
     [InlineData("RetroComputer.Mods.Core.Breadboard")]
     [InlineData("RetroComputer.Mods.Core.PowerModule")]
+    [InlineData("RetroComputer.Mods.Core.ClockModule")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -72,6 +74,40 @@ public sealed class CoreModTests
         Assert.Equal(declared.HoleGroups.Select(group => group.Holes), data.HoleGroups.Select(group => group.Holes));
         Assert.Same(declared.Opcodes, data.Opcodes);
         Assert.Equal(declared.Drawing?.GetType(), data.Drawing?.GetType());
+        Assert.Equal(declared.IsEquipment, data.IsEquipment);
+        Assert.Equal(
+            declared.Grades.Select(grade => (grade.Id, grade.NameKey, grade.Price, Describe(grade.Quantities), Describe(grade.SelectorLimits))),
+            data.Grades.Select(grade => (grade.Id, grade.NameKey, grade.Price, Describe(grade.Quantities), Describe(grade.SelectorLimits))));
+        Assert.Equal(
+            declared.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)),
+            data.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)));
+    }
+
+    private static string Describe<T>(IEnumerable<T> items) => string.Join("; ", items);
+
+    [Fact]
+    public void Clock_unlocks_once_the_processor_is_placed_and_hands_out_the_clock_module_and_20()
+    {
+        Assert.True(Loaded.Techs.TryGet("core.clock", out var tech));
+
+        Assert.Equal([new PartPlaced("core.w65c02s")], tech.UnlockConditions);
+        Assert.Equal([new BatchPart("core.clock-module", 1)], tech.Batch);
+        Assert.Equal(new Money(2000), tech.Money);
+        Assert.Equal(1, tech.SimulationSpeedCeiling);
+        Assert.Empty(tech.Validations);
+    }
+
+    [Fact]
+    public void Clock_s_explanation_shows_PHI2_and_quotes_the_clock_module_s_grades()
+    {
+        var document = Explanations().Document("core.clock")!;
+
+        var figure = Assert.Single(document.Blocks.OfType<Figure>());
+        Assert.Equal(("pinout", "core.w65c02s highlight=37"), (figure.Kind, figure.Arguments));
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 37), References(document.Blocks));
+        Assert.Contains(new ReferenceTarget("core.clock-module", 3), References(document.Blocks));
+        Assert.Contains("10 Hz", TextOf(document.Blocks));
+        Assert.Contains("500 Hz", TextOf(document.Blocks));
     }
 
     [Fact]
@@ -151,4 +187,21 @@ public sealed class CoreModTests
         Emphasis emphasis => References(emphasis.Inlines),
         _ => [],
     });
+
+    private static string TextOf(IEnumerable<ExplanationBlock> blocks) => string.Concat(blocks.Select(block => block switch
+    {
+        Heading heading => TextOf(heading.Inlines),
+        Paragraph paragraph => TextOf(paragraph.Inlines),
+        ExplanationList list => string.Concat(list.Items.Select(item => TextOf(item.Blocks))),
+        Table table => string.Concat(table.Rows.SelectMany(row => row.Cells.Select(TextOf))),
+        _ => "",
+    }));
+
+    private static string TextOf(IEnumerable<ExplanationInline> inlines) => string.Concat(inlines.Select(inline => inline switch
+    {
+        PlainText text => text.Text,
+        Reference reference => TextOf(reference.Inlines),
+        Emphasis emphasis => TextOf(emphasis.Inlines),
+        _ => "",
+    }));
 }

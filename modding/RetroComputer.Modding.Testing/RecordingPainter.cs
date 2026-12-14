@@ -9,10 +9,23 @@ public sealed class RecordingPainter : IPainter
     private readonly List<PaintCall> _calls = [];
 
     /// <param name="pins">Where the pins of the part being drawn are, pin <c>n</c> at index <c>n − 1</c>; none by default.</param>
-    public RecordingPainter(IReadOnlyList<PaintPoint>? pins = null) => Pins = [.. pins ?? []];
+    /// <param name="controls">The values of the part's controls, in the order its data declares them; none by default.</param>
+    /// <param name="grade">The grade the part is placed at; none by default.</param>
+    public RecordingPainter(IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null)
+    {
+        Pins = [.. pins ?? []];
+        Controls = [.. controls ?? []];
+        Grade = grade;
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<PaintPoint> Pins { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> Controls { get; }
+
+    /// <inheritdoc/>
+    public GradeData? Grade { get; }
 
     /// <summary>The calls made so far, in order.</summary>
     public IReadOnlyList<PaintCall> Calls => _calls;

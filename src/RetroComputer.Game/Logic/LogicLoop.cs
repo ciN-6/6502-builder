@@ -68,6 +68,7 @@ public sealed class LogicLoop : ILogicChannels
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
     private int _streakProgress;
+    private long _streakStart;
 
     private SimulationEngine? _engine;
     private long[] _timeAtOneAtSnapshot = [];
@@ -429,6 +430,13 @@ public sealed class LogicLoop : ILogicChannels
     {
         foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
         {
+            // Equipment a tech hands out comes at its first grade, unless the career already owns one.
+            foreach (var batch in tech.Batch)
+            {
+                if (_registry.TryGet(batch.PartId, out var part) && part.Data.IsEquipment && part.Data.Grades.Count > 0
+                    && !PlayedCareer.EquipmentGrades.ContainsKey(batch.PartId))
+                    PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
+            }
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
             _careerChanged = _unsaved = _saveNow = true;
         }
@@ -501,18 +509,19 @@ public sealed class LogicLoop : ILogicChannels
             return;
         }
 
-        ControlData? control = null;
-        foreach (var each in registered.Data.Controls)
-        {
-            if (each.Id == command.ControlId) control = each;
-        }
-        if (control is null)
+        var data = registered.Data;
+        var index = data.ControlIndex(command.ControlId);
+        if (index < 0)
         {
             Reject(command, RejectionKeys.NoSuchControl, EventArgument.Raw("control", command.ControlId));
             return;
         }
 
-        var values = control.Kind == ControlKind.Selector ? control.PositionKeys.Count : 2;
+        // A selector opens only the positions the part's grade allows.
+        var control = data.Controls[index];
+        var values = control.ValueCount;
+        if (control.Kind == ControlKind.Selector && data.Grade(part.Grade) is { } grade)
+            values = grade.OpenPositions(control.Id, values);
         if (command.Value < 0 || command.Value >= values)
         {
             Reject(command, RejectionKeys.NoSuchControlValue, EventArgument.Integer("value", command.Value));
@@ -520,8 +529,30 @@ public sealed class LogicLoop : ILogicChannels
         }
 
         if (Build.ControlValue(part.Id, control.Id) == command.Value) return;
+
+        // Operating a control is not changing the build: it is saved with it, but the circuit stays as it is and
+        // the streak runs on. The chip hears of it at once, and the view gets the new value to draw.
         Build.SetControl(part.Id, control.Id, command.Value);
-        _buildChanged = true;
+        _unsaved = true;
+        SetTopologyControl(part.Id, index, command.Value);
+        // A part placed in this batch of commands is not in the engine yet: it comes with its value at recompilation.
+        if (_engine is not null && _engine.HasPart(part.Id))
+        {
+            _engine.SetControl(part.Id, index, command.Value);
+            TakeReports();
+        }
+    }
+
+    /// <summary>A new topology, the same but for one control value of one part, for the view to draw it.</summary>
+    private void SetTopologyControl(int placedId, int control, int value)
+    {
+        var parts = _topology.Parts.ToBuilder();
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (parts[i].Part.Id != placedId) continue;
+            parts[i] = parts[i] with { ControlValues = parts[i].ControlValues.SetItem(control, value) };
+        }
+        _topology = new Topology(_topology.Version + 1, parts.ToImmutable(), _topology.Wires, _topology.NetCount);
     }
 
     private void SetDrawerLayout(SetDrawerLayout command)
@@ -554,6 +585,12 @@ public sealed class LogicLoop : ILogicChannels
         if (grade is not null && !registered.HasGrade(grade))
         {
             Reject(command, RejectionKeys.UnknownGrade, name, EventArgument.Raw("grade", grade));
+            return false;
+        }
+        if (registered.Data.IsEquipment && grade is not null
+            && PlayedCareer.EquipmentGrades.TryGetValue(partId, out var owned) && owned != grade)
+        {
+            Reject(command, RejectionKeys.GradeNotOwned, name, EventArgument.Raw("grade", grade));
             return false;
         }
         if (PlayedCareer.Inventory.Count(partId) == 0)
@@ -612,8 +649,12 @@ public sealed class LogicLoop : ILogicChannels
 
     // ---- The build, the engine and the power. ----
 
-    /// <summary>A change to the build breaks the streak. A hook until validations run.</summary>
-    private void BreakStreak() => _streakProgress = 0;
+    /// <summary>A change to the build breaks the streak: a new one starts now. A hook until validations run.</summary>
+    private void BreakStreak()
+    {
+        _streakProgress = 0;
+        _streakStart = _engine?.Now ?? 0;
+    }
 
     /// <summary>Compiles the build into a new topology and, while switched on, hands the circuit to the engine.</summary>
     private void Recompile()
@@ -665,7 +706,11 @@ public sealed class LogicLoop : ILogicChannels
         foreach (var part in build.Parts)
         {
             var chip = withChips ? _chips.GetValueOrDefault(part.Id) : null;
-            parts.Add(new CircuitPart(part.Id, Data(part.PartId), chip, part.PlantedPins));
+            var data = Data(part.PartId);
+            var controls = new int[data.Controls.Count];
+            for (var c = 0; c < controls.Length; c++)
+                controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
+            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
@@ -778,6 +823,7 @@ public sealed class LogicLoop : ILogicChannels
         snapshot.Topology = _topology;
         snapshot.Career = _careerSummary;
         snapshot.StreakProgress = _streakProgress;
+        snapshot.StreakStart = _streakStart;
         snapshot.Size(_topology);
 
         var values = snapshot.WritableNetValues;

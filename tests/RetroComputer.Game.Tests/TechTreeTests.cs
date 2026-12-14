@@ -18,6 +18,16 @@ public sealed class TechTreeTests
     }
 
     [Fact]
+    public void Techs_come_in_tree_order_each_after_its_prerequisites_otherwise_in_load_order()
+    {
+        var tree = TestTechs.Tree(TestTechs.Recorded, TestTechs.Validated, TestTechs.HighAndLow, Giver(TestParts.Low.Id), TestTechs.Start, Giver(TestParts.High.Id));
+
+        Assert.Equal(
+            ["test.give-test.high", "test.give-test.low", "test.high-and-low", "test.validated", "test.recorded", "test.start"],
+            tree.Techs.Select(tech => tech.Id));
+    }
+
+    [Fact]
     public void A_cycle_is_an_error_that_names_the_file()
     {
         var chicken = new TechData("test.chicken", "test.tech.chicken", [new PartPlaced(TestParts.High.Id)],

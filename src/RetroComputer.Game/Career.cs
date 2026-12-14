@@ -11,6 +11,7 @@ namespace RetroComputer.Game;
 public sealed class Career
 {
     private readonly SortedSet<string> _unlockedTechs = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, string> _equipmentGrades = new(StringComparer.Ordinal);
 
     /// <summary>For each locked tech, the parts of its "part placed" unlock conditions placed so far.</summary>
     private readonly SortedDictionary<string, SortedSet<string>> _partsPlaced = new(StringComparer.Ordinal);
@@ -45,6 +46,12 @@ public sealed class Career
                 yield return new(tech, parts);
         }
     }
+
+    /// <summary>
+    /// The grade of each piece of equipment it owns, by part id: equipment, such as an instrument or the clock
+    /// module, is bought once at a grade and kept, and placed at that grade.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> EquipmentGrades => _equipmentGrades;
 
     /// <summary>Where the panels of its drawers sit; <see langword="null"/> for the default arrangement.</summary>
     public DrawerLayout? DrawerLayout { get; set; }
@@ -99,6 +106,19 @@ public sealed class Career
             unlocked.Add(tech);
         }
         return unlocked;
+    }
+
+    /// <summary>
+    /// The career owns a piece of equipment at a grade, from now on: bought, or handed out by a tech at its first
+    /// grade. A better grade bought later replaces it.
+    /// </summary>
+    /// <param name="partId">The equipment's part id: <c>core.clock-module</c>.</param>
+    /// <param name="grade">The grade's id.</param>
+    public void OwnGrade(string partId, string grade)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(partId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(grade);
+        _equipmentGrades[partId] = grade;
     }
 
     /// <summary>A tech unlocked earlier, as a saved career brings it back: nothing is handed out again.</summary>

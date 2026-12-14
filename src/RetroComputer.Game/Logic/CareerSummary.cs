@@ -4,7 +4,7 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Logic;
 
 /// <summary>
-/// What the view shows of the career: its money, inventory and unlocked techs (later its records).
+/// What the view shows of the career: its money, inventory, unlocked techs and equipment grades (later its records).
 /// Immutable and shared by reference between snapshots, like the <see cref="Topology"/>: a new one, with
 /// a higher <see cref="Version"/>, only when one of them changes.
 /// </summary>
@@ -12,17 +12,21 @@ namespace RetroComputer.Game.Logic;
 /// <param name="Money">The money.</param>
 /// <param name="Inventory">The copies of each part in the inventory, by part id; a part with none is absent.</param>
 /// <param name="UnlockedTechs">The ids of the unlocked techs.</param>
+/// <param name="EquipmentGrades">The grade of each piece of equipment owned, by part id, which it is placed at.</param>
 public sealed record CareerSummary(
-    long Version, Money Money, ImmutableSortedDictionary<string, int> Inventory, ImmutableSortedSet<string> UnlockedTechs)
+    long Version, Money Money, ImmutableSortedDictionary<string, int> Inventory, ImmutableSortedSet<string> UnlockedTechs,
+    ImmutableSortedDictionary<string, string> EquipmentGrades)
 {
     /// <summary>The summary shown before any career is played: nothing, at version 0.</summary>
     internal static CareerSummary None { get; } = new(
-        0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal));
+        0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
+        ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal));
 
     /// <summary>The summary of a career as it stands.</summary>
     internal static CareerSummary Of(Career career, long version) => new(
         version,
         career.Money,
         ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.Inventory.Copies),
-        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs));
+        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs),
+        ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.EquipmentGrades));
 }

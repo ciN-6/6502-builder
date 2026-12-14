@@ -24,6 +24,9 @@ internal sealed class CareerFile
 
     public List<string>? UnlockedTechs { get; init; }
 
+    /// <summary>The grade of each piece of equipment owned, by part id.</summary>
+    public SortedDictionary<string, string>? EquipmentGrades { get; init; }
+
     /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
     public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
 
