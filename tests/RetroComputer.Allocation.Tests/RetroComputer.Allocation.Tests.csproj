@@ -5,4 +5,8 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\modding\RetroComputer.Modding.Testing\RetroComputer.Modding.Testing.csproj" />
+  </ItemGroup>
+
 </Project>

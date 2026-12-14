@@ -1,0 +1,177 @@
+namespace RetroComputer.Modding.Tests;
+
+public sealed class PartDataTests
+{
+    private static readonly PinData[] InverterPins =
+    [
+        new(1, "A", PinKind.Input),
+        new(2, "GND", PinKind.Power),
+        new(3, "Y", PinKind.PushPull),
+        new(4, "VCC", PinKind.Power),
+    ];
+
+    [Fact]
+    public void A_part_keeps_its_data()
+    {
+        var part = Inverter();
+
+        Assert.Equal("test.inverter", part.Id);
+        Assert.Equal("test", part.ModId);
+        Assert.Equal("test.part.inverter", part.NameKey);
+        Assert.Equal(4, part.Pins.Count);
+        Assert.Equal(new DipPackage(4, DipWidth.Narrow), part.Package);
+        Assert.Equal(new Money(50), part.Price);
+    }
+
+    [Theory]
+    [InlineData("inverter")]
+    [InlineData(".inverter")]
+    [InlineData("test.")]
+    [InlineData("")]
+    [InlineData("test .inverter")]
+    public void An_id_needs_the_prefix_of_its_mod(string id)
+    {
+        Assert.Throws<ArgumentException>(() => Inverter(id: id));
+    }
+
+    [Fact]
+    public void Pins_are_numbered_from_one_in_order()
+    {
+        PinData[] pins = [new(1, "A", PinKind.Input), new(3, "Y", PinKind.PushPull)];
+
+        Assert.Throws<ArgumentException>(() => Inverter(pins: pins, package: new TwoLeadPackage()));
+    }
+
+    [Fact]
+    public void The_package_has_as_many_pins_as_the_part()
+    {
+        Assert.Throws<ArgumentException>(() => Inverter(package: new DipPackage(8, DipWidth.Narrow)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void A_DIP_has_an_even_number_of_pins(int pinCount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DipPackage(pinCount, DipWidth.Narrow));
+    }
+
+    [Fact]
+    public void Packages_say_their_geometry()
+    {
+        Assert.Equal(100, Package.PinPitchMils);
+        Assert.Equal(300, DipWidth.Narrow.RowSpacingMils());
+        Assert.Equal(600, DipWidth.Wide.RowSpacingMils());
+        Assert.Equal(2, new TwoLeadPackage().PinCount);
+        Assert.Equal(16, new ModulePackage(16).PinCount);
+    }
+
+    [Fact]
+    public void Several_pins_may_share_a_name()
+    {
+        PinData[] pins = [new(1, "GND", PinKind.Power), new(2, "GND", PinKind.Power)];
+
+        var part = Inverter(pins: pins, package: new TwoLeadPackage());
+
+        Assert.Equal(2, part.Pins.Count);
+    }
+
+    [Fact]
+    public void Optional_data_defaults_to_none()
+    {
+        var part = Inverter();
+
+        Assert.Empty(part.Grades);
+        Assert.Empty(part.Controls);
+        Assert.Empty(part.VisualChannels);
+        Assert.Null(part.Reading);
+    }
+
+    [Fact]
+    public void A_part_declares_grades_controls_visual_channels_and_a_reading()
+    {
+        var part = new PartData(
+            "test.clock-module",
+            "test.part.clock-module",
+            [new(1, "OUT", PinKind.PushPull), new(2, "GND", PinKind.Power)],
+            new ModulePackage(2),
+            new Money(900),
+            grades: [new("slow", "test.grade.slow", new Money(900)), new("fast", "test.grade.fast", new Money(2500))],
+            controls: [new("mode", "test.control.mode", ControlKind.Selector, ["test.control.mode.run", "test.control.mode.step"]),
+                       new("step", "test.control.step", ControlKind.PushButton)],
+            visualChannels: [new("led")],
+            reading: new ReadingLayout([new("cycles", ReadingFieldKind.Number, 1), new("log", ReadingFieldKind.Bytes, 256)]));
+
+        Assert.Equal(["slow", "fast"], part.Grades.Select(grade => grade.Id));
+        Assert.Equal(2, part.Controls[0].PositionKeys.Count);
+        Assert.Empty(part.Controls[1].PositionKeys);
+        Assert.Equal("led", part.VisualChannels[0].Id);
+        Assert.Equal(257, part.Reading!.Size);
+    }
+
+    [Fact]
+    public void Grade_ids_are_unique_within_a_part()
+    {
+        GradeData[] grades = [new("slow", "a", new Money(1)), new("slow", "b", new Money(2))];
+
+        Assert.Throws<ArgumentException>(() => Inverter(grades: grades));
+    }
+
+    [Fact]
+    public void Control_ids_are_unique_within_a_part()
+    {
+        ControlData[] controls = [new("run", "a", ControlKind.Switch), new("run", "b", ControlKind.PushButton)];
+
+        Assert.Throws<ArgumentException>(() => Inverter(controls: controls));
+    }
+
+    [Fact]
+    public void Visual_channel_ids_are_unique_within_a_part()
+    {
+        Assert.Throws<ArgumentException>(() => new PartData(
+            "test.led", "test.part.led",
+            [new(1, "A", PinKind.Analog), new(2, "K", PinKind.Analog)],
+            new TwoLeadPackage(), new Money(5),
+            visualChannels: [new("glow"), new("glow")]));
+    }
+
+    [Fact]
+    public void Only_a_selector_has_positions()
+    {
+        Assert.Throws<ArgumentException>(() => new ControlData("run", "a", ControlKind.Switch, ["on", "off"]));
+    }
+
+    [Fact]
+    public void Reading_field_ids_are_unique_within_a_reading()
+    {
+        Assert.Throws<ArgumentException>(() => new ReadingLayout(
+            [new("log", ReadingFieldKind.Bytes, 4), new("log", ReadingFieldKind.Number, 1)]));
+    }
+
+    [Fact]
+    public void A_selector_has_at_least_two_positions()
+    {
+        Assert.Throws<ArgumentException>(() => new ControlData("mode", "a", ControlKind.Selector, ["only"]));
+    }
+
+    [Fact]
+    public void A_reading_field_holds_at_least_one_value()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReadingField("log", ReadingFieldKind.Bytes, 0));
+    }
+
+    private static PartData Inverter(
+        string id = "test.inverter",
+        PinData[]? pins = null,
+        Package? package = null,
+        GradeData[]? grades = null,
+        ControlData[]? controls = null) =>
+        new(
+            id,
+            "test.part.inverter",
+            pins ?? InverterPins,
+            package ?? new DipPackage(4, DipWidth.Narrow),
+            new Money(50),
+            grades: grades,
+            controls: controls);
+}

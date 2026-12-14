@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:screens="using:RetroComputer.Presentation.Screens"
+             x:Class="RetroComputer.View.Screens.CareerView"
+             x:DataType="screens:CareerViewModel">
+
+  <!-- The career's one screen (ADR-0011): a fixed top bar over the workbench, still empty. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
+            Background="{StaticResource PanelBrush}"
+            BorderBrush="{StaticResource EdgeBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+        <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
+        <TextBlock Text="{l:T core.ui.career.title}" VerticalAlignment="Center"
+                   FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+      </StackPanel>
+    </Border>
+    <Border x:Name="Workbench" Background="{StaticResource WorkbenchBrush}" />
+  </DockPanel>
+</UserControl>

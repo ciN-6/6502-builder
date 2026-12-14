@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- Compiled bindings only: every XAML file names its x:DataType (Docs/architecture.md, "The view"). -->
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +15,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
+  </ItemGroup>
+
+  <!-- Until mods are loaded, the core mod's language files ship beside the executable, in mods/core/lang. -->
+  <ItemGroup>
+    <None Include="..\..\mods\core\lang\*.json" Link="mods\core\lang\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
