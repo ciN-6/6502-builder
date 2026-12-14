@@ -33,17 +33,16 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>Where the workbench's origin sits in the viewport until the player moves it.</summary>
     private const double HomePan = 24;
 
-    private readonly ILogicChannels _channels;
+    private readonly ViewChannels _channels;
     private readonly PartRegistry _parts;
     private readonly Action<Message> _refused;
     private readonly Action<string>? _techUnlocked;
-    private long _nextCommandId = 1;
     private int _nextPlacedId = 1;
     private long _topologyVersion = -1;
     private double _viewportWidth;
     private double _viewportHeight;
 
-    /// <param name="channels">The three channels to the logic thread.</param>
+    /// <param name="channels">The three channels to the logic thread; commands are numbered with the other view models' if they are <see cref="ViewChannels"/>.</param>
     /// <param name="parts">The parts the game knows, to read their data.</param>
     /// <param name="localizer">Translates the Inventory's names.</param>
     /// <param name="refused">Shows the reason a command was refused.</param>
@@ -53,7 +52,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         ILogicChannels channels, PartRegistry parts, Localizer localizer, Action<Message> refused, ViewLog? log = null,
         Action<string>? techUnlocked = null)
     {
-        _channels = channels;
+        _channels = ViewChannels.Of(channels);
         _parts = parts;
         _refused = refused;
         _techUnlocked = techUnlocked;
@@ -88,7 +87,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public partial double PanY { get; private set; } = HomePan;
 
     /// <summary>The commands sent so far, the last one last.</summary>
-    public long LastCommandId => _nextCommandId - 1;
+    public long LastCommandId => _channels.LastCommandId;
 
     // ---- The frame loop's side: events in, snapshots in, a snapshot asked for. ----
 
@@ -292,7 +291,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Selected = null;
     }
 
-    private void Send(Func<long, Command> command) => _channels.Send(command(_nextCommandId++));
+    private void Send(Func<long, Command> command) => _channels.Send(command);
 
     private int NextPlacedId() => _nextPlacedId++;
 
