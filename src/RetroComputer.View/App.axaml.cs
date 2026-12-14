@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
 
@@ -12,6 +14,13 @@ public sealed partial class App : Application
 {
     /// <summary>The folder of mods beside the executable, where the build copies the core mod.</summary>
     public static string ModsFolder { get; } = Path.Combine(AppContext.BaseDirectory, "mods");
+
+    /// <summary>
+    /// The per-user folder the game keeps its careers and settings in, <c>&lt;data&gt;/</c>: the application data
+    /// folder of the user, under the game's name.
+    /// </summary>
+    public static string UserDataFolder { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "6502-builder");
 
     /// <summary>Translates every text of the view; <c>{l:T key}</c> binds to it.</summary>
     public Localizer Localizer { get; } = new();
@@ -32,20 +41,56 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var logic = StartLogicThread();
+            var data = new DataFolder(UserDataFolder);
+            var settings = ApplySettings(data);
+            var logic = StartLogicThread(data, settings.SaveInterval);
+            // Quitting stops the logic thread, which cuts the power and saves the career played.
             desktop.Exit += (_, _) => logic.Dispose();
-            desktop.MainWindow = CreateMainWindow(logic);
+            desktop.MainWindow = CreateMainWindow(logic, data);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>The logic thread over the mods loaded, with no career until the player starts one.</summary>
-    public LogicThread StartLogicThread() => new(Mods.Parts, career: null, techs: Mods.Techs);
+    /// <summary>
+    /// The logic thread over the mods loaded, with no career until the player starts or opens one, saving careers to
+    /// <paramref name="data"/>; with none, nothing is saved.
+    /// </summary>
+    public LogicThread StartLogicThread(DataFolder? data = null, TimeSpan? saveInterval = null) =>
+        new(Mods.Parts, career: null, techs: Mods.Techs, data: data, saveInterval: saveInterval);
 
-    /// <summary>The window, on the main menu, talking to the logic thread through <paramref name="channels"/>; with none, commands go nowhere.</summary>
-    public MainWindow CreateMainWindow(ILogicChannels? channels = null) =>
-        new() { DataContext = new ShellViewModel(Localizer, Quit, channels, Mods.Parts) };
+    /// <summary>
+    /// The window, on the main menu, talking to the logic thread through <paramref name="channels"/>; with none,
+    /// commands go nowhere. The menu lists the careers saved in <paramref name="data"/>, if given.
+    /// </summary>
+    public MainWindow CreateMainWindow(ILogicChannels? channels = null, DataFolder? data = null) =>
+        new() { DataContext = new ShellViewModel(Localizer, Quit, channels, Mods.Parts, data: data) };
+
+    /// <summary>
+    /// Reads the player's settings from <paramref name="data"/> and applies the language; the settings are saved
+    /// again whenever the language changes.
+    /// </summary>
+    public GameSettings ApplySettings(DataFolder data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var settings = data.LoadSettings();
+        try
+        {
+            _ = CultureInfo.GetCultureInfo(settings.Language);
+            Localizer.Language = settings.Language;
+        }
+        catch (CultureNotFoundException)
+        {
+            // A language this system does not know: the default stays.
+        }
+
+        Localizer.LanguageChanged += (_, _) =>
+        {
+            settings = settings with { Language = Localizer.Language };
+            data.SaveSettings(settings);
+        };
+        return settings;
+    }
 
     private void Quit()
     {
