@@ -1,3 +1,5 @@
+using RetroComputer.Modding;
+
 namespace RetroComputer.Game.Mods;
 
 /// <summary>What the mod loader made of a folder of mods: the mods loaded, those refused, and the content they hold together.</summary>
@@ -6,12 +8,16 @@ namespace RetroComputer.Game.Mods;
 /// <param name="Conflicts">Each id that a mod loaded later took over from another, in load order.</param>
 /// <param name="Parts">Every part, the last mod loaded winning a conflict.</param>
 /// <param name="Techs">The tech tree, the last mod loaded winning a conflict.</param>
+/// <param name="FigureKinds">The kinds of figure explanations may draw, by name, the last mod loaded winning a conflict.</param>
+/// <param name="Values">The named values: those the mods' classes add, then the data of every part and tech.</param>
 public sealed record LoadedMods(
     IReadOnlyList<ModManifest> Mods,
     IReadOnlyList<RefusedMod> Refused,
     IReadOnlyList<ModConflict> Conflicts,
     PartRegistry Parts,
-    TechTree Techs);
+    TechTree Techs,
+    IReadOnlyDictionary<string, IFigureKind> FigureKinds,
+    NamedValues Values);
 
 /// <summary>A mod the loader refused: none of its content is loaded.</summary>
 /// <param name="Mod">The mod.</param>
@@ -47,4 +53,7 @@ public enum ModContent
 
     /// <summary>A tech, from <c>techs/*.json</c>.</summary>
     Tech,
+
+    /// <summary>A kind of figure, from a mod's class.</summary>
+    FigureKind,
 }
