@@ -3,6 +3,8 @@
   <ItemGroup>
     <!-- The game driven through the three channels, no view. -->
     <ProjectReference Include="..\..\src\RetroComputer.Game\RetroComputer.Game.csproj" />
+    <!-- The core mod's language files and explanations, read as the view reads them. -->
+    <ProjectReference Include="..\..\src\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, loaded by the real mod loader. -->
