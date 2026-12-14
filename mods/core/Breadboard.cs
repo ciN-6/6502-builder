@@ -53,7 +53,8 @@ public static class Breadboard
             new BoardPackage(),
             new Money(500),
             holes: holes,
-            holeGroups: groups);
+            holeGroups: groups,
+            drawing: new BreadboardDrawing());
     }
 
     private static HoleGroupData Strip(List<HoleData> holes, string rows, int column, int firstRowY)

@@ -1,0 +1,55 @@
+namespace RetroComputer.Modding.Testing;
+
+/// <summary>
+/// A painter that draws nothing and records every call, so that a test can run a part's
+/// <see cref="IPartDrawing.Draw"/> and check what it drew, with no view.
+/// </summary>
+public sealed class RecordingPainter : IPainter
+{
+    private readonly List<PaintCall> _calls = [];
+
+    /// <param name="pins">Where the pins of the part being drawn are, pin <c>n</c> at index <c>n − 1</c>; none by default.</param>
+    public RecordingPainter(IReadOnlyList<PaintPoint>? pins = null) => Pins = [.. pins ?? []];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<PaintPoint> Pins { get; }
+
+    /// <summary>The calls made so far, in order.</summary>
+    public IReadOnlyList<PaintCall> Calls => _calls;
+
+    /// <inheritdoc/>
+    public void Line(PaintPoint from, PaintPoint to, PaintStroke stroke) => _calls.Add(new LineCall(from, to, stroke));
+
+    /// <inheritdoc/>
+    public void Rectangle(PaintRectangle rectangle, PaintColor? fill, PaintStroke? stroke = null, double cornerRadius = 0) =>
+        _calls.Add(new RectangleCall(rectangle, fill, stroke, cornerRadius));
+
+    /// <inheritdoc/>
+    public void Ellipse(PaintPoint centre, double radiusX, double radiusY, PaintColor? fill, PaintStroke? stroke = null) =>
+        _calls.Add(new EllipseCall(centre, radiusX, radiusY, fill, stroke));
+
+    /// <inheritdoc/>
+    public void Path(PaintPath path, PaintColor? fill, PaintStroke? stroke = null) => _calls.Add(new PathCall(path, fill, stroke));
+
+    /// <inheritdoc/>
+    public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment = TextAlignment.Left) =>
+        _calls.Add(new TextCall(text, at, size, colour, alignment));
+}
+
+/// <summary>A call recorded by a <see cref="RecordingPainter"/>.</summary>
+public abstract record PaintCall;
+
+/// <summary><see cref="IPainter.Line"/>.</summary>
+public sealed record LineCall(PaintPoint From, PaintPoint To, PaintStroke Stroke) : PaintCall;
+
+/// <summary><see cref="IPainter.Rectangle"/>.</summary>
+public sealed record RectangleCall(PaintRectangle Rectangle, PaintColor? Fill, PaintStroke? Stroke, double CornerRadius) : PaintCall;
+
+/// <summary><see cref="IPainter.Ellipse"/>.</summary>
+public sealed record EllipseCall(PaintPoint Centre, double RadiusX, double RadiusY, PaintColor? Fill, PaintStroke? Stroke) : PaintCall;
+
+/// <summary><see cref="IPainter.Path"/>.</summary>
+public sealed record PathCall(PaintPath Path, PaintColor? Fill, PaintStroke? Stroke) : PaintCall;
+
+/// <summary><see cref="IPainter.Text"/>.</summary>
+public sealed record TextCall(PaintText Text, PaintPoint At, double Size, PaintColor Colour, TextAlignment Alignment) : PaintCall;

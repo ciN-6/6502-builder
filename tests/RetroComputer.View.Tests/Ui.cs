@@ -28,11 +28,12 @@ internal static class Ui
     public static Point Centre(Window window, Visual control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
 
-    public static void Click(Window window, Control control)
+    public static void Click(Window window, Control control) => Click(window, Centre(window, control));
+
+    public static void Click(Window window, Point at)
     {
-        var centre = Centre(window, control);
-        window.MouseDown(centre, MouseButton.Left);
-        window.MouseUp(centre, MouseButton.Left);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
 

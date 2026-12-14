@@ -1,0 +1,49 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Presentation.Workbenches;
+
+/// <summary>
+/// Draws a build: each part's package, then the part's own drawing over it, then the wires. A part's
+/// drawing that throws is written to the view's log, and from then on its part is drawn as its package
+/// alone; nothing else stops.
+/// </summary>
+public sealed class BuildPainter(ViewLog log)
+{
+    private readonly HashSet<int> _failed = [];
+
+    /// <summary>Draws the build on a painter in the workbench's coordinates.</summary>
+    /// <returns>
+    /// Whether a part's drawing threw this time: what it drew before throwing may be on the painter, so the
+    /// caller draws again, and the part is then drawn as its package alone.
+    /// </returns>
+    public bool Draw(IPainter workbench, WorkbenchLayout layout)
+    {
+        var threw = false;
+        foreach (var part in layout.Parts)
+        {
+            var painter = new PartPainter(workbench, part.Origin, part.Pins);
+            var data = part.Part.Data;
+            PackagePainter.Draw(painter, data);
+
+            var id = part.Part.Part.Id;
+            if (data.Drawing is null || _failed.Contains(id))
+                continue;
+
+            try
+            {
+                data.Drawing.Draw(painter);
+            }
+            catch (Exception exception)
+            {
+                _failed.Add(id);
+                log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
+                threw = true;
+            }
+        }
+
+        foreach (var wire in layout.Wires)
+            PackagePainter.Wire(workbench, wire.Path, wire.Wire.Wire.Id);
+
+        return threw;
+    }
+}

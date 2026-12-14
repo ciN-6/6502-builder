@@ -1,0 +1,153 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+using RetroComputer.Presentation;
+using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
+
+namespace RetroComputer.View.Workbenches;
+
+/// <summary>
+/// A layer of the workbench, drawn by code in the workbench's coordinates (thousandths of an inch). Zoom
+/// and pan are a transform on the panel holding the layers: they never redraw a layer.
+/// </summary>
+public abstract class WorkbenchLayer : Control
+{
+    protected WorkbenchLayer()
+    {
+        IsHitTestVisible = false;
+        ClipToBounds = false;
+    }
+
+    /// <summary>How many times it was drawn, for the tests to check it is drawn only when it should be.</summary>
+    public int RenderCount { get; private set; }
+
+    public sealed override void Render(DrawingContext context)
+    {
+        RenderCount++;
+        using (context.PushTransform(Matrix.CreateScale(WorkbenchViewModel.PixelsPerMil, WorkbenchViewModel.PixelsPerMil)))
+            Draw(context);
+    }
+
+    /// <summary>Draws the layer, in thousandths of an inch.</summary>
+    protected abstract void Draw(DrawingContext context);
+
+    protected static Localizer Localizer =>
+        (Application.Current as App)?.Localizer ?? throw new InvalidOperationException("The workbench needs the running App and its Localizer.");
+}
+
+/// <summary>The table the breadboards lie on, drawn once and kept by the compositor.</summary>
+public sealed class StaticBoardLayer : WorkbenchLayer
+{
+    private const double Extent = 200_000;
+    private static readonly ImmutablePen GridPen = new(new ImmutableSolidColorBrush(Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF)), 6);
+
+    protected override void Draw(DrawingContext context)
+    {
+        // A faint line every inch.
+        for (var at = -Extent; at <= Extent; at += 1000)
+        {
+            context.DrawLine(GridPen, new Point(at, -Extent), new Point(at, Extent));
+            context.DrawLine(GridPen, new Point(-Extent, at), new Point(Extent, at));
+        }
+    }
+}
+
+/// <summary>The build: parts and wires. Drawn again only when the topology's version changes.</summary>
+public sealed class BuildLayer : WorkbenchLayer
+{
+    private long _version = -1;
+    private WorkbenchLayout _layout = WorkbenchLayout.Empty;
+    private BuildPainter _painter = new(new ViewLog());
+
+    public BuildLayer()
+    {
+        AttachedToVisualTree += (_, _) => Localizer.LanguageChanged += OnLanguageChanged;
+        DetachedFromVisualTree += (_, _) => Localizer.LanguageChanged -= OnLanguageChanged;
+    }
+
+    /// <summary>The view's log, where a part's drawing that throws is written.</summary>
+    public ViewLog Log
+    {
+        set => _painter = new BuildPainter(value);
+    }
+
+    /// <summary>A new snapshot: drawn again if its build is not the one drawn.</summary>
+    public void OnSnapshot(Snapshot snapshot)
+    {
+        if (snapshot.Topology.Version == _version)
+            return;
+
+        _version = snapshot.Topology.Version;
+        _layout = WorkbenchLayout.Of(snapshot.Topology);
+        InvalidateVisual();
+    }
+
+    protected override void Draw(DrawingContext context)
+    {
+        // A part's drawing that threw may have drawn half: draw again, that part as its package alone.
+        if (_painter.Draw(new DrawingContextPainter(context, Localizer), _layout))
+            Dispatcher.UIThread.Post(InvalidateVisual);
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => InvalidateVisual();
+}
+
+/// <summary>
+/// The electrical state: levels, an LED's glow. Drawn again at each snapshot; nothing is drawn on it yet,
+/// until the LED comes.
+/// </summary>
+public sealed class ElectricalStateLayer : WorkbenchLayer
+{
+    public void OnSnapshot(Snapshot snapshot) => InvalidateVisual();
+
+    protected override void Draw(DrawingContext context)
+    {
+    }
+}
+
+/// <summary>
+/// What moves every frame: the hole under the pointer, the wire being drawn, the selection; later smoke
+/// and live faces. Drawn again at each frame.
+/// </summary>
+public sealed class EffectsLayer : WorkbenchLayer
+{
+    private static readonly PaintColor Highlight = new(0x1E, 0x78, 0xE0);
+
+    /// <summary>The hole or pin under the pointer, if any.</summary>
+    public PaintPoint? Hovered { get; set; }
+
+    /// <summary>The wire being drawn, from the hole it started at to the pointer.</summary>
+    public (PaintPoint From, PaintPoint To)? WireInProgress { get; set; }
+
+    /// <summary>The rectangle around the part selected, or the path of the wire selected.</summary>
+    public IReadOnlyList<PaintPoint>? Selection { get; set; }
+
+    /// <summary>A new frame, <paramref name="elapsed"/> after the previous one.</summary>
+    public void Advance(TimeSpan elapsed) => InvalidateVisual();
+
+    protected override void Draw(DrawingContext context)
+    {
+        var painter = new DrawingContextPainter(context, Localizer);
+        if (Selection is { Count: > 1 } selection)
+        {
+            var builder = new PaintPathBuilder(selection[0]);
+            for (var i = 1; i < selection.Count; i++)
+                builder.LineTo(selection[i]);
+            painter.Path(builder.Build(), null, new PaintStroke(Highlight, 14, RoundCaps: true));
+        }
+
+        if (WireInProgress is { } wire)
+        {
+            painter.Line(wire.From, wire.To, new PaintStroke(Highlight.WithAlpha(0xC0), 24, RoundCaps: true));
+            painter.Ellipse(wire.From, 30, 30, null, new PaintStroke(Highlight, 8));
+        }
+
+        if (Hovered is { } hovered)
+            painter.Ellipse(hovered, 30, 30, null, new PaintStroke(Highlight, 8));
+    }
+}

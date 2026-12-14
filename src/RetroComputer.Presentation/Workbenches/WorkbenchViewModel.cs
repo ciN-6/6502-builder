@@ -1,0 +1,301 @@
+using System.Diagnostics.CodeAnalysis;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Panels;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Presentation.Workbenches;
+
+/// <summary>
+/// The workbench on screen: what its build is, where the player looks at it from (zoom and pan), and the
+/// gestures that place and remove parts and wires, each turned into a command. Ids of commands, parts and
+/// wires are chosen here. Nothing is checked ahead: the logic thread decides, and a refusal comes back as
+/// a <see cref="Rejected"/> event shown briefly.
+/// </summary>
+/// <remarks>
+/// Points on the workbench are in thousandths of an inch; points of the viewport, the control showing it,
+/// in device-independent pixels, the workbench's origin at (<see cref="PanX"/>, <see cref="PanY"/>) and
+/// <see cref="PixelsPerMil"/> × <see cref="Zoom"/> pixels to a thousandth of an inch.
+/// </remarks>
+public sealed partial class WorkbenchViewModel : ObservableObject
+{
+    /// <summary>Pixels to a thousandth of an inch at zoom 1: an 830-point breadboard is about 650 pixels wide.</summary>
+    public const double PixelsPerMil = 0.1;
+
+    public const double MinimumZoom = 0.25;
+    public const double MaximumZoom = 4;
+    private const double ZoomStep = 1.25;
+
+    /// <summary>Where the workbench's origin sits in the viewport until the player moves it.</summary>
+    private const double HomePan = 24;
+
+    private readonly ILogicChannels _channels;
+    private readonly PartRegistry _parts;
+    private readonly Action<Message> _refused;
+    private long _nextCommandId = 1;
+    private int _nextPlacedId = 1;
+    private long _topologyVersion = -1;
+    private double _viewportWidth;
+    private double _viewportHeight;
+
+    /// <param name="channels">The three channels to the logic thread.</param>
+    /// <param name="parts">The parts the game knows, to read their data.</param>
+    /// <param name="localizer">Translates the Inventory's names.</param>
+    /// <param name="refused">Shows the reason a command was refused.</param>
+    /// <param name="log">The view's log; a new one unless given.</param>
+    public WorkbenchViewModel(ILogicChannels channels, PartRegistry parts, Localizer localizer, Action<Message> refused, ViewLog? log = null)
+    {
+        _channels = channels;
+        _parts = parts;
+        _refused = refused;
+        Log = log ?? new ViewLog();
+        Inventory = new InventoryViewModel(parts, localizer);
+    }
+
+    /// <summary>The Inventory panel, which follows the same snapshots.</summary>
+    public InventoryViewModel Inventory { get; }
+
+    /// <summary>The view's log, where a part's drawing that throws is written.</summary>
+    public ViewLog Log { get; }
+
+    /// <summary>Where everything of the build lies, as of the last snapshot.</summary>
+    [ObservableProperty]
+    public partial WorkbenchLayout Layout { get; private set; } = WorkbenchLayout.Empty;
+
+    /// <summary>The part or wire selected by a click, which Delete removes.</summary>
+    [ObservableProperty]
+    public partial WorkbenchItem? Selected { get; private set; }
+
+    /// <summary>How close the player looks: 1 at the start.</summary>
+    [ObservableProperty]
+    public partial double Zoom { get; private set; } = 1;
+
+    /// <summary>Where the workbench's origin is in the viewport, in pixels, across.</summary>
+    [ObservableProperty]
+    public partial double PanX { get; private set; } = HomePan;
+
+    /// <summary>Where the workbench's origin is in the viewport, in pixels, down.</summary>
+    [ObservableProperty]
+    public partial double PanY { get; private set; } = HomePan;
+
+    /// <summary>The commands sent so far, the last one last.</summary>
+    public long LastCommandId => _nextCommandId - 1;
+
+    // ---- The frame loop's side: events in, snapshots in, a snapshot asked for. ----
+
+    /// <summary>Takes every event waiting, in order.</summary>
+    public void TakeEvents()
+    {
+        while (_channels.TryTakeEvent(out var gameEvent))
+            OnEvent(gameEvent);
+    }
+
+    /// <summary>Takes the latest snapshot, if one arrived, and follows it; it is the caller's until the next call.</summary>
+    public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
+    {
+        if (!_channels.TryTakeSnapshot(out snapshot))
+            return false;
+        OnSnapshot(snapshot);
+        return true;
+    }
+
+    /// <summary>Asks for the next snapshot, once a frame.</summary>
+    public void RequestSnapshot() => _channels.RequestSnapshot();
+
+    /// <summary>Follows a snapshot: the build when its topology changed, the Inventory when the career's summary did.</summary>
+    public void OnSnapshot(Snapshot snapshot)
+    {
+        Inventory.Update(snapshot.Career);
+        var topology = snapshot.Topology;
+        if (topology.Version == _topologyVersion)
+            return;
+
+        _topologyVersion = topology.Version;
+        foreach (var part in topology.Parts)
+            _nextPlacedId = Math.Max(_nextPlacedId, part.Part.Id + 1);
+        foreach (var wire in topology.Wires)
+            _nextPlacedId = Math.Max(_nextPlacedId, wire.Wire.Id + 1);
+        Layout = WorkbenchLayout.Of(topology);
+        if (Selected is { } selected && !Exists(selected))
+            Selected = null;
+    }
+
+    /// <summary>An event of the logic thread: a refused command shows its reason, translated.</summary>
+    public void OnEvent(GameEvent gameEvent)
+    {
+        if (gameEvent is Rejected rejected)
+            _refused(new Message(rejected.MessageKey, [.. rejected.Arguments.Select(ToMessageArgument)]));
+    }
+
+    // ---- Gestures. ----
+
+    /// <summary>
+    /// A part dragged from the Inventory and dropped at <paramref name="at"/>, which the pointer held it by
+    /// the middle of its body. A DIP snaps to holes, straddling a breadboard's groove with pin 1 bottom
+    /// left; any other part lies on the workbench, on the pin pitch's grid.
+    /// </summary>
+    public void DropPart(string partId, PaintPoint at)
+    {
+        if (!_parts.TryGet(partId, out var part))
+            return;
+
+        var data = part.Data;
+        var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
+        var origin = at - body.Centre;
+        if (data.Package is DipPackage && Layout.SnapDip(data, origin) is { } placement)
+        {
+            Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(data), placement.Position, placement.PlantedPins));
+            return;
+        }
+
+        var position = new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y));
+        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(data), position));
+    }
+
+    /// <summary>
+    /// A drag from one hole to another: places the part with two leads picked in the Inventory, its first
+    /// lead in the first hole, or else draws a wire. A drag that does not start and end on a hole or a
+    /// free pin does nothing.
+    /// </summary>
+    public void ConnectHoles(PaintPoint from, PaintPoint to)
+    {
+        if (Layout.ConnectionAt(from) is not { } start || Layout.ConnectionAt(to) is not { } end)
+            return;
+
+        var picked = Inventory.Picked;
+        if (picked?.Gesture == PartGesture.HoleToHole && start.Point.Hole is not null && end.Point.Hole is not null)
+        {
+            var data = picked.Data!;
+            var position = new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y));
+            Send(id => new PlacePart(id, NextPlacedId(), data.Id, GradeOf(data), position,
+                [new PlantedPin(1, start.Point.PartId, start.Point.Hole), new PlantedPin(2, end.Point.PartId, end.Point.Hole)]));
+            Inventory.Unpick();
+            return;
+        }
+
+        var wire = picked?.Gesture == PartGesture.Wire ? picked : Inventory.FirstWire;
+        if (wire?.Data is not { } wireData)
+            return;
+        Send(id => new AddWire(id, NextPlacedId(), wireData.Id, GradeOf(wireData), start.Point, end.Point));
+    }
+
+    /// <summary>A click on the workbench: selects the part or wire under the pointer, or nothing.</summary>
+    public void Select(PaintPoint at) => Selected = Layout.ItemAt(at);
+
+    /// <summary>A right click: removes the part or wire under the pointer, back to the Inventory.</summary>
+    public void RemoveAt(PaintPoint at)
+    {
+        if (Layout.ItemAt(at) is { } item)
+            Remove(item);
+    }
+
+    /// <summary>Delete: removes the part or wire selected, back to the Inventory.</summary>
+    public void RemoveSelected()
+    {
+        if (Selected is { } item)
+            Remove(item);
+    }
+
+    /// <summary>Escape: puts down the part picked and drops the selection.</summary>
+    public void Cancel()
+    {
+        Inventory.Unpick();
+        Selected = null;
+    }
+
+    // ---- Zoom and pan. ----
+
+    /// <summary>The size of the viewport, in pixels, which the buttons zoom around the middle of.</summary>
+    public void SetViewport(double width, double height) => (_viewportWidth, _viewportHeight) = (width, height);
+
+    /// <summary>The point of the workbench under a point of the viewport.</summary>
+    public PaintPoint ToWorkbench(double x, double y) =>
+        new((x - PanX) / (Zoom * PixelsPerMil), (y - PanY) / (Zoom * PixelsPerMil));
+
+    /// <summary>The point of the viewport over a point of the workbench.</summary>
+    public (double X, double Y) ToViewport(PaintPoint point) =>
+        (PanX + point.X * Zoom * PixelsPerMil, PanY + point.Y * Zoom * PixelsPerMil);
+
+    /// <summary>The wheel: one step closer (positive) or further (negative), the point under the pointer staying put.</summary>
+    public void ZoomAround(double steps, double x, double y) => SetZoom(Zoom * Math.Pow(ZoomStep, steps), x, y);
+
+    /// <summary>The view dragged by the middle button, or with space held.</summary>
+    public void PanBy(double dx, double dy)
+    {
+        PanX += dx;
+        PanY += dy;
+    }
+
+    [RelayCommand]
+    private void ZoomIn() => SetZoom(Zoom * ZoomStep, _viewportWidth / 2, _viewportHeight / 2);
+
+    [RelayCommand]
+    private void ZoomOut() => SetZoom(Zoom / ZoomStep, _viewportWidth / 2, _viewportHeight / 2);
+
+    /// <summary>Shows the whole build, or the workbench's origin at zoom 1 while it is empty.</summary>
+    [RelayCommand]
+    private void ZoomToFit()
+    {
+        if (Layout.Parts.Count == 0 || _viewportWidth <= 0 || _viewportHeight <= 0)
+        {
+            (Zoom, PanX, PanY) = (1, HomePan, HomePan);
+            return;
+        }
+
+        var bounds = Layout.Parts[0].Bounds;
+        foreach (var part in Layout.Parts)
+        {
+            var (left, top) = (Math.Min(bounds.X, part.Bounds.X), Math.Min(bounds.Y, part.Bounds.Y));
+            var (right, bottom) = (Math.Max(bounds.Right, part.Bounds.Right), Math.Max(bounds.Bottom, part.Bounds.Bottom));
+            bounds = new PaintRectangle(left, top, right - left, bottom - top);
+        }
+
+        var zoom = Math.Min((_viewportWidth - 2 * HomePan) / (bounds.Width * PixelsPerMil), (_viewportHeight - 2 * HomePan) / (bounds.Height * PixelsPerMil));
+        Zoom = Math.Clamp(zoom, MinimumZoom, MaximumZoom);
+        PanX = _viewportWidth / 2 - bounds.Centre.X * Zoom * PixelsPerMil;
+        PanY = _viewportHeight / 2 - bounds.Centre.Y * Zoom * PixelsPerMil;
+    }
+
+    private void SetZoom(double zoom, double x, double y)
+    {
+        var anchor = ToWorkbench(x, y);
+        Zoom = Math.Clamp(zoom, MinimumZoom, MaximumZoom);
+        PanX = x - anchor.X * Zoom * PixelsPerMil;
+        PanY = y - anchor.Y * Zoom * PixelsPerMil;
+    }
+
+    // ---- Commands. ----
+
+    private void Remove(WorkbenchItem item)
+    {
+        if (item.IsWire)
+            Send(id => new RemoveWire(id, item.PlacedId));
+        else
+            Send(id => new RemovePart(id, item.PlacedId));
+        if (Selected == item)
+            Selected = null;
+    }
+
+    private void Send(Func<long, Command> command) => _channels.Send(command(_nextCommandId++));
+
+    private int NextPlacedId() => _nextPlacedId++;
+
+    private bool Exists(WorkbenchItem item) =>
+        item.IsWire ? Layout.Wires.Any(wire => wire.Wire.Wire.Id == item.PlacedId) : Layout.Part(item.PlacedId) is not null;
+
+    /// <summary>The grade a part is placed at: its first, until the Inventory tells grades apart.</summary>
+    private static string? GradeOf(PartData data) => data.Grades.Count > 0 ? data.Grades[0].Id : null;
+
+    private static int OnGrid(double mils) => (int)Math.Round(mils / Package.PinPitchMils) * Package.PinPitchMils;
+
+    private static MessageArgument ToMessageArgument(EventArgument argument) => argument.Kind switch
+    {
+        EventArgumentKind.Key => MessageArgument.Key(argument.Name, argument.Text),
+        EventArgumentKind.Number => MessageArgument.Number(argument.Name, argument.Number),
+        _ => MessageArgument.Raw(argument.Name, argument.Text),
+    };
+}

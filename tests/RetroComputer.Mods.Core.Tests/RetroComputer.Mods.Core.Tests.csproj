@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
+    <ProjectReference Include="..\..\modding\RetroComputer.Modding.Testing\RetroComputer.Modding.Testing.csproj" />
   </ItemGroup>
 
 </Project>

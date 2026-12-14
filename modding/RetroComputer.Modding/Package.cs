@@ -87,3 +87,10 @@ public sealed record TwoLeadPackage : Package
     /// <inheritdoc/>
     public override int PinCount => 2;
 }
+
+/// <summary>A wire, such as a jumper: no pins of its own, two ends that plug into holes or onto pins.</summary>
+public sealed record WirePackage : Package
+{
+    /// <inheritdoc/>
+    public override int PinCount => 0;
+}

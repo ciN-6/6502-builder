@@ -3,12 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Panels;
+using RetroComputer.Presentation.Screens;
 
 namespace RetroComputer.View.Screens;
 
 /// <summary>
-/// The career screen. Its code-behind handles the pointer on the drawers' tabs: a click selects a tab, a drag
-/// drops it on another drawer.
+/// The career screen. Its code-behind handles the pointer on the drawers' tabs (a click selects a tab, a drag
+/// drops it on another drawer) and on the Inventory's lines (a click picks a part placed from hole to hole,
+/// a drag drops a part on the workbench).
 /// </summary>
 public sealed partial class CareerView : UserControl
 {
@@ -20,6 +23,7 @@ public sealed partial class CareerView : UserControl
     private Point _pressedAt;
     private bool _dragging;
     private DrawerView? _dropTarget;
+    private InventoryItemViewModel? _pressedItem;
 
     public CareerView()
     {
@@ -34,7 +38,20 @@ public sealed partial class CareerView : UserControl
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || TabAt(e.Source) is not { } tab)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        if (InventoryItemAt(e.Source) is { } item)
+        {
+            _pressedItem = item;
+            _pressedAt = e.GetPosition(this);
+            _dragging = false;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+
+        if (TabAt(e.Source) is not { } tab)
             return;
 
         _pressedTab = (PanelViewModel)tab.DataContext!;
@@ -47,6 +64,20 @@ public sealed partial class CareerView : UserControl
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (_pressedItem is { IsDragged: true } item)
+        {
+            var at = e.GetPosition(this);
+            if (!_dragging && Distance(at, _pressedAt) < DragThreshold)
+                return;
+
+            _dragging = true;
+            DragGhostText.Text = item.Name.Text;
+            DragGhost.IsVisible = true;
+            Canvas.SetLeft(DragGhost, at.X + 8);
+            Canvas.SetTop(DragGhost, at.Y + 8);
+            return;
+        }
+
         if (_pressedTab is null)
             return;
 
@@ -68,6 +99,19 @@ public sealed partial class CareerView : UserControl
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_pressedItem is { } item)
+        {
+            if (_dragging)
+                Workbench.DropPart(item.PartId, e.GetPosition(this), this);
+            else
+                Career.Workbench.Inventory.PickCommand.Execute(item);
+
+            e.Handled = true;
+            e.Pointer.Capture(null);
+            EndDrag();
+            return;
+        }
+
         if (_pressedTab is not { } tab || _pressedIn?.DataContext is not DrawerViewModel source)
             return;
 
@@ -86,12 +130,15 @@ public sealed partial class CareerView : UserControl
         EndDrag();
     }
 
-    private DrawersViewModel Drawers => ((Presentation.Screens.CareerViewModel)DataContext!).Drawers;
+    private CareerViewModel Career => (CareerViewModel)DataContext!;
+
+    private DrawersViewModel Drawers => Career.Drawers;
 
     private void EndDrag()
     {
         _pressedTab = null;
         _pressedIn = null;
+        _pressedItem = null;
         _dragging = false;
         DragGhost.IsVisible = false;
         MarkDropTarget(null);
@@ -114,6 +161,19 @@ public sealed partial class CareerView : UserControl
         {
             if (drawer.TranslatePoint(default, this) is { } topLeft && new Rect(topLeft, drawer.Bounds.Size).Contains(position))
                 return drawer;
+        }
+
+        return null;
+    }
+
+    private static InventoryItemViewModel? InventoryItemAt(object? source)
+    {
+        for (var element = source as Visual; element is not null; element = element.GetVisualParent())
+        {
+            if (element is Control control && control.Classes.Contains("inventory-item"))
+                return control.DataContext as InventoryItemViewModel;
+            if (element is InventoryView)
+                return null;
         }
 
         return null;

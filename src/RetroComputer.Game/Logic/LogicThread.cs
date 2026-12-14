@@ -8,7 +8,7 @@ namespace RetroComputer.Game.Logic;
 /// nothing else: <see cref="Send"/> commands, <see cref="RequestSnapshot"/> and
 /// <see cref="TryTakeSnapshot"/>, <see cref="TryTakeEvent"/>.
 /// </summary>
-public sealed class LogicThread : IDisposable
+public sealed class LogicThread : ILogicChannels, IDisposable
 {
     private readonly LogicLoop _loop;
     private readonly Thread _thread;
