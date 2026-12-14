@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\modding\RetroComputer.Modding.Testing\RetroComputer.Modding.Testing.csproj" />
     <ProjectReference Include="..\..\src\RetroComputer.Simulation\RetroComputer.Simulation.csproj" />
+    <ProjectReference Include="..\..\src\RetroComputer.Game\RetroComputer.Game.csproj" />
     <!-- The core mod's Breadboard, the board the engine's guard circuit is planted in. -->
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>

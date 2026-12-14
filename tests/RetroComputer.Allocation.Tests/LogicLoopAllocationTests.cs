@@ -1,0 +1,140 @@
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+using RetroComputer.Mods.Core;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Allocation.Tests;
+
+public sealed class LogicLoopAllocationTests
+{
+    private static readonly PartData SupplyData = new(
+        "test.supply", "test.part.supply",
+        [new(1, "+5V", PinKind.PushPull), new(2, "GND", PinKind.PushPull)],
+        new ModulePackage(2), new Money(1));
+
+    private static readonly PartData ClockData = new(
+        "test.clock", "test.part.clock", [new(1, "OUT", PinKind.PushPull)], new ModulePackage(1), new Money(1));
+
+    private static readonly PartData InverterData = new(
+        "test.inverter", "test.part.inverter",
+        [new(1, "A", PinKind.Input), new(2, "GND", PinKind.Ground), new(3, "Y", PinKind.PushPull), new(4, "VCC", PinKind.Power)],
+        new DipPackage(4, DipWidth.Narrow), new Money(1));
+
+    private static readonly PartData WireData = new(
+        "test.wire", "test.part.wire", [], new BoardPackage(), new Money(1));
+
+    /// <summary>
+    /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
+    /// through an inverter powered from the rails runs for many slices, each publishing the snapshot asked
+    /// for, which is taken, with the allocation counter unchanged.
+    /// </summary>
+    [Fact]
+    public void The_logic_loop_powered_on_without_commands_does_not_allocate()
+    {
+        var registry = new PartRegistry();
+        registry.Register(Breadboard.Data);
+        registry.Register(WireData);
+        registry.Register(SupplyData, () => new Supply());
+        registry.Register(ClockData, () => new Clock());
+        registry.Register(InverterData, () => new Inverter());
+        var career = new Career();
+        foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData])
+            career.Inventory.Add(part.Id);
+        career.Inventory.Add(WireData.Id, 10);
+
+        var clock = new SliceClock();
+        var loop = new LogicLoop(registry, career, clock, () => 5);
+        const int board = 1, supply = 2, source = 3, inverter = 4;
+        var id = 0L;
+        loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
+        loop.Send(new PlacePart(++id, supply, SupplyData.Id, null, default));
+        loop.Send(new PlacePart(++id, source, ClockData.Id, null, default));
+        loop.Send(new PlacePart(++id, inverter, InverterData.Id, null, default,
+            [new(1, board, "f40"), new(2, board, "f41"), new(3, board, "e41"), new(4, board, "e40")]));
+        loop.Send(Wire(++id, 10, CircuitPoint.AtPin(supply, 1), CircuitPoint.AtHole(board, "bp1")));
+        loop.Send(Wire(++id, 11, CircuitPoint.AtPin(supply, 2), CircuitPoint.AtHole(board, "bn1")));
+        loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
+        loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "j41")));
+        loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "j40")));
+        loop.Send(new SetPower(++id, On: true));
+        for (var slice = 0; slice < 10; slice++)
+            Slice(loop, clock);
+        while (loop.TryTakeEvent(out _)) { }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Snapshot? last = null;
+        for (var slice = 0; slice < 100; slice++)
+            last = Slice(loop, clock);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.NotNull(last);
+        Assert.True(last.IsPowered);
+        Assert.Equal(110 * LogicLoop.SliceNanoseconds - LogicLoop.SliceNanoseconds, last.SimulatedTime);
+        Assert.True(last.EventCount > 100_000, $"{last.EventCount} events");
+        Assert.False(loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
+        Assert.Equal(0, after - before);
+    }
+
+    /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>
+    private static Snapshot? Slice(LogicLoop loop, SliceClock clock)
+    {
+        clock.Advance();
+        loop.RequestSnapshot();
+        loop.RunSlice();
+        return loop.TryTakeSnapshot(out var snapshot) ? snapshot : null;
+    }
+
+    private static AddWire Wire(long id, int wireId, CircuitPoint from, CircuitPoint to) =>
+        new(id, wireId, WireData.Id, null, from, to);
+
+    /// <summary>A real-time clock that moves on by one slice each time it is told.</summary>
+    private sealed class SliceClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance() => _ticks += LogicLoop.SliceNanoseconds / 100;
+    }
+
+    private sealed class Supply : IChip
+    {
+        public void OnInputsChanged(IChipContext context)
+        {
+            context.Drive(1, NetValue.Strong1);
+            context.Drive(2, NetValue.Strong0);
+        }
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
+    }
+
+    private sealed class Clock : IChip
+    {
+        private bool _high;
+
+        public void OnPowerOn(IChipContext context) => context.Schedule(20, 0);
+
+        public void OnInputsChanged(IChipContext context) { }
+
+        public void OnScheduledEvent(IChipContext context, int eventId)
+        {
+            _high = !_high;
+            context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
+            context.Schedule(20 + context.Random.NextInt32(3), 0);
+        }
+    }
+
+    private sealed class Inverter : IChip
+    {
+        public void OnInputsChanged(IChipContext context)
+        {
+            var a = context.Read(1);
+            context.Drive(3, a.IsHigh() ? NetValue.Strong0 : a.IsLow() ? NetValue.Strong1 : NetValue.X);
+        }
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
+    }
+}
