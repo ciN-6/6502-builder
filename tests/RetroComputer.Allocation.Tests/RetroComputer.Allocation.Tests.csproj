@@ -13,4 +13,9 @@
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The W65C02S on the bench with its memory, shared with the benchmark. -->
+    <Compile Include="..\Shared\CpuMemoryRig.cs" Link="CpuMemoryRig.cs" />
+  </ItemGroup>
+
 </Project>
