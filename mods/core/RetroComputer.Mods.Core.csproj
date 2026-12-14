@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Parts run inside the simulation loop, which is LINQ-free (AGENTS.md). -->
+    <Using Remove="System.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The core mod sees the contract and nothing else (ADR-0006). -->
+    <ProjectReference Include="..\..\modding\RetroComputer.Modding\RetroComputer.Modding.csproj" />
+  </ItemGroup>
+
+</Project>

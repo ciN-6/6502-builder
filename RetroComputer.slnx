@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/modding/">
+    <Project Path="modding/RetroComputer.Modding.Testing/RetroComputer.Modding.Testing.csproj" />
+    <Project Path="modding/RetroComputer.Modding/RetroComputer.Modding.csproj" />
+  </Folder>
+  <Folder Name="/mods/">
+    <Project Path="mods/core/RetroComputer.Mods.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/RetroComputer.Game/RetroComputer.Game.csproj" />
+    <Project Path="src/RetroComputer.Presentation/RetroComputer.Presentation.csproj" />
+    <Project Path="src/RetroComputer.Simulation/RetroComputer.Simulation.csproj" />
+    <Project Path="src/RetroComputer.View/RetroComputer.View.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RetroComputer.Allocation.Tests/RetroComputer.Allocation.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Game.Tests/RetroComputer.Game.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Integration.Tests/RetroComputer.Integration.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Modding.Testing.Tests/RetroComputer.Modding.Testing.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Modding.Tests/RetroComputer.Modding.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Mods.Core.Tests/RetroComputer.Mods.Core.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Presentation.Tests/RetroComputer.Presentation.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Simulation.Tests/RetroComputer.Simulation.Tests.csproj" />
+    <Project Path="tests/RetroComputer.View.Tests/RetroComputer.View.Tests.csproj" />
+  </Folder>
+</Solution>

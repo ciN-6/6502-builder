@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RetroComputer.Simulation\RetroComputer.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

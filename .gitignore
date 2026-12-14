@@ -5,3 +5,6 @@ __pycache__/
 Thumbs.db
 tests/data/
 
+bin/
+obj/
+TestResults/

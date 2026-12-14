@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The simulation loop is LINQ-free (AGENTS.md). -->
+    <Using Remove="System.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\modding\RetroComputer.Modding\RetroComputer.Modding.csproj" />
+  </ItemGroup>
+
+</Project>

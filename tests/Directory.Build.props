@@ -1,0 +1,15 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Every test project is a Microsoft Testing Platform executable (Docs/research/test-packages-dotnet10.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Stay on 3.x: Avalonia.Headless.XUnit 12.2.1 fails with xUnit 4.x (Docs/DEPENDENCIES.md). -->
+    <PackageReference Include="xunit.v3.mtp-v2" Version="3.2.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -29,6 +29,7 @@ mods/
 tests/
   RetroComputer.<Project>.Tests/      one per production project
   RetroComputer.Integration.Tests/    the game driven through the three channels, no view
+  RetroComputer.Allocation.Tests/     the zero-allocation guard, tiered compilation off
   data/                               downloaded test suites (Harte, Klaus), git-ignored
 bench/
   RetroComputer.Benchmarks/           BenchmarkDotNet, run by hand in Release
@@ -38,7 +39,7 @@ game/                                 the JavaScript prototype, reference only
 
 ## Projects and dependencies
 
-Dependencies point one way, down this list. The compiler enforces it: a project only references what its row allows.
+Dependencies point one way, down this list: a project only references what its row allows. The compiler stops code from using a project it does not reference, and an architecture test in `RetroComputer.Integration.Tests` checks each project file against its row.
 
 | Project | References | Owns |
 |---|---|---|
