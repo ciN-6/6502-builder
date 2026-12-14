@@ -9,4 +9,9 @@
     <ProjectReference Include="..\..\modding\RetroComputer.Modding\RetroComputer.Modding.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The engine is deterministic: the analyzer runs on it, not as a library (ADR-0006). -->
+    <ProjectReference Include="..\..\modding\RetroComputer.Analyzers\RetroComputer.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
 </Project>

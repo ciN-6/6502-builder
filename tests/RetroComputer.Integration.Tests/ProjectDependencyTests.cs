@@ -16,6 +16,7 @@ public sealed class ProjectDependencyTests
     private static readonly Dictionary<string, string[]> AllowedProjectReferences = new()
     {
         ["RetroComputer.Modding"] = [],
+        ["RetroComputer.Analyzers"] = [],
         ["RetroComputer.Modding.Testing"] = ["RetroComputer.Modding"],
         ["RetroComputer.Simulation"] = ["RetroComputer.Modding"],
         ["RetroComputer.Game"] = ["RetroComputer.Simulation", "RetroComputer.Modding"],
@@ -23,6 +24,9 @@ public sealed class ProjectDependencyTests
         ["RetroComputer.Presentation"] = ["RetroComputer.Game", "RetroComputer.Modding"],
         ["RetroComputer.View"] = ["RetroComputer.Presentation"],
     };
+
+    // The determinism analyzer runs on the engine and on every mod, core included (ADR-0006).
+    private const string AnalyzerProject = "RetroComputer.Analyzers";
 
     private static readonly string[] ProductionFolders = ["modding", "src", "mods"];
 
@@ -58,6 +62,20 @@ public sealed class ProjectDependencyTests
         Assert.Empty(PackageReferences(project));
     }
 
+    [Theory]
+    [InlineData("RetroComputer.Simulation")]
+    [InlineData("RetroComputer.Mods.Core")]
+    public void The_engine_and_the_core_mod_run_the_determinism_analyzer(string project)
+    {
+        Assert.Contains(AnalyzerProject, AnalyzerReferences(project));
+    }
+
+    [Fact]
+    public void The_determinism_analyzer_references_Roslyn_only()
+    {
+        Assert.Equal(["Microsoft.CodeAnalysis.CSharp"], PackageReferences(AnalyzerProject));
+    }
+
     [Fact]
     public void The_view_references_Avalonia()
     {
@@ -75,22 +93,42 @@ public sealed class ProjectDependencyTests
         PackageReferences(project)
             .Where(package => package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The projects <paramref name="project"/> compiles against. A reference that only runs an
+    /// analyzer during the build is not one of them.
+    /// </summary>
     private static IEnumerable<string> ProjectReferences(string project) =>
-        Items(project, "ProjectReference")
-            .Select(path => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')));
+        Elements(project, "ProjectReference")
+            .Where(item => !IsAnalyzerReference(item))
+            .Select(ProjectName);
+
+    /// <summary>The projects whose output runs as an analyzer when <paramref name="project"/> is built.</summary>
+    private static IEnumerable<string> AnalyzerReferences(string project) =>
+        Elements(project, "ProjectReference")
+            .Where(IsAnalyzerReference)
+            .Select(ProjectName);
+
+    private static bool IsAnalyzerReference(XElement item) =>
+        (string?)item.Attribute("OutputItemType") == "Analyzer"
+        && (string?)item.Attribute("ReferenceOutputAssembly") == "false";
+
+    private static string ProjectName(XElement item) =>
+        Path.GetFileNameWithoutExtension(((string?)item.Attribute("Include") ?? "").Replace('\\', '/'));
 
     private static IEnumerable<string> PackageReferences(string project) =>
-        Items(project, "PackageReference");
+        Elements(project, "PackageReference")
+            .Select(item => (string?)item.Attribute("Include"))
+            .OfType<string>()
+            .ToList();
 
-    private static IEnumerable<string> Items(string project, string itemType)
+    private static IEnumerable<XElement> Elements(string project, string itemType)
     {
         var path = FindProductionProjects().GetValueOrDefault(project)
             ?? throw new FileNotFoundException($"No project file for {project} under {string.Join(", ", ProductionFolders)}.");
 
         return XDocument.Load(path)
             .Descendants(itemType)
-            .Select(item => (string?)item.Attribute("Include"))
-            .OfType<string>()
+            .Where(item => item.Attribute("Include") is not null)
             .ToList();
     }
 
