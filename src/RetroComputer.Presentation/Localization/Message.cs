@@ -1,3 +1,5 @@
+using RetroComputer.Modding;
+
 namespace RetroComputer.Presentation.Localization;
 
 /// <summary>
@@ -37,6 +39,9 @@ public abstract record MessageArgument(string Name)
     /// </summary>
     public static MessageArgument Quantity(string name, double value, Unit unit, int decimals = 2) =>
         new QuantityArgument(name, value, unit, decimals);
+
+    /// <summary>An amount of money, formatted for the language as <see cref="Localizer.MoneyKey"/> says (<c>$ 8.00</c>).</summary>
+    public static MessageArgument Money(string name, Money amount) => new MoneyArgument(name, amount);
 }
 
 public sealed record RawArgument(string Name, string Text) : MessageArgument(Name);
@@ -44,5 +49,7 @@ public sealed record RawArgument(string Name, string Text) : MessageArgument(Nam
 public sealed record KeyArgument(string Name, string TextKey) : MessageArgument(Name);
 
 public sealed record NumberArgument(string Name, double Value, int Decimals) : MessageArgument(Name);
+
+public sealed record MoneyArgument(string Name, Money Amount) : MessageArgument(Name);
 
 public sealed record QuantityArgument(string Name, double Value, Unit Unit, int Decimals) : MessageArgument(Name);
