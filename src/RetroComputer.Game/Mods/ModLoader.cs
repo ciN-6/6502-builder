@@ -7,7 +7,8 @@ namespace RetroComputer.Game.Mods;
 
 /// <summary>
 /// Loads every mod of a folder, the core mod as any other: one folder per mod, holding <c>mod.json</c>, its
-/// assembly, <c>parts/*.json</c>, <c>techs/*.json</c> and <c>lang/</c> (read by the view). Mods load after
+/// assembly and the class in it that <c>mod.json</c> names (its figure kinds and named values), <c>parts/*.json</c>,
+/// <c>techs/*.json</c> and <c>lang/</c> (read by the view). Mods load after
 /// their dependencies, then by id; on a conflict the last loaded wins. A mod built against another major
 /// version of the contract is refused, and so are the mods that depend on it (ADR-0006).
 /// </summary>
@@ -49,12 +50,32 @@ public static class ModLoader
         var techIndex = new Dictionary<string, (int Index, string Mod)>(StringComparer.Ordinal);
         var conflicts = new List<ModConflict>();
         var assemblies = new Dictionary<string, Assembly>(StringComparer.Ordinal);
+        var figureKinds = new SortedDictionary<string, (IFigureKind Kind, string Mod)>(StringComparer.Ordinal);
+        var values = new NamedValues();
 
         foreach (var mod in order)
         {
             var assembly = LoadAssembly(mod, assemblies);
             if (assembly is not null)
                 assemblies[mod.Id] = assembly;
+
+            if (mod.Class is not null)
+            {
+                var modClass = CreateModClass(mod, assembly);
+                foreach (var kind in modClass.FigureKinds)
+                {
+                    if (figureKinds.TryGetValue(kind.Name, out var existing))
+                        conflicts.Add(new ModConflict(ModContent.FigureKind, kind.Name, existing.Mod, mod.Id));
+                    figureKinds[kind.Name] = (kind, mod.Id);
+                }
+
+                foreach (var value in modClass.Values)
+                {
+                    if (!value.Name.StartsWith(mod.Id + ".", StringComparison.Ordinal))
+                        throw new ModLoadException(Path.Combine(mod.Folder, ModManifest.FileName), $"the named value '{value.Name}' of its class does not start with its id '{mod.Id}.'.");
+                    values.Set(value);
+                }
+            }
 
             foreach (var file in DataFiles(mod, PartsFolder))
             {
@@ -82,7 +103,16 @@ public static class ModLoader
             }
         }
 
-        return new LoadedMods(order, [.. refused.Values], conflicts, parts, new TechTree(techs, parts));
+        var tree = new TechTree(techs, parts);
+        GameValues.Publish(parts, tree, values);
+        return new LoadedMods(
+            order,
+            [.. refused.Values],
+            conflicts,
+            parts,
+            tree,
+            figureKinds.ToDictionary(pair => pair.Key, pair => pair.Value.Kind, StringComparer.Ordinal),
+            values);
     }
 
     // ---- Which mods load, and in which order. ----
@@ -171,7 +201,8 @@ public static class ModLoader
             ParseVersion(file, read.Contract, "contract"),
             [.. read.Dependencies ?? []],
             read.Assembly,
-            Path.GetDirectoryName(file)!);
+            Path.GetDirectoryName(file)!,
+            read.Class);
     }
 
     private static Version ParseVersion(string file, string text, string what) =>
@@ -243,19 +274,24 @@ public static class ModLoader
         }
     }
 
-    private static IPartClass CreatePartClass(string file, string name, Assembly? assembly)
+    private static IModClass CreateModClass(ModManifest mod, Assembly? assembly) =>
+        Create<IModClass>(Path.Combine(mod.Folder, ModManifest.FileName), mod.Class!, assembly);
+
+    private static IPartClass CreatePartClass(string file, string name, Assembly? assembly) => Create<IPartClass>(file, name, assembly);
+
+    private static T Create<T>(string file, string name, Assembly? assembly) where T : class
     {
         if (assembly is null)
             throw new ModLoadException(file, $"its class '{name}' cannot be found: its mod has no assembly.");
 
         var type = assembly.GetType(name, throwOnError: false)
             ?? throw new ModLoadException(file, $"its class '{name}' is not in {assembly.GetName().Name}.");
-        if (!typeof(IPartClass).IsAssignableFrom(type))
-            throw new ModLoadException(file, $"its class '{name}' does not implement {nameof(IPartClass)} of the contract.");
+        if (!typeof(T).IsAssignableFrom(type))
+            throw new ModLoadException(file, $"its class '{name}' does not implement {typeof(T).Name} of the contract.");
 
         try
         {
-            return (IPartClass)Activator.CreateInstance(type)!;
+            return (T)Activator.CreateInstance(type)!;
         }
         catch (Exception exception) when (exception is MissingMethodException or TargetInvocationException or MemberAccessException)
         {
