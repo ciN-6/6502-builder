@@ -254,16 +254,22 @@ public static class ModLoader
                 [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")))],
                 Package(file, read.Package),
                 MoneyOf(file, read.Price),
-                read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))).ToList(),
+                read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))
+                {
+                    Quantities = [.. (grade.Quantities ?? []).Select(quantity => new GradeQuantity(quantity.Id, quantity.Value, quantity.Unit))],
+                    SelectorLimits = [.. (grade.SelectorLimits ?? []).Select(limit => new SelectorLimit(limit.Control, limit.Positions))],
+                }).ToList(),
                 read.Controls?.Select(control => new ControlData(
-                    control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions)).ToList(),
+                    control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,
+                    control.Bounds is { } bounds ? new PaintRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height) : null)).ToList(),
                 read.VisualChannels?.Select(channel => new VisualChannelData(channel)).ToList(),
                 read.Reading is null ? null : new ReadingLayout(
                     [.. read.Reading.Select(field => new ReadingField(field.Id, ParseKind<ReadingFieldKind>(file, field.Kind, "reading field kind"), field.Length))]),
                 holes,
                 groups,
                 partClass?.Opcodes,
-                partClass?.Drawing);
+                partClass?.Drawing,
+                read.Equipment);
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);

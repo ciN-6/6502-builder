@@ -15,6 +15,15 @@ public interface IPainter
     /// <summary>Where each pin of the part being drawn is, pin <c>n</c> at index <c>n − 1</c>; empty for a part with no pins.</summary>
     IReadOnlyList<PaintPoint> Pins { get; }
 
+    /// <summary>
+    /// The value of each of the part's controls as the build holds it, in the order its data declares them (see
+    /// <see cref="ControlData"/>); empty for a part with none, or a painter that does not know them.
+    /// </summary>
+    IReadOnlyList<int> Controls => [];
+
+    /// <summary>The grade the part is placed at, or <see langword="null"/>.</summary>
+    GradeData? Grade => null;
+
     /// <summary>A straight line.</summary>
     void Line(PaintPoint from, PaintPoint to, PaintStroke stroke);
 

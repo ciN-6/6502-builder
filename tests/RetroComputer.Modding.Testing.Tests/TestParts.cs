@@ -24,6 +24,16 @@ internal static class TestParts
         new ModulePackage(1),
         new Money(1));
 
+    /// <summary>A switch driving OUT, powered from VCC and GND, at a grade that sets how high it drives.</summary>
+    public static readonly PartData SwitchData = new(
+        "test.switch",
+        "test.part.switch",
+        [new(1, "GND", PinKind.Ground), new(2, "VCC", PinKind.Power), new(3, "OUT", PinKind.PushPull)],
+        new ModulePackage(3),
+        new Money(1),
+        grades: [new("weak", "test.grade.weak", new Money(1)), new("strong", "test.grade.strong", new Money(2))],
+        controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
+
     public static readonly PartData TriggerData = new(
         "test.trigger",
         "test.part.trigger",
@@ -112,5 +122,27 @@ internal sealed class Dice(List<ulong> draws) : IChip
     {
         draws.Add(context.Random.NextUInt64());
         context.Schedule(1, 0);
+    }
+}
+
+/// <summary>Drives OUT high while its switch is on, strongly at the grade "strong", weakly otherwise; low while off.</summary>
+internal sealed class Switch : IChip
+{
+    public List<int> ControlsChanged { get; } = [];
+
+    public void OnInputsChanged(IChipContext context) => Drive(context);
+
+    public void OnControlChanged(IChipContext context, int control)
+    {
+        ControlsChanged.Add(control);
+        Drive(context);
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+
+    private static void Drive(IChipContext context)
+    {
+        var strong = context.Grade?.Id == "strong";
+        context.Drive(3, context.Control(0) == 1 ? (strong ? NetValue.Strong1 : NetValue.Weak1) : (strong ? NetValue.Strong0 : NetValue.Weak0));
     }
 }

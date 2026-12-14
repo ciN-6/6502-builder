@@ -48,6 +48,9 @@ internal sealed class PartFile
     public List<HoleFile>? Holes { get; init; }
 
     public List<List<string>>? HoleGroups { get; init; }
+
+    /// <summary>Whether it is equipment, bought once at a grade and kept.</summary>
+    public bool Equipment { get; init; }
 }
 
 internal sealed class PackageFile
@@ -73,6 +76,26 @@ internal sealed class GradeFile
     public required string NameKey { get; init; }
 
     public decimal Price { get; init; }
+
+    public List<GradeQuantityFile>? Quantities { get; init; }
+
+    public List<SelectorLimitFile>? SelectorLimits { get; init; }
+}
+
+internal sealed class GradeQuantityFile
+{
+    public required string Id { get; init; }
+
+    public required double Value { get; init; }
+
+    public required string Unit { get; init; }
+}
+
+internal sealed class SelectorLimitFile
+{
+    public required string Control { get; init; }
+
+    public required int Positions { get; init; }
 }
 
 internal sealed class ControlFile
@@ -84,6 +107,20 @@ internal sealed class ControlFile
     public required string Kind { get; init; }
 
     public List<string>? Positions { get; init; }
+
+    /// <summary>Where it lies on the part, in thousandths of an inch from the part's origin.</summary>
+    public BoundsFile? Bounds { get; init; }
+}
+
+internal sealed class BoundsFile
+{
+    public required double X { get; init; }
+
+    public required double Y { get; init; }
+
+    public required double Width { get; init; }
+
+    public required double Height { get; init; }
 }
 
 internal sealed class ReadingFieldFile

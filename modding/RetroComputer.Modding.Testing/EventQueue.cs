@@ -17,12 +17,12 @@ internal sealed class EventQueue
             Array.Resize(ref _heap, capacity);
     }
 
-    public void Enqueue(long time, int part, int eventId)
+    public void Enqueue(long time, int part, int generation, int eventId)
     {
         if (_count == _heap.Length)
             Array.Resize(ref _heap, _heap.Length * 2);
 
-        var item = new ScheduledEvent(time, _nextSequence++, part, eventId);
+        var item = new ScheduledEvent(time, _nextSequence++, part, generation, eventId);
         var index = _count++;
         while (index > 0)
         {
@@ -63,5 +63,5 @@ internal sealed class EventQueue
         a.Time < b.Time || (a.Time == b.Time && a.Sequence < b.Sequence);
 }
 
-/// <summary>An event a part scheduled.</summary>
-internal readonly record struct ScheduledEvent(long Time, long Sequence, int Part, int EventId);
+/// <summary>An event a part scheduled, while it was in its <paramref name="Generation"/>th powered run.</summary>
+internal readonly record struct ScheduledEvent(long Time, long Sequence, int Part, int Generation, int EventId);

@@ -24,6 +24,10 @@ public sealed class PartData
     /// <param name="holeGroups">The holes joined by metal, each hole in one group at most; none by default.</param>
     /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
     /// <param name="drawing">What the part draws over its package; none by default, and the package alone is drawn.</param>
+    /// <param name="isEquipment">
+    /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
+    /// owns. A part used up in a build, the default, is paid for at its grade each time.
+    /// </param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -38,7 +42,8 @@ public sealed class PartData
         IReadOnlyList<HoleData>? holes = null,
         IReadOnlyList<HoleGroupData>? holeGroups = null,
         OpcodeTable? opcodes = null,
-        IPartDrawing? drawing = null)
+        IPartDrawing? drawing = null,
+        bool isEquipment = false)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -64,6 +69,7 @@ public sealed class PartData
         RequireUniqueIds(id, grades.Select(grade => grade.Id), "grade", nameof(grades));
         RequireUniqueIds(id, controls.Select(control => control.Id), "control", nameof(controls));
         RequireUniqueIds(id, visualChannels.Select(channel => channel.Id), "visual channel", nameof(visualChannels));
+        RequireGradesWithinControls(id, grades, controls);
 
         holes ??= [];
         holeGroups ??= [];
@@ -83,6 +89,7 @@ public sealed class PartData
         HoleGroups = [.. holeGroups];
         Opcodes = opcodes;
         Drawing = drawing;
+        IsEquipment = isEquipment;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -126,10 +133,56 @@ public sealed class PartData
     /// that runs no program.
     /// </summary>
     public OpcodeTable? Opcodes { get; }
+
+    /// <summary>
     /// What the part draws over its package, run by the view; <see langword="null"/> for a part whose
     /// package, declared above, is all there is to draw.
     /// </summary>
     public IPartDrawing? Drawing { get; }
+
+    /// <summary>
+    /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the
+    /// career owns. Otherwise it is used up in a build and paid for at its grade each time.
+    /// </summary>
+    public bool IsEquipment { get; }
+
+    /// <summary>The grade with this id, or <see langword="null"/>.</summary>
+    public GradeData? Grade(string? id)
+    {
+        foreach (var grade in Grades)
+        {
+            if (grade.Id == id) return grade;
+        }
+        return null;
+    }
+
+    /// <summary>The index of the control with this id, in the order the part declares them, or −1.</summary>
+    public int ControlIndex(string id)
+    {
+        for (var i = 0; i < Controls.Count; i++)
+        {
+            if (Controls[i].Id == id) return i;
+        }
+        return -1;
+    }
+
+    private static void RequireGradesWithinControls(string partId, IReadOnlyList<GradeData> grades, IReadOnlyList<ControlData> controls)
+    {
+        foreach (var grade in grades)
+        {
+            RequireUniqueIds(partId, grade.Quantities.Select(quantity => quantity.Id), $"quantity of the grade '{grade.Id}'", "grades");
+            RequireUniqueIds(partId, grade.SelectorLimits.Select(limit => limit.ControlId), $"selector limit of the grade '{grade.Id}'", "grades");
+            foreach (var limit in grade.SelectorLimits)
+            {
+                var control = controls.FirstOrDefault(each => each.Id == limit.ControlId);
+                if (control is not { Kind: ControlKind.Selector })
+                    throw new ArgumentException($"The grade '{grade.Id}' of '{partId}' limits '{limit.ControlId}', which is not a selector of the part.", "grades");
+                if (limit.Positions < 1 || limit.Positions > control.PositionKeys.Count)
+                    throw new ArgumentException(
+                        $"The grade '{grade.Id}' of '{partId}' opens {limit.Positions} positions of '{limit.ControlId}', which has {control.PositionKeys.Count}.", "grades");
+            }
+        }
+    }
 
     private static void RequireHoleGroupsOfKnownHoles(
         string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups)
@@ -199,11 +252,63 @@ public enum PinKind
     Ground,
 }
 
-/// <summary>A grade of a part: a better or worse version of it, at its own price.</summary>
+/// <summary>
+/// A grade of a part: a better or worse version of it, at its own price, with the quantities that set it
+/// apart (a clock module's highest frequency) and how far it lets the player turn the part's selectors.
+/// </summary>
 /// <param name="Id">Its id, unique within the part.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 /// <param name="Price">The price of the part at this grade.</param>
-public sealed record GradeData(string Id, string NameKey, Money Price);
+public sealed record GradeData(string Id, string NameKey, Money Price)
+{
+    /// <summary>
+    /// What sets it apart, as quantities with a unit, ids unique within the grade; the game publishes each as the
+    /// named value <c>&lt;part&gt;.grade.&lt;grade&gt;.&lt;id&gt;</c>. None by default.
+    /// </summary>
+    public IReadOnlyList<GradeQuantity> Quantities { get; init; } = [];
+
+    /// <summary>
+    /// For the part's selectors this grade does not open whole, how many of their first positions it opens. A
+    /// selector not listed opens all its positions. None by default.
+    /// </summary>
+    public IReadOnlyList<SelectorLimit> SelectorLimits { get; init; } = [];
+
+    /// <summary>The quantity with this id, or <see langword="null"/>.</summary>
+    public GradeQuantity? Quantity(string id)
+    {
+        foreach (var quantity in Quantities)
+        {
+            if (quantity.Id == id) return quantity;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// How many of the first positions of a selector this grade opens: its limit, or <paramref name="positions"/>,
+    /// all of them, when it has none. Allocates nothing.
+    /// </summary>
+    /// <param name="controlId">The selector's id.</param>
+    /// <param name="positions">How many positions the selector has.</param>
+    public int OpenPositions(string controlId, int positions)
+    {
+        foreach (var limit in SelectorLimits)
+        {
+            if (limit.ControlId == controlId) return Math.Min(limit.Positions, positions);
+        }
+        return positions;
+    }
+}
+
+/// <summary>A quantity that sets a grade apart, such as a clock module's highest frequency.</summary>
+/// <param name="Id">Its id, unique within the grade: <c>frequency</c>.</param>
+/// <param name="Value">Its value, in the unit.</param>
+/// <param name="Unit">The unit's symbol, never translated: <c>Hz</c>.</param>
+public sealed record GradeQuantity(string Id, double Value, string Unit);
+
+/// <summary>How many of a selector's first positions a grade opens.</summary>
+/// <param name="ControlId">The selector's id.</param>
+/// <param name="Positions">How many of its first positions are open, at least 1.</param>
+public sealed record SelectorLimit(string ControlId, int Positions);
 
 /// <summary>What a part shows that changes as it runs, such as an LED's brightness.</summary>
 /// <param name="Id">Its id, unique within the part.</param>

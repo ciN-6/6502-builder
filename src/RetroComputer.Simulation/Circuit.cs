@@ -50,7 +50,13 @@ public sealed class Circuit
 /// <param name="Data">Its data.</param>
 /// <param name="Chip">The instance of its class, or <see langword="null"/> for a part with none, such as a breadboard.</param>
 /// <param name="PlantedPins">Its pins planted in holes; a pin planted nowhere is reached only by wires. None by default.</param>
-public sealed record CircuitPart(int Id, PartData Data, IChip? Chip, IReadOnlyList<PlantedPin>? PlantedPins = null);
+/// <param name="Grade">The grade it is placed at; none by default, as for a part without grades.</param>
+/// <param name="Controls">
+/// The value of each of its controls, in the order its data declares them; all 0 by default. Read when the part
+/// first comes into the circuit: afterwards the engine keeps them, changed by <see cref="SimulationEngine.SetControl"/>.
+/// </param>
+public sealed record CircuitPart(
+    int Id, PartData Data, IChip? Chip, IReadOnlyList<PlantedPin>? PlantedPins = null, GradeData? Grade = null, IReadOnlyList<int>? Controls = null);
 
 /// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
 /// <param name="Pin">The pin's number, from 1.</param>

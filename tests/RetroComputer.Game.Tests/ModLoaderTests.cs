@@ -145,8 +145,13 @@ public sealed class ModLoaderTests
               "nameKey": "full.part.scope",
               "package": { "kind": "dip", "pins": 2, "width": "narrow" },
               "pins": [ { "name": "IN", "kind": "schmitt-input" }, { "name": "GND", "kind": "ground" }, ],
-              "grades": [ { "id": "cheap", "nameKey": "full.grade.cheap", "price": 0.5 }, { "id": "good", "nameKey": "full.grade.good", "price": 12.25 } ],
-              "controls": [ { "id": "range", "nameKey": "full.control.range", "kind": "selector", "positions": [ "full.range.low", "full.range.high" ] },
+              "equipment": true,
+              "grades": [ { "id": "cheap", "nameKey": "full.grade.cheap", "price": 0.5,
+                            "quantities": [ { "id": "bandwidth", "value": 20000000, "unit": "Hz" } ],
+                            "selectorLimits": [ { "control": "range", "positions": 1 } ] },
+                          { "id": "good", "nameKey": "full.grade.good", "price": 12.25 } ],
+              "controls": [ { "id": "range", "nameKey": "full.control.range", "kind": "selector", "positions": [ "full.range.low", "full.range.high" ],
+                              "bounds": { "x": 10, "y": -200, "width": 150, "height": 100 } },
                             { "id": "run", "nameKey": "full.control.run", "kind": "push-button" } ],
               "visualChannels": [ "trace" ],
               "reading": [ { "id": "samples", "kind": "bytes", "length": 64 } ],
@@ -161,8 +166,15 @@ public sealed class ModLoaderTests
         Assert.Equal(("full.scope", "full.part.scope", default(Money)), (data.Id, data.NameKey, data.Price));
         Assert.Equal(new DipPackage(2, DipWidth.Narrow), data.Package);
         Assert.Equal([new PinData(1, "IN", PinKind.SchmittInput), new PinData(2, "GND", PinKind.Ground)], data.Pins);
-        Assert.Equal([new GradeData("cheap", "full.grade.cheap", new Money(50)), new GradeData("good", "full.grade.good", new Money(1225))], data.Grades);
+        Assert.Equal(["cheap", "good"], data.Grades.Select(grade => grade.Id));
+        Assert.Equal((new Money(50), new Money(1225)), (data.Grades[0].Price, data.Grades[1].Price));
+        Assert.Equal(new GradeQuantity("bandwidth", 20_000_000, "Hz"), Assert.Single(data.Grades[0].Quantities));
+        Assert.Equal(new SelectorLimit("range", 1), Assert.Single(data.Grades[0].SelectorLimits));
+        Assert.Empty(data.Grades[1].SelectorLimits);
+        Assert.True(data.IsEquipment);
         Assert.Equal(["range", "run"], data.Controls.Select(control => control.Id));
+        Assert.Equal(new PaintRectangle(10, -200, 150, 100), data.Controls[0].Bounds);
+        Assert.Null(data.Controls[1].Bounds);
         Assert.Equal(["full.range.low", "full.range.high"], data.Controls[0].PositionKeys);
         Assert.Equal(ControlKind.PushButton, data.Controls[1].Kind);
         Assert.Equal([new VisualChannelData("trace")], data.VisualChannels);
