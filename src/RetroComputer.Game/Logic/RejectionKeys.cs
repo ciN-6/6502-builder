@@ -1,0 +1,61 @@
+namespace RetroComputer.Game.Logic;
+
+/// <summary>The message keys of the reasons a command is refused, with their arguments; texts in <c>core/lang</c>.</summary>
+public static class RejectionKeys
+{
+    /// <summary>The id is already taken by a part or a wire: <c>{id}</c>.</summary>
+    public const string IdTaken = "core.rejected.id-taken";
+
+    /// <summary>No part has this id: <c>{part}</c>, raw.</summary>
+    public const string UnknownPart = "core.rejected.unknown-part";
+
+    /// <summary>The part has no such grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
+    public const string UnknownGrade = "core.rejected.unknown-grade";
+
+    /// <summary>The part has grades, and none was given: <c>{part}</c> (name key).</summary>
+    public const string GradeNeeded = "core.rejected.grade-needed";
+
+    /// <summary>No copy of the part is left in the inventory: <c>{part}</c> (name key).</summary>
+    public const string NotInInventory = "core.rejected.not-in-inventory";
+
+    /// <summary>Something is already plugged into the hole: <c>{hole}</c>, raw.</summary>
+    public const string HoleOccupied = "core.rejected.hole-occupied";
+
+    /// <summary>The part has no such hole: <c>{hole}</c>, raw.</summary>
+    public const string NoSuchHole = "core.rejected.no-such-hole";
+
+    /// <summary>The part has no such pin: <c>{pin}</c>.</summary>
+    public const string NoSuchPin = "core.rejected.no-such-pin";
+
+    /// <summary>A pin is planted twice: <c>{pin}</c>.</summary>
+    public const string PinPlantedTwice = "core.rejected.pin-planted-twice";
+
+    /// <summary>No part of the build has this id: <c>{id}</c>.</summary>
+    public const string NoSuchPart = "core.rejected.no-such-part";
+
+    /// <summary>No wire of the build has this id: <c>{id}</c>.</summary>
+    public const string NoSuchWire = "core.rejected.no-such-wire";
+
+    /// <summary>Parts or wires still hang on the part: <c>{part}</c> (name key).</summary>
+    public const string PartNotFree = "core.rejected.part-not-free";
+
+    /// <summary>Both ends of a wire are at the same place.</summary>
+    public const string WireEndsTogether = "core.rejected.wire-ends-together";
+
+    /// <summary>"Replay the same seed" before any power-on.</summary>
+    public const string NoSeedToReplay = "core.rejected.no-seed-to-replay";
+
+    /// <summary>The part has no such control: <c>{control}</c>, raw.</summary>
+    public const string NoSuchControl = "core.rejected.no-such-control";
+
+    /// <summary>The control has no such value: <c>{value}</c>.</summary>
+    public const string NoSuchControlValue = "core.rejected.no-such-control-value";
+
+    /// <summary>Every key above.</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
+        PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, NoSeedToReplay, NoSuchControl,
+        NoSuchControlValue,
+    ];
+}

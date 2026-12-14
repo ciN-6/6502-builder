@@ -1,0 +1,51 @@
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Game.Logic;
+
+/// <summary>
+/// What the view asks of the logic thread, on the commands channel. Applied between two slices of
+/// simulation; the logic thread alone decides, and a refusal comes back as a <see cref="Rejected"/>
+/// event. Ids of parts and wires are chosen by the view.
+/// </summary>
+/// <param name="Id">The command's number, chosen by the view, increasing; the snapshot's <see cref="Snapshot.LastCommandId"/> says how far commands were applied.</param>
+public abstract record Command(long Id);
+
+/// <summary>Places a part, taking one copy of it from the inventory.</summary>
+/// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
+/// <param name="PartId">The id of the part: <c>core.w65c02s</c>.</param>
+/// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="Position">Where it lies on the workbench.</param>
+/// <param name="PlantedPins">Its pins planted in free holes of parts of the build; none for a part reached by wires only.</param>
+public sealed record PlacePart(
+    long Id, int PlacedId, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null)
+    : Command(Id);
+
+/// <summary>Removes a part on which nothing hangs, putting it back in the inventory.</summary>
+/// <param name="PlacedId">Its id in the build.</param>
+public sealed record RemovePart(long Id, int PlacedId) : Command(Id);
+
+/// <summary>Draws a wire, taking one copy of it from the inventory.</summary>
+/// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
+/// <param name="PartId">The id of the part it is, such as a jumper wire.</param>
+/// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="From">Where one end plugs in: a free hole, or a pin.</param>
+/// <param name="To">Where the other end plugs in.</param>
+/// <param name="Bends">The points it passes through between its ends; none by default.</param>
+public sealed record AddWire(
+    long Id, int PlacedId, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null)
+    : Command(Id);
+
+/// <summary>Removes a wire, putting it back in the inventory.</summary>
+/// <param name="PlacedId">Its id in the build.</param>
+public sealed record RemoveWire(long Id, int PlacedId) : Command(Id);
+
+/// <summary>Switches the workbench's power on or off.</summary>
+/// <param name="On">On or off.</param>
+/// <param name="ReplaySameSeed">Switching on, take the seed of the last power-on again, to replay the same run; otherwise a new one.</param>
+public sealed record SetPower(long Id, bool On, bool ReplaySameSeed = false) : Command(Id);
+
+/// <summary>Sets a control of a part, such as an instrument's selector.</summary>
+/// <param name="PlacedId">The part's id in the build.</param>
+/// <param name="ControlId">The control's id, as the part's data declares it.</param>
+/// <param name="Value">For a selector, the index of its position; for a switch or a push-button, 1 for on and 0 for off.</param>
+public sealed record SetControl(long Id, int PlacedId, string ControlId, int Value) : Command(Id);

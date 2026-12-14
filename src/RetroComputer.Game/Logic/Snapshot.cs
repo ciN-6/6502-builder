@@ -1,0 +1,109 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game.Logic;
+
+/// <summary>
+/// The continuous state of the workbench, on the snapshot channel: skipping one loses nothing. The logic
+/// thread publishes one at the end of a slice when the view asked for it, into one of three buffers it
+/// reuses; the view reads it and keeps it no longer than its next read, after which the logic thread
+/// writes into it again.
+/// </summary>
+public sealed class Snapshot
+{
+    private NetValue[] _netValues = [];
+    private float[] _netFractionsAtOne = [];
+    private float[] _partVisuals = [];
+    private double[] _readings = [];
+    private int _netCount;
+    private int _visualCount;
+    private int _readingSize;
+
+    internal Snapshot()
+    {
+    }
+
+    /// <summary>Its number: each snapshot published has a higher one.</summary>
+    public long Sequence { get; internal set; }
+
+    /// <summary>The number of the last command applied (or refused); every command up to it is in this snapshot.</summary>
+    public long LastCommandId { get; internal set; }
+
+    /// <summary>Whether the workbench is switched on.</summary>
+    public bool IsPowered { get; internal set; }
+
+    /// <summary>Whether the simulation is advancing: switched on, at a simulation speed above zero.</summary>
+    public bool IsRunning { get; internal set; }
+
+    /// <summary>The seed of the current run, or of the last one while switched off; 0 before any power-on.</summary>
+    public ulong Seed { get; internal set; }
+
+    /// <summary>The simulated time, in nanoseconds since power-on.</summary>
+    public long SimulatedTime { get; internal set; }
+
+    /// <summary>
+    /// How many events the engine delivered since power-on: the build's count of steps, until a CPU
+    /// gives it a cycle count.
+    /// </summary>
+    public long EventCount { get; internal set; }
+
+    /// <summary>The simulation speed asked for: simulated seconds per real second.</summary>
+    public double TargetSpeed { get; internal set; }
+
+    /// <summary>The simulation speed reached lately; 0 while switched off.</summary>
+    public double AchievedSpeed { get; internal set; }
+
+    /// <summary>The build and how its pins map to nets; the same instance as long as the build does not change.</summary>
+    public Topology Topology { get; internal set; } = Topology.Empty;
+
+    /// <summary>The career's money, inventory and unlocked techs; the same instance as long as they do not change.</summary>
+    public CareerSummary Career { get; internal set; } = null!;
+
+    /// <summary>The current streak's work units so far; 0 until validations run.</summary>
+    public int StreakProgress { get; internal set; }
+
+    /// <summary>Each net's value at the end of the slice, by net number; <see cref="NetValue.Z"/> while switched off.</summary>
+    public ReadOnlySpan<NetValue> NetValues => _netValues.AsSpan(0, _netCount);
+
+    /// <summary>Each net's fraction of simulated time at 1 since the previous snapshot, from 0 to 1.</summary>
+    public ReadOnlySpan<float> NetFractionsAtOne => _netFractionsAtOne.AsSpan(0, _netCount);
+
+    /// <summary>
+    /// Each part's visual values (an LED's brightness) averaged over the same window, at the offsets the
+    /// <see cref="Topology"/> gives. Zero until the contract lets a part set them.
+    /// </summary>
+    public ReadOnlySpan<float> PartVisuals => _partVisuals.AsSpan(0, _visualCount);
+
+    /// <summary>
+    /// Each instrument's fixed-size reading, at the offsets the <see cref="Topology"/> gives. Zero until
+    /// the contract lets a part fill it.
+    /// </summary>
+    public ReadOnlySpan<double> Readings => _readings.AsSpan(0, _readingSize);
+
+    /// <summary>
+    /// Sizes the arrays for a topology, growing them only when they are too small, which happens only
+    /// after the build changed.
+    /// </summary>
+    internal void Size(Topology topology)
+    {
+        _netCount = topology.NetCount;
+        _visualCount = topology.VisualCount;
+        _readingSize = topology.ReadingSize;
+        if (_netValues.Length < _netCount)
+        {
+            _netValues = new NetValue[_netCount];
+            _netFractionsAtOne = new float[_netCount];
+        }
+        if (_partVisuals.Length < _visualCount)
+            _partVisuals = new float[_visualCount];
+        if (_readings.Length < _readingSize)
+            _readings = new double[_readingSize];
+    }
+
+    internal Span<NetValue> WritableNetValues => _netValues.AsSpan(0, _netCount);
+
+    internal Span<float> WritableNetFractionsAtOne => _netFractionsAtOne.AsSpan(0, _netCount);
+
+    internal Span<float> WritablePartVisuals => _partVisuals.AsSpan(0, _visualCount);
+
+    internal Span<double> WritableReadings => _readings.AsSpan(0, _readingSize);
+}

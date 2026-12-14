@@ -1,0 +1,64 @@
+using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game;
+
+/// <summary>
+/// The parts the rules layer knows: each part's data and how to make the instance of its class. The mod
+/// loader fills it; tests register parts of their own. Filled before the logic thread starts, then only
+/// read.
+/// </summary>
+public sealed class PartRegistry
+{
+    private readonly Dictionary<string, RegisteredPart> _parts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Registers a part. A part registered again under the same id replaces the first, as the last mod
+    /// loaded wins on a conflict.
+    /// </summary>
+    /// <param name="data">Its data.</param>
+    /// <param name="createChip">Makes a new instance of its class, one per placed part; <see langword="null"/> for a part with none, such as a breadboard or a wire.</param>
+    public void Register(PartData data, Func<IChip>? createChip = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        _parts[data.Id] = new RegisteredPart(data, createChip);
+    }
+
+    /// <summary>The part registered under <paramref name="id"/>, such as <c>core.w65c02s</c>.</summary>
+    public bool TryGet(string id, [NotNullWhen(true)] out RegisteredPart? part) => _parts.TryGetValue(id, out part);
+}
+
+/// <summary>A part the rules layer knows: its data, and how to make the instance of its class.</summary>
+public sealed class RegisteredPart
+{
+    private readonly HashSet<string> _holes;
+    private readonly Func<IChip>? _createChip;
+
+    internal RegisteredPart(PartData data, Func<IChip>? createChip)
+    {
+        Data = data;
+        _createChip = createChip;
+        _holes = new HashSet<string>(data.Holes.Count, StringComparer.Ordinal);
+        foreach (var hole in data.Holes)
+            _holes.Add(hole.Name);
+    }
+
+    /// <summary>Its data.</summary>
+    public PartData Data { get; }
+
+    /// <summary>Whether it has a hole of that name.</summary>
+    public bool HasHole(string hole) => _holes.Contains(hole);
+
+    /// <summary>Whether it has a grade of that id.</summary>
+    public bool HasGrade(string grade)
+    {
+        foreach (var each in Data.Grades)
+        {
+            if (each.Id == grade) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A new instance of its class, or <see langword="null"/> for a part with none.</summary>
+    public IChip? CreateChip() => _createChip?.Invoke();
+}

@@ -1,2 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The game driven through the three channels, no view. -->
+    <ProjectReference Include="..\..\src\RetroComputer.Game\RetroComputer.Game.csproj" />
+  </ItemGroup>
+
 </Project>
