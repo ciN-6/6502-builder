@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/bench/">
+    <Project Path="bench/RetroComputer.Benchmarks/RetroComputer.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/modding/">
     <Project Path="modding/RetroComputer.Analyzers/RetroComputer.Analyzers.csproj" />
     <Project Path="modding/RetroComputer.Modding.Testing/RetroComputer.Modding.Testing.csproj" />
