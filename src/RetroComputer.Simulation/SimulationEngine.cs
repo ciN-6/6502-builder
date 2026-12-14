@@ -33,6 +33,7 @@ public sealed class SimulationEngine
     private CompiledCircuit? _circuit;
     private PartSlot[] _slots = [];
     private NetValue[] _netValues = [];
+    private bool[] _netShorted = [];
     private bool[] _netDirty = [];
     private int[] _dirtyNets = [];
     private int _dirtyCount;
@@ -41,6 +42,8 @@ public sealed class SimulationEngine
     private PartSlot[] _settleQueue = [];
     private int _settleHead;
     private int _settleCount;
+    private SimulationReport[] _reports = new SimulationReport[64];
+    private int _reportCount;
 
     /// <summary>Starts an engine with nothing to run at time 0, its random source drawn from the seed.</summary>
     public SimulationEngine(ulong seed)
@@ -57,6 +60,19 @@ public sealed class SimulationEngine
     internal SeededRandom Random { get; }
 
     /// <summary>
+    /// What happened since the reports were last cleared, in order: short circuits as they start, a
+    /// part's exception. The caller reads them after each call and clears them.
+    /// </summary>
+    public ReadOnlySpan<SimulationReport> Reports => _reports.AsSpan(0, _reportCount);
+
+    /// <summary>Forgets the reports read.</summary>
+    public void ClearReports()
+    {
+        Array.Clear(_reports, 0, _reportCount);
+        _reportCount = 0;
+    }
+
+    /// <summary>
     /// Compiles the circuit into nets and runs it from now on, then settles. A part with the same id and
     /// the same chip instance as in the previous circuit stays in place: it keeps its state, its drives
     /// and its pending events, and hears about its nets only if their values changed. A new part's chip is
@@ -70,6 +86,7 @@ public sealed class SimulationEngine
 
         // What each pin of a part staying in place saw, to tell it only about the nets that change.
         var seenBefore = new List<(PartSlot Slot, NetValue[] Seen)>();
+        var shortedBefore = new List<(PartSlot Slot, int Pin)>();
         var kept = new HashSet<PartSlot>(ReferenceEqualityComparer.Instance);
         var slots = new PartSlot[circuit.Parts.Count];
         var newSlots = new List<PartSlot>();
@@ -80,7 +97,12 @@ public sealed class SimulationEngine
             {
                 var seen = new NetValue[slot.NetOfPin.Length];
                 for (var pin = 0; pin < seen.Length; pin++)
-                    seen[pin] = slot.NetOfPin[pin] < 0 ? NetValue.Z : _netValues[slot.NetOfPin[pin]];
+                {
+                    var net = slot.NetOfPin[pin];
+                    seen[pin] = net < 0 ? NetValue.Z : _netValues[net];
+                    if (net >= 0 && _netShorted[net])
+                        shortedBefore.Add((slot, pin));
+                }
                 seenBefore.Add((slot, seen));
                 kept.Add(slot);
                 slots[p] = slot;
@@ -107,6 +129,7 @@ public sealed class SimulationEngine
 
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
+        _netShorted = new bool[netCount];
         _netDirty = new bool[netCount];
         _dirtyNets = new int[netCount];
         _dirtyCount = 0;
@@ -117,6 +140,12 @@ public sealed class SimulationEngine
         _settleCount = 0;
         _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
 
+        // A short that lasts through the recompilation is not reported again.
+        foreach (var (slot, pin) in shortedBefore)
+        {
+            if (slot.NetOfPin[pin] >= 0)
+                _netShorted[slot.NetOfPin[pin]] = true;
+        }
         for (var net = 0; net < netCount; net++)
             _netValues[net] = Resolve(net);
 
@@ -270,13 +299,40 @@ public sealed class SimulationEngine
         _dirtyCount = 0;
     }
 
+    /// <summary>The net's value from its drivers; a short circuit starting on it is reported.</summary>
     private NetValue Resolve(int net)
     {
         var circuit = _circuit!;
         var drivers = new NetDrivers();
+        var firstStrong = -1;
+        bool strong0 = false, strong1 = false;
         for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-            drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        {
+            var drive = _slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]];
+            drivers.Add(drive);
+            if (drive is not (NetValue.Strong0 or NetValue.Strong1)) continue;
+
+            strong0 |= drive == NetValue.Strong0;
+            strong1 |= drive == NetValue.Strong1;
+            if (firstStrong < 0) firstStrong = p;
+        }
+
+        var shorted = strong0 && strong1;
+        if (shorted && !_netShorted[net])
+        {
+            var part = _slots[circuit.NetPinPart[firstStrong]];
+            Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, part.Id, circuit.NetPinIndex[firstStrong] + 1, null));
+        }
+        _netShorted[net] = shorted;
         return drivers.Value;
+    }
+
+    /// <summary>Adds a report; past the room reserved, the list grows, which allocates.</summary>
+    private void Report(in SimulationReport report)
+    {
+        if (_reportCount == _reports.Length)
+            Array.Resize(ref _reports, _reports.Length * 2);
+        _reports[_reportCount++] = report;
     }
 
     private void QueueToSettle(PartSlot part)
