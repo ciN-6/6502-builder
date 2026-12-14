@@ -10,6 +10,12 @@ namespace RetroComputer.Game.Logic;
 /// <param name="Id">The command's number, chosen by the view, increasing; the snapshot's <see cref="Snapshot.LastCommandId"/> says how far commands were applied.</param>
 public abstract record Command(long Id);
 
+/// <summary>
+/// Starts a new career, in place of the one played if any, which is switched off and dropped. Until the first,
+/// every other command is refused.
+/// </summary>
+public sealed record NewCareer(long Id) : Command(Id);
+
 /// <summary>Places a part, taking one copy of it from the inventory.</summary>
 /// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
 /// <param name="PartId">The id of the part: <c>core.w65c02s</c>.</param>

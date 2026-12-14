@@ -14,15 +14,18 @@ public sealed class LogicThread : ILogicChannels, IDisposable
     private readonly Thread _thread;
     private volatile bool _stopping;
 
-    /// <summary>Starts the logic thread on a career.</summary>
+    /// <summary>Starts the logic thread, on a career or, as the game starts, on none until a <see cref="NewCareer"/> command.</summary>
     /// <param name="registry">The parts the build may hold; only read from now on.</param>
-    /// <param name="career">The career, which only the logic thread touches from now on.</param>
+    /// <param name="career">The career, which only the logic thread touches from now on; <see langword="null"/> for none yet.</param>
     /// <param name="time">The real clock the simulation speed is kept against; the system's unless a test passes its own.</param>
     /// <param name="newSeed">Draws a new seed at power-on; random unless a test passes its own.</param>
     /// <param name="techs">The tech tree; none unless given.</param>
-    public LogicThread(PartRegistry registry, Career career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null)
+    /// <param name="newCareer">Makes the career a <see cref="NewCareer"/> command starts; an empty one unless a test passes its own.</param>
+    public LogicThread(
+        PartRegistry registry, Career? career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null,
+        Func<Career>? newCareer = null)
     {
-        _loop = new LogicLoop(registry, career, time, newSeed, techs);
+        _loop = new LogicLoop(registry, career, time, newSeed, techs, newCareer);
         _thread = new Thread(Run) { IsBackground = true, Name = "Logic" };
         _thread.Start();
     }

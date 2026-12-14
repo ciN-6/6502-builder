@@ -40,7 +40,8 @@ public sealed class LogicLoop : ILogicChannels
 
     private readonly PartRegistry _registry;
     private readonly TechTree _techs;
-    private readonly Career _career;
+    private readonly Func<Career> _newCareer;
+    private Career? _career;
     private readonly TimeProvider _time;
     private readonly Func<ulong> _newSeed;
     private readonly Dictionary<int, IChip?> _chips = [];
@@ -67,24 +68,27 @@ public sealed class LogicLoop : ILogicChannels
     private double _achievedSpeed;
 
     /// <param name="registry">The parts the build may hold; only read from now on.</param>
-    /// <param name="career">The career, which only the logic thread touches from now on.</param>
+    /// <param name="career">
+    /// The career, which only the logic thread touches from now on; <see langword="null"/> as the game starts,
+    /// until a <see cref="NewCareer"/> command makes one, every other command being refused meanwhile.
+    /// </param>
     /// <param name="time">The real clock the simulation speed is kept against; the system's unless a test passes its own.</param>
     /// <param name="newSeed">Draws a new seed at power-on; random unless a test passes its own.</param>
-    /// <param name="techs">The tech tree; none unless given. Every tech whose unlock conditions are met, those with none first of all, unlocks as the loop takes the career.</param>
-    public LogicLoop(PartRegistry registry, Career career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null)
+    /// <param name="techs">The tech tree; none unless given. Every tech whose unlock conditions are met, those with none first of all, unlocks as the loop takes a career.</param>
+    /// <param name="newCareer">Makes the career a <see cref="NewCareer"/> command starts; an empty one unless a test passes its own.</param>
+    public LogicLoop(
+        PartRegistry registry, Career? career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null,
+        Func<Career>? newCareer = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        ArgumentNullException.ThrowIfNull(career);
         _registry = registry;
         _techs = techs ?? TechTree.Empty;
-        _career = career;
         _time = time ?? TimeProvider.System;
         _newSeed = newSeed ?? (() => (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
-        UnlockReadyTechs();
-        _careerSummary = CareerSummary.Of(career, version: 1);
-        _careerChanged = false;
-        if (Build.PartCount > 0 || Build.WireCount > 0)
-            Recompile();
+        _newCareer = newCareer ?? (() => new Career());
+        _careerSummary = CareerSummary.None;
+        if (career is not null)
+            Take(career);
     }
 
     /// <summary>The simulation speed asked for: real time, the ceiling of M1.</summary>
@@ -93,7 +97,10 @@ public sealed class LogicLoop : ILogicChannels
     /// <summary>Set when a command arrives or a snapshot is asked for, to wake the logic thread.</summary>
     internal AutoResetEvent Wake { get; } = new(false);
 
-    private Build Build => _career.MainWorkbench.Build;
+    /// <summary>The career played; commands that need one are refused before.</summary>
+    private Career PlayedCareer => _career ?? throw new InvalidOperationException("No career is played.");
+
+    private Build Build => PlayedCareer.MainWorkbench.Build;
 
     // ---- The three channels: the only members other threads may use. ----
 
@@ -231,12 +238,23 @@ public sealed class LogicLoop : ILogicChannels
         if (_careerChanged)
         {
             _careerChanged = false;
-            _careerSummary = CareerSummary.Of(_career, _careerSummary.Version + 1);
+            _careerSummary = CareerSummary.Of(PlayedCareer, _careerSummary.Version + 1);
         }
     }
 
     private void Apply(Command command)
     {
+        if (command is NewCareer)
+        {
+            Take(_newCareer());
+            return;
+        }
+        if (_career is null)
+        {
+            Reject(command, RejectionKeys.NoCareer);
+            return;
+        }
+
         switch (command)
         {
             case PlacePart place: Place(place); break;
@@ -276,7 +294,7 @@ public sealed class LogicLoop : ILogicChannels
             if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
         }
 
-        _career.Inventory.TryTake(command.PartId);
+        PlayedCareer.Inventory.TryTake(command.PartId);
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins]));
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
@@ -294,23 +312,43 @@ public sealed class LogicLoop : ILogicChannels
         }
         if (!CheckWireEnd(command, command.From) || !CheckWireEnd(command, command.To)) return;
 
-        _career.Inventory.TryTake(command.PartId);
+        PlayedCareer.Inventory.TryTake(command.PartId);
         Build.Add(new PlacedWire(command.PlacedId, command.PartId, command.Grade, command.From, command.To, [.. command.Bends ?? []]));
         _buildChanged = _careerChanged = true;
         PartPlaced(command.PartId);
     }
 
+    /// <summary>
+    /// Takes a career to play, in place of the one played if any, which is switched off and dropped: its build
+    /// is drawn no more, its seed cannot be replayed, and techs whose unlock conditions it meets unlock.
+    /// </summary>
+    private void Take(Career career)
+    {
+        var replacing = _career is not null;
+        PowerOff();
+        _career = career;
+        _chips.Clear();
+        _seed = 0;
+        _hasSeed = false;
+        _buildChanged = false;
+        UnlockReadyTechs();
+        _careerChanged = false;
+        _careerSummary = CareerSummary.Of(career, _careerSummary.Version + 1);
+        if (replacing || Build.PartCount > 0 || Build.WireCount > 0)
+            Recompile();
+    }
+
     /// <summary>A part placed on the workbench on screen, the main build's, may meet unlock conditions.</summary>
     private void PartPlaced(string partId)
     {
-        _career.PartPlaced(_career.MainWorkbench, partId, _techs);
+        PlayedCareer.PartPlaced(PlayedCareer.MainWorkbench, partId, _techs);
         UnlockReadyTechs();
     }
 
     /// <summary>Unlocks every tech whose unlock conditions are met, and tells the view.</summary>
     private void UnlockReadyTechs()
     {
-        foreach (var tech in _career.UnlockReadyTechs(_techs))
+        foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
         {
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
             _careerChanged = true;
@@ -333,7 +371,7 @@ public sealed class LogicLoop : ILogicChannels
         Build.RemovePart(part.Id);
         _chips.Remove(part.Id);
         // Every part is intact until parts can burn out: it goes back to the inventory.
-        _career.Inventory.Add(part.PartId);
+        PlayedCareer.Inventory.Add(part.PartId);
         _buildChanged = _careerChanged = true;
     }
 
@@ -346,7 +384,7 @@ public sealed class LogicLoop : ILogicChannels
         }
 
         Build.RemoveWire(wire.Id);
-        _career.Inventory.Add(wire.PartId);
+        PlayedCareer.Inventory.Add(wire.PartId);
         _buildChanged = _careerChanged = true;
     }
 
@@ -432,7 +470,7 @@ public sealed class LogicLoop : ILogicChannels
             Reject(command, RejectionKeys.UnknownGrade, name, EventArgument.Raw("grade", grade));
             return false;
         }
-        if (_career.Inventory.Count(partId) == 0)
+        if (PlayedCareer.Inventory.Count(partId) == 0)
         {
             Reject(command, RejectionKeys.NotInInventory, name);
             return false;
