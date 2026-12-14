@@ -176,10 +176,15 @@ public sealed class TechPanelViewTests : IDisposable
         Assert.Equal(new ReferenceTarget(Cpu), Career.Tech.Hovered);
         Assert.Contains("highlighted", InventoryLine(Cpu).Classes);
 
-        // Placed on the workbench, then its pin.
+        // Placed on the workbench, then its pin. Placing it unlocks Clock, which the panel shows: back to this one.
         Career.Workbench.DropPart(Cpu, new PaintPoint(1500, 1200));
-        Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu));
+        Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu)
+            && Explanation.Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
         var cpu = Career.Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Cpu);
+        Career.Tech.Show("core.the-bare-processor");
+        Until(() => Explanation.Blocks.Count > 1 && Explanation.Blocks[1] is ExplanationTextBlock block && block.PlainText.Contains("RESB", StringComparison.Ordinal));
+        Render();
+        paragraph = Block<ExplanationTextBlock>(1);
 
         _window.MouseMove(OnScreen(paragraph, "RESB"));
         Dispatcher.UIThread.RunJobs();
