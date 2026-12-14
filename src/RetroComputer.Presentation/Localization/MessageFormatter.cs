@@ -1,50 +1,164 @@
+using System.Globalization;
 using System.Text;
 
 namespace RetroComputer.Presentation.Localization;
 
 /// <summary>
-/// Formats a translated pattern with a message's arguments: named arguments (<c>{freq}</c>).
+/// Formats a translated pattern with a message's arguments. The syntax is named arguments
+/// (<c>{freq}</c>) and a small subset of ICU MessageFormat:
+/// <c>{count, plural, =0 {…} one {# part} other {# parts}}</c> and <c>{kind, select, wire {…} other {…}}</c>.
+/// A placeholder whose argument is missing, or that cannot be read, is written as is.
 /// </summary>
-internal sealed class MessageFormatter(Localizer localizer, string pattern, Message message)
+internal sealed class MessageFormatter(Localizer localizer, string language, string pattern, Message message)
 {
     private readonly StringBuilder _output = new();
-    private int _position;
 
     public string Format()
     {
-        while (_position < pattern.Length)
-        {
-            var c = pattern[_position];
-            if (c == '{')
-                Placeholder();
-            else
-            {
-                _output.Append(c);
-                _position++;
-            }
-        }
-
+        Append(0, pattern.Length, pound: null);
         return _output.ToString();
     }
 
-    private void Placeholder()
+    /// <summary>Appends the pattern between <paramref name="start"/> and <paramref name="end"/>.</summary>
+    /// <param name="pound">The argument <c>#</c> stands for, inside a plural branch.</param>
+    private void Append(int start, int end, MessageArgument? pound)
     {
-        var start = _position;
-        var end = pattern.IndexOf('}', start);
-        if (end < 0)
+        var position = start;
+        while (position < end)
         {
-            _output.Append(pattern, start, pattern.Length - start);
-            _position = pattern.Length;
+            var c = pattern[position];
+            if (c == '{' && MatchingBrace(position, end) is { } close)
+            {
+                Placeholder(position, close, pound);
+                position = close + 1;
+            }
+            else
+            {
+                _output.Append(c == '#' && pound is not null ? Text(pound) : c.ToString());
+                position++;
+            }
+        }
+    }
+
+    /// <summary>Appends the placeholder between the braces at <paramref name="open"/> and <paramref name="close"/>.</summary>
+    private void Placeholder(int open, int close, MessageArgument? pound)
+    {
+        var inside = pattern.AsSpan(open + 1, close - open - 1);
+        var firstComma = inside.IndexOf(',');
+        var name = (firstComma < 0 ? inside : inside[..firstComma]).Trim().ToString();
+
+        if (message.Argument(name) is not { } argument)
+        {
+            Verbatim(open, close);
             return;
         }
 
-        var name = pattern[(start + 1)..end].Trim();
-        _position = end + 1;
-        if (message.Argument(name) is { } argument)
+        if (firstComma < 0)
+        {
             _output.Append(Text(argument));
+            return;
+        }
+
+        var afterName = open + 1 + firstComma + 1;
+        var secondComma = pattern.IndexOf(',', afterName, close - afterName);
+        if (secondComma < 0)
+        {
+            Verbatim(open, close);
+            return;
+        }
+
+        var kind = pattern.AsSpan(afterName, secondComma - afterName).Trim();
+        var branches = Branches(secondComma + 1, close);
+        var chosen = kind switch
+        {
+            "plural" => PluralBranch(branches, argument),
+            "select" => SelectBranch(branches, argument),
+            _ => null,
+        };
+
+        if (chosen is { } branch)
+            Append(branch.Start, branch.End, kind is "plural" ? argument : pound);
         else
-            _output.Append(pattern, start, end + 1 - start);
+            Verbatim(open, close);
     }
+
+    private Branch? PluralBranch(List<Branch> branches, MessageArgument argument)
+    {
+        var (value, decimals) = argument switch
+        {
+            NumberArgument number => (number.Value, number.Decimals),
+            QuantityArgument quantity => (quantity.Value, quantity.Decimals),
+            _ => (double.NaN, 0),
+        };
+
+        foreach (var branch in branches)
+        {
+            if (branch.Selector.StartsWith('=')
+                && double.TryParse(branch.Selector.AsSpan(1), NumberStyles.Float, CultureInfo.InvariantCulture, out var exact)
+                && exact == value)
+                return branch;
+        }
+
+        return Named(branches, PluralRules.Category(language, value, decimals));
+    }
+
+    private static Branch? SelectBranch(List<Branch> branches, MessageArgument argument) =>
+        Named(branches, argument switch
+        {
+            RawArgument raw => raw.Text,
+            KeyArgument key => key.TextKey,
+            _ => PluralRules.Other,
+        });
+
+    private static Branch? Named(List<Branch> branches, string selector)
+    {
+        Branch? other = null;
+        foreach (var branch in branches)
+        {
+            if (branch.Selector == selector)
+                return branch;
+            if (branch.Selector == PluralRules.Other)
+                other = branch;
+        }
+
+        return other;
+    }
+
+    /// <summary>Reads <c>selector {pattern} selector {pattern} …</c> between two positions.</summary>
+    private List<Branch> Branches(int start, int end)
+    {
+        var branches = new List<Branch>();
+        var position = start;
+        while (position < end)
+        {
+            var open = pattern.IndexOf('{', position, end - position);
+            if (open < 0 || MatchingBrace(open, end) is not { } close)
+                break;
+
+            var selector = pattern.AsSpan(position, open - position).Trim().ToString();
+            branches.Add(new Branch(selector, open + 1, close));
+            position = close + 1;
+        }
+
+        return branches;
+    }
+
+    /// <summary>The position of the brace that closes the one at <paramref name="open"/>, before <paramref name="end"/>.</summary>
+    private int? MatchingBrace(int open, int end)
+    {
+        var depth = 0;
+        for (var position = open; position < end; position++)
+        {
+            if (pattern[position] == '{')
+                depth++;
+            else if (pattern[position] == '}' && --depth == 0)
+                return position;
+        }
+
+        return null;
+    }
+
+    private void Verbatim(int open, int close) => _output.Append(pattern, open, close - open + 1);
 
     private string Text(MessageArgument argument) => argument switch
     {
@@ -54,4 +168,6 @@ internal sealed class MessageFormatter(Localizer localizer, string pattern, Mess
         QuantityArgument quantity => localizer.FormatQuantity(quantity.Value, quantity.Unit, quantity.Decimals),
         _ => throw new NotSupportedException($"Argument kind {argument.GetType().Name}."),
     };
+
+    private readonly record struct Branch(string Selector, int Start, int End);
 }

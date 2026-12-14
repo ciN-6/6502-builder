@@ -20,11 +20,17 @@ public sealed class Localizer
     /// The text of <paramref name="key"/> in the current language, else in English, else the key itself,
     /// so that a missing text still shows.
     /// </summary>
-    public string this[string key] => Find(key) ?? key;
+    public string this[string key] => Find(key)?.Text ?? key;
 
-    /// <summary>The text of a message: its key's text, with its arguments put in.</summary>
-    public string Format(Message message) =>
-        new MessageFormatter(this, this[message.Key], message).Format();
+    /// <summary>
+    /// The text of a message: its key's text, with its arguments put in. Plurals follow the rules of
+    /// the language the text was found in.
+    /// </summary>
+    public string Format(Message message)
+    {
+        var (text, language) = Find(message.Key) ?? (message.Key, Language);
+        return new MessageFormatter(this, language, text, message).Format();
+    }
 
     /// <summary>The culture numbers are formatted with, the current language's.</summary>
     public CultureInfo Culture => CultureInfo.GetCultureInfo(Language);
@@ -83,12 +89,12 @@ public sealed class Localizer
             table[key] = text;
     }
 
-    private string? Find(string key)
+    private (string Text, string Language)? Find(string key)
     {
         foreach (var language in (ReadOnlySpan<string>)[Language, English])
         {
             if (_tables.TryGetValue(language, out var table) && table.TryGetValue(key, out var text))
-                return text;
+                return (text, language);
         }
 
         return null;
