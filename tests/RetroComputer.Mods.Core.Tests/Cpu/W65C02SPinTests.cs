@@ -284,6 +284,44 @@ public sealed class W65C02SPinTests
     }
 
     [Fact]
+    public void STP_stops_the_CPU_until_a_reset()
+    {
+        var cpu = NopsFrom(0x8000);
+        cpu.Memory[0x8000] = 0xDB; // STP
+
+        var stopped = cpu.Cycles(20);
+        cpu.Drive("IRQB", NetValue.Strong0);
+        cpu.Drive("NMIB", NetValue.Strong0);
+        stopped.AddRange(cpu.Cycles(20));
+        cpu.Drive("IRQB", NetValue.Strong1);
+        cpu.Drive("NMIB", NetValue.Strong1);
+        cpu.Reset();
+        var reset = cpu.Cycles(8);
+
+        Assert.Equal(new BusCycle(0x8000, 0xDB, false, Sync: true), stopped[0]);
+        Assert.All(stopped.Skip(1), cycle => Assert.Equal(new BusCycle(0x8001, 0xEA, false), cycle));
+        Assert.Equal(new BusCycle(0x8000, 0xDB, false, Sync: true), reset[7]);
+    }
+
+    [Fact]
+    public void WAI_waits_for_an_interrupt()
+    {
+        var cpu = NopsFrom(0x8000);
+        cpu.Memory[0x8000] = 0x58; // CLI
+        cpu.Memory[0x8001] = 0xCB; // WAI
+        cpu.Memory[0xFFFE] = 0x00;
+        cpu.Memory[0xFFFF] = 0x90;
+
+        var waiting = cpu.Cycles(2 + 20);
+        cpu.Drive("IRQB", NetValue.Strong0);
+        var woken = cpu.Cycles(10);
+
+        Assert.Equal(new BusCycle(0x8001, 0xCB, false, Sync: true), waiting[2]);
+        Assert.All(waiting.Skip(3), cycle => Assert.Equal(new BusCycle(0x8002, 0xEA, false), cycle));
+        Assert.Contains(new BusCycle(0x9000, 0xEA, false, Sync: true), woken);
+    }
+
+    [Fact]
     public void At_power_on_the_registers_come_from_the_seed()
     {
         var first = new CpuOnBench(seed: 42).PowerOn().Cpu.Registers;

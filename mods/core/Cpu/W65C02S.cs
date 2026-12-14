@@ -323,6 +323,7 @@ public sealed class W65C02S : IChip
                 BeginInstruction();
                 break;
             case Sequence.OpcodeFetch:
+                _pc = (_pc + 1) & 0xFFFF;
                 _opcode = data;
                 _operation = _operations[data];
                 _mode = _modes[data];
@@ -385,7 +386,6 @@ public sealed class W65C02S : IChip
 
         Read(_pc);
         _sync = true;
-        _pc = (_pc + 1) & 0xFFFF;
         _sequence = Sequence.OpcodeFetch;
     }
 
