@@ -47,5 +47,6 @@
   "core.rejected.wire-ends-together": "Both ends of a wire cannot go to the same place.",
   "core.rejected.no-seed-to-replay": "There is no seed to replay yet: switch on once first.",
   "core.rejected.no-such-control": "This part has no control {control}.",
-  "core.rejected.no-such-control-value": "This control cannot be set to {value}."
+  "core.rejected.no-such-control-value": "This control cannot be set to {value}.",
+  "core.rejected.no-career": "Start a career first."
 }

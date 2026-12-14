@@ -17,11 +17,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
 {
     private readonly Localizer _localizer;
     private readonly Action _mainMenu;
+    private readonly ViewChannels _channels;
+    private bool _isPowered;
+    private long _powerCommandId;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
-    /// <param name="channels">The three channels to the logic thread; until the game runs one, none, and commands go nowhere.</param>
+    /// <param name="channels">The three channels to the logic thread, numbered with the shell's commands if they are <see cref="ViewChannels"/>; with none, commands go nowhere.</param>
     /// <param name="parts">The parts the game knows; none unless given.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
     public CareerViewModel(
@@ -30,6 +33,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         _localizer = localizer;
         _mainMenu = mainMenu;
+        _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
         time ??= TimeProvider.System;
 
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
@@ -42,7 +46,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
-        Workbench = new WorkbenchViewModel(channels ?? NoLogic.Instance, parts ?? new PartRegistry(), localizer, OnCommandRefused, log, OnTechUnlocked);
+        Workbench = new WorkbenchViewModel(_channels, parts ?? new PartRegistry(), localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
     }
 
@@ -55,9 +59,26 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The name of the workbench on screen, in the top bar.</summary>
     public MessageText WorkbenchName { get; }
 
-    /// <summary>The power switch of the workbench on screen.</summary>
+    /// <summary>
+    /// The power switch of the workbench on screen: switching it sends <see cref="SetPower"/>, and it shows
+    /// what the snapshots say once they have applied that command.
+    /// </summary>
+    public bool IsPowered
+    {
+        get => _isPowered;
+        set
+        {
+            if (_isPowered == value)
+                return;
+            _powerCommandId = _channels.Send(id => new SetPower(id, value));
+            SetProperty(ref _isPowered, value);
+        }
+    }
+
+    /// <summary>Whether the workbench was switched on before, so that its seed can be replayed.</summary>
     [ObservableProperty]
-    public partial bool IsPowered { get; set; }
+    [NotifyCanExecuteChangedFor(nameof(ReplaySameSeedCommand))]
+    public partial bool CanReplaySameSeed { get; private set; }
 
     /// <summary>The current streak's work units so far, shown small in the top bar.</summary>
     [ObservableProperty]
@@ -86,6 +107,27 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>Why a command was refused, briefly.</summary>
     public Notice Refusal { get; }
 
+    /// <summary>
+    /// A snapshot the frame loop hands on: the top bar's money, power and streak, then the workbench and its
+    /// Inventory.
+    /// </summary>
+    public void OnSnapshot(Snapshot snapshot)
+    {
+        Money = snapshot.Career.Money;
+        StreakProgress = snapshot.StreakProgress;
+        CanReplaySameSeed = snapshot.Seed != 0;
+        if (snapshot.LastCommandId >= _powerCommandId && snapshot.IsPowered != _isPowered)
+        {
+            _isPowered = snapshot.IsPowered;
+            OnPropertyChanged(nameof(IsPowered));
+        }
+
+        Workbench.OnSnapshot(snapshot);
+    }
+
+    /// <summary>An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced.</summary>
+    public void OnEvent(GameEvent gameEvent) => Workbench.OnEvent(gameEvent);
+
     /// <summary>The event of a tech unlocking, named by the key of its name.</summary>
     public void OnTechUnlocked(string techNameKey) =>
         Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", techNameKey)));
@@ -102,28 +144,20 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private MessageText MoneyMessage(Money money) =>
         new(_localizer, new Message("core.ui.career.money", MessageArgument.Number("amount", money.Cents / 100.0, 2)));
 
-    [RelayCommand]
-    private void MainMenu() => _mainMenu();
-
-    /// <summary>The channels of a career with no logic thread behind it yet: commands go nowhere, nothing comes back.</summary>
-    private sealed class NoLogic : ILogicChannels
+    /// <summary>Powers the workbench on again with the seed of its last run, switching it off first if it runs.</summary>
+    [RelayCommand(CanExecute = nameof(CanReplaySameSeed))]
+    private void ReplaySameSeed()
     {
-        public static NoLogic Instance { get; } = new();
+        _channels.Send(id => new SetPower(id, On: false));
+        _powerCommandId = _channels.Send(id => new SetPower(id, On: true, ReplaySameSeed: true));
+        SetProperty(ref _isPowered, true, nameof(IsPowered));
+    }
 
-        public void Send(Command command) { }
-
-        public void RequestSnapshot() { }
-
-        public bool TryTakeSnapshot([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Snapshot? snapshot)
-        {
-            snapshot = null;
-            return false;
-        }
-
-        public bool TryTakeEvent([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameEvent? gameEvent)
-        {
-            gameEvent = null;
-            return false;
-        }
+    /// <summary>Back to the main menu; the workbench is switched off, as quitting cuts the power.</summary>
+    [RelayCommand]
+    private void MainMenu()
+    {
+        IsPowered = false;
+        _mainMenu();
     }
 }

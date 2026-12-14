@@ -8,15 +8,17 @@ namespace RetroComputer.View.Tests;
 
 /// <summary>
 /// A fake client of the three channels, standing where the logic thread will: a real <see cref="LogicLoop"/>
-/// run by hand, one slice each time the view takes a snapshot, every command it is sent recorded.
+/// run by hand, one slice each time the view takes a snapshot, every command it is sent recorded. It starts
+/// with no career, as the game does; New career makes one with <paramref name="newCareer"/>.
 /// </summary>
-internal sealed class FakeChannels : ILogicChannels
+internal sealed class FakeChannels(PartRegistry registry, Func<Career> newCareer) : ILogicChannels
 {
-    private readonly LogicLoop _loop;
-
-    public FakeChannels(PartRegistry registry, Career career) => _loop = new LogicLoop(registry, career, newSeed: () => 1);
+    private readonly LogicLoop _loop = new(registry, career: null, newCareer: newCareer);
 
     public List<Command> Sent { get; } = [];
+
+    /// <summary>How many snapshots the view asked for.</summary>
+    public int Requests { get; private set; }
 
     public void Send(Command command)
     {
@@ -24,7 +26,11 @@ internal sealed class FakeChannels : ILogicChannels
         _loop.Send(command);
     }
 
-    public void RequestSnapshot() => _loop.RequestSnapshot();
+    public void RequestSnapshot()
+    {
+        Requests++;
+        _loop.RequestSnapshot();
+    }
 
     public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
     {

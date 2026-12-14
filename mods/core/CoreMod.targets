@@ -1,7 +1,8 @@
 <Project>
   <!--
-    Imported by a project that loads the core mod as the game does (the integration tests; later the
-    executable): builds mods/core and copies it, as a mod folder, into mods/core/ beside the project's output.
+    Imported by a project that loads the core mod as the game does (the executable, the tests of the view
+    and the integration tests): builds mods/core and copies it, as a mod folder, into mods/core/ beside the
+    project's output.
     The project does not reference the core assembly itself, so the only copy it runs is the mod loader's.
   -->
 
@@ -33,5 +34,13 @@
 
     <Copy SourceFiles="@(CoreModFile)" DestinationFolder="$(CoreModDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(CoreModData)" DestinationFiles="@(CoreModData->'$(CoreModDestination)%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- A published project ships the core mod too, beside its executable. -->
+  <Target Name="PublishCoreMod" AfterTargets="Publish">
+    <ItemGroup>
+      <PublishedCoreModFile Include="$(OutDir)mods/core/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PublishedCoreModFile)" DestinationFiles="@(PublishedCoreModFile->'$(PublishDir)mods/core/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

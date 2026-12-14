@@ -60,8 +60,9 @@
               <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
               <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent=""
                             MinWidth="0" VerticalAlignment="Center" />
-              <!-- Wired once the game runs the workbench: it powers up again with the last run's seed. -->
-              <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}" IsEnabled="False" />
+              <!-- Powers the workbench up again with the last run's seed. -->
+              <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}"
+                      Command="{Binding ReplaySameSeedCommand}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <TextBlock Text="{l:T core.ui.career.streak}" FontSize="11" VerticalAlignment="Center"
