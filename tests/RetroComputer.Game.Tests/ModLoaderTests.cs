@@ -1,0 +1,226 @@
+using RetroComputer.Game.Mods;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game.Tests;
+
+/// <summary>The mod loader, on small mods of data files written for the test.</summary>
+public sealed class ModLoaderTests
+{
+    [Fact]
+    public void Mods_load_after_their_dependencies_then_by_id()
+    {
+        using var mods = new TestMods();
+        mods.Mod("delta");
+        mods.Mod("alpha", dependencies: ["charlie"]);
+        mods.Mod("charlie", dependencies: ["delta"]);
+        mods.Mod("bravo");
+
+        var loaded = ModLoader.Load(mods.Path);
+
+        Assert.Equal(["bravo", "delta", "charlie", "alpha"], loaded.Mods.Select(mod => mod.Id));
+        Assert.Empty(loaded.Refused);
+        Assert.Equal(Path.Combine(mods.Path, "alpha"), loaded.Mods[^1].Folder);
+    }
+
+    [Fact]
+    public void On_a_conflict_the_last_mod_loaded_wins_and_the_conflict_is_reported()
+    {
+        using var mods = new TestMods();
+        mods.Mod("base");
+        mods.Mod("better", dependencies: ["base"]);
+        mods.Part("base", "thing.json", "base.thing", price: 1);
+        mods.Part("better", "thing.json", "base.thing", price: 2);
+        mods.Write("base", "techs/start.json", """{ "id": "base.start", "nameKey": "base.tech.start", "money": 1 }""");
+        mods.Write("better", "techs/start.json", """{ "id": "base.start", "nameKey": "base.tech.start", "money": 3 }""");
+
+        var loaded = ModLoader.Load(mods.Path);
+
+        Assert.True(loaded.Parts.TryGet("base.thing", out var thing));
+        Assert.Equal(new Money(200), thing.Data.Price);
+        Assert.True(loaded.Techs.TryGet("base.start", out var start));
+        Assert.Equal(new Money(300), start.Money);
+        Assert.Equal(
+            [new ModConflict(ModContent.Part, "base.thing", "base", "better"), new ModConflict(ModContent.Tech, "base.start", "base", "better")],
+            loaded.Conflicts);
+    }
+
+    [Fact]
+    public void A_mod_built_against_another_major_contract_version_is_refused_and_so_are_the_mods_that_depend_on_it()
+    {
+        using var mods = new TestMods();
+        var current = ContractVersion.Current;
+        mods.Mod("old", contract: $"{current.Major + 1}.0.0");
+        mods.Mod("child", dependencies: ["old"]);
+        mods.Mod("fine");
+        mods.Part("old", "thing.json", "old.thing");
+
+        var loaded = ModLoader.Load(mods.Path);
+
+        Assert.Equal(["fine"], loaded.Mods.Select(mod => mod.Id));
+        Assert.Equal(
+            [("child", ModRefusal.RefusedDependency, "old"), ("old", ModRefusal.ContractVersion, null)],
+            loaded.Refused.Select(refused => (refused.Mod.Id, refused.Reason, refused.Other)));
+        Assert.False(loaded.Parts.TryGet("old.thing", out _));
+    }
+
+    [Fact]
+    public void A_mod_whose_dependency_is_missing_is_refused()
+    {
+        using var mods = new TestMods();
+        mods.Mod("lonely", dependencies: ["nowhere"]);
+
+        var refused = Assert.Single(ModLoader.Load(mods.Path).Refused);
+
+        Assert.Equal(("lonely", ModRefusal.MissingDependency, "nowhere"), (refused.Mod.Id, refused.Reason, refused.Other));
+    }
+
+    [Fact]
+    public void An_invalid_tech_graph_is_refused_with_an_error_naming_the_file()
+    {
+        using var mods = new TestMods();
+        mods.Mod("loop");
+        mods.Part("loop", "a.json", "loop.a");
+        mods.Part("loop", "b.json", "loop.b");
+        mods.Write("loop", "techs/a.json", """
+            { "id": "loop.a", "nameKey": "loop.tech.a",
+              "unlockConditions": [ { "partPlaced": "loop.b" } ],
+              "batch": [ { "part": "loop.a", "count": 1 } ] }
+            """);
+        var b = mods.Write("loop", "techs/b.json", """
+            { "id": "loop.b", "nameKey": "loop.tech.b",
+              "unlockConditions": [ { "partPlaced": "loop.a" } ],
+              "batch": [ { "part": "loop.b", "count": 1 } ] }
+            """);
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.Contains("cycle", error.Message, StringComparison.Ordinal);
+        Assert.True(error.File == b || error.File == Path.Combine(mods.Path, "loop", "techs", "a.json"), error.File);
+    }
+
+    [Fact]
+    public void A_tech_naming_an_unknown_part_is_refused_with_an_error_naming_the_file()
+    {
+        using var mods = new TestMods();
+        mods.Mod("typo");
+        var file = mods.Write("typo", "techs/start.json", """
+            { "id": "typo.start", "nameKey": "typo.tech.start", "batch": [ { "part": "typo.nothing", "count": 1 } ] }
+            """);
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.Equal(file, error.File);
+        Assert.Contains("typo.nothing", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", """)]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [], "price": 1 }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "can" } }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "price": 0.001 }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "colour": "red" }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "class": "Broken.Part" }""")]
+    [InlineData("techs/broken.json", """{ "id": "broken.tech", "nameKey": "k", "unlockConditions": [ {} ] }""")]
+    [InlineData("mod.json", """{ "id": "broken", "version": "one", "contract": "0.0.0" }""")]
+    public void An_invalid_file_is_an_error_naming_it(string file, string content)
+    {
+        using var mods = new TestMods();
+        mods.Mod("broken");
+        var path = mods.Write("broken", file, content);
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.Equal(path, error.File);
+    }
+
+    [Fact]
+    public void A_part_file_says_everything_its_data_holds()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/scope.json", """
+            {
+              // Comments and trailing commas are allowed.
+              "id": "full.scope",
+              "nameKey": "full.part.scope",
+              "package": { "kind": "dip", "pins": 2, "width": "narrow" },
+              "pins": [ { "name": "IN", "kind": "schmitt-input" }, { "name": "GND", "kind": "ground" }, ],
+              "grades": [ { "id": "cheap", "nameKey": "full.grade.cheap", "price": 0.5 }, { "id": "good", "nameKey": "full.grade.good", "price": 12.25 } ],
+              "controls": [ { "id": "range", "nameKey": "full.control.range", "kind": "selector", "positions": [ "full.range.low", "full.range.high" ] },
+                            { "id": "run", "nameKey": "full.control.run", "kind": "push-button" } ],
+              "visualChannels": [ "trace" ],
+              "reading": [ { "id": "samples", "kind": "bytes", "length": 64 } ],
+              "holes": [ { "name": "h1", "xMils": 0, "yMils": 100 }, { "name": "h2", "xMils": 100, "yMils": 100 } ],
+              "holeGroups": [ [ "h1", "h2" ] ],
+            }
+            """);
+
+        var part = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts);
+        var data = part.Data;
+
+        Assert.Equal(("full.scope", "full.part.scope", default(Money)), (data.Id, data.NameKey, data.Price));
+        Assert.Equal(new DipPackage(2, DipWidth.Narrow), data.Package);
+        Assert.Equal([new PinData(1, "IN", PinKind.SchmittInput), new PinData(2, "GND", PinKind.Ground)], data.Pins);
+        Assert.Equal([new GradeData("cheap", "full.grade.cheap", new Money(50)), new GradeData("good", "full.grade.good", new Money(1225))], data.Grades);
+        Assert.Equal(["range", "run"], data.Controls.Select(control => control.Id));
+        Assert.Equal(["full.range.low", "full.range.high"], data.Controls[0].PositionKeys);
+        Assert.Equal(ControlKind.PushButton, data.Controls[1].Kind);
+        Assert.Equal([new VisualChannelData("trace")], data.VisualChannels);
+        Assert.Equal(64, data.Reading!.Size);
+        Assert.Equal(ReadingFieldKind.Bytes, data.Reading.Fields[0].Kind);
+        Assert.Equal([new HoleData("h1", 0, 100), new HoleData("h2", 100, 100)], data.Holes);
+        Assert.Equal(["h1", "h2"], Assert.Single(data.HoleGroups).Holes);
+        Assert.Null(part.CreateChip());
+    }
+
+    [Fact]
+    public void A_tech_file_says_everything_a_tech_holds()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Part("full", "cpu.json", "full.cpu");
+        mods.Part("full", "clock.json", "full.clock");
+        mods.Write("full", "techs/start.json", """
+            { "id": "full.start", "nameKey": "full.tech.start", "batch": [ { "part": "full.cpu", "count": 2 } ], "validations": [ "full.nop" ] }
+            """);
+        mods.Write("full", "techs/clock.json", """
+            {
+              "id": "full.clock",
+              "nameKey": "full.tech.clock",
+              "unlockConditions": [
+                { "partPlaced": "full.cpu" },
+                { "record": { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0.5 } }
+              ],
+              "batch": [ { "part": "full.clock", "count": 1 } ],
+              "money": 20,
+              "panels": [ "editor" ],
+              "simulationSpeedCeiling": 2,
+              "validations": [ "full.blink" ]
+            }
+            """);
+
+        var techs = ModLoader.Load(mods.Path).Techs;
+
+        Assert.Equal(["full.clock", "full.start"], techs.Techs.Select(tech => tech.Id));
+        var clock = techs.Techs[0];
+        Assert.Equal("full.tech.clock", clock.NameKey);
+        Assert.Equal([new PartPlaced("full.cpu"), new RecordThreshold("full.nop", "work-units-per-second", 0.5)], clock.UnlockConditions);
+        Assert.Equal([new BatchPart("full.clock", 1)], clock.Batch);
+        Assert.Equal(new Money(2000), clock.Money);
+        Assert.Equal(["editor"], clock.Panels);
+        Assert.Equal(2, clock.SimulationSpeedCeiling);
+        Assert.Equal(["full.blink"], clock.Validations);
+        Assert.EndsWith(Path.Combine("full", "techs", "clock.json"), clock.Source, StringComparison.Ordinal);
+        Assert.Equal(["full.start"], techs.PrerequisitesOf("full.clock"));
+    }
+
+    [Fact]
+    public void A_folder_with_no_mod_file_is_not_a_mod()
+    {
+        using var mods = new TestMods();
+        mods.Mod("real");
+        Directory.CreateDirectory(Path.Combine(mods.Path, "notes"));
+
+        Assert.Equal(["real"], ModLoader.Load(mods.Path).Mods.Select(mod => mod.Id));
+    }
+}

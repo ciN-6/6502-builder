@@ -1,0 +1,158 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace RetroComputer.Game.Mods;
+
+// The shapes of a mod's files, read with System.Text.Json's source generation. Members are camelCase in
+// the files; a member the shape does not know is an error, so a typo never passes silently.
+
+/// <summary><c>mod.json</c>.</summary>
+internal sealed class ManifestFile
+{
+    public required string Id { get; init; }
+
+    public required string Version { get; init; }
+
+    public required string Contract { get; init; }
+
+    public List<string>? Dependencies { get; init; }
+
+    public string? Assembly { get; init; }
+}
+
+/// <summary>A part, <c>parts/*.json</c>.</summary>
+internal sealed class PartFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    public string? Class { get; init; }
+
+    public decimal Price { get; init; }
+
+    public required PackageFile Package { get; init; }
+
+    public List<PinFile>? Pins { get; init; }
+
+    public List<GradeFile>? Grades { get; init; }
+
+    public List<ControlFile>? Controls { get; init; }
+
+    public List<string>? VisualChannels { get; init; }
+
+    public List<ReadingFieldFile>? Reading { get; init; }
+
+    public List<HoleFile>? Holes { get; init; }
+
+    public List<List<string>>? HoleGroups { get; init; }
+}
+
+internal sealed class PackageFile
+{
+    public required string Kind { get; init; }
+
+    public int? Pins { get; init; }
+
+    public string? Width { get; init; }
+}
+
+internal sealed class PinFile
+{
+    public required string Name { get; init; }
+
+    public required string Kind { get; init; }
+}
+
+internal sealed class GradeFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    public decimal Price { get; init; }
+}
+
+internal sealed class ControlFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    public required string Kind { get; init; }
+
+    public List<string>? Positions { get; init; }
+}
+
+internal sealed class ReadingFieldFile
+{
+    public required string Id { get; init; }
+
+    public required string Kind { get; init; }
+
+    public required int Length { get; init; }
+}
+
+internal sealed class HoleFile
+{
+    public required string Name { get; init; }
+
+    public required int XMils { get; init; }
+
+    public required int YMils { get; init; }
+}
+
+/// <summary>A tech, <c>techs/*.json</c>.</summary>
+internal sealed class TechFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    public List<UnlockConditionFile>? UnlockConditions { get; init; }
+
+    public List<BatchPartFile>? Batch { get; init; }
+
+    public decimal Money { get; init; }
+
+    public List<string>? Panels { get; init; }
+
+    public double? SimulationSpeedCeiling { get; init; }
+
+    public List<string>? Validations { get; init; }
+}
+
+/// <summary>An unlock condition: exactly one of its members.</summary>
+internal sealed class UnlockConditionFile
+{
+    public string? PartPlaced { get; init; }
+
+    public RecordThresholdFile? Record { get; init; }
+}
+
+internal sealed class RecordThresholdFile
+{
+    public required string Validation { get; init; }
+
+    public required string Metric { get; init; }
+
+    public required double Threshold { get; init; }
+}
+
+internal sealed class BatchPartFile
+{
+    public required string Part { get; init; }
+
+    public required int Count { get; init; }
+}
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(ManifestFile))]
+[JsonSerializable(typeof(PartFile))]
+[JsonSerializable(typeof(TechFile))]
+internal sealed partial class ModFilesContext : JsonSerializerContext;
