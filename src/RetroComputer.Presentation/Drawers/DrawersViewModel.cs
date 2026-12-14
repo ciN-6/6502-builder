@@ -1,0 +1,123 @@
+using RetroComputer.Presentation.Localization;
+
+namespace RetroComputer.Presentation.Drawers;
+
+/// <summary>
+/// The four drawers around the workbench (ADR-0011) and the panels they hold. A panel appears only once
+/// <see cref="ShowPanel"/> is called for it, in the drawer the layout places it in.
+/// </summary>
+public sealed class DrawersViewModel
+{
+    private readonly Localizer _localizer;
+    private readonly Dictionary<string, PanelDefinition> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PanelViewModel> _shown = new(StringComparer.Ordinal);
+
+    /// <param name="localizer">Translates the tabs' titles.</param>
+    /// <param name="panels">Every panel the game knows.</param>
+    /// <param name="layout">
+    /// Where the panels sat, as saved with the career; a new career passes none and starts from the default.
+    /// A panel id the game no longer knows is dropped, and a known panel the layout lacks goes to its default
+    /// drawer.
+    /// </param>
+    public DrawersViewModel(Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null)
+    {
+        _localizer = localizer;
+        foreach (var panel in panels)
+            _known[panel.Id] = panel;
+
+        var arrangement = Arrange(panels, layout ?? DrawerLayout.Default(panels));
+        Left = new DrawerViewModel(arrangement[DrawerSide.Left]);
+        Right = new DrawerViewModel(arrangement[DrawerSide.Right]);
+        Top = new DrawerViewModel(arrangement[DrawerSide.Top]);
+        Bottom = new DrawerViewModel(arrangement[DrawerSide.Bottom]);
+        All = [Left, Right, Top, Bottom];
+    }
+
+    public DrawerViewModel Left { get; }
+    public DrawerViewModel Right { get; }
+    public DrawerViewModel Top { get; }
+    public DrawerViewModel Bottom { get; }
+
+    /// <summary>The four drawers: left, right, top, bottom.</summary>
+    public IReadOnlyList<DrawerViewModel> All { get; }
+
+    public DrawerViewModel this[DrawerSide side] => side switch
+    {
+        DrawerSide.Left => Left,
+        DrawerSide.Right => Right,
+        DrawerSide.Top => Top,
+        _ => Bottom,
+    };
+
+    /// <summary>
+    /// Shows a panel, once a tech opens it or a part makes it useful: in its default drawer, unless the player
+    /// has already put it elsewhere. Showing a panel already shown does nothing.
+    /// </summary>
+    public void ShowPanel(string id)
+    {
+        if (!_known.TryGetValue(id, out var definition))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+        if (_shown.ContainsKey(id))
+            return;
+
+        var panel = new PanelViewModel(definition, _localizer);
+        _shown[id] = panel;
+        Holding(id).Show(panel);
+    }
+
+    /// <summary>
+    /// A tab dropped on a drawer: the panel moves to the end of that drawer's tabs, which opens on it. Dropped on
+    /// the drawer that already holds it, it only becomes the tab shown.
+    /// </summary>
+    public void MovePanel(string id, DrawerSide to)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        var target = this[to];
+        var source = Holding(id);
+        if (source != target)
+        {
+            source.Remove(id);
+            target.Append(id, _shown.GetValueOrDefault(id));
+        }
+
+        target.Activate(id);
+        target.IsOpen = true;
+    }
+
+    /// <summary>The layout as it stands, to save with the career.</summary>
+    public DrawerLayout ToLayout() => new([.. All.Select(drawer => drawer.ToState())]);
+
+    private DrawerViewModel Holding(string id) => All.First(drawer => drawer.Holds(id));
+
+    /// <summary>
+    /// The layout cleaned up against the panels the game knows: unknown and repeated ids dropped, missing
+    /// panels added to their default drawer, missing drawers taken from the default.
+    /// </summary>
+    private static Dictionary<DrawerSide, DrawerState> Arrange(IReadOnlyList<PanelDefinition> panels, DrawerLayout layout)
+    {
+        var known = panels.Select(panel => panel.Id).ToHashSet(StringComparer.Ordinal);
+        var placed = new HashSet<string>(StringComparer.Ordinal);
+        var defaults = DrawerLayout.Default(panels).Drawers.ToDictionary(state => state.Side);
+        var states = new Dictionary<DrawerSide, DrawerState>();
+
+        foreach (var side in Enum.GetValues<DrawerSide>())
+        {
+            var state = layout.Drawers.FirstOrDefault(drawer => drawer.Side == side) ?? defaults[side] with { Panels = [] };
+            var ids = state.Panels.Where(id => known.Contains(id) && placed.Add(id)).ToList();
+            states[side] = state with { Panels = ids };
+        }
+
+        foreach (var panel in panels)
+        {
+            if (placed.Add(panel.Id))
+            {
+                var state = states[panel.DefaultDrawer];
+                states[panel.DefaultDrawer] = state with { Panels = [.. state.Panels, panel.Id] };
+            }
+        }
+
+        return states;
+    }
+}

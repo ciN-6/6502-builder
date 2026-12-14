@@ -1,0 +1,73 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace RetroComputer.View.Tests;
+
+/// <summary>Finding controls on screen and driving them with the mouse, with no display.</summary>
+internal static class Ui
+{
+    public static App CurrentApp => (App)Application.Current!;
+
+    public static MainWindow OpenMainWindow()
+    {
+        var window = CurrentApp.CreateMainWindow();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    public static T Find<T>(Visual root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
+        ?? throw new InvalidOperationException($"No {typeof(T).Name} named {name} on screen.");
+
+    /// <summary>The centre of <paramref name="control"/>, in the window's coordinates.</summary>
+    public static Point Centre(Window window, Visual control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    public static void Click(Window window, Control control)
+    {
+        var centre = Centre(window, control);
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Presses the left button on <paramref name="from"/>, moves in steps to <paramref name="to"/>, releases.</summary>
+    public static void Drag(Window window, Point from, Point to)
+    {
+        window.MouseDown(from, MouseButton.Left);
+        for (var step = 1; step <= 10; step++)
+        {
+            window.MouseMove(from + (to - from) * (step / 10.0), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Runs the dispatcher and the render clock until <paramref name="condition"/> holds.</summary>
+    public static void Until(Func<bool> condition, double seconds = 5)
+    {
+        var end = DateTime.UtcNow.AddSeconds(seconds);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < end, "Timed out.");
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+    }
+
+    /// <summary>Lays out and renders what changed.</summary>
+    public static void Render()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+}

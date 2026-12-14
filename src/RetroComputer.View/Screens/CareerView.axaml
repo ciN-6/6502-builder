@@ -2,20 +2,151 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
+             xmlns:views="using:RetroComputer.View.Screens"
              x:Class="RetroComputer.View.Screens.CareerView"
              x:DataType="screens:CareerViewModel">
 
-  <!-- The career's one screen (ADR-0011): a fixed top bar over the workbench, still empty. -->
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
-            Background="{StaticResource PanelBrush}"
-            BorderBrush="{StaticResource EdgeBrush}" BorderThickness="0,0,0,1">
-      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-        <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
-        <TextBlock Text="{l:T core.ui.career.title}" VerticalAlignment="Center"
-                   FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
-      </StackPanel>
-    </Border>
-    <Border x:Name="Workbench" Background="{StaticResource WorkbenchBrush}" />
-  </DockPanel>
+  <UserControl.Styles>
+    <!-- A drawer's toggle: a small frame with the drawer's edge filled in. -->
+    <Style Selector="ToggleButton.drawer-toggle">
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="28" />
+    </Style>
+    <Style Selector="ToggleButton.drawer-toggle Border.frame">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="13" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="{StaticResource MutedBrush}" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+    <Style Selector="ToggleButton.drawer-toggle Border.edge">
+      <Setter Property="Background" Value="{StaticResource MutedBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.drawer-toggle:checked Border.edge">
+      <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="Border.notice">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BoxShadow" Value="0 6 20 0 #88000000" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="StackPanel#ZoomControls Button">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="views|DrawerView.drop-target">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The career's one screen (ADR-0011): a fixed top bar, four drawers and the workbench in the centre. -->
+  <Panel>
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
+              Background="{StaticResource PanelBrush}"
+              BorderBrush="{StaticResource EdgeBrush}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
+            <TextBlock x:Name="WorkbenchName" Text="{Binding WorkbenchName.Text}" VerticalAlignment="Center"
+                       FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent=""
+                            MinWidth="0" VerticalAlignment="Center" />
+              <!-- Wired once the game runs the workbench: it powers up again with the last run's seed. -->
+              <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}" IsEnabled="False" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="{l:T core.ui.career.streak}" FontSize="11" VerticalAlignment="Center"
+                         Foreground="{StaticResource MutedBrush}" />
+              <ProgressBar x:Name="StreakBar" Width="90" Height="6" MinHeight="6" Minimum="0"
+                           Maximum="1" Value="{Binding StreakFraction}"
+                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+              <TextBlock FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                <TextBlock.Text>
+                  <MultiBinding StringFormat="{}{0}/{1}">
+                    <Binding Path="StreakProgress" />
+                    <Binding Path="StreakLength" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
+                       FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
+                            ToolTip.Tip="{l:T core.ui.career.drawer.left}">
+                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Left" /></Border>
+              </ToggleButton>
+              <ToggleButton x:Name="TopDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Top.IsOpen}"
+                            ToolTip.Tip="{l:T core.ui.career.drawer.top}">
+                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Top" /></Border>
+              </ToggleButton>
+              <ToggleButton x:Name="BottomDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Bottom.IsOpen}"
+                            ToolTip.Tip="{l:T core.ui.career.drawer.bottom}">
+                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Bottom" /></Border>
+              </ToggleButton>
+              <ToggleButton x:Name="RightDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Right.IsOpen}"
+                            ToolTip.Tip="{l:T core.ui.career.drawer.right}">
+                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Right" /></Border>
+              </ToggleButton>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,*,Auto">
+        <views:DrawerView x:Name="LeftDrawer" Grid.RowSpan="3" DataContext="{Binding Drawers.Left}" />
+        <views:DrawerView x:Name="RightDrawer" Grid.Column="2" Grid.RowSpan="3" DataContext="{Binding Drawers.Right}" />
+        <views:DrawerView x:Name="TopDrawer" Grid.Column="1" DataContext="{Binding Drawers.Top}" />
+        <views:DrawerView x:Name="BottomDrawer" Grid.Column="1" Grid.Row="2" DataContext="{Binding Drawers.Bottom}" />
+
+        <Panel Grid.Column="1" Grid.Row="1" ClipToBounds="True">
+          <!-- The workbench on screen; drawn by its own issue. -->
+          <Border x:Name="Workbench" Background="{StaticResource WorkbenchBrush}" />
+
+          <Border x:Name="Announcement" Classes="notice" IsVisible="{Binding Announcement.IsShown}"
+                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
+                  Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource SelectionBrush}">
+            <TextBlock Text="{Binding Announcement.Text.Text}" FontWeight="SemiBold" />
+          </Border>
+
+          <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
+                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+                  Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
+            <TextBlock Text="{Binding Refusal.Text.Text}" />
+          </Border>
+
+          <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom">
+            <Button x:Name="ZoomInButton" Content="+" Command="{Binding ZoomInCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-in}" />
+            <Button x:Name="ZoomOutButton" Content="−" Command="{Binding ZoomOutCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-out}" />
+            <Button x:Name="ZoomToFitButton" Command="{Binding ZoomToFitCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-to-fit}">
+              <Path Data="M0,4 L0,0 L4,0 M8,0 L12,0 L12,4 M12,8 L12,12 L8,12 M4,12 L0,12 L0,8"
+                    Stroke="{StaticResource MutedBrush}" StrokeThickness="1.5" />
+            </Button>
+          </StackPanel>
+        </Panel>
+      </Grid>
+    </DockPanel>
+
+    <!-- A tab being dragged follows the pointer above everything. -->
+    <Canvas IsHitTestVisible="False">
+      <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
+              Background="{StaticResource TabActiveBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
+        <TextBlock x:Name="DragGhostText" FontSize="12" />
+      </Border>
+    </Canvas>
+  </Panel>
 </UserControl>

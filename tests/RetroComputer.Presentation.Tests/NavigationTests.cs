@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
 
 namespace RetroComputer.Presentation.Tests;
@@ -9,7 +10,7 @@ public sealed class NavigationTests
     [Fact]
     public void The_shell_starts_on_the_main_menu()
     {
-        var shell = new ShellViewModel(quit: () => { });
+        var shell = new ShellViewModel(new Localizer(), quit: () => { });
 
         Assert.IsType<MainMenuViewModel>(shell.CurrentScreen);
     }
@@ -17,7 +18,7 @@ public sealed class NavigationTests
     [Fact]
     public void New_career_goes_from_the_main_menu_to_a_career_and_main_menu_comes_back()
     {
-        var shell = new ShellViewModel(quit: () => { });
+        var shell = new ShellViewModel(new Localizer(), quit: () => { });
         var changes = new List<string?>();
         ((INotifyPropertyChanged)shell).PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
@@ -34,7 +35,7 @@ public sealed class NavigationTests
     public void Quit_from_the_main_menu_asks_the_application_to_quit()
     {
         var quits = 0;
-        var shell = new ShellViewModel(quit: () => quits++);
+        var shell = new ShellViewModel(new Localizer(), quit: () => quits++);
 
         ((MainMenuViewModel)shell.CurrentScreen).QuitCommand.Execute(null);
 

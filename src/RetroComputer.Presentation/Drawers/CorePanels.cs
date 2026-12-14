@@ -1,0 +1,26 @@
+namespace RetroComputer.Presentation.Drawers;
+
+/// <summary>The panels of the core mod, in their default order within each drawer.</summary>
+public static class CorePanels
+{
+    public const string Inventory = "core.inventory";
+    public const string Shop = "core.shop";
+    public const string Tech = "core.tech";
+    public const string TechTree = "core.tech-tree";
+    public const string Editor = "core.editor";
+    public const string Console = "core.console";
+    public const string ArduinoMegaFace = "core.face.arduino-mega";
+    public const string ProgrammerFace = "core.face.programmer";
+
+    public static IReadOnlyList<PanelDefinition> All { get; } =
+    [
+        new(Inventory, "core.ui.panel.inventory", DrawerSide.Left),
+        new(Shop, "core.ui.panel.shop", DrawerSide.Left),
+        new(Tech, "core.ui.panel.tech", DrawerSide.Right),
+        new(TechTree, "core.ui.panel.tech-tree", DrawerSide.Right),
+        new(Editor, "core.ui.panel.editor", DrawerSide.Right),
+        new(Console, "core.ui.panel.console", DrawerSide.Bottom),
+        new(ArduinoMegaFace, "core.ui.panel.arduino-mega", DrawerSide.Top),
+        new(ProgrammerFace, "core.ui.panel.programmer", DrawerSide.Top),
+    ];
+}
