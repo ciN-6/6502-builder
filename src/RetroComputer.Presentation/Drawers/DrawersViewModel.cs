@@ -11,6 +11,7 @@ public sealed class DrawersViewModel
     private readonly Localizer _localizer;
     private readonly Dictionary<string, PanelDefinition> _known = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PanelViewModel> _shown = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _contents = new(StringComparer.Ordinal);
 
     /// <param name="localizer">Translates the tabs' titles.</param>
     /// <param name="panels">Every panel the game knows.</param>
@@ -60,9 +61,20 @@ public sealed class DrawersViewModel
         if (_shown.ContainsKey(id))
             return;
 
-        var panel = new PanelViewModel(definition, _localizer);
+        var panel = new PanelViewModel(definition, _localizer) { Content = _contents.GetValueOrDefault(id) };
         _shown[id] = panel;
         Holding(id).Show(panel);
+    }
+
+    /// <summary>What a panel shows, such as the Inventory's view model, now or once it is shown.</summary>
+    public void SetPanelContent(string id, object content)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        _contents[id] = content;
+        if (_shown.TryGetValue(id, out var panel))
+            panel.Content = content;
     }
 
     /// <summary>

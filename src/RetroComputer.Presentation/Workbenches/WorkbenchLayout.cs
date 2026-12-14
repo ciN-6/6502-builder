@@ -1,0 +1,306 @@
+using RetroComputer.Game.Logic;
+using RetroComputer.Modding;
+using RetroComputer.Simulation;
+
+namespace RetroComputer.Presentation.Workbenches;
+
+/// <summary>
+/// Where everything of a build lies on the workbench, in thousandths of an inch: each part's origin, pins
+/// and body, each hole, each wire's path. Made once per <see cref="Topology"/>, it answers what is under
+/// the pointer and where a part dropped on the workbench snaps to.
+/// </summary>
+public sealed class WorkbenchLayout
+{
+    /// <summary>How close to a hole or a pin the pointer must be to take it, in thousandths of an inch: half the pin pitch.</summary>
+    public const double ReachMils = Package.PinPitchMils / 2.0;
+
+    /// <summary>How close to a wire the pointer must be to take it.</summary>
+    public const double WireReachMils = 35;
+
+    /// <summary>How far from where it is dropped a DIP looks for holes to plant its pins in.</summary>
+    private const double SnapReachMils = 2.5 * Package.PinPitchMils;
+
+    private readonly Dictionary<(long X, long Y), List<LaidHole>> _holesAt = [];
+    private readonly Dictionary<int, LaidPart> _partsById = [];
+
+    private WorkbenchLayout(Topology? topology)
+    {
+        Version = topology?.Version ?? 0;
+        var parts = new List<LaidPart>();
+        var holes = new List<LaidHole>();
+        if (topology is not null)
+        {
+            // Parts with holes first: they hold the others, which are drawn over them.
+            foreach (var part in topology.Parts)
+            {
+                if (part.Data.Holes.Count > 0)
+                    parts.Add(LayHolder(part, holes));
+            }
+
+            foreach (var part in topology.Parts)
+            {
+                if (part.Data.Holes.Count == 0)
+                    parts.Add(LayPart(part));
+            }
+        }
+
+        Parts = parts;
+        Holes = holes;
+
+        var wires = new List<LaidWire>();
+        foreach (var wire in topology?.Wires ?? [])
+            wires.Add(LayWire(wire));
+        Wires = wires;
+    }
+
+    /// <summary>The layout of no build at all.</summary>
+    public static WorkbenchLayout Empty { get; } = new(null);
+
+    /// <summary>The <see cref="Topology.Version"/> it was made from.</summary>
+    public long Version { get; }
+
+    /// <summary>The parts, those holding others first, each group in the order of their ids: the order they are drawn in.</summary>
+    public IReadOnlyList<LaidPart> Parts { get; }
+
+    /// <summary>The wires, in the order of their ids.</summary>
+    public IReadOnlyList<LaidWire> Wires { get; }
+
+    /// <summary>Every hole of every part.</summary>
+    public IReadOnlyList<LaidHole> Holes { get; }
+
+    public static WorkbenchLayout Of(Topology topology) => new(topology);
+
+    /// <summary>The part with this id in the build.</summary>
+    public LaidPart? Part(int placedId) => _partsById.GetValueOrDefault(placedId);
+
+    /// <summary>The hole nearest <paramref name="point"/> within <see cref="ReachMils"/>, if any.</summary>
+    public LaidHole? HoleAt(PaintPoint point)
+    {
+        LaidHole? nearest = null;
+        var best = ReachMils * ReachMils;
+        foreach (var hole in Holes)
+        {
+            var distance = SquaredDistance(hole.At, point);
+            if (distance <= best)
+            {
+                best = distance;
+                nearest = hole;
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
+    /// Where a wire's end plugs in at <paramref name="point"/>: the nearest hole, else the nearest pin
+    /// planted nowhere (a module's), within <see cref="ReachMils"/>.
+    /// </summary>
+    public (CircuitPoint Point, PaintPoint At)? ConnectionAt(PaintPoint point)
+    {
+        if (HoleAt(point) is { } hole)
+            return (CircuitPoint.AtHole(hole.HolderId, hole.Name), hole.At);
+
+        (CircuitPoint, PaintPoint)? nearest = null;
+        var best = ReachMils * ReachMils;
+        foreach (var part in Parts)
+        {
+            for (var pin = 1; pin <= part.Pins.Count; pin++)
+            {
+                if (part.IsPlanted(pin))
+                    continue;
+                var distance = SquaredDistance(part.Pins[pin - 1], point);
+                if (distance <= best)
+                {
+                    best = distance;
+                    nearest = (CircuitPoint.AtPin(part.Part.Part.Id, pin), part.Pins[pin - 1]);
+                }
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>What is under <paramref name="point"/>: a wire first, then a part on top of the others, then a part holding them.</summary>
+    public WorkbenchItem? ItemAt(PaintPoint point)
+    {
+        for (var i = Wires.Count - 1; i >= 0; i--)
+        {
+            var path = Wires[i].Path;
+            for (var segment = 1; segment < path.Count; segment++)
+            {
+                if (DistanceToSegment(point, path[segment - 1], path[segment]) <= WireReachMils)
+                    return new WorkbenchItem(Wires[i].Wire.Wire.Id, IsWire: true);
+            }
+        }
+
+        for (var i = Parts.Count - 1; i >= 0; i--)
+        {
+            if (Parts[i].Bounds.Contains(point))
+                return new WorkbenchItem(Parts[i].Part.Part.Id, IsWire: false);
+        }
+
+        return null;
+    }
+
+    /// <summary>Where the point of the circuit lies, if it is in the build.</summary>
+    public PaintPoint? PointOf(CircuitPoint point)
+    {
+        if (!_partsById.TryGetValue(point.PartId, out var part))
+            return null;
+        if (point.Hole is null)
+            return point.Pin <= part.Pins.Count ? part.Pins[point.Pin - 1] : null;
+        var hole = part.Part.Data.Holes.FirstOrDefault(each => each.Name == point.Hole);
+        return hole is null ? null : part.Origin + new PaintPoint(hole.XMils, hole.YMils);
+    }
+
+    /// <summary>
+    /// Where a DIP whose pin 1 is wanted at <paramref name="pin1"/> snaps to: the nearest hole for pin 1 from
+    /// which every pin falls in a hole, no two on the same piece of metal, so that it straddles a
+    /// breadboard's groove. <see langword="null"/> when there is none near.
+    /// </summary>
+    public DipPlacement? SnapDip(PartData data, PaintPoint pin1)
+    {
+        var offsets = PackageGeometry.PinOffsets(data);
+        DipPlacement? best = null;
+        var bestDistance = SnapReachMils * SnapReachMils;
+        foreach (var start in Holes)
+        {
+            var distance = SquaredDistance(start.At, pin1);
+            if (distance > bestDistance)
+                continue;
+
+            if (TryPlant(start, offsets) is { } planted)
+            {
+                bestDistance = distance;
+                best = new DipPlacement(new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y)), planted);
+            }
+        }
+
+        return best;
+    }
+
+    private PlantedPin[]? TryPlant(LaidHole start, PaintPoint[] offsets)
+    {
+        var planted = new PlantedPin[offsets.Length];
+        var metal = new HashSet<(int, int)>();
+        for (var pin = 1; pin <= offsets.Length; pin++)
+        {
+            var at = start.At + offsets[pin - 1];
+            if (!_holesAt.TryGetValue(Key(at), out var holes))
+                return null;
+            var hole = holes[0];
+            if (!metal.Add((hole.HolderId, hole.Group)))
+                return null;
+            planted[pin - 1] = new PlantedPin(pin, hole.HolderId, hole.Name);
+        }
+
+        return planted;
+    }
+
+    private LaidPart LayHolder(TopologyPart part, List<LaidHole> holes)
+    {
+        var laid = LayPart(part);
+        var groupOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var group = 0; group < part.Data.HoleGroups.Count; group++)
+        {
+            foreach (var name in part.Data.HoleGroups[group].Holes)
+                groupOf[name] = group;
+        }
+
+        var ungrouped = part.Data.HoleGroups.Count;
+        foreach (var hole in part.Data.Holes)
+        {
+            var group = groupOf.TryGetValue(hole.Name, out var found) ? found : ungrouped++;
+            var at = laid.Origin + new PaintPoint(hole.XMils, hole.YMils);
+            var laidHole = new LaidHole(part.Part.Id, hole.Name, at, group);
+            holes.Add(laidHole);
+            if (!_holesAt.TryGetValue(Key(at), out var here))
+                _holesAt[Key(at)] = here = [];
+            here.Add(laidHole);
+        }
+
+        return laid;
+    }
+
+    private LaidPart LayPart(TopologyPart part)
+    {
+        var origin = new PaintPoint(part.Part.Position.XMils, part.Part.Position.YMils);
+        var pins = PackageGeometry.PinOffsets(part.Data);
+        for (var i = 0; i < pins.Length; i++)
+            pins[i] = origin + pins[i];
+
+        var planted = new bool[pins.Length];
+        foreach (var pin in part.Part.PlantedPins)
+        {
+            if (pin.Pin < 1 || pin.Pin > pins.Length || !_partsById.TryGetValue(pin.HolderId, out var holder))
+                continue;
+            var hole = holder.Part.Data.Holes.FirstOrDefault(each => each.Name == pin.Hole);
+            if (hole is null)
+                continue;
+            pins[pin.Pin - 1] = holder.Origin + new PaintPoint(hole.XMils, hole.YMils);
+            planted[pin.Pin - 1] = true;
+        }
+
+        var local = new PaintPoint[pins.Length];
+        for (var i = 0; i < pins.Length; i++)
+            local[i] = pins[i] - origin;
+        var body = PackageGeometry.Body(part.Data, local);
+        var bounds = new PaintRectangle(origin.X + body.X, origin.Y + body.Y, body.Width, body.Height);
+        var laid = new LaidPart(part, origin, pins, planted, bounds);
+        // Holders are laid before the parts planted in them, so a part finds its holder here.
+        _partsById[part.Part.Id] = laid;
+        return laid;
+    }
+
+    private LaidWire LayWire(TopologyWire wire)
+    {
+        var path = new List<PaintPoint>(wire.Wire.Bends.Count + 2);
+        if (PointOf(wire.Wire.From) is { } from)
+            path.Add(from);
+        foreach (var bend in wire.Wire.Bends)
+            path.Add(new PaintPoint(bend.XMils, bend.YMils));
+        if (PointOf(wire.Wire.To) is { } to)
+            path.Add(to);
+        return new LaidWire(wire, path);
+    }
+
+    private static (long, long) Key(PaintPoint point) => ((long)Math.Round(point.X), (long)Math.Round(point.Y));
+
+    private static double SquaredDistance(PaintPoint a, PaintPoint b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
+
+    private static double DistanceToSegment(PaintPoint point, PaintPoint a, PaintPoint b)
+    {
+        var length = SquaredDistance(a, b);
+        if (length == 0)
+            return Math.Sqrt(SquaredDistance(point, a));
+        var t = Math.Clamp(((point.X - a.X) * (b.X - a.X) + (point.Y - a.Y) * (b.Y - a.Y)) / length, 0, 1);
+        return Math.Sqrt(SquaredDistance(point, new PaintPoint(a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y))));
+    }
+}
+
+/// <summary>A part of the build where it lies.</summary>
+/// <param name="Part">The part, as the topology has it.</param>
+/// <param name="Origin">Its origin on the workbench (<see cref="IPainter"/>).</param>
+/// <param name="Pins">Where each of its pins is on the workbench, pin <c>n</c> at index <c>n − 1</c>.</param>
+/// <param name="Planted">Whether each pin is planted in a hole.</param>
+/// <param name="Bounds">The rectangle its body covers on the workbench.</param>
+public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyList<PaintPoint> Pins, IReadOnlyList<bool> Planted, PaintRectangle Bounds)
+{
+    public bool IsPlanted(int pin) => Planted[pin - 1];
+}
+
+/// <summary>A wire of the build and the path it follows on the workbench, end to end.</summary>
+public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path);
+
+/// <summary>A hole of a part on the workbench.</summary>
+/// <param name="HolderId">The id of the part it belongs to.</param>
+/// <param name="Name">Its name: <c>a1</c>.</param>
+/// <param name="At">Where it is on the workbench.</param>
+/// <param name="Group">The piece of metal it is on, numbered within its part.</param>
+public sealed record LaidHole(int HolderId, string Name, PaintPoint At, int Group);
+
+/// <summary>A part or a wire of the build, by its id.</summary>
+public sealed record WorkbenchItem(int PlacedId, bool IsWire);
+
+/// <summary>Where a DIP goes: its origin, pin 1, and each pin's hole.</summary>
+public sealed record DipPlacement(WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);

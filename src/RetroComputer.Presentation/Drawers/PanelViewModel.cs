@@ -13,6 +13,9 @@ public sealed partial class PanelViewModel(PanelDefinition definition, Localizer
     /// <summary>The tab's title, re-translated when the language changes.</summary>
     public MessageText Title { get; } = new(localizer, new Message(definition.TitleKey));
 
+    /// <summary>What the panel shows, such as the Inventory's view model; <see langword="null"/> for a panel still empty.</summary>
+    public object? Content { get; internal set; }
+
     /// <summary>Whether its drawer shows it.</summary>
     [ObservableProperty]
     public partial bool IsActive { get; internal set; }

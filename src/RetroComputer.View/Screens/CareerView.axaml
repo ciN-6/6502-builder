@@ -127,11 +127,11 @@
 
           <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom">
-            <Button x:Name="ZoomInButton" Content="+" Command="{Binding ZoomInCommand}"
+            <Button x:Name="ZoomInButton" Content="+" Command="{Binding Workbench.ZoomInCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-in}" />
-            <Button x:Name="ZoomOutButton" Content="−" Command="{Binding ZoomOutCommand}"
+            <Button x:Name="ZoomOutButton" Content="−" Command="{Binding Workbench.ZoomOutCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-out}" />
-            <Button x:Name="ZoomToFitButton" Command="{Binding ZoomToFitCommand}"
+            <Button x:Name="ZoomToFitButton" Command="{Binding Workbench.ZoomToFitCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-to-fit}">
               <Path Data="M0,4 L0,0 L4,0 M8,0 L12,0 L12,4 M12,8 L12,12 L8,12 M4,12 L0,12 L0,8"
                     Stroke="{StaticResource MutedBrush}" StrokeThickness="1.5" />
