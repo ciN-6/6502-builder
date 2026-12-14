@@ -186,6 +186,30 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
+    public void The_middle_button_or_space_and_drag_pans_the_view_without_drawing_the_build_again()
+    {
+        PlaceBoard();
+        var drawn = BuildLayer.RenderCount;
+        var hole = OnScreen(Hole("a10"));
+
+        _window.MouseDown(hole, MouseButton.Middle);
+        _window.MouseMove(hole + new Point(40, 30), RawInputModifiers.MiddleMouseButton);
+        _window.MouseUp(hole + new Point(40, 30), MouseButton.Middle);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(hole + new Point(40, 30), OnScreen(Hole("a10")));
+
+        Click(_window, OnScreen(Hole("a10")) + new Point(0, 20));
+        _window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Drag(_window, hole + new Point(40, 30), hole);
+        _window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Frames(3);
+
+        Assert.Equal(hole, OnScreen(Hole("a10")));
+        Assert.Empty(_channels.Sent.OfType<AddWire>());
+        Assert.Equal(drawn, BuildLayer.RenderCount);
+    }
+
+    [AvaloniaFact]
     public void A_part_s_drawing_that_throws_leaves_its_package_drawn_and_goes_to_the_view_s_log()
     {
         PlaceBoard();
