@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Simulation;
@@ -86,6 +87,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     [ObservableProperty]
     public partial double PanY { get; private set; } = HomePan;
 
+    /// <summary>What a reference hovered in an explanation points at, if any: a part, or one of its pins.</summary>
+    [ObservableProperty]
+    public partial ReferenceTarget? Highlighted { get; private set; }
+
+    /// <summary>Where <see cref="Highlighted"/> lies in the build: every placed part of its kind, or that pin of each.</summary>
+    [ObservableProperty]
+    public partial WorkbenchHighlights Highlights { get; private set; } = WorkbenchHighlights.None;
+
     /// <summary>The commands sent so far, the last one last.</summary>
     public long LastCommandId => _channels.LastCommandId;
 
@@ -124,6 +133,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         foreach (var wire in topology.Wires)
             _nextPlacedId = Math.Max(_nextPlacedId, wire.Wire.Id + 1);
         Layout = WorkbenchLayout.Of(topology);
+        Highlights = HighlightsOf(Highlighted);
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
     }
@@ -140,6 +150,37 @@ public sealed partial class WorkbenchViewModel : ObservableObject
                 _techUnlocked?.Invoke(unlocked.NameKey);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A reference of an explanation hovered, or left: highlights the part or the pin it points at on the
+    /// workbench, on every copy placed, and the part's line in the Inventory.
+    /// </summary>
+    public void Highlight(ReferenceTarget? target)
+    {
+        Highlighted = target;
+        Highlights = HighlightsOf(target);
+        Inventory.Highlight(target?.PartId);
+    }
+
+    private WorkbenchHighlights HighlightsOf(ReferenceTarget? target)
+    {
+        if (target is null)
+            return WorkbenchHighlights.None;
+
+        var parts = new List<PaintRectangle>();
+        var pins = new List<PaintPoint>();
+        foreach (var part in Layout.Parts)
+        {
+            if (part.Part.Part.PartId != target.PartId)
+                continue;
+            if (target.Pin is not { } pin)
+                parts.Add(part.Bounds);
+            else if (pin >= 1 && pin <= part.Pins.Count)
+                pins.Add(part.Pins[pin - 1]);
+        }
+
+        return new WorkbenchHighlights(parts, pins);
     }
 
     // ---- Gestures. ----
@@ -309,4 +350,13 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         EventArgumentKind.Number => MessageArgument.Number(argument.Name, argument.Number),
         _ => MessageArgument.Raw(argument.Name, argument.Text),
     };
+}
+
+/// <summary>What the workbench highlights for a reference hovered, in thousandths of an inch.</summary>
+/// <param name="Parts">The bounds of each part highlighted.</param>
+/// <param name="Pins">Where each pin highlighted is.</param>
+public sealed record WorkbenchHighlights(IReadOnlyList<PaintRectangle> Parts, IReadOnlyList<PaintPoint> Pins)
+{
+    /// <summary>Nothing highlighted.</summary>
+    public static WorkbenchHighlights None { get; } = new([], []);
 }

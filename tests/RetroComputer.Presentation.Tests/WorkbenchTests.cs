@@ -1,6 +1,7 @@
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Workbenches;
@@ -253,5 +254,44 @@ public sealed class WorkbenchTests
         var after = _workbench.ToWorkbench(300, 200);
         Assert.Equal(before.X, after.X, 6);
         Assert.Equal(before.Y, after.Y, 6);
+    }
+
+    [Fact]
+    public void A_reference_highlights_its_pin_on_each_part_of_its_kind_placed_and_its_line_of_the_inventory()
+    {
+        PlaceBoard();
+        _workbench.DropPart(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
+        Frame();
+        var first = _workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
+
+        _workbench.Highlight(new ReferenceTarget(TestParts.Chip.Id, 14));
+
+        Assert.Equal([first.Pins[13]], _workbench.Highlights.Pins);
+        Assert.Empty(_workbench.Highlights.Parts);
+        Assert.True(Item(TestParts.Chip.Id).IsHighlighted);
+        Assert.False(Item(TestParts.Wire.Id).IsHighlighted);
+
+        // A copy placed while the reference is hovered is highlighted too.
+        _workbench.DropPart(TestParts.Chip.Id, Hole("f30") + new PaintPoint(300, -150));
+        Frame();
+        var second = _workbench.Layout.Parts.Last(part => part.Part.Part.PartId == TestParts.Chip.Id);
+        Assert.Equal([first.Pins[13], second.Pins[13]], _workbench.Highlights.Pins);
+
+        _workbench.Highlight(null);
+
+        Assert.Empty(_workbench.Highlights.Pins);
+        Assert.False(Item(TestParts.Chip.Id).IsHighlighted);
+    }
+
+    [Fact]
+    public void A_reference_to_a_part_highlights_the_whole_part()
+    {
+        PlaceBoard();
+
+        _workbench.Highlight(new ReferenceTarget(Breadboard.Data.Id));
+
+        Assert.Equal([_workbench.Layout.Part(BoardId)!.Bounds], _workbench.Highlights.Parts);
+        Assert.Empty(_workbench.Highlights.Pins);
+        Assert.True(Item(Breadboard.Data.Id).IsHighlighted);
     }
 }

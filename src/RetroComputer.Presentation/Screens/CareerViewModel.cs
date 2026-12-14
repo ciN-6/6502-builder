@@ -4,7 +4,9 @@ using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Screens;
@@ -27,9 +29,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="channels">The three channels to the logic thread, numbered with the shell's commands if they are <see cref="ViewChannels"/>; with none, commands go nowhere.</param>
     /// <param name="parts">The parts the game knows; none unless given.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
+    /// <param name="explanations">The techs' explanations, which the Tech panel shows; none unless given.</param>
     public CareerViewModel(
         Localizer localizer, Action mainMenu, TimeProvider? time = null,
-        ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null)
+        ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null)
     {
         _localizer = localizer;
         _mainMenu = mainMenu;
@@ -48,10 +51,15 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
         Workbench = new WorkbenchViewModel(_channels, parts ?? new PartRegistry(), localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
+        Tech = new TechPanelViewModel(explanations, Workbench.Highlight);
+        Drawers.SetPanelContent(CorePanels.Tech, Tech);
     }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
+
+    /// <summary>The Tech panel: the current tech's explanation.</summary>
+    public TechPanelViewModel Tech { get; }
 
     /// <summary>The four drawers and their panels.</summary>
     public DrawersViewModel Drawers { get; }
@@ -123,10 +131,16 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
 
         Workbench.OnSnapshot(snapshot);
+        Tech.Update(snapshot.Career);
     }
 
-    /// <summary>An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced.</summary>
-    public void OnEvent(GameEvent gameEvent) => Workbench.OnEvent(gameEvent);
+    /// <summary>An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained.</summary>
+    public void OnEvent(GameEvent gameEvent)
+    {
+        if (gameEvent is TechUnlocked unlocked)
+            Tech.OnTechUnlocked(unlocked.TechId);
+        Workbench.OnEvent(gameEvent);
+    }
 
     /// <summary>The event of a tech unlocking, named by the key of its name.</summary>
     public void OnTechUnlocked(string techNameKey) =>
@@ -158,6 +172,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private void MainMenu()
     {
         IsPowered = false;
+        Tech.Dispose();
         _mainMenu();
     }
 }

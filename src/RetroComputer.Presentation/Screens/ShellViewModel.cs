@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 
 namespace RetroComputer.Presentation.Screens;
@@ -17,6 +18,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly ViewChannels _channels;
     private readonly PartRegistry _parts;
     private readonly TimeProvider? _time;
+    private readonly TechExplanations? _explanations;
 
     /// <summary>The number of the command that started the career shown; what came before belongs to another.</summary>
     private long _careerStart = long.MaxValue;
@@ -26,14 +28,17 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="channels">The three channels to the logic thread; with none, a career's commands go nowhere.</param>
     /// <param name="parts">The parts the game knows, from the mods loaded; none unless given.</param>
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
+    /// <param name="explanations">The techs' explanations, from the mods loaded; none unless given.</param>
     public ShellViewModel(
-        Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null)
+        Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null,
+        TechExplanations? explanations = null)
     {
         _localizer = localizer;
         _quit = quit;
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
         _parts = parts ?? new PartRegistry();
         _time = time;
+        _explanations = explanations;
         CurrentScreen = MainMenu();
     }
 
@@ -85,6 +90,6 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         _careerStart = _channels.Send(id => new NewCareer(id));
         CurrentScreen = new CareerViewModel(
-            _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts);
+            _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations);
     }
 }

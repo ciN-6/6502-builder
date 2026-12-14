@@ -1,7 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
@@ -13,7 +16,7 @@ public sealed class CareerTests
 {
     private readonly ManualTime _time = new();
 
-    private CareerViewModel NewCareer(ILogicChannels? channels = null)
+    private CareerViewModel NewCareer(ILogicChannels? channels = null, TechExplanations? explanations = null)
     {
         var localizer = new Localizer();
         localizer.AddTable("en", """
@@ -24,7 +27,7 @@ public sealed class CareerTests
               "core.test.refused": "Switch the power off first"
             }
             """);
-        return new CareerViewModel(localizer, mainMenu: () => { }, time: _time, channels: channels);
+        return new CareerViewModel(localizer, mainMenu: () => { }, time: _time, channels: channels, explanations: explanations);
     }
 
     [Fact]
@@ -59,6 +62,33 @@ public sealed class CareerTests
         career.Workbench.TakeEvents();
 
         Assert.Equal("Tech unlocked: Reset", career.Announcement.Text?.Text);
+    }
+
+    [Fact]
+    public void The_tech_panel_shows_the_tech_the_logic_thread_unlocked()
+    {
+        var techs = new TechTree([new TechData("core.reset", "core.tech.reset.name", [])], new PartRegistry());
+        var mods = new LoadedMods([], [], [], new PartRegistry(), techs, new Dictionary<string, IFigureKind>(), new NamedValues());
+        var career = NewCareer(explanations: TechExplanations.Load(mods, new Localizer()));
+
+        career.OnEvent(new TechUnlocked("core.reset", "core.tech.reset.name"));
+
+        Assert.Equal("core.reset", career.Tech.TechId);
+        Assert.Same(career.Tech, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Tech).Content);
+        Assert.Same(career.Tech, career.Drawers.Right.ActiveTab?.Content);
+    }
+
+    [Fact]
+    public void Hovering_a_reference_in_the_tech_panel_highlights_it_on_the_workbench()
+    {
+        var career = NewCareer();
+        var resb = new ReferenceTarget("core.w65c02s", 40);
+
+        career.Tech.Hover(resb);
+        Assert.Equal(resb, career.Workbench.Highlighted);
+
+        career.Tech.Hover(null);
+        Assert.Null(career.Workbench.Highlighted);
     }
 
     [Fact]

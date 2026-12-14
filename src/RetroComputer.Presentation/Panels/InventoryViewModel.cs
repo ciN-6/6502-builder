@@ -18,6 +18,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     private readonly PartRegistry _parts;
     private readonly Localizer _localizer;
     private long _version = -1;
+    private string? _highlighted;
 
     public InventoryViewModel(PartRegistry parts, Localizer localizer)
     {
@@ -68,6 +69,14 @@ public sealed partial class InventoryViewModel : ObservableObject
         SetPicked(Picked == item ? null : item);
     }
 
+    /// <summary>Marks the line of <paramref name="partId"/>, which a reference hovered points at; <see langword="null"/> marks none.</summary>
+    public void Highlight(string? partId)
+    {
+        _highlighted = partId;
+        foreach (var item in Items)
+            item.IsHighlighted = item.PartId == partId;
+    }
+
     /// <summary>Puts down the part picked, if any.</summary>
     public void Unpick() => SetPicked(null);
 
@@ -96,7 +105,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         var data = _parts.TryGet(partId, out var part) ? part.Data : null;
         var name = new MessageText(_localizer, new Message(data?.NameKey ?? partId));
-        return new InventoryItemViewModel(partId, data, name, GestureOf(data)) { Count = count };
+        return new InventoryItemViewModel(partId, data, name, GestureOf(data)) { Count = count, IsHighlighted = partId == _highlighted };
     }
 
     private static PartGesture GestureOf(PartData? data) => data?.Package switch
@@ -133,6 +142,10 @@ public sealed partial class InventoryItemViewModel(string partId, PartData? data
     /// <summary>Whether it is picked, to be placed from hole to hole.</summary>
     [ObservableProperty]
     public partial bool IsPicked { get; set; }
+
+    /// <summary>Whether a reference hovered in an explanation points at it, or at one of its pins.</summary>
+    [ObservableProperty]
+    public partial bool IsHighlighted { get; set; }
 }
 
 /// <summary>How a part of the Inventory goes onto the workbench.</summary>
