@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/modding/">
+    <Project Path="modding/RetroComputer.Analyzers/RetroComputer.Analyzers.csproj" />
     <Project Path="modding/RetroComputer.Modding.Testing/RetroComputer.Modding.Testing.csproj" />
     <Project Path="modding/RetroComputer.Modding/RetroComputer.Modding.csproj" />
   </Folder>
@@ -14,6 +15,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RetroComputer.Allocation.Tests/RetroComputer.Allocation.Tests.csproj" />
+    <Project Path="tests/RetroComputer.Analyzers.Tests/RetroComputer.Analyzers.Tests.csproj" />
     <Project Path="tests/RetroComputer.Game.Tests/RetroComputer.Game.Tests.csproj" />
     <Project Path="tests/RetroComputer.Integration.Tests/RetroComputer.Integration.Tests.csproj" />
     <Project Path="tests/RetroComputer.Modding.Testing.Tests/RetroComputer.Modding.Testing.Tests.csproj" />

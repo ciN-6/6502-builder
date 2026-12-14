@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The analyzer is referenced as a library: the tests run it on compilations built in memory. -->
+    <ProjectReference Include="..\..\modding\RetroComputer.Analyzers\RetroComputer.Analyzers.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+  </ItemGroup>
+
+</Project>

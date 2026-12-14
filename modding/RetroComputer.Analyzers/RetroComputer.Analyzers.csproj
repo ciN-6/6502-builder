@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Loaded by the compiler, not by the game: netstandard2.0, compiled against the Roslyn floor of
+    every .NET 10 SDK band. A compiler older than the Roslyn an analyzer was built against refuses
+    to load it (CS9057), so stay on 5.0.0 (Docs/DEPENDENCIES.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The lists live inside the DLL: a mod gets them with the analyzer and cannot edit them. -->
+    <EmbeddedResource Include="BannedSymbols.txt" LogicalName="RetroComputer.Analyzers.BannedSymbols.txt" />
+    <EmbeddedResource Include="AllowedSymbols.txt" LogicalName="RetroComputer.Analyzers.AllowedSymbols.txt" />
+    <!-- Release tracking of the diagnostic ids (RS2008). -->
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    <InternalsVisibleTo Include="RetroComputer.Analyzers.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
