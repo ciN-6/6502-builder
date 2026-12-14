@@ -1,0 +1,109 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Simulation;
+
+/// <summary>
+/// What the engine runs: the parts of a build with their pins planted in holes, and its wires, as the
+/// rules layer describes them. The engine does not own the build (ADR-0007): it compiles each new
+/// description it is handed into nets, keeping the state of the chips that stay in place.
+/// </summary>
+public sealed class Circuit
+{
+    /// <param name="parts">The parts, ids unique.</param>
+    /// <param name="wires">The wires, ids unique.</param>
+    /// <exception cref="ArgumentException">Two parts or two wires have the same id.</exception>
+    public Circuit(IReadOnlyList<CircuitPart> parts, IReadOnlyList<CircuitWire> wires)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(wires);
+
+        var partIds = new HashSet<int>();
+        foreach (var part in parts)
+        {
+            if (!partIds.Add(part.Id))
+                throw new ArgumentException($"Two parts have the id {part.Id}.", nameof(parts));
+        }
+
+        var wireIds = new HashSet<int>();
+        foreach (var wire in wires)
+        {
+            if (!wireIds.Add(wire.Id))
+                throw new ArgumentException($"Two wires have the id {wire.Id}.", nameof(wires));
+        }
+
+        Parts = [.. parts];
+        Wires = [.. wires];
+    }
+
+    /// <summary>The parts.</summary>
+    public IReadOnlyList<CircuitPart> Parts { get; }
+
+    /// <summary>The wires.</summary>
+    public IReadOnlyList<CircuitWire> Wires { get; }
+}
+
+/// <summary>
+/// A part of the circuit. The same id with the same chip instance in the next description is the same
+/// part, still in place: it keeps its state.
+/// </summary>
+/// <param name="Id">Its id in the build, chosen by the view.</param>
+/// <param name="Data">Its data.</param>
+/// <param name="Chip">The instance of its class, or <see langword="null"/> for a part with none, such as a breadboard.</param>
+/// <param name="PlantedPins">Its pins planted in holes; a pin planted nowhere is reached only by wires. None by default.</param>
+public sealed record CircuitPart(int Id, PartData Data, IChip? Chip, IReadOnlyList<PlantedPin>? PlantedPins = null);
+
+/// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
+/// <param name="Pin">The pin's number, from 1.</param>
+/// <param name="HolderId">The id of the part whose hole it is in.</param>
+/// <param name="Hole">The name of the hole.</param>
+public readonly record struct PlantedPin(int Pin, int HolderId, string Hole);
+
+/// <summary>
+/// A wire: a path of points from one end to the other. Each end plugs into a hole or onto a pin; the
+/// points between them are where it bends, which its length (and later its inductance) follows.
+/// </summary>
+/// <param name="Id">Its id in the build, chosen by the view.</param>
+/// <param name="From">Where one end plugs in.</param>
+/// <param name="To">Where the other end plugs in.</param>
+/// <param name="Bends">The points it passes through between its ends, on the workbench, in thousandths of an inch; none by default.</param>
+public sealed record CircuitWire(int Id, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null);
+
+/// <summary>A point on the workbench, in thousandths of an inch.</summary>
+public readonly record struct WorkbenchPoint(int XMils, int YMils);
+
+/// <summary>A point of the circuit that is on a net: a hole of a part, or a pin of a part.</summary>
+public readonly record struct CircuitPoint
+{
+    private CircuitPoint(int partId, string? hole, int pin)
+    {
+        PartId = partId;
+        Hole = hole;
+        Pin = pin;
+    }
+
+    /// <summary>The id of the part the hole or pin belongs to.</summary>
+    public int PartId { get; }
+
+    /// <summary>The name of the hole, or <see langword="null"/> for a pin.</summary>
+    public string? Hole { get; }
+
+    /// <summary>The number of the pin, from 1, or 0 for a hole.</summary>
+    public int Pin { get; }
+
+    /// <summary>A hole of a part, such as a breadboard's.</summary>
+    public static CircuitPoint AtHole(int partId, string hole)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hole);
+        return new CircuitPoint(partId, hole, 0);
+    }
+
+    /// <summary>A pin of a part, by its number from 1.</summary>
+    public static CircuitPoint AtPin(int partId, int pin)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pin);
+        return new CircuitPoint(partId, null, pin);
+    }
+
+    /// <inheritdoc/>
+    public override string ToString() => Hole is null ? $"pin {Pin} of part {PartId}" : $"hole {Hole} of part {PartId}";
+}

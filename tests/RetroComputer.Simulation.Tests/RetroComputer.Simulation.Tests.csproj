@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RetroComputer.Simulation\RetroComputer.Simulation.csproj" />
+    <!-- The core mod's Breadboard, the board the engine's circuits are planted in. -->
+    <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>
 
 </Project>

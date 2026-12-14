@@ -120,6 +120,10 @@ _Avoid_: Workbench, test harness, sandbox
 A part that holds other parts: its strips and rails join what is plugged into them into nets. A workbench can hold several, joined by wires. It moves with everything it holds, and goes back to the inventory only once it is empty.
 _Avoid_: Board, protoboard, support
 
+**Hole**:
+A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.
+_Avoid_: Socket, slot, contact, tie point
+
 **Circuit board**:
 A part made from a board design: its parts soldered on, its nets turned into traces, and a connector with one pin for each net that leaves it. Programmable chips on it can still go to the programmer; a soldered part that burns out is repaired for its price. Its grade (layers, ground plane) sets how cleanly its traces carry signals.
 _Avoid_: PCB, module, card

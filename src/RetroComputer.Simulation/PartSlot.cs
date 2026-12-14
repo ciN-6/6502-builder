@@ -1,0 +1,131 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Simulation;
+
+/// <summary>
+/// A part as the engine runs it, and the context its chip is handed: one per part, made when the part is
+/// first compiled and kept, with its drives, for as long as the part stays in place.
+/// </summary>
+internal sealed class PartSlot : IChipContext
+{
+    private const int Unwired = -1;
+
+    private readonly SimulationEngine _engine;
+    private readonly int[] _powerPins;
+    private readonly int[] _groundPins;
+
+    public PartSlot(SimulationEngine engine, CircuitPart part)
+    {
+        _engine = engine;
+        Id = part.Id;
+        Data = part.Data;
+        Chip = part.Chip;
+        Drives = new NetValue[part.Data.Pins.Count];
+        NetOfPin = new int[part.Data.Pins.Count];
+        Array.Fill(NetOfPin, Unwired);
+
+        var power = new List<int>();
+        var ground = new List<int>();
+        foreach (var pin in part.Data.Pins)
+        {
+            if (pin.Kind == PinKind.Power) power.Add(pin.Number - 1);
+            else if (pin.Kind == PinKind.Ground) ground.Add(pin.Number - 1);
+        }
+        _powerPins = [.. power];
+        _groundPins = [.. ground];
+    }
+
+    public int Id { get; }
+    public PartData Data { get; }
+    public IChip? Chip { get; }
+
+    /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public NetValue[] Drives { get; }
+
+    /// <summary>The net of each pin, or −1 for a pin on no net; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public int[] NetOfPin { get; private set; }
+
+    /// <summary>
+    /// Bumped when the part is switched on or off or leaves the circuit, so that its pending events are
+    /// dropped.
+    /// </summary>
+    public int Generation { get; set; }
+
+    /// <summary>Whether the chip is powered on.</summary>
+    public bool IsOn { get; set; }
+
+    /// <summary>Whether its supply pins are at the right level: power pins at 1, ground pins at 0.</summary>
+    public bool SupplyIsRight()
+    {
+        foreach (var pin in _powerPins)
+        {
+            if (!SupplyLevel(pin).IsHigh()) return false;
+        }
+        foreach (var pin in _groundPins)
+        {
+            if (!SupplyLevel(pin).IsLow()) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Releases every pin.</summary>
+    public void ReleaseAll()
+    {
+        for (var pin = 1; pin <= Drives.Length; pin++)
+            Drive(pin, NetValue.Z);
+    }
+
+    public bool QueuedToSettle { get; set; }
+
+    /// <summary>Wires the pins to the nets of a new compilation.</summary>
+    public void Rewire(int[] netOfPin) => NetOfPin = netOfPin;
+
+    public long Now => _engine.Now;
+
+    public SeededRandom Random => _engine.Random;
+
+    /// <summary>
+    /// The value of the pin's net. A floating input, on no net or on a net no one drives, is a CMOS
+    /// input left in the air: it reads noise, a weak 0 or 1 drawn from the seed at each read.
+    /// </summary>
+    public NetValue Read(int pin)
+    {
+        CheckPin(pin);
+        var net = NetOfPin[pin - 1];
+        var value = net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
+        if (value != NetValue.Z) return value;
+        return _engine.Random.NextBoolean() ? NetValue.Weak1 : NetValue.Weak0;
+    }
+
+    public void Drive(int pin, NetValue value)
+    {
+        CheckPin(pin);
+        if (Drives[pin - 1] == value) return;
+
+        Drives[pin - 1] = value;
+        var net = NetOfPin[pin - 1];
+        if (net != Unwired)
+            _engine.MarkDirty(net);
+    }
+
+    public void Schedule(long delayNanoseconds, int eventId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(delayNanoseconds);
+        _engine.Schedule(this, delayNanoseconds, eventId);
+    }
+
+    private NetValue SupplyLevel(int index)
+    {
+        var net = NetOfPin[index];
+        return net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
+    }
+
+    private void CheckPin(int pin)
+    {
+        if ((uint)(pin - 1) >= (uint)Drives.Length)
+            ThrowNoSuchPin(pin);
+    }
+
+    private void ThrowNoSuchPin(int pin) =>
+        throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {Drives.Length}.");
+}

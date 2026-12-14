@@ -24,5 +24,6 @@
   "core.ui.panel.editor": "Editor",
   "core.ui.panel.console": "Console",
   "core.ui.panel.arduino-mega": "Arduino Mega",
-  "core.ui.panel.programmer": "Programmer"
+  "core.ui.panel.programmer": "Programmer",
+  "core.part.breadboard": "Breadboard"
 }

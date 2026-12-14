@@ -56,6 +56,19 @@ public sealed class PartTestBenchTests
     }
 
     [Fact]
+    public void A_placed_part_is_powered_on_once_before_it_is_settled()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var calls = new List<string>();
+        var net = bench.AddNet();
+
+        var part = bench.Place(TestParts.TieData, new PowerOnRecorder(calls));
+        bench.Connect(part, "OUT", net);
+
+        Assert.Equal(["power-on", "inputs-changed", "inputs-changed"], calls);
+    }
+
+    [Fact]
     public void A_flip_flop_drives_what_it_latched_after_its_delay()
     {
         var bench = new PartTestBench(seed: 1);
@@ -318,6 +331,15 @@ public sealed class PartTestBenchTests
         bench.Place(TestParts.TriggerData, new Dice(draws));
         bench.Advance(20);
         return draws;
+    }
+
+    private sealed class PowerOnRecorder(List<string> calls) : IChip
+    {
+        public void OnPowerOn(IChipContext context) => calls.Add("power-on");
+
+        public void OnInputsChanged(IChipContext context) => calls.Add("inputs-changed");
+
+        public void OnScheduledEvent(IChipContext context, int eventId) { }
     }
 
     private sealed class PinReader : IChip
