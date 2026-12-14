@@ -1,0 +1,33 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Game.Persistence;
+
+/// <summary>
+/// A short digest of what placing a part depends on: its package, its pin count and its holes with their
+/// places. Saved beside each placed part, it tells on load whether a mod has changed the part's shape since,
+/// which makes it a ghost part (ADR-0006). Its price, name or behaviour may change freely.
+/// </summary>
+public static class ShapeFingerprint
+{
+    /// <summary>The fingerprint of a part's shape: sixteen lowercase hexadecimal digits.</summary>
+    public static string Of(PartData part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+        var shape = new StringBuilder();
+        shape.Append(part.Package switch
+        {
+            DipPackage dip => string.Create(CultureInfo.InvariantCulture, $"dip {dip.PinCount} {dip.Width}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{part.Package.GetType().Name} {part.Package.PinCount}"),
+        });
+        shape.Append(CultureInfo.InvariantCulture, $"|pins {part.Pins.Count}");
+        foreach (var hole in part.Holes)
+            shape.Append(CultureInfo.InvariantCulture, $"|{hole.Name} {hole.XMils} {hole.YMils}");
+
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(shape.ToString()));
+        return Convert.ToHexStringLower(digest.AsSpan(0, 8));
+    }
+}

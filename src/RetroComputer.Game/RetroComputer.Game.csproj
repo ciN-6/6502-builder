@@ -5,4 +5,8 @@
     <ProjectReference Include="..\..\modding\RetroComputer.Modding\RetroComputer.Modding.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="RetroComputer.Game.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -1,3 +1,4 @@
+using RetroComputer.Game.Drawers;
 using RetroComputer.Simulation;
 
 namespace RetroComputer.Game.Logic;
@@ -15,6 +16,18 @@ public abstract record Command(long Id);
 /// every other command is refused.
 /// </summary>
 public sealed record NewCareer(long Id) : Command(Id);
+
+/// <summary>
+/// Opens a saved career, in place of the one played if any, which is saved, switched off and dropped. It comes
+/// back with every workbench switched off; a <see cref="CareerOpened"/> event says so. A career the game cannot
+/// open is refused, and the one played stays.
+/// </summary>
+/// <param name="CareerId">The saved career's id, the name of its folder.</param>
+public sealed record OpenCareer(long Id, string CareerId) : Command(Id);
+
+/// <summary>Where the panels of the career's drawers sit now, as the view arranged them, to save with the career.</summary>
+/// <param name="Layout">The layout.</param>
+public sealed record SetDrawerLayout(long Id, DrawerLayout Layout) : Command(Id);
 
 /// <summary>Places a part, taking one copy of it from the inventory.</summary>
 /// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>

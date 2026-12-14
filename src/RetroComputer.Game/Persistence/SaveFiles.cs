@@ -1,0 +1,155 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using RetroComputer.Game.Drawers;
+
+namespace RetroComputer.Game.Persistence;
+
+// The shapes of the saved files, read and written with System.Text.Json's source generation. Members are
+// camelCase in the files; a member the shape does not know is an error, so a file another game wrote is never
+// half read. The schemaVersion member is handled by VersionedFile, not by these shapes.
+
+/// <summary><c>&lt;data&gt;/saves/&lt;career&gt;/career.json</c>: the rules state of a career.</summary>
+internal sealed class CareerFile
+{
+    /// <summary>What kind of game it is: <c>career</c>.</summary>
+    public required string Mode { get; init; }
+
+    public DateTimeOffset SavedAt { get; init; }
+
+    /// <summary>In cents.</summary>
+    public long Money { get; init; }
+
+    public SortedDictionary<string, int>? Inventory { get; init; }
+
+    public List<string>? UnlockedTechs { get; init; }
+
+    /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
+    public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
+
+    /// <summary>Where the panels of its drawers sit; none for the default arrangement.</summary>
+    public List<DrawerFile>? Drawers { get; init; }
+
+    /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
+    public List<string>? Workbenches { get; init; }
+}
+
+internal sealed class DrawerFile
+{
+    public required DrawerSide Side { get; init; }
+
+    public List<string>? Panels { get; init; }
+
+    public string? ActivePanel { get; init; }
+
+    public bool IsOpen { get; init; }
+
+    public double Size { get; init; }
+}
+
+/// <summary>
+/// <c>&lt;data&gt;/saves/&lt;career&gt;/workbenches/&lt;id&gt;.json</c>: a build as placed, powered off (ADR-0005),
+/// and the workbench's last seed.
+/// </summary>
+internal sealed class WorkbenchFile
+{
+    public ulong? LastSeed { get; init; }
+
+    public List<PlacedPartFile>? Parts { get; init; }
+
+    public List<PlacedWireFile>? Wires { get; init; }
+
+    public List<ControlValueFile>? Controls { get; init; }
+}
+
+internal sealed class PlacedPartFile
+{
+    public int Id { get; init; }
+
+    /// <summary>The part's namespaced id: <c>core.w65c02s</c>.</summary>
+    public required string Part { get; init; }
+
+    public string? Grade { get; init; }
+
+    /// <summary>The part's shape fingerprint when it was placed (<see cref="ShapeFingerprint"/>).</summary>
+    public required string Shape { get; init; }
+
+    public int X { get; init; }
+
+    public int Y { get; init; }
+
+    public List<PlantedPinFile>? Pins { get; init; }
+}
+
+internal sealed class PlantedPinFile
+{
+    public int Pin { get; init; }
+
+    public int Holder { get; init; }
+
+    public required string Hole { get; init; }
+}
+
+internal sealed class PlacedWireFile
+{
+    public int Id { get; init; }
+
+    public required string Part { get; init; }
+
+    public string? Grade { get; init; }
+
+    public required string Shape { get; init; }
+
+    public required CircuitPointFile From { get; init; }
+
+    public required CircuitPointFile To { get; init; }
+
+    public List<PointFile>? Bends { get; init; }
+}
+
+/// <summary>A hole of a part, or a pin of a part.</summary>
+internal sealed class CircuitPointFile
+{
+    public int Part { get; init; }
+
+    public string? Hole { get; init; }
+
+    public int? Pin { get; init; }
+}
+
+internal sealed class PointFile
+{
+    public int X { get; init; }
+
+    public int Y { get; init; }
+}
+
+internal sealed class ControlValueFile
+{
+    public int Part { get; init; }
+
+    public required string Control { get; init; }
+
+    public int Value { get; init; }
+}
+
+/// <summary><c>&lt;data&gt;/settings.json</c>, outside every career.</summary>
+internal sealed class SettingsFile
+{
+    public string? Language { get; init; }
+
+    public int? SaveIntervalMinutes { get; init; }
+}
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    WriteIndented = true,
+    UseStringEnumConverter = true,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(CareerFile))]
+[JsonSerializable(typeof(WorkbenchFile))]
+[JsonSerializable(typeof(SettingsFile))]
+[JsonSerializable(typeof(JsonObject))]
+internal sealed partial class SaveFilesContext : JsonSerializerContext;

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using RetroComputer.Game.Persistence;
 
 namespace RetroComputer.Game.Logic;
 
@@ -21,11 +22,13 @@ public sealed class LogicThread : ILogicChannels, IDisposable
     /// <param name="newSeed">Draws a new seed at power-on; random unless a test passes its own.</param>
     /// <param name="techs">The tech tree; none unless given.</param>
     /// <param name="newCareer">Makes the career a <see cref="NewCareer"/> command starts; an empty one unless a test passes its own.</param>
+    /// <param name="data">Where careers are saved and opened from; with none, nothing is saved and no career opens.</param>
+    /// <param name="saveInterval">How often a career that changed is saved; every two minutes unless given.</param>
     public LogicThread(
         PartRegistry registry, Career? career, TimeProvider? time = null, Func<ulong>? newSeed = null, TechTree? techs = null,
-        Func<Career>? newCareer = null)
+        Func<Career>? newCareer = null, DataFolder? data = null, TimeSpan? saveInterval = null)
     {
-        _loop = new LogicLoop(registry, career, time, newSeed, techs, newCareer);
+        _loop = new LogicLoop(registry, career, time, newSeed, techs, newCareer, data, saveInterval);
         _thread = new Thread(Run) { IsBackground = true, Name = "Logic" };
         _thread.Start();
     }
@@ -42,7 +45,10 @@ public sealed class LogicThread : ILogicChannels, IDisposable
     /// <summary>Takes the oldest event not yet taken, if any.</summary>
     public bool TryTakeEvent([NotNullWhen(true)] out GameEvent? gameEvent) => _loop.TryTakeEvent(out gameEvent);
 
-    /// <summary>Stops the thread after its current slice and waits for it.</summary>
+    /// <summary>
+    /// Stops the thread after its current slice and waits for it: quitting cuts the power, and the career played
+    /// is saved if it changed.
+    /// </summary>
     public void Dispose()
     {
         if (_stopping) return;
@@ -60,5 +66,6 @@ public sealed class LogicThread : ILogicChannels, IDisposable
             if (wait != TimeSpan.Zero && !_stopping)
                 _loop.Wake.WaitOne(wait);
         }
+        _loop.Quit();
     }
 }

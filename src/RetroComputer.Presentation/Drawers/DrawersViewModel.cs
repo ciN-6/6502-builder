@@ -1,3 +1,4 @@
+using RetroComputer.Game.Drawers;
 using RetroComputer.Presentation.Localization;
 
 namespace RetroComputer.Presentation.Drawers;
@@ -9,6 +10,7 @@ namespace RetroComputer.Presentation.Drawers;
 public sealed class DrawersViewModel
 {
     private readonly Localizer _localizer;
+    private readonly IReadOnlyList<PanelDefinition> _panels;
     private readonly Dictionary<string, PanelDefinition> _known = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PanelViewModel> _shown = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _contents = new(StringComparer.Ordinal);
@@ -23,15 +25,38 @@ public sealed class DrawersViewModel
     public DrawersViewModel(Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null)
     {
         _localizer = localizer;
+        _panels = panels;
         foreach (var panel in panels)
             _known[panel.Id] = panel;
 
-        var arrangement = Arrange(panels, layout ?? DrawerLayout.Default(panels));
+        var arrangement = Arrange(panels, layout ?? DefaultDrawerLayout.Of(panels));
         Left = new DrawerViewModel(arrangement[DrawerSide.Left]);
         Right = new DrawerViewModel(arrangement[DrawerSide.Right]);
         Top = new DrawerViewModel(arrangement[DrawerSide.Top]);
         Bottom = new DrawerViewModel(arrangement[DrawerSide.Bottom]);
         All = [Left, Right, Top, Bottom];
+        foreach (var drawer in All)
+            drawer.PropertyChanged += (_, _) => LayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The layout changed, by the player or by a panel shown: a panel moved, a tab chosen, a drawer folded, opened
+    /// or resized. The career saves it.
+    /// </summary>
+    public event EventHandler? LayoutChanged;
+
+    /// <summary>
+    /// The same drawers rearranged after <paramref name="layout"/>, as a saved career brings it back: the panels
+    /// shown here are shown there, with the same contents.
+    /// </summary>
+    public DrawersViewModel Rearranged(DrawerLayout layout)
+    {
+        var rearranged = new DrawersViewModel(_localizer, _panels, layout);
+        foreach (var (id, content) in _contents)
+            rearranged.SetPanelContent(id, content);
+        foreach (var id in _shown.Keys)
+            rearranged.ShowPanel(id);
+        return rearranged;
     }
 
     public DrawerViewModel Left { get; }
@@ -111,7 +136,7 @@ public sealed class DrawersViewModel
     {
         var known = panels.Select(panel => panel.Id).ToHashSet(StringComparer.Ordinal);
         var placed = new HashSet<string>(StringComparer.Ordinal);
-        var defaults = DrawerLayout.Default(panels).Drawers.ToDictionary(state => state.Side);
+        var defaults = DefaultDrawerLayout.Of(panels).Drawers.ToDictionary(state => state.Side);
         var states = new Dictionary<DrawerSide, DrawerState>();
 
         foreach (var side in Enum.GetValues<DrawerSide>())

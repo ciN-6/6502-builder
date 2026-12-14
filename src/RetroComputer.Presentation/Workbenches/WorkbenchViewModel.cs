@@ -303,7 +303,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private static int OnGrid(double mils) => (int)Math.Round(mils / Package.PinPitchMils) * Package.PinPitchMils;
 
-    private static MessageArgument ToMessageArgument(EventArgument argument) => argument.Kind switch
+    internal static MessageArgument ToMessageArgument(EventArgument argument) => argument.Kind switch
     {
         EventArgumentKind.Key => MessageArgument.Key(argument.Name, argument.Text),
         EventArgumentKind.Number => MessageArgument.Number(argument.Name, argument.Number),
