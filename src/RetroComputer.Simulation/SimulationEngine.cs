@@ -34,6 +34,8 @@ public sealed class SimulationEngine
     private PartSlot[] _slots = [];
     private NetValue[] _netValues = [];
     private bool[] _netShorted = [];
+    private long[] _netAtOneSince = [];
+    private long[] _netTimeAtOne = [];
     private bool[] _netDirty = [];
     private int[] _dirtyNets = [];
     private int _dirtyCount;
@@ -146,6 +148,8 @@ public sealed class SimulationEngine
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
         _netShorted = new bool[netCount];
+        _netAtOneSince = new long[netCount];
+        _netTimeAtOne = new long[netCount];
         _netDirty = new bool[netCount];
         _dirtyNets = new int[netCount];
         _dirtyCount = 0;
@@ -163,7 +167,10 @@ public sealed class SimulationEngine
                 _netShorted[slot.NetOfPin[pin]] = true;
         }
         for (var net = 0; net < netCount; net++)
+        {
             _netValues[net] = Resolve(net);
+            _netAtOneSince[net] = Now;
+        }
 
         foreach (var (slot, seen) in seenBefore)
         {
@@ -274,7 +281,42 @@ public sealed class SimulationEngine
         return hash;
     }
 
-    internal NetValue ValueOfNet(int net) => _netValues[net];
+    /// <summary>How many nets the circuit loaded last has; they are numbered from 0.</summary>
+    public int NetCount => _netValues.Length;
+
+    /// <summary>
+    /// The number of the net a hole or pin is on, or −1 if no pin is on it. The same circuit always
+    /// numbers its nets the same way, as <see cref="CircuitNets"/> does.
+    /// </summary>
+    /// <exception cref="ArgumentException">No circuit is loaded, or the part, the pin or the hole does not exist.</exception>
+    public int NetOf(CircuitPoint point)
+    {
+        if (_circuit is null)
+            throw new ArgumentException($"No circuit is loaded: {point}.", nameof(point));
+        return _circuit.NetOf(point);
+    }
+
+    /// <summary>The value of a net, by its number.</summary>
+    /// <exception cref="IndexOutOfRangeException">There is no such net.</exception>
+    public NetValue ValueOfNet(int net) => _netValues[net];
+
+    /// <summary>
+    /// How long, in simulated nanoseconds, a net has been at 1 (strong or weak) since the circuit was
+    /// last loaded. The rules layer takes differences of it to give the view each net's fraction of time
+    /// at 1 between two snapshots.
+    /// </summary>
+    /// <exception cref="IndexOutOfRangeException">There is no such net.</exception>
+    public long TimeAtOne(int net) =>
+        _netTimeAtOne[net] + (_netValues[net].IsHigh() ? Now - _netAtOneSince[net] : 0);
+
+    /// <summary>Sets a net's value, counting the time it stayed at 1.</summary>
+    private void SetNetValue(int net, NetValue value)
+    {
+        if (_netValues[net].IsHigh())
+            _netTimeAtOne[net] += Now - _netAtOneSince[net];
+        _netValues[net] = value;
+        _netAtOneSince[net] = Now;
+    }
 
     internal void MarkDirty(int net)
     {
@@ -357,7 +399,7 @@ public sealed class SimulationEngine
     private void GiveUpOnChangingNets()
     {
         for (var i = 0; i < _changedCount; i++)
-            _netValues[_changedNets[i]] = NetValue.X;
+            SetNetValue(_changedNets[i], NetValue.X);
 
         while (_settleCount > 0)
             DequeueToSettle().QueuedToSettle = false;
@@ -375,7 +417,7 @@ public sealed class SimulationEngine
             var value = Resolve(net);
             if (value == _netValues[net]) continue;
 
-            _netValues[net] = value;
+            SetNetValue(net, value);
             _changedNets[_changedCount++] = net;
             for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
                 QueueToSettle(_slots[circuit.NetPinPart[p]]);
