@@ -55,8 +55,19 @@ public sealed class Circuit
 /// The value of each of its controls, in the order its data declares them; all 0 by default. Read when the part
 /// first comes into the circuit: afterwards the engine keeps them, changed by <see cref="SimulationEngine.SetControl"/>.
 /// </param>
+/// <param name="Content">
+/// For a part with non-volatile memory (<see cref="PartData.Content"/>), its bytes, as many as the data says; empty, the
+/// default, for an erased chip. Read when the part first comes into the circuit, and not copied: the build must not change
+/// them in place while the part stays.
+/// </param>
 public sealed record CircuitPart(
-    int Id, PartData Data, IChip? Chip, IReadOnlyList<PlantedPin>? PlantedPins = null, GradeData? Grade = null, IReadOnlyList<int>? Controls = null);
+    int Id,
+    PartData Data,
+    IChip? Chip,
+    IReadOnlyList<PlantedPin>? PlantedPins = null,
+    GradeData? Grade = null,
+    IReadOnlyList<int>? Controls = null,
+    ReadOnlyMemory<byte> Content = default);
 
 /// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
 /// <param name="Pin">The pin's number, from 1.</param>

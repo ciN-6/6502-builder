@@ -896,7 +896,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls));
+            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);

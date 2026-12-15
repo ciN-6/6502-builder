@@ -259,6 +259,7 @@ public sealed class DataFolder
                 Pins = part.PlantedPins.Count > 0
                     ? [.. part.PlantedPins.Select(pin => new PlantedPinFile { Pin = pin.Pin, Holder = pin.HolderId, Hole = pin.Hole })]
                     : null,
+                Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
             {
@@ -303,6 +304,8 @@ public sealed class DataFolder
                         throw Unreadable(path);
                 }
                 build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins));
+                if (part.Content is not null)
+                    build.SetContent(part.Id, ContentOf(part.Content, data, path));
             }
             foreach (var wire in file.Wires ?? [])
             {
@@ -324,6 +327,20 @@ public sealed class DataFolder
         catch (ArgumentException exception)
         {
             // Two parts with one id, or two pins in one hole.
+            throw Unreadable(path, exception);
+        }
+    }
+
+    /// <summary>A chip's saved bytes, if they are base 64 and as many as its part's content holds.</summary>
+    private static byte[] ContentOf(string saved, PartData data, string path)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(saved);
+            return data.Content is { } content && bytes.Length == content.Size ? bytes : throw Unreadable(path);
+        }
+        catch (FormatException exception)
+        {
             throw Unreadable(path, exception);
         }
     }

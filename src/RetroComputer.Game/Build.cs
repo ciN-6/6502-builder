@@ -1,10 +1,12 @@
+using RetroComputer.Modding;
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Simulation;
 
 namespace RetroComputer.Game;
 
 /// <summary>
-/// What is placed on one workbench: parts, wires and the values of the parts' controls. It is data the
+/// What is placed on one workbench: parts, wires, the values of the parts' controls and the contents of chips with
+/// non-volatile memory. It is data the
 /// rules layer edits; the engine only runs a circuit compiled from it (ADR-0007). Parts and wires share
 /// one space of ids, chosen by the view: a wire is a part like the others.
 /// </summary>
@@ -14,6 +16,7 @@ public sealed class Build
     private readonly SortedDictionary<int, PlacedPart> _parts = [];
     private readonly SortedDictionary<int, PlacedWire> _wires = [];
     private readonly Dictionary<(int PartId, string ControlId), int> _controls = [];
+    private readonly SortedDictionary<int, byte[]> _contents = [];
 
     /// <summary>What occupies each hole, by the id of the part holding it: a planted pin's part or a wire.</summary>
     private readonly Dictionary<(int HolderId, string Hole), int> _occupants = [];
@@ -47,6 +50,16 @@ public sealed class Build
 
     /// <summary>The value a control of a part is set to; 0 until the player sets it.</summary>
     public int ControlValue(int partId, string controlId) => _controls.GetValueOrDefault((partId, controlId));
+
+    /// <summary>
+    /// The bytes of a chip with non-volatile memory (<see cref="PartData.Content"/>), such as an EEPROM's; empty for an
+    /// erased chip, as a new one from the inventory is, and for a part with no content. They go with the chip: removed,
+    /// it goes back to the inventory with the others, erased.
+    /// </summary>
+    public ReadOnlyMemory<byte> Content(int partId) => _contents.TryGetValue(partId, out var bytes) ? bytes : ReadOnlyMemory<byte>.Empty;
+
+    /// <summary>Every chip's bytes that are not erased, by part id.</summary>
+    public IEnumerable<KeyValuePair<int, byte[]>> Contents => _contents;
 
     /// <summary>
     /// Whether nothing else hangs on the part: no pin planted in its holes, no wire plugged into its holes
@@ -90,6 +103,7 @@ public sealed class Build
             _occupants.Remove((pin.HolderId, pin.Hole));
         foreach (var key in _controls.Keys.Where(key => key.PartId == id).ToList())
             _controls.Remove(key);
+        _contents.Remove(id);
     }
 
     internal void RemoveWire(int id)
@@ -104,6 +118,17 @@ public sealed class Build
     }
 
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
+
+    /// <summary>
+    /// Gives a placed part's chip its bytes, copied: the engine reads them without copying, so they are never changed in
+    /// place. The caller checks their count against the part's <see cref="PartData.Content"/>.
+    /// </summary>
+    internal void SetContent(int partId, ReadOnlySpan<byte> bytes)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        _contents[partId] = bytes.ToArray();
+    }
 }
 
 /// <summary>A part placed in a build, wires aside.</summary>

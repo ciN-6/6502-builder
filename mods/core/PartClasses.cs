@@ -58,3 +58,11 @@ public sealed class ArduinoMegaPart : IPartClass
 
     public IPartDrawing? Drawing => ArduinoMega.Data.Drawing;
 }
+
+/// <summary>The class of <c>core.at28c256</c>: its chip and its silkscreen.</summary>
+public sealed class At28C256Part : IPartClass
+{
+    public IChip? CreateChip() => new At28C256();
+
+    public IPartDrawing? Drawing => At28C256.Data.Drawing;
+}
