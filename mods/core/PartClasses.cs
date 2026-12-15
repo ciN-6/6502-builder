@@ -5,12 +5,14 @@ namespace RetroComputer.Mods.Core;
 
 // The classes the core mod's part files name: what a data file cannot say.
 
-/// <summary>The class of <c>core.w65c02s</c>: its chip and its opcode table.</summary>
+/// <summary>The class of <c>core.w65c02s</c>: its chip, its opcode table and its assembler.</summary>
 public sealed class W65C02SPart : IPartClass
 {
     public IChip? CreateChip() => new W65C02S();
 
     public OpcodeTable? Opcodes => W65C02S.Opcodes;
+
+    public IAssembler? Assembler => W65C02S.Assembler;
 }
 
 /// <summary>The class of <c>core.breadboard</c>: its generated holes and strips, and its drawing.</summary>

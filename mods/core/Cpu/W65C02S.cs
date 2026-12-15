@@ -1,4 +1,5 @@
 using RetroComputer.Modding;
+using RetroComputer.Mods.Core.Assembler;
 using static RetroComputer.Mods.Core.Cpu.W65C02SPins;
 
 namespace RetroComputer.Mods.Core.Cpu;
@@ -78,6 +79,9 @@ public sealed class W65C02S : IChip
     /// <summary>The opcode table of the W65C02S, which the assembler shares.</summary>
     public static OpcodeTable Opcodes => W65C02SOpcodes.Table;
 
+    /// <summary>The assembler of its programs, driven by its opcode table.</summary>
+    public static OldstyleAssembler Assembler { get; } = new(W65C02SOpcodes.Table);
+
     /// <summary>The data of the part <c>core.w65c02s</c>.</summary>
     public static PartData Data { get; } = new(
         "core.w65c02s",
@@ -85,7 +89,8 @@ public sealed class W65C02S : IChip
         W65C02SPins.All(),
         new DipPackage(40, DipWidth.Wide),
         new Money(800),
-        opcodes: W65C02SOpcodes.Table);
+        opcodes: W65C02SOpcodes.Table,
+        assembler: Assembler);
 
     /// <summary>The registers as they stand: between two instructions, as they were left by the last one.</summary>
     public W65C02SRegisters Registers => new((ushort)_pc, (byte)_s, (byte)_a, (byte)_x, (byte)_y, (byte)Status());

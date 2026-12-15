@@ -73,6 +73,7 @@ public sealed class CoreModTests
         Assert.Equal(declared.Holes, data.Holes);
         Assert.Equal(declared.HoleGroups.Select(group => group.Holes), data.HoleGroups.Select(group => group.Holes));
         Assert.Same(declared.Opcodes, data.Opcodes);
+        Assert.Same(declared.Assembler, data.Assembler);
         Assert.Equal(declared.Drawing?.GetType(), data.Drawing?.GetType());
         Assert.Equal(declared.IsEquipment, data.IsEquipment);
         Assert.Equal(
