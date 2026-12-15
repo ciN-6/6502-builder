@@ -31,6 +31,30 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void The_core_parts_carry_the_provisional_prices_of_the_first_milestone()
+    {
+        string Price(string part, string? grade = null)
+        {
+            Assert.True(Loaded.Parts.TryGet(part, out var registered));
+            var money = grade is null ? registered.Data.Price : registered.Data.Grade(grade)!.Price;
+            return (money.Cents / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Assert.Equal("8.00", Price("core.w65c02s"));
+        Assert.Equal("5.00", Price("core.breadboard"));
+        Assert.Equal("3.00", Price("core.power-module"));
+        Assert.Equal("0.05", Price("core.wire"));
+        Assert.Equal("10.00", Price("core.clock-module"));
+        Assert.Equal("10.00", Price("core.clock-module", "slow"));
+        Assert.Equal("30.00", Price("core.clock-module", "fast"));
+        Assert.Equal("0.10", Price("core.resistor-1k"));
+        Assert.Equal("0.50", Price("core.push-button"));
+        Assert.Equal("25.00", Price("core.arduino-mega"));
+        Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
+        Assert.Equal(new Money(3000), fast.Amount);
+    }
+
+    [Fact]
     public void The_core_mod_s_class_declares_the_pinout_figure_kind()
     {
         Assert.Equal(["pinout"], Loaded.FigureKinds.Keys);

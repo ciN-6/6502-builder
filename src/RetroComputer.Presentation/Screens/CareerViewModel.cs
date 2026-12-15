@@ -62,6 +62,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         parts ??= new PartRegistry();
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
+        Shop = new ShopViewModel(parts, _techs, localizer, _channels);
+        Drawers.SetPanelContent(CorePanels.Shop, Shop);
         Tech = new TechPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
         Drawers.SetPanelContent(CorePanels.Tech, Tech);
         TechTree = new TechTreeViewModel(localizer, _techs, parts, ChooseTech);
@@ -77,6 +79,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
         Workbench.PartClicked += OnPartClicked;
     }
+
+    /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
+    public ShopViewModel Shop { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }
@@ -136,7 +141,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The career's money.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInDebt))]
     public partial Money Money { get; set; }
+
+    /// <summary>Whether the money is below zero, which the top bar shows in red.</summary>
+    public bool IsInDebt => Money.Cents < 0;
 
     /// <summary>The money as the top bar shows it, formatted for the language.</summary>
     [ObservableProperty]
@@ -150,7 +159,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>
     /// A snapshot the frame loop hands on: the top bar's money, power and streak, then the workbench and its
-    /// Inventory, the panels the unlocked techs open, the Console and the faces of the instruments placed.
+    /// Inventory, the Shop, the panels the unlocked techs open, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -166,6 +175,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
 
         Workbench.OnSnapshot(snapshot);
+        Shop.Update(snapshot.Career);
         Tech.Update(snapshot.Career);
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
@@ -284,7 +294,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     private MessageText MoneyMessage(Money money) =>
-        new(_localizer, new Message("core.ui.career.money", MessageArgument.Number("amount", money.Cents / 100.0, 2)));
+        new(_localizer, new Message("core.ui.career.money", MessageArgument.Money("amount", money)));
 
     /// <summary>Powers the workbench on again with the seed of its last run, switching it off first if it runs.</summary>
     [RelayCommand(CanExecute = nameof(CanReplaySameSeed))]

@@ -22,7 +22,8 @@ public sealed class CareerTests
         localizer.AddTable("en", """
             {
               "core.ui.career.tech-unlocked": "Tech unlocked: {tech}",
-              "core.ui.career.money": "$ {amount}",
+              "core.ui.career.money": "{amount}",
+              "core.ui.money": "${amount}",
               "core.tech.reset.name": "Reset",
               "core.test.refused": "Switch the power off first"
             }
@@ -143,7 +144,7 @@ public sealed class CareerTests
 
         career.Money = new Money(6240);
 
-        Assert.Equal("$ 62.40", career.MoneyText.Text);
+        Assert.Equal("$62.40", career.MoneyText.Text);
     }
 
     [Fact]

@@ -206,6 +206,8 @@ internal sealed class TechFile
     public List<string>? Validations { get; init; }
 
     public List<string>? Hints { get; init; }
+
+    public List<AvailableGradeFile>? Grades { get; init; }
 }
 
 /// <summary>An unlock condition: exactly one of its members.</summary>
@@ -223,6 +225,13 @@ internal sealed class RecordThresholdFile
     public required string Metric { get; init; }
 
     public required double Threshold { get; init; }
+}
+
+internal sealed class AvailableGradeFile
+{
+    public required string Part { get; init; }
+
+    public required string Grade { get; init; }
 }
 
 internal sealed class BatchPartFile

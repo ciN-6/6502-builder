@@ -43,6 +43,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     private readonly PartRegistry _registry;
     private readonly TechTree _techs;
+    private readonly Shop _shop;
     private readonly Func<Career> _newCareer;
     private Career? _career;
     private readonly DataFolder? _data;
@@ -111,6 +112,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
         _techs = techs ?? TechTree.Empty;
+        _shop = new Shop(registry, _techs);
         _time = time ?? TimeProvider.System;
         _newSeed = newSeed ?? (() => (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
         _newCareer = newCareer ?? (() => new Career());
@@ -326,6 +328,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case AskHint hint: Answer(hint); break;
+            case Buy buy: Buy(buy); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -369,6 +372,16 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
         PartPlaced(command.PartId);
+    }
+
+    private void Buy(Buy command)
+    {
+        if (_shop.Buy(PlayedCareer, command.PartId, command.Grade, command.Quantity) is { } refusal)
+        {
+            Reject(command, refusal.Key, refusal.Arguments);
+            return;
+        }
+        _careerChanged = true;
     }
 
     private void Add(AddWire command)

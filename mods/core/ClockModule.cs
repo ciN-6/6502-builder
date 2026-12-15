@@ -40,15 +40,15 @@ public sealed class ClockModule : IChip
             new(Clk, "CLK", PinKind.PushPull),
         ],
         new ModulePackage(3),
-        new Money(900),
+        new Money(1000),
         grades:
         [
-            new GradeData(Slow, "core.part.clock-module.grade.slow", new Money(900))
+            new GradeData(Slow, "core.part.clock-module.grade.slow", new Money(1000))
             {
                 Quantities = [new GradeQuantity("frequency", 10, "Hz")],
                 SelectorLimits = [new SelectorLimit("frequency", 4)],
             },
-            new GradeData(Fast, "core.part.clock-module.grade.fast", new Money(2500))
+            new GradeData(Fast, "core.part.clock-module.grade.fast", new Money(3000))
             {
                 Quantities = [new GradeQuantity("frequency", 500, "Hz")],
             },

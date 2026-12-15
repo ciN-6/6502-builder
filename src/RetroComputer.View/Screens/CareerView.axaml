@@ -27,6 +27,13 @@
     <Style Selector="ToggleButton.drawer-toggle:checked Border.edge">
       <Setter Property="Background" Value="White" />
     </Style>
+    <!-- The money in the top bar, red below zero. -->
+    <Style Selector="TextBlock#Money">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock#Money.debt">
+      <Setter Property="Foreground" Value="{StaticResource DebtBrush}" />
+    </Style>
     <Style Selector="Border.notice">
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="14,9" />
@@ -82,7 +89,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
-                       FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                       FontWeight="SemiBold" Classes.debt="{Binding IsInDebt}" />
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">

@@ -149,6 +149,27 @@ public sealed class CareerSavingTests : IDisposable
     }
 
     [Fact]
+    public void A_debt_and_a_better_grade_of_equipment_bought_come_back_with_the_career()
+    {
+        var shop = new TechData(
+            "test.shop", "test.tech.shop", [], [new(TestParts.Lever.Id, 1)],
+            grades: [new AvailableGrade(TestParts.Lever.Id, "pro")], source: "shop.json");
+        var techs = TestTechs.Tree(shop);
+        var first = new LoopDriver(new Career(new Money(100)), techs: techs, data: _data);
+        first.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
+        var before = first.Slice();
+        Assert.Equal(new Money(-800), before.Career.Money);
+        first.Loop.Quit();
+
+        var driver = LoopDriver.WithoutCareer(techs: techs, data: _data);
+        driver.Send(id => new OpenCareer(id, "career-1"));
+        var opened = driver.Slice();
+
+        Assert.Equal(new Money(-800), opened.Career.Money);
+        Assert.Equal("pro", opened.Career.EquipmentGrades[TestParts.Lever.Id]);
+    }
+
+    [Fact]
     public void Opening_the_career_played_keeps_what_changed_since_its_last_save()
     {
         var driver = LoopDriver.WithoutCareer(data: _data);

@@ -375,6 +375,7 @@ public static class ModLoader
                 read.SimulationSpeedCeiling ?? 1,
                 read.Validations,
                 read.Hints,
+                read.Grades?.Select(grade => new AvailableGrade(grade.Part, grade.Grade)).ToList(),
                 file);
         }
         catch (ArgumentException exception)

@@ -75,3 +75,13 @@ public sealed record SetControl(long Id, int PlacedId, string ControlId, int Val
 /// </summary>
 /// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
 public sealed record AskHint(long Id, string TechId) : Command(Id);
+
+/// <summary>
+/// Buys from the Shop: copies of a part at a grade, into the inventory, their price taken from the money even into debt;
+/// or a better grade of equipment, once, out of a positive balance, which the career keeps. A part no unlocked tech
+/// makes available is refused.
+/// </summary>
+/// <param name="PartId">The part's id: <c>core.wire</c>.</param>
+/// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="Quantity">How many copies, 1 to <see cref="Shop.MaxQuantity"/>; 1 for a grade of equipment.</param>
+public sealed record Buy(long Id, string PartId, string? Grade, int Quantity) : Command(Id);
