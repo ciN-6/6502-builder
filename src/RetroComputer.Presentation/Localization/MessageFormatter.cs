@@ -6,7 +6,9 @@ namespace RetroComputer.Presentation.Localization;
 /// <summary>
 /// Formats a translated pattern with a message's arguments. The syntax is named arguments
 /// (<c>{freq}</c>) and a small subset of ICU MessageFormat:
-/// <c>{count, plural, =0 {…} one {# part} other {# parts}}</c> and <c>{kind, select, wire {…} other {…}}</c>.
+/// <c>{count, plural, =0 {…} one {# part} other {# parts}}</c> and <c>{kind, select, wire {…} other {…}}</c>; and
+/// <c>{address, hex, 4}</c>, a whole number in upper-case hexadecimal with at least so many digits (<c>8002</c>), the
+/// same in every language.
 /// A placeholder whose argument is missing, or that cannot be read, is written as is.
 /// </summary>
 internal sealed class MessageFormatter(Localizer localizer, string language, string pattern, Message message)
@@ -68,6 +70,15 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
         }
 
         var kind = pattern.AsSpan(afterName, secondComma - afterName).Trim();
+        if (kind is "hex")
+        {
+            if (Hexadecimal(argument, pattern.AsSpan(secondComma + 1, close - secondComma - 1).Trim()) is { } hex)
+                _output.Append(hex);
+            else
+                Verbatim(open, close);
+            return;
+        }
+
         var branches = Branches(secondComma + 1, close);
         var chosen = kind switch
         {
@@ -80,6 +91,15 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
             Append(branch.Start, branch.End, kind is "plural" ? argument : pound);
         else
             Verbatim(open, close);
+    }
+
+    /// <summary>A whole number in hexadecimal with at least <paramref name="digits"/> digits; none for anything else.</summary>
+    private static string? Hexadecimal(MessageArgument argument, ReadOnlySpan<char> digits)
+    {
+        if (argument is not NumberArgument { Value: >= 0 and <= long.MaxValue } number || number.Value != Math.Floor(number.Value)
+            || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var width) || width > 16)
+            return null;
+        return ((long)number.Value).ToString("X" + width.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
     }
 
     private Branch? PluralBranch(List<Branch> branches, MessageArgument argument)

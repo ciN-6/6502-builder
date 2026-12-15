@@ -127,4 +127,28 @@ public sealed class MessageFormatTests
 
         Assert.Equal(expected, text);
     }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void A_whole_number_can_be_written_in_hexadecimal_with_at_least_so_many_digits_whatever_the_language(string language)
+    {
+        var localizer = LocalizerWith("""{ "core.test.fetch": "Fetch at ${address, hex, 4} of ${opcode, hex, 2}, {wide, hex, 2}." }""");
+        localizer.Language = language;
+
+        var text = localizer.Format(new Message("core.test.fetch",
+            MessageArgument.Number("address", 0x8002), MessageArgument.Number("opcode", 0xEA), MessageArgument.Number("wide", 0x1FF)));
+
+        Assert.Equal("Fetch at $8002 of $EA, 1FF.", text);
+    }
+
+    [Fact]
+    public void A_hexadecimal_placeholder_with_no_number_or_no_digit_count_is_written_as_is()
+    {
+        var localizer = LocalizerWith("""{ "core.test.hex": "{id, hex, 4} {count, hex, many}" }""");
+
+        var text = localizer.Format(new Message("core.test.hex", MessageArgument.Raw("id", "a13"), MessageArgument.Number("count", 3)));
+
+        Assert.Equal("{id, hex, 4} {count, hex, many}", text);
+    }
 }
