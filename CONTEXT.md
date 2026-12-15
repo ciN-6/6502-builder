@@ -116,6 +116,14 @@ _Avoid_: Quality, tier, level, rarity
 An off-board part the player wires to the build to watch it or drive it: an Arduino logging the bus, an oscilloscope, a multimeter, a power supply, a signal generator, a serial adapter. It reads only its own pins, and like any part it loads the circuit it touches.
 _Avoid_: Tool, probe, device
 
+**Reading**:
+What an instrument has measured, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
+_Avoid_: Measurement, sample, log
+
+**Sketch**:
+The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins. Later the player writes their own in the editor.
+_Avoid_: Firmware, script, program
+
 **Programmer**:
 A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into it, writes it from the editor, and puts it back. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher

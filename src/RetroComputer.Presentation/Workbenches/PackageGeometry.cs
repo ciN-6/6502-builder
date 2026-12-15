@@ -5,7 +5,8 @@ namespace RetroComputer.Presentation.Workbenches;
 /// <summary>
 /// Where a package puts its pins and its body, in thousandths of an inch from the part's origin
 /// (<see cref="IPainter"/>): a DIP's pin 1 bottom left, the numbering going right along the bottom row and
-/// back along the top one; a module's pins in a row, its board above them; a part with two leads from its
+/// back along the top one; a module's pins in a row, its board above them; an instrument's board from its top left
+/// corner, its pins in its headers; a part with two leads from its
 /// first lead; a part with holes around its holes.
 /// </summary>
 public static class PackageGeometry
@@ -30,6 +31,10 @@ public static class PackageGeometry
             case ModulePackage:
                 for (var pin = 1; pin <= pins.Length; pin++)
                     pins[pin - 1] = new PaintPoint((pin - 1) * Pitch, 0);
+                break;
+            case HeaderPackage headers:
+                for (var pin = 1; pin <= pins.Length; pin++)
+                    pins[pin - 1] = headers.PinOffset(pin);
                 break;
             case TwoLeadPackage:
                 pins[0] = new PaintPoint(0, 0);
@@ -81,6 +86,8 @@ public static class PackageGeometry
             }
             case ModulePackage module:
                 return ModuleBoard(data, module);
+            case HeaderPackage headers:
+                return new PaintRectangle(0, 0, headers.WidthMils, headers.HeightMils);
             case TwoLeadPackage when pins.Count == 2:
                 return PaintRectangle.Between(pins[0], pins[1]).Inflate(60);
         }

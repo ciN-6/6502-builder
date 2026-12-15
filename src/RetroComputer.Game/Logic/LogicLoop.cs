@@ -869,7 +869,17 @@ public sealed class LogicLoop : ILogicChannels
             fractions.Clear();
         }
         snapshot.WritablePartVisuals.Clear();
-        snapshot.WritableReadings.Clear();
+        var readings = snapshot.WritableReadings;
+        readings.Clear();
+        if (_engine is { } running)
+        {
+            foreach (var part in _topology.Parts)
+            {
+                if (part.Data.Reading is not { } layout)
+                    continue;
+                running.ReadingOf(part.Part.Id).CopyTo(readings.Slice(part.ReadingOffset, layout.Size));
+            }
+        }
 
         _snapshots.Publish();
     }

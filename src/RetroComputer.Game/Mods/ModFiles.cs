@@ -85,6 +85,26 @@ internal sealed class PackageFile
 
     /// <summary>For two leads, how many pin pitches apart they reach at most.</summary>
     public int? MaxSpan { get; init; }
+
+    /// <summary>For an instrument's board, how wide it is, in thousandths of an inch.</summary>
+    public int? WidthMils { get; init; }
+
+    /// <summary>For an instrument's board, how high it is, in thousandths of an inch.</summary>
+    public int? HeightMils { get; init; }
+
+    /// <summary>For an instrument's board, the headers its pins are in.</summary>
+    public List<HeaderFile>? Headers { get; init; }
+}
+
+internal sealed class HeaderFile
+{
+    public required int XMils { get; init; }
+
+    public required int YMils { get; init; }
+
+    public required string Direction { get; init; }
+
+    public required List<int> Pins { get; init; }
 }
 
 internal sealed class PinFile

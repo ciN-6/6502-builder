@@ -241,6 +241,13 @@ public sealed class SimulationEngine
         }
     }
 
+    /// <summary>
+    /// An instrument's reading, as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with
+    /// no reading, or no part with that id in the circuit. Valid until the engine runs again.
+    /// </summary>
+    public ReadOnlySpan<double> ReadingOf(int partId) =>
+        _slotById.TryGetValue(partId, out var slot) ? slot.Reading : ReadOnlySpan<double>.Empty;
+
     /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
     public bool HasPart(int partId) => _slotById.ContainsKey(partId);
 

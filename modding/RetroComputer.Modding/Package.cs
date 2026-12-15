@@ -112,3 +112,114 @@ public sealed record WirePackage : Package
     /// <inheritdoc/>
     public override int PinCount => 0;
 }
+
+/// <summary>
+/// The board of an off-board instrument, such as an Arduino: a rectangle lying on the workbench with its pins in
+/// headers wherever the board has them. It never plugs into holes: wires plug onto its pins. Its origin, from which
+/// its headers are placed, is the board's top left corner.
+/// </summary>
+public sealed record HeaderPackage : Package
+{
+    private readonly PaintPoint[] _pinOffsets;
+
+    /// <param name="widthMils">How wide the board is, in thousandths of an inch, more than 0.</param>
+    /// <param name="heightMils">How high the board is, in thousandths of an inch, more than 0.</param>
+    /// <param name="headers">Its headers, which hold each pin of the part once, numbered from 1 with no gap.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The board has no width or no height.</exception>
+    /// <exception cref="ArgumentException">A pin is in no header, in two, or past the others' numbers.</exception>
+    public HeaderPackage(int widthMils, int heightMils, IReadOnlyList<PinHeader> headers)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(widthMils);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(heightMils);
+        ArgumentNullException.ThrowIfNull(headers);
+
+        var count = 0;
+        foreach (var header in headers)
+            count += header.Pins.Count;
+        var offsets = new PaintPoint?[count];
+        foreach (var header in headers)
+        {
+            for (var i = 0; i < header.Pins.Count; i++)
+            {
+                var pin = header.Pins[i];
+                if (pin < 1 || pin > count)
+                    throw new ArgumentException($"A header names the pin {pin}; the board's {count} pins are numbered from 1.", nameof(headers));
+                if (offsets[pin - 1] is not null)
+                    throw new ArgumentException($"The pin {pin} is in two headers.", nameof(headers));
+                offsets[pin - 1] = header.PinAt(i);
+            }
+        }
+
+        WidthMils = widthMils;
+        HeightMils = heightMils;
+        Headers = [.. headers];
+        _pinOffsets = [.. offsets.Select(offset => offset!.Value)];
+    }
+
+    /// <inheritdoc/>
+    public override int PinCount => _pinOffsets.Length;
+
+    /// <summary>How wide the board is, in thousandths of an inch.</summary>
+    public int WidthMils { get; }
+
+    /// <summary>How high the board is, in thousandths of an inch.</summary>
+    public int HeightMils { get; }
+
+    /// <summary>Its headers, in the order the data gives them.</summary>
+    public IReadOnlyList<PinHeader> Headers { get; }
+
+    /// <summary>Where a pin is, by its number from 1, from the board's top left corner.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The board has no such pin.</exception>
+    public PaintPoint PinOffset(int pin)
+    {
+        if (pin < 1 || pin > _pinOffsets.Length)
+            throw new ArgumentOutOfRangeException(nameof(pin), pin, $"The board has pins 1 to {_pinOffsets.Length}.");
+        return _pinOffsets[pin - 1];
+    }
+
+    /// <inheritdoc/>
+    public bool Equals(HeaderPackage? other) =>
+        other is not null && WidthMils == other.WidthMils && HeightMils == other.HeightMils && Headers.SequenceEqual(other.Headers);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(WidthMils, HeightMils, Headers.Count);
+}
+
+/// <summary>
+/// A row of a board's pins at the pin pitch, such as an Arduino's header: its first pin at (<paramref name="XMils"/>,
+/// <paramref name="YMils"/>) from the board's top left corner, the next ones across to the right or down.
+/// </summary>
+/// <param name="XMils">Where its first pin is, across, in thousandths of an inch.</param>
+/// <param name="YMils">Where its first pin is, down, in thousandths of an inch.</param>
+/// <param name="Direction">Which way it runs from its first pin.</param>
+/// <param name="Pins">The numbers of its pins, in order from the first; at least one.</param>
+/// <exception cref="ArgumentException">It holds no pin.</exception>
+public sealed record PinHeader(int XMils, int YMils, HeaderDirection Direction, IReadOnlyList<int> Pins)
+{
+    /// <summary>The numbers of its pins, in order from the first.</summary>
+    public IReadOnlyList<int> Pins { get; } = Pins is { Count: > 0 } ? [.. Pins] : throw new ArgumentException("A header holds at least one pin.", nameof(Pins));
+
+    /// <summary>Where its pin at an index is, from the board's top left corner.</summary>
+    public PaintPoint PinAt(int index) => Direction == HeaderDirection.Down
+        ? new PaintPoint(XMils, YMils + index * PinPitchMils)
+        : new PaintPoint(XMils + index * PinPitchMils, YMils);
+
+    private const int PinPitchMils = Package.PinPitchMils;
+
+    /// <inheritdoc/>
+    public bool Equals(PinHeader? other) =>
+        other is not null && (XMils, YMils, Direction) == (other.XMils, other.YMils, other.Direction) && Pins.SequenceEqual(other.Pins);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(XMils, YMils, Direction, Pins.Count);
+}
+
+/// <summary>Which way a <see cref="PinHeader"/> runs from its first pin.</summary>
+public enum HeaderDirection
+{
+    /// <summary>To the right.</summary>
+    Across,
+
+    /// <summary>Downwards.</summary>
+    Down,
+}
