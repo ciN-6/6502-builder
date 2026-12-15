@@ -27,8 +27,8 @@ public sealed class DrawerTests
         Assert.Equal(CorePanels.Inventory, drawers.Left.ActiveTab?.Id);
         Assert.True(drawers.Left.IsOpen);
 
-        Assert.Equal([CorePanels.Tech, CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
-        Assert.Equal(CorePanels.Tech, drawers.Right.ActiveTab?.Id);
+        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
+        Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
         Assert.True(drawers.Right.IsOpen);
 
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
@@ -43,10 +43,10 @@ public sealed class DrawerTests
     {
         var drawers = AllCorePanelsShown();
 
-        drawers.MovePanel(CorePanels.Tech, DrawerSide.Left);
+        drawers.MovePanel(CorePanels.Instruction, DrawerSide.Left);
 
-        Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Tech], TabIds(drawers.Left));
-        Assert.Equal(CorePanels.Tech, drawers.Left.ActiveTab?.Id);
+        Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction], TabIds(drawers.Left));
+        Assert.Equal(CorePanels.Instruction, drawers.Left.ActiveTab?.Id);
         Assert.True(drawers.Left.ActiveTab!.IsActive);
         Assert.False(drawers.Left.Tabs[0].IsActive);
         Assert.Equal([CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
@@ -103,7 +103,7 @@ public sealed class DrawerTests
 
         drawers.Right.IsOpen = true;
         Assert.True(drawers.Right.IsExpanded);
-        Assert.Equal(CorePanels.Tech, drawers.Right.ActiveTab?.Id);
+        Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
     }
 
     [Fact]
@@ -131,13 +131,13 @@ public sealed class DrawerTests
     public void A_panel_a_tech_opens_appears_in_its_default_drawer_among_its_tabs_in_order()
     {
         var drawers = new DrawersViewModel(new Localizer(), CorePanels.All);
-        drawers.ShowPanel(CorePanels.Tech);
+        drawers.ShowPanel(CorePanels.Instruction);
         drawers.ShowPanel(CorePanels.Editor);
 
         drawers.ShowPanel(CorePanels.TechTree);
 
-        Assert.Equal([CorePanels.Tech, CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
-        Assert.Equal(CorePanels.Tech, drawers.Right.ActiveTab?.Id);
+        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
+        Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
     }
 
     [Fact]
@@ -157,14 +157,14 @@ public sealed class DrawerTests
     public void A_layout_with_an_unknown_panel_id_loads_without_it_and_the_default_fills_the_gap()
     {
         var layout = new DrawerLayout([
-            new DrawerState(DrawerSide.Left, ["some-mod.retired", CorePanels.Tech], "some-mod.retired", true, 300),
-            new DrawerState(DrawerSide.Right, [CorePanels.Shop, CorePanels.Tech], CorePanels.Shop, false, 500),
+            new DrawerState(DrawerSide.Left, ["some-mod.retired", CorePanels.Instruction], "some-mod.retired", true, 300),
+            new DrawerState(DrawerSide.Right, [CorePanels.Shop, CorePanels.Instruction], CorePanels.Shop, false, 500),
         ]);
 
         var drawers = AllCorePanelsShown(layout);
 
-        Assert.Equal([CorePanels.Tech, CorePanels.Inventory], TabIds(drawers.Left));
-        Assert.Equal(CorePanels.Tech, drawers.Left.ActiveTab?.Id);
+        Assert.Equal([CorePanels.Instruction, CorePanels.Inventory], TabIds(drawers.Left));
+        Assert.Equal(CorePanels.Instruction, drawers.Left.ActiveTab?.Id);
         Assert.Equal([CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
         Assert.False(drawers.Right.IsOpen);
         Assert.Equal(500, drawers.Right.Size);
@@ -177,7 +177,7 @@ public sealed class DrawerTests
     public void The_layout_survives_a_round_trip_through_json()
     {
         var drawers = AllCorePanelsShown();
-        drawers.MovePanel(CorePanels.Tech, DrawerSide.Left);
+        drawers.MovePanel(CorePanels.Instruction, DrawerSide.Left);
         drawers.Bottom.IsOpen = false;
         drawers.Right.Resize(333);
 

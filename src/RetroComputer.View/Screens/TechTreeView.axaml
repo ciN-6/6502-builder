@@ -6,7 +6,7 @@
              x:DataType="panels:TechTreeViewModel">
 
   <!-- The Tech tree: every tech in the tree's order, unlocked or not, with its unlock conditions and the records of
-       its validations. A click on an unlocked tech's name shows its explanation in the Tech panel. -->
+       its validations. A click on an unlocked tech's name shows its explanation in the Instruction panel. -->
   <UserControl.Styles>
     <Style Selector="Border.tech-node">
       <Setter Property="Padding" Value="10,8" />

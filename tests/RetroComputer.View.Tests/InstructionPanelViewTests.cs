@@ -21,11 +21,11 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// The Tech panel's explanation turned into controls, in the real window, against the real logic thread and
+/// The Instruction panel's explanation turned into controls, in the real window, against the real logic thread and
 /// the core mod; a test mod loaded after it replaces the explanation of <i>The bare processor</i> with a
 /// document holding every kind of block.
 /// </summary>
-public sealed class TechPanelViewTests : IDisposable
+public sealed class InstructionPanelViewTests : IDisposable
 {
     private const string Cpu = "core.w65c02s";
 
@@ -61,7 +61,7 @@ public sealed class TechPanelViewTests : IDisposable
     private readonly LogicThread _logic = CurrentApp.StartLogicThread();
     private readonly MainWindow _window;
 
-    public TechPanelViewTests()
+    public InstructionPanelViewTests()
     {
         var test = Path.Combine(_folder, "test");
         Directory.CreateDirectory(Path.Combine(test, "lang", "en", "techs"));
@@ -94,11 +94,11 @@ public sealed class TechPanelViewTests : IDisposable
     private T Block<T>(int index) where T : Control => Assert.IsType<T>(Explanation.Blocks[index]);
 
     [AvaloniaFact]
-    public void The_Tech_panel_is_open_in_the_right_drawer_on_the_last_tech_unlocked()
+    public void The_Instruction_panel_is_open_in_the_right_drawer_on_the_last_tech_unlocked()
     {
-        Assert.Equal("core.the-bare-processor", Career.Tech.TechId);
+        Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
         var right = Find<DrawerView>(_window, "RightDrawer");
-        Assert.True(right.GetVisualDescendants().OfType<TechPanelView>().Single().IsEffectivelyVisible);
+        Assert.True(right.GetVisualDescendants().OfType<InstructionPanelView>().Single().IsEffectivelyVisible);
         Assert.False(Find<TextBlock>(_window, "NoExplanation").IsVisible);
     }
 
@@ -173,7 +173,7 @@ public sealed class TechPanelViewTests : IDisposable
         // The part, still in the Inventory.
         _window.MouseMove(OnScreen(paragraph, "W65C02S"));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(new ReferenceTarget(Cpu), Career.Tech.Hovered);
+        Assert.Equal(new ReferenceTarget(Cpu), Career.Instruction.Hovered);
         Assert.Contains("highlighted", InventoryLine(Cpu).Classes);
 
         // Placed on the workbench, then its pin. Placing it unlocks Clock, which the panel shows: back to this one.
@@ -181,7 +181,7 @@ public sealed class TechPanelViewTests : IDisposable
         Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu)
             && Explanation.Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
         var cpu = Career.Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Cpu);
-        Career.Tech.Show("core.the-bare-processor");
+        Career.Instruction.Choose("core.the-bare-processor");
         Until(() => Explanation.Blocks.Count > 1 && Explanation.Blocks[1] is ExplanationTextBlock block && block.PlainText.Contains("RESB", StringComparison.Ordinal));
         Render();
         paragraph = Block<ExplanationTextBlock>(1);
@@ -189,7 +189,7 @@ public sealed class TechPanelViewTests : IDisposable
         _window.MouseMove(OnScreen(paragraph, "RESB"));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new ReferenceTarget(Cpu, 40), Career.Tech.Hovered);
+        Assert.Equal(new ReferenceTarget(Cpu, 40), Career.Instruction.Hovered);
         Assert.Equal(new ReferenceTarget(Cpu, 40), Career.Workbench.Highlighted);
         Assert.Equal([cpu.Pins[39]], Find<EffectsLayer>(_window, "Effects").Highlights.Pins);
         Render();
@@ -198,7 +198,7 @@ public sealed class TechPanelViewTests : IDisposable
         // Off the reference, the highlight goes.
         _window.MouseMove(OnScreen(paragraph, "paragraph"));
         Dispatcher.UIThread.RunJobs();
-        Assert.Null(Career.Tech.Hovered);
+        Assert.Null(Career.Instruction.Hovered);
         Assert.Empty(Find<EffectsLayer>(_window, "Effects").Highlights.Pins);
     }
 

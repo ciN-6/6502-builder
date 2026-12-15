@@ -129,7 +129,7 @@ public sealed class TheBareProcessorViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_new_career_explains_the_bare_processor_in_the_Tech_panel()
+    public void A_new_career_explains_the_bare_processor_in_the_Instruction_panel()
     {
         // Tall enough for the author to read the whole explanation in the screenshot.
         _window.Height = 1500;

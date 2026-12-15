@@ -86,7 +86,7 @@ public sealed class ResetViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.Pressed == 1 && _received.Resb == NetValue.Strong0);
 
-        // For the author's screenshot: the reset circuit up close, the button held, the Tech panel explaining Reset.
+        // For the author's screenshot: the reset circuit up close, the button held, the Instruction panel explaining Reset.
         Career.Drawers.Right.Resize(560);
         Click(_window, Find<Button>(_window, "ZoomToFitButton"));
         var (x, y) = Workbench.ToViewport(Hole("e9"));

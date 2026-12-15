@@ -36,15 +36,15 @@ public sealed class CareerViewTests
         var (window, career) = OpenCareer();
         var left = Find<DrawerView>(window, "LeftDrawer");
         var right = Find<DrawerView>(window, "RightDrawer");
-        var tech = Tab(right, CorePanels.Tech) ?? throw new InvalidOperationException("No Tech tab in the right drawer.");
+        var tech = Tab(right, CorePanels.Instruction) ?? throw new InvalidOperationException("No Tech tab in the right drawer.");
 
         Drag(window, Centre(window, tech), Centre(window, left));
         Render();
 
-        Assert.Contains(career.Drawers.Left.Tabs, tab => tab.Id == CorePanels.Tech);
-        Assert.Equal(CorePanels.Tech, career.Drawers.Left.ActiveTab?.Id);
-        Assert.NotNull(Tab(left, CorePanels.Tech));
-        Assert.Null(Tab(right, CorePanels.Tech));
+        Assert.Contains(career.Drawers.Left.Tabs, tab => tab.Id == CorePanels.Instruction);
+        Assert.Equal(CorePanels.Instruction, career.Drawers.Left.ActiveTab?.Id);
+        Assert.NotNull(Tab(left, CorePanels.Instruction));
+        Assert.Null(Tab(right, CorePanels.Instruction));
         Assert.Equal(CorePanels.TechTree, career.Drawers.Right.ActiveTab?.Id);
 
         CurrentApp.Localizer.AddTable("en", """

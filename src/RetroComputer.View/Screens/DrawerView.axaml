@@ -67,8 +67,8 @@
               <DataTemplate DataType="panels:ShopViewModel">
                 <views:ShopView />
               </DataTemplate>
-              <DataTemplate DataType="panels:TechPanelViewModel">
-                <views:TechPanelView />
+              <DataTemplate DataType="panels:InstructionPanelViewModel">
+                <views:InstructionPanelView />
               </DataTemplate>
               <DataTemplate DataType="panels:TechTreeViewModel">
                 <views:TechTreeView />
