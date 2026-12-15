@@ -204,6 +204,8 @@ internal sealed class TechFile
     public double? SimulationSpeedCeiling { get; init; }
 
     public List<string>? Validations { get; init; }
+
+    public List<string>? Hints { get; init; }
 }
 
 /// <summary>An unlock condition: exactly one of its members.</summary>

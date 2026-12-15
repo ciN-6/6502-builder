@@ -232,7 +232,8 @@ public sealed class ModLoaderTests
               "money": 20,
               "panels": [ "editor" ],
               "simulationSpeedCeiling": 2,
-              "validations": [ "full.blink" ]
+              "validations": [ "full.blink" ],
+              "hints": [ "full.hint.clock.1", "full.hint.clock.2" ]
             }
             """);
 
@@ -248,6 +249,8 @@ public sealed class ModLoaderTests
         Assert.Equal(["editor"], clock.Panels);
         Assert.Equal(2, clock.SimulationSpeedCeiling);
         Assert.Equal(["full.blink"], clock.Validations);
+        Assert.Equal(["full.hint.clock.1", "full.hint.clock.2"], clock.Hints);
+        Assert.Empty(techs.Techs[0].Hints);
         Assert.EndsWith(Path.Combine("full", "techs", "clock.json"), clock.Source, StringComparison.Ordinal);
         Assert.Equal(["full.start"], techs.PrerequisitesOf("full.clock"));
     }

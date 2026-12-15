@@ -177,6 +177,13 @@ public sealed class CoreModTests
         Assert.Equal([new BatchPart("core.arduino-mega", 1)], tech.Batch);
         Assert.Equal(new Money(2000), tech.Money);
         Assert.Equal(["core.nop"], tech.Validations);
+        Assert.Equal(["core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3"], tech.Hints);
+    }
+
+    [Fact]
+    public void Only_the_techs_with_a_validation_have_hints_the_tutorial_s_only_an_explanation()
+    {
+        Assert.All(Loaded.Techs.Techs, tech => Assert.Equal(tech.Validations.Count > 0, tech.Hints.Count > 0));
     }
 
     [Fact]

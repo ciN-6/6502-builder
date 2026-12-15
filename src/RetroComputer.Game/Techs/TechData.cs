@@ -16,6 +16,7 @@ public sealed class TechData
     /// <param name="panels">The ids of the desktop's panels it opens; none by default.</param>
     /// <param name="simulationSpeedCeiling">The highest simulation speed it allows; real time by default.</param>
     /// <param name="validations">The ids of its validations; none by default.</param>
+    /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public TechData(
@@ -27,6 +28,7 @@ public sealed class TechData
         IReadOnlyList<string>? panels = null,
         double simulationSpeedCeiling = 1,
         IReadOnlyList<string>? validations = null,
+        IReadOnlyList<string>? hints = null,
         string source = "")
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -48,6 +50,9 @@ public sealed class TechData
         Panels = [.. panels ?? []];
         SimulationSpeedCeiling = simulationSpeedCeiling;
         Validations = [.. validations ?? []];
+        Hints = [.. hints ?? []];
+        if (Hints.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
         Source = source;
     }
 
@@ -74,6 +79,12 @@ public sealed class TechData
 
     /// <summary>The ids of its validations, which show whether what it explains works.</summary>
     public IReadOnlyList<string> Validations { get; }
+
+    /// <summary>
+    /// The keys of its hints' written pointers, in the order the player asks for them, each more precise than the last:
+    /// texts of <c>lang/&lt;language&gt;.json</c> in the inline subset of an explanation's markup, with its named values.
+    /// </summary>
+    public IReadOnlyList<string> Hints { get; }
 
     /// <summary>The file it was read from, which errors name.</summary>
     public string Source { get; }
