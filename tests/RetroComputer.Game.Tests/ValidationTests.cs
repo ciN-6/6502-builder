@@ -45,6 +45,52 @@ public sealed class ValidationTests : IDisposable
         driver.Slice();
     }
 
+    /// <summary>A tech that carries the count validation and waits for a part to be placed: locked until then.</summary>
+    private static readonly TechData Locked = new(
+        "test.locked", "test.tech.locked", [new PartPlaced(TestParts.High.Id)], validations: [Ticks.Id], source: "locked.json");
+
+    [Fact]
+    public void A_validation_whose_tech_is_locked_judges_nothing_and_records_nothing()
+    {
+        var driver = Driver(techs: Locked);
+        PlaceMeterAndPowerOn(driver);
+
+        var running = driver.Slice(TimeSpan.FromMilliseconds(5));
+
+        Assert.Empty(driver.Loop.Runs);
+        Assert.Equal((0, 0), Streak(running));
+        Assert.Empty(running.Career.Records);
+        Assert.Empty(driver.Career.Records);
+    }
+
+    [Fact]
+    public void A_validation_judges_once_its_tech_unlocks_while_the_build_runs()
+    {
+        var driver = Driver(techs: Locked);
+        PlaceMeterAndPowerOn(driver);
+        Assert.Equal((0, 0), Streak(driver.Slice(TimeSpan.FromMilliseconds(2))));
+
+        driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
+        var unlocked = driver.Slice(TimeSpan.FromMilliseconds(1));
+        Assert.Contains(Locked.Id, unlocked.Career.UnlockedTechs);
+        // The judge started with the unlock, 1 ms before this slice ended.
+        Assert.Single(driver.Loop.Runs);
+        Assert.Equal(1000, Streak(unlocked).Progress);
+        Assert.Equal(2000, Streak(driver.Slice(TimeSpan.FromMilliseconds(1))).Progress);
+    }
+
+    [Fact]
+    public void A_validation_that_another_unlocked_tech_names_judges_though_the_first_tech_is_locked()
+    {
+        var driver = Driver(techs: [Locked, Validated]);
+        PlaceMeterAndPowerOn(driver);
+
+        var running = driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        Assert.Single(driver.Loop.Runs);
+        Assert.Equal(1000, Streak(running).Progress);
+    }
+
     [Fact]
     public void No_streak_shows_until_the_interface_part_is_on_the_running_build()
     {
