@@ -128,6 +128,24 @@ public sealed class BusMonitorViewTests : IDisposable
         Render();
         Render();
         Screenshots.Save(_window, "bus-monitor-console-and-face.png");
+
+        // Removing the Arduino from the workbench takes its face's tab away; the Console stays.
+        // A part is removed once nothing is wired to it: its wires go first.
+        while (Workbench.Layout.Wires.Count > 0)
+        {
+            var count = Workbench.Layout.Wires.Count;
+            var path = Workbench.Layout.Wires[0].Path;
+            Workbench.RemoveAt(path[path.Count / 2]);
+            Until(() => Workbench.Layout.Wires.Count < count);
+        }
+        Workbench.Select(board.Centre);
+        Assert.False(Workbench.Selected!.IsWire);
+        Workbench.RemoveSelected();
+        Until(() => Workbench.Layout.Parts.All(part => part.Part.Part.PartId != Arduino));
+        Until(() => Career.Drawers.Top.Tabs.All(tab => tab.Id != CorePanels.ArduinoMegaFace));
+        Render();
+        Assert.Empty(Find<DrawerView>(_window, "TopDrawer").GetVisualDescendants().OfType<ArduinoFaceView>());
+        Assert.Contains(Career.Drawers.Bottom.Tabs, tab => tab.Id == CorePanels.Console);
     }
 
     /// <summary>The power module to the rails, the processor's supply and inputs, and the clock to PHI2.</summary>
