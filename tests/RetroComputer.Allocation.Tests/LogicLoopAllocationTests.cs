@@ -28,7 +28,7 @@ public sealed class LogicLoopAllocationTests
     /// <summary>
     /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
     /// through an inverter powered from the rails, watched by an Arduino Mega
-    /// whose reading each snapshot carries, runs for many slices, each publishing the snapshot asked
+    /// whose reading each snapshot carries and the NOP validation's judge reads, runs for many slices, each publishing the snapshot asked
     /// for, which is taken, with the allocation counter unchanged. Its career is saved to a data folder, and
     /// waiting for the next save allocates nothing either.
     /// </summary>
@@ -50,7 +50,8 @@ public sealed class LogicLoopAllocationTests
         var clock = new SliceClock();
         // The folder is never written: the career changed, but the save interval does not pass.
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
-        var loop = new LogicLoop(registry, career, clock, () => 5, data: data);
+        var techs = new TechTree([], registry, [new NopValidation()]);
+        var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
         const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
         var id = 0L;
         loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
@@ -86,6 +87,7 @@ public sealed class LogicLoopAllocationTests
         Assert.Equal(0, after - before);
         Assert.True(last.Readings[last.Topology.Parts.Single(part => part.Part.Id == arduino).ReadingOffset] > 0);
         Assert.False(Directory.Exists(data.Path));
+        Assert.Equal(NopValidation.Length, last.StreakLength);
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>
