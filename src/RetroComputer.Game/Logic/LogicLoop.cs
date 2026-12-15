@@ -332,6 +332,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case AskHint hint: Answer(hint); break;
             case Buy buy: Buy(buy); break;
+            case WriteEditorBytes write: Write(write); break;
+            case FillEditorImage fill: Fill(fill); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -385,6 +387,26 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             return;
         }
         _careerChanged = true;
+    }
+
+    /// <summary>Writes bytes into the Editor's image; the build is untouched, so the streak runs on.</summary>
+    private void Write(WriteEditorBytes command)
+    {
+        if (!EditorImage.Holds(command.Offset, command.Bytes.Length))
+        {
+            Reject(command, RejectionKeys.OutsideEditorImage,
+                EventArgument.Integer("offset", command.Offset), EventArgument.Integer("count", command.Bytes.Length));
+            return;
+        }
+        if (PlayedCareer.Editor.Write(command.Offset, command.Bytes.AsSpan()))
+            _careerChanged = true;
+    }
+
+    /// <summary>Fills the Editor's image with one byte; the build is untouched.</summary>
+    private void Fill(FillEditorImage command)
+    {
+        if (PlayedCareer.Editor.Fill(command.Value))
+            _careerChanged = true;
     }
 
     private void Add(AddWire command)

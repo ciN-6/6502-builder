@@ -93,12 +93,18 @@ public static class RejectionKeys
     /// <summary>The career already owns the equipment at a better grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
     public const string GradeOwned = "core.rejected.grade-owned";
 
+    /// <summary>
+    /// Bytes written into the Editor's image do not all lie inside it: <c>{offset}</c>, the chip address of the first,
+    /// <c>{count}</c>, how many.
+    /// </summary>
+    public const string OutsideEditorImage = "core.rejected.outside-editor-image";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
-        NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned,
+        NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned, OutsideEditorImage,
     ];
 }
