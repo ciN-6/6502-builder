@@ -15,7 +15,7 @@ internal static class ExplanationFixture
     public static Localizer Localizer()
     {
         var localizer = new Localizer();
-        localizer.AddTable("en", """{ "core.ui.money": "$ {amount}", "core.part.w65c02s": "W65C02S microprocessor" }""");
+        localizer.AddTable("en", """{ "core.ui.money": "${amount}", "core.part.w65c02s": "W65C02S microprocessor" }""");
         localizer.AddTable("fr", """{ "core.ui.money": "{amount} $", "core.part.w65c02s": "microprocesseur W65C02S" }""");
         return localizer;
     }

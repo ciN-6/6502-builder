@@ -60,7 +60,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
             Until(() => career.Workbench.Layout.Parts.Count == 1);
             Assert.Equal("core.breadboard", career.Workbench.Layout.Parts[0].Part.Part.PartId);
             Assert.DoesNotContain(career.Workbench.Inventory.Items, item => item.PartId == "core.breadboard");
-            Assert.Equal("$ 20.00", Find<TextBlock>(window, "Money").Text);
+            Assert.Equal("$20.00", Find<TextBlock>(window, "Money").Text);
             Assert.False(career.IsPowered);
             Assert.False(Find<ToggleSwitch>(window, "PowerSwitch").IsChecked);
             window.Close();

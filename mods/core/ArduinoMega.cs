@@ -93,7 +93,7 @@ public sealed class ArduinoMega : IChip
         "core.part.arduino-mega",
         Pins(),
         Board,
-        new Money(4000),
+        new Money(2500),
         reading: Reading,
         drawing: new ArduinoMegaDrawing(),
         isEquipment: true,

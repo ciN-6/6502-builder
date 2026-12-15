@@ -2,7 +2,7 @@
   "id": "core.clock-module",
   "nameKey": "core.part.clock-module",
   "class": "RetroComputer.Mods.Core.ClockModulePart",
-  "price": 9.00,
+  "price": 10.00,
   "equipment": true,
   "package": { "kind": "module", "pins": 3 },
   "pins": [
@@ -14,14 +14,14 @@
     {
       "id": "slow",
       "nameKey": "core.part.clock-module.grade.slow",
-      "price": 9.00,
+      "price": 10.00,
       "quantities": [ { "id": "frequency", "value": 10, "unit": "Hz" } ],
       "selectorLimits": [ { "control": "frequency", "positions": 4 } ]
     },
     {
       "id": "fast",
       "nameKey": "core.part.clock-module.grade.fast",
-      "price": 25.00,
+      "price": 30.00,
       "quantities": [ { "id": "frequency", "value": 500, "unit": "Hz" } ]
     }
   ],

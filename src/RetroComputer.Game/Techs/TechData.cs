@@ -17,6 +17,7 @@ public sealed class TechData
     /// <param name="simulationSpeedCeiling">The highest simulation speed it allows; real time by default.</param>
     /// <param name="validations">The ids of its validations; none by default.</param>
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
+    /// <param name="grades">The grades it makes available in the Shop, beyond each part's first; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public TechData(
@@ -29,6 +30,7 @@ public sealed class TechData
         double simulationSpeedCeiling = 1,
         IReadOnlyList<string>? validations = null,
         IReadOnlyList<string>? hints = null,
+        IReadOnlyList<AvailableGrade>? grades = null,
         string source = "")
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -53,6 +55,7 @@ public sealed class TechData
         Hints = [.. hints ?? []];
         if (Hints.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
+        Grades = [.. grades ?? []];
         Source = source;
     }
 
@@ -86,6 +89,12 @@ public sealed class TechData
     /// </summary>
     public IReadOnlyList<string> Hints { get; }
 
+    /// <summary>
+    /// The grades it makes available in the Shop once unlocked, such as a clock module's 500 Hz. A part its batch holds
+    /// is sold at its first grade; a better one waits for a tech that lists it here.
+    /// </summary>
+    public IReadOnlyList<AvailableGrade> Grades { get; }
+
     /// <summary>The file it was read from, which errors name.</summary>
     public string Source { get; }
 
@@ -101,6 +110,11 @@ public sealed record BatchPart(string PartId, int Count)
     /// <summary>How many copies, at least one.</summary>
     public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, "A batch holds at least one copy of each of its parts.");
 }
+
+/// <summary>A grade of a part that a tech makes available in the Shop.</summary>
+/// <param name="PartId">The part's id: <c>core.clock-module</c>.</param>
+/// <param name="Grade">The grade's id: <c>fast</c>.</param>
+public sealed record AvailableGrade(string PartId, string Grade);
 
 /// <summary>What a tech waits for before it unlocks: a record reaching a threshold, or a part placed on the main build.</summary>
 public abstract record UnlockCondition

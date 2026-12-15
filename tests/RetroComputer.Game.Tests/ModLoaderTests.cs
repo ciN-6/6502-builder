@@ -99,6 +99,25 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
+    public void A_tech_lists_the_better_grades_it_makes_available_in_the_shop()
+    {
+        using var mods = new TestMods();
+        mods.Mod("shop");
+        mods.Write("shop", "parts/clock.json", """
+            { "id": "shop.clock", "nameKey": "shop.clock", "price": 10, "equipment": true,
+              "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "OUT", "kind": "push-pull" } ],
+              "grades": [ { "id": "slow", "nameKey": "shop.slow", "price": 10 }, { "id": "fast", "nameKey": "shop.fast", "price": 30 } ] }
+            """);
+        mods.Write("shop", "techs/faster.json", """
+            { "id": "shop.faster", "nameKey": "shop.tech.faster", "grades": [ { "part": "shop.clock", "grade": "fast" } ] }
+            """);
+
+        var tech = Assert.Single(ModLoader.Load(mods.Path).Techs.Techs);
+
+        Assert.Equal([new AvailableGrade("shop.clock", "fast")], tech.Grades);
+    }
+
+    [Fact]
     public void A_tech_naming_an_unknown_part_is_refused_with_an_error_naming_the_file()
     {
         using var mods = new TestMods();

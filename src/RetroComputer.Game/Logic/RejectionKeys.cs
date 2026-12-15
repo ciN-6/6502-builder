@@ -78,12 +78,27 @@ public static class RejectionKeys
     /// <summary>A hint was asked on a tech no mod loaded provides: <c>{tech}</c>, raw.</summary>
     public const string NoSuchTech = "core.rejected.no-such-tech";
 
+    /// <summary>No unlocked tech makes the part available in the Shop: <c>{part}</c> (name key).</summary>
+    public const string PartNotAvailable = "core.rejected.part-not-available";
+
+    /// <summary>No unlocked tech makes this grade of the part available in the Shop: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
+    public const string GradeNotAvailable = "core.rejected.grade-not-available";
+
+    /// <summary>A purchase is for 1 to <c>{max}</c> copies; a better grade of equipment, for exactly one.</summary>
+    public const string QuantityOutOfRange = "core.rejected.quantity-out-of-range";
+
+    /// <summary>A better grade of equipment is bought only out of a positive balance: <c>{part}</c> (name key).</summary>
+    public const string MoneyNotPositive = "core.rejected.money-not-positive";
+
+    /// <summary>The career already owns the equipment at a better grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
+    public const string GradeOwned = "core.rejected.grade-owned";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
-        NoSuchTech,
+        NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned,
     ];
 }

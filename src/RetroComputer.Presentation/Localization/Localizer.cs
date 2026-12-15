@@ -17,7 +17,10 @@ public sealed class Localizer : ObservableObject
     /// <summary>The language every missing text falls back to; English ships first.</summary>
     public const string English = "en";
 
-    /// <summary>The key of how money is written, its <c>{amount}</c> a number with two decimals: <c>$ {amount}</c>.</summary>
+    /// <summary>
+    /// The key of how money is written, its <c>{amount}</c> a number with two decimals: <c>${amount}</c> in English,
+    /// <c>{amount} $</c> in French.
+    /// </summary>
     public const string MoneyKey = "core.ui.money";
 
     /// <summary>The indexer's name in property change notifications.</summary>
@@ -73,9 +76,15 @@ public sealed class Localizer : ObservableObject
     public string FormatNumber(double value, int decimals) =>
         value.ToString("N" + decimals.ToString(CultureInfo.InvariantCulture), Culture);
 
-    /// <summary>An amount of money, written as <see cref="MoneyKey"/> says in the language (<c>$ 8.00</c>).</summary>
-    public string FormatMoney(Money amount) =>
-        Format(new Message(MoneyKey, MessageArgument.Number("amount", amount.Cents / 100.0, 2)));
+    /// <summary>
+    /// An amount of money, written as <see cref="MoneyKey"/> says in the language (<c>$8.00</c>, <c>8,00 $</c>); below
+    /// zero, the language's minus sign comes before it all (<c>-$12.50</c>).
+    /// </summary>
+    public string FormatMoney(Money amount)
+    {
+        var text = Format(new Message(MoneyKey, MessageArgument.Number("amount", Math.Abs(amount.Cents) / 100.0, 2)));
+        return amount.Cents < 0 ? Culture.NumberFormat.NegativeSign + text : text;
+    }
 
     /// <summary>
     /// A number with a unit: scaled to the SI prefix that leaves between 1 and 1000 before the unit,

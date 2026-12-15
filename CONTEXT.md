@@ -196,6 +196,10 @@ _Avoid_: Mission, quest, contract
 What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
 
+**Shop**:
+Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its first grade, and the better grades the unlocked techs make available. Parts are paid for each time and may be bought into debt; a better grade of equipment is bought once, out of a positive balance, and kept.
+_Avoid_: Store, market, catalogue
+
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders.
 _Avoid_: Free mode, creative mode

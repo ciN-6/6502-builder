@@ -106,14 +106,14 @@ public sealed class HintTests : IDisposable
         Ask(Opcode);
         Ask(Opcode);
         Assert.Equal(
-            ["What the judge of Count saw: Expected `$EA`, saw `$00`.", "Seat the W65C02S.", "It costs $ 8.00.", "Hold RESB low."],
+            ["What the judge of Count saw: Expected `$EA`, saw `$00`.", "Seat the W65C02S.", "It costs $8.00.", "Hold RESB low."],
             Shown());
         Assert.Equal((3, 3), (_panel.PointersShown, _panel.PointerCount));
 
         // Past the last pointer, asking again only says again what the judge saw.
         Ask(new Gap("test.gap.opcode", 0xEA, 0xFF));
         Assert.Equal(
-            ["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S.", "It costs $ 8.00.", "Hold RESB low."],
+            ["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S.", "It costs $8.00.", "Hold RESB low."],
             Shown());
     }
 

@@ -2,7 +2,7 @@
   "id": "core.arduino-mega",
   "nameKey": "core.part.arduino-mega",
   "class": "RetroComputer.Mods.Core.ArduinoMegaPart",
-  "price": 40.00,
+  "price": 25.00,
   "equipment": true,
   "package": {
     "kind": "headers",
