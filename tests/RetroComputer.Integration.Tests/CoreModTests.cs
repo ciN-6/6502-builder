@@ -25,7 +25,7 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
+            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
             ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions"],
@@ -54,6 +54,7 @@ public sealed class CoreModTests
         Assert.Equal("25.00", Price("core.arduino-mega"));
         Assert.Equal("10.00", Price("core.at28c256"));
         Assert.Equal("30.00", Price("core.programmer"));
+        Assert.Equal("0.50", Price("core.74hc00"));
         Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
         Assert.Equal(new Money(3000), fast.Amount);
     }
@@ -215,12 +216,12 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void A_ROM_full_of_instructions_unlocks_on_a_record_of_NOP_and_hands_out_the_EEPROM_60_wires_a_breadboard_the_programmer_and_50()
+    public void A_ROM_full_of_instructions_unlocks_on_a_record_of_NOP_and_hands_out_the_EEPROM_a_74HC00_60_wires_a_breadboard_the_programmer_and_50()
     {
         Assert.True(Loaded.Techs.TryGet("core.rom-full-of-instructions", out var tech));
 
         Assert.Equal([new RecordThreshold("core.nop", "work-units-per-second", 0)], tech.UnlockConditions);
-        Assert.Equal([new("core.at28c256", 1), new("core.wire", 60), new("core.breadboard", 1), new("core.programmer", 1)], tech.Batch);
+        Assert.Equal([new("core.at28c256", 1), new("core.74hc00", 1), new("core.wire", 60), new("core.breadboard", 1), new("core.programmer", 1)], tech.Batch);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor"], tech.Panels);
         Assert.Equal(1, tech.SimulationSpeedCeiling);
@@ -234,15 +235,19 @@ public sealed class CoreModTests
     {
         var document = Explanations().Document("core.rom-full-of-instructions")!;
 
-        var figure = Assert.Single(document.Blocks.OfType<Figure>());
-        Assert.Equal(("pinout", "core.at28c256 highlight=14,20,22,27,28"), (figure.Kind, figure.Arguments));
+        Assert.Equal(
+            [("pinout", "core.at28c256 highlight=14,20,22,27,28"), ("pinout", "core.74hc00 highlight=7,11,12,13,14")],
+            document.Blocks.OfType<Figure>().Select(figure => (figure.Kind, figure.Arguments)));
         var references = References(document.Blocks).ToList();
         foreach (var pin in new[] { 1, 10, 11, 14, 19, 20, 22, 27, 28 })
             Assert.Contains(new ReferenceTarget("core.at28c256", pin), references);
         Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
         Assert.Contains(new ReferenceTarget("core.programmer"), references);
+        foreach (var pin in new[] { 7, 11, 12, 13, 14 })
+            Assert.Contains(new ReferenceTarget("core.74hc00", pin), references);
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 25), references);
         var text = TextOf(document.Blocks);
-        foreach (var quoted in new[] { "$7FFC", "$7FFD", "$8000", "$EAEA", "$FF", "Editor", "programmer", "Write from Editor", "Read chip → Editor" })
+        foreach (var quoted in new[] { "$7FFC", "$7FFD", "$8000", "$EAEA", "$FF", "Editor", "programmer", "Write from Editor", "Read chip → Editor", "$0000", "$7FFF", "$FFFF", "NAND" })
             Assert.Contains(quoted, text);
         var program = Assert.Single(document.Blocks.OfType<CodeListing>()).Code;
         Assert.Contains("A9 42", program);

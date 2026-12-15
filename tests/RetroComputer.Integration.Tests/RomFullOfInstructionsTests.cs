@@ -12,12 +12,12 @@ namespace RetroComputer.Integration.Tests;
 /// steps 1 to 5). The test puts the EEPROM in the reference build of <em>Bus monitor</em>
 /// (<c>ReferenceBuilds/bus-monitor</c>) as a save would: the eight resistors out, the EEPROM across the groove at
 /// columns 45 to 58, VCC and WE to the + rail, GND, OE and CE to the − rail, A0–A14 and D0–D7 wired to the processor's,
-/// and its bytes, which no command writes yet, in the file.
+/// and its bytes in the file; then a 74HC00 that maps it to <c>$8000</c>–<c>$FFFF</c> (step 2.2).
 /// </summary>
 public sealed class RomFullOfInstructionsTests : IDisposable
 {
     private const string TechId = "core.rom-full-of-instructions";
-    private const int Button = 6, Rom = 90, Programmer = 91;
+    private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92;
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "bus-monitor", RomCareer = "rom";
 
@@ -38,6 +38,15 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         ("b17", "g55"), ("b18", "g56"), ("b19", "g57"), ("b20", "d58"), ("b21", "d57"), ("b22", "d56"), ("b23", "d55"), ("b24", "d54"),
         // VCC and WE high; GND, OE and CE low.
         ("a45", "tp30"), ("a46", "tp31"), ("j58", "bn30"), ("a51", "tn30"), ("a53", "tn31"),
+    ];
+
+    /// <summary>
+    /// The 74HC00 across the groove at columns 31 to 37, powered, its fourth gate an inverter: the processor's A15
+    /// (pin 25, strip 25 of rows a–e) into pins 12 and 13, pin 11 to the EEPROM's CE in place of the − rail.
+    /// </summary>
+    private static readonly (string From, string To)[] DecoderWires =
+    [
+        ("a31", "tp33"), ("j37", "bn33"), ("b25", "a33"), ("b33", "a32"), ("a34", "a53"),
     ];
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
@@ -164,6 +173,40 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.True(career.Records[NopRecord] > 0);
     }
 
+    [Fact]
+    public void With_A15_inverted_onto_CE_the_EEPROM_answers_from_8000_to_FFFF_only_and_the_write_to_6000_meets_no_short_circuit()
+    {
+        // Step 2.2 under the first program of step 2.7, then a read of $0000: A9 42, 8D 00 60, AD 00 00, 4C 00 80.
+        var content = Filled(0xEA);
+        content[0x7FFC] = 0x00;
+        content[0x7FFD] = 0x80;
+        byte[] program = [0xA9, 0x42, 0x8D, 0x00, 0x60, 0xAD, 0x00, 0x00, 0x4C, 0x00, 0x80];
+        program.CopyTo(content, 0);
+        CopyReference(RomCareer, workbench => WithDecoder(WithRom(workbench, content)));
+        var career = _data.LoadCareer(RomCareer, CoreMod.Loaded.Parts);
+        var clock = new HandClock();
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        var data = new Dictionary<int, List<int>>();
+
+        var events = RunAfterReset(loop, clock, firstCommand: 1, snapshot =>
+        {
+            var address = AddressBus(snapshot);
+            if (address is 0x0000 or 0x8000 or 0x8005)
+            {
+                if (!data.TryGetValue(address, out var seen)) data[address] = seen = [];
+                seen.Add(DataBus(snapshot));
+            }
+        });
+
+        Assert.Empty(events.OfType<Rejected>());
+        Assert.Empty(events.OfType<ShortCircuit>());
+        // At $8000 and on, the EEPROM drives its bytes from $0000 and on.
+        Assert.All(data[0x8000], value => Assert.Equal(0xA9, value));
+        Assert.All(data[0x8005], value => Assert.Equal(0xAD, value));
+        // At $0000, nothing answers: the data bus floats, where an EEPROM always selected would drive $A9.
+        Assert.All(data[0x0000], value => Assert.Equal(-1, value));
+    }
+
     /// <summary>The address the processor drives on A0–A15 in a snapshot, its lines read as they are; −1 while one floats.</summary>
     private static int AddressBus(Snapshot snapshot)
     {
@@ -177,6 +220,49 @@ public sealed class RomFullOfInstructionsTests : IDisposable
             else if (value != NetValue.Strong0) return -1;
         }
         return address;
+    }
+
+    /// <summary>The byte on the processor's D0–D7 in a snapshot, its lines read as they are; −1 while one is not driven strong.</summary>
+    private static int DataBus(Snapshot snapshot)
+    {
+        var cpu = snapshot.Topology.Parts.Single(part => part.Part.PartId == "core.w65c02s");
+        var value = 0;
+        for (var line = 0; line < 8; line++)
+        {
+            var pin = cpu.Data.Pins.Single(each => each.Name == $"D{line}").Number;
+            var level = snapshot.NetValues[cpu.NetOfPin[pin - 1]];
+            if (level == NetValue.Strong1) value |= 1 << line;
+            else if (level != NetValue.Strong0) return -1;
+        }
+        return value;
+    }
+
+    /// <summary>The build with the 74HC00 in, decoding A15 onto the EEPROM's CE in place of its tie to the − rail.</summary>
+    private static JsonObject WithDecoder(JsonObject workbench)
+    {
+        var wires = workbench["wires"]!.AsArray();
+        wires.Remove(wires.Single(wire => (string?)wire!["to"]!["hole"] == "tn31" && (string?)wire["from"]!["hole"] == "a53"));
+
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.74hc00", out var nand));
+        var pins = new JsonArray();
+        for (var pin = 1; pin <= 14; pin++)
+            pins.Add(new JsonObject { ["pin"] = pin, ["holder"] = 1, ["hole"] = pin <= 7 ? $"f{30 + pin}" : $"e{45 - pin}" });
+        workbench["parts"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = Nand, ["part"] = "core.74hc00", ["shape"] = ShapeFingerprint.Of(nand.Data), ["x"] = 0, ["y"] = 0, ["pins"] = pins,
+        });
+
+        var shape = ShapeFingerprint.Of(CoreMod.Loaded.Parts.Parts.Single(part => part.Data.Id == "core.wire").Data);
+        for (var i = 0; i < DecoderWires.Length; i++)
+        {
+            wires.Add(new JsonObject
+            {
+                ["id"] = 200 + i, ["part"] = "core.wire", ["shape"] = shape,
+                ["from"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].From },
+                ["to"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].To },
+            });
+        }
+        return workbench;
     }
 
     /// <summary>

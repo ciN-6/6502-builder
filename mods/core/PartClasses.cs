@@ -72,3 +72,11 @@ public sealed class ProgrammerPart : IPartClass
 {
     public IPartDrawing? Drawing => Programmer.Data.Drawing;
 }
+
+/// <summary>The class of <c>core.74hc00</c>: its chip and its silkscreen.</summary>
+public sealed class Hc00Part : IPartClass
+{
+    public IChip? CreateChip() => new Hc00();
+
+    public IPartDrawing? Drawing => Hc00.Data.Drawing;
+}

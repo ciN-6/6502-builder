@@ -19,7 +19,7 @@ namespace RetroComputer.View.Tests;
 /// </summary>
 public sealed class RomViewTests : IDisposable
 {
-    private const string Rom = "core.at28c256", CareerId = "rom";
+    private const string Rom = "core.at28c256", Nand = "core.74hc00", CareerId = "rom";
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
 
@@ -72,7 +72,47 @@ public sealed class RomViewTests : IDisposable
         window.Close();
     }
 
-    /// <summary>A career that has just unlocked <em>A ROM full of instructions</em>: a breadboard placed, the EEPROM in hand.</summary>
+    [AvaloniaFact]
+    public void The_74HC00_dropped_across_the_groove_straddles_it_300_mils_wide_and_shows_its_silkscreen()
+    {
+        var data = new DataFolder(_folder);
+        SaveCareer(data);
+        using var logic = CurrentApp.StartLogicThread(data);
+        var window = CurrentApp.CreateMainWindow(logic, data);
+        window.Width = 1600;
+        window.Height = 1000;
+        window.Show();
+
+        Click(window, Find<Button>(window, "ContinueButton"));
+        Until(() => window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
+        var workbench = career.Workbench;
+        Until(() => workbench.Layout.Parts.Count == 1 && workbench.Inventory.Items.Any(item => item.PartId == Nand));
+        Assert.Equal("74HC00 quad NAND gate", workbench.Inventory.Items.Single(item => item.PartId == Nand).Name.Text);
+
+        // Dropped by its body, pin 1 on f20: pins 1–7 along row f and 8–14 back along row e, 300 mils apart.
+        var body = PackageGeometry.Body(Hc00.Data, PackageGeometry.PinOffsets(Hc00.Data));
+        workbench.DropPart(Nand, Hole("f20") + body.Centre);
+        Until(() => workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Nand));
+        var nand = workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Nand);
+        Assert.Equal(
+            [.. Enumerable.Range(20, 7).Select(column => Hole($"f{column}")), .. Enumerable.Range(20, 7).Reverse().Select(column => Hole($"e{column}"))],
+            nand.Pins);
+        Assert.DoesNotContain(workbench.Inventory.Items, item => item.PartId == Nand);
+
+        // For the author's screenshot: the 74HC00 up close, its silkscreen untranslated.
+        Click(window, Find<Button>(window, "ZoomToFitButton"));
+        var (x, y) = workbench.ToViewport(Hole("f23"));
+        workbench.ZoomAround(5, x, y);
+        (x, y) = workbench.ToViewport(Hole("f23"));
+        workbench.PanBy(450 - x, 330 - y);
+        Until(() => !career.Announcement.IsShown && !career.Refusal.IsShown, seconds: 10);
+        Render();
+        Screenshots.Save(window, "74hc00.png");
+        window.Close();
+    }
+
+    /// <summary>A career that has just unlocked <em>A ROM full of instructions</em>: a breadboard placed, the EEPROM and the 74HC00 in hand.</summary>
     private static void SaveCareer(DataFolder data)
     {
         var careerFile = new JsonObject
@@ -81,7 +121,7 @@ public sealed class RomViewTests : IDisposable
             ["mode"] = "career",
             ["savedAt"] = "2026-12-15T00:00:00+00:00",
             ["money"] = 13000,
-            ["inventory"] = new JsonObject { [Rom] = 1, ["core.wire"] = 80 },
+            ["inventory"] = new JsonObject { [Rom] = 1, [Nand] = 1, ["core.wire"] = 80 },
             ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", "core.rom-full-of-instructions", "core.the-bare-processor"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
             ["partsPlaced"] = new JsonObject(),

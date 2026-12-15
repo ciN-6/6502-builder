@@ -1,0 +1,23 @@
+{
+  "id": "core.74hc00",
+  "nameKey": "core.part.74hc00",
+  "class": "RetroComputer.Mods.Core.Hc00Part",
+  "price": 0.50,
+  "package": { "kind": "dip", "pins": 14, "width": "narrow" },
+  "pins": [
+    { "name": "1A", "kind": "input" },
+    { "name": "1B", "kind": "input" },
+    { "name": "1Y", "kind": "push-pull" },
+    { "name": "2A", "kind": "input" },
+    { "name": "2B", "kind": "input" },
+    { "name": "2Y", "kind": "push-pull" },
+    { "name": "GND", "kind": "ground" },
+    { "name": "3Y", "kind": "push-pull" },
+    { "name": "3A", "kind": "input" },
+    { "name": "3B", "kind": "input" },
+    { "name": "4Y", "kind": "push-pull" },
+    { "name": "4A", "kind": "input" },
+    { "name": "4B", "kind": "input" },
+    { "name": "VCC", "kind": "power" }
+  ]
+}
