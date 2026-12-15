@@ -127,7 +127,12 @@ public sealed class Localizer : ObservableObject
             table[key] = text;
     }
 
-    private (string Text, string Language)? Find(string key)
+    /// <summary>The text of <paramref name="key"/> in <paramref name="language"/> exactly, with no fallback; none if missing.</summary>
+    public string? TextIn(string language, string key) =>
+        _tables.TryGetValue(language, out var table) && table.TryGetValue(key, out var text) ? text : null;
+
+    /// <summary>The text of <paramref name="key"/> in the current language, else in English, and the language it was found in; none if missing.</summary>
+    internal (string Text, string Language)? Find(string key)
     {
         foreach (var language in (ReadOnlySpan<string>)[Language, English])
         {
