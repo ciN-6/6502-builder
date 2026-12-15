@@ -50,7 +50,10 @@ public sealed class LogicLoopAllocationTests
         var clock = new SliceClock();
         // The folder is never written: the career changed, but the save interval does not pass.
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
-        var techs = new TechTree([], registry, [new NopValidation()]);
+        var techs = new TechTree(
+            [new TechData("test.nop", "test.tech.nop", [], validations: [NopValidation.ValidationId])], registry, [new NopValidation()]);
+        // The tech that names the NOP validation is already unlocked: only then does its judge run.
+        career.UnlockReadyTechs(techs);
         var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
         const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
         var id = 0L;
