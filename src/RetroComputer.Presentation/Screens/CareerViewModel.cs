@@ -42,7 +42,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null,
         TechTree? techs = null, Sketches? sketches = null)
     {
-        _techs = techs ?? TechTree.Empty;
+        _techs = techs ?? Game.TechTree.Empty;
         _localizer = localizer;
         _mainMenu = mainMenu;
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
@@ -59,10 +59,18 @@ public sealed partial class CareerViewModel : ScreenViewModel
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
-        Workbench = new WorkbenchViewModel(_channels, parts ?? new PartRegistry(), localizer, OnCommandRefused, log, OnTechUnlocked);
+        parts ??= new PartRegistry();
+        Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
-        Tech = new TechPanelViewModel(explanations, Workbench.Highlight);
+        Tech = new TechPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
         Drawers.SetPanelContent(CorePanels.Tech, Tech);
+        TechTree = new TechTreeViewModel(localizer, _techs, parts, ChooseTech);
+        Drawers.SetPanelContent(CorePanels.TechTree, TechTree);
+        Tech.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TechPanelViewModel.TechId))
+                TechTree.OnShown(Tech.TechId);
+        };
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
@@ -79,8 +87,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
 
-    /// <summary>The Tech panel: the current tech's explanation.</summary>
+    /// <summary>The Tech panel: the current tech's explanation and its hints.</summary>
     public TechPanelViewModel Tech { get; }
+
+    /// <summary>The Tech tree panel: every tech, its unlock conditions and its records; choosing one explains it.</summary>
+    public TechTreeViewModel TechTree { get; }
 
     /// <summary>The four drawers and their panels; rearranged once, when a saved career comes back.</summary>
     [ObservableProperty]
@@ -156,6 +167,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
         Workbench.OnSnapshot(snapshot);
         Tech.Update(snapshot.Career);
+        TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
@@ -190,6 +202,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
     }
 
+    /// <summary>A tech chosen in the Tech tree: the Tech panel shows its explanation, its tab brought to the front.</summary>
+    private void ChooseTech(string techId)
+    {
+        Tech.Show(techId);
+        Drawers.OpenPanel(CorePanels.Tech);
+    }
+
     /// <summary>A click on a placed instrument opens its face in the drawer that holds it, the top one by default.</summary>
     private void OnPartClicked(object? sender, TopologyPart part)
     {
@@ -198,7 +217,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     /// <summary>
-    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a saved career's
+    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a hint's answer
+    /// shown in the Tech panel, a saved career's
     /// drawers arranged as it left them, a failed save told.
     /// </summary>
     public void OnEvent(GameEvent gameEvent)
@@ -208,6 +228,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
             case TechUnlocked unlocked:
                 Tech.OnTechUnlocked(unlocked.TechId);
                 Workbench.OnEvent(gameEvent);
+                break;
+            case HintGiven hint:
+                Tech.OnHintGiven(hint);
                 break;
             case CareerOpened opened:
                 OnCareerOpened(opened.DrawerLayout);
@@ -279,6 +302,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         SendLayoutIfChanged();
         IsPowered = false;
         Tech.Dispose();
+        TechTree.Dispose();
         Console.Dispose();
         _mainMenu();
     }
