@@ -7,7 +7,7 @@ namespace RetroComputer.Game.Mods;
 
 /// <summary>
 /// Loads every mod of a folder, the core mod as any other: one folder per mod, holding <c>mod.json</c>, its
-/// assembly and the class in it that <c>mod.json</c> names (its figure kinds and named values), <c>parts/*.json</c>,
+/// assembly and the class in it that <c>mod.json</c> names (its figure kinds, validations and named values), <c>parts/*.json</c>,
 /// <c>techs/*.json</c> and <c>lang/</c> (read by the view). Mods load after
 /// their dependencies, then by id; on a conflict the last loaded wins. A mod built against another major
 /// version of the contract is refused, and so are the mods that depend on it (ADR-0006).
@@ -51,6 +51,8 @@ public static class ModLoader
         var conflicts = new List<ModConflict>();
         var assemblies = new Dictionary<string, Assembly>(StringComparer.Ordinal);
         var figureKinds = new SortedDictionary<string, (IFigureKind Kind, string Mod)>(StringComparer.Ordinal);
+        var validations = new List<IValidation>();
+        var validationIndex = new Dictionary<string, (int Index, string Mod)>(StringComparer.Ordinal);
         var values = new NamedValues();
 
         foreach (var mod in order)
@@ -67,6 +69,23 @@ public static class ModLoader
                     if (figureKinds.TryGetValue(kind.Name, out var existing))
                         conflicts.Add(new ModConflict(ModContent.FigureKind, kind.Name, existing.Mod, mod.Id));
                     figureKinds[kind.Name] = (kind, mod.Id);
+                }
+
+                foreach (var validation in modClass.Validations)
+                {
+                    if (!validation.Id.StartsWith(mod.Id + ".", StringComparison.Ordinal))
+                        throw new ModLoadException(Path.Combine(mod.Folder, ModManifest.FileName), $"the validation '{validation.Id}' of its class does not start with its id '{mod.Id}.'.");
+                    if (validationIndex.TryGetValue(validation.Id, out var existing))
+                    {
+                        conflicts.Add(new ModConflict(ModContent.Validation, validation.Id, existing.Mod, mod.Id));
+                        validations[existing.Index] = validation;
+                        validationIndex[validation.Id] = (existing.Index, mod.Id);
+                    }
+                    else
+                    {
+                        validationIndex[validation.Id] = (validations.Count, mod.Id);
+                        validations.Add(validation);
+                    }
                 }
 
                 foreach (var value in modClass.Values)
@@ -103,7 +122,7 @@ public static class ModLoader
             }
         }
 
-        var tree = new TechTree(techs, parts);
+        var tree = new TechTree(techs, parts, validations);
         GameValues.Publish(parts, tree, values);
         return new LoadedMods(
             order,

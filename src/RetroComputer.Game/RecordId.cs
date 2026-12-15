@@ -1,0 +1,17 @@
+namespace RetroComputer.Game;
+
+/// <summary>Which record: a metric of a validation.</summary>
+/// <param name="Validation">The validation's id: <c>core.nop</c>.</param>
+/// <param name="Metric">The metric's id: <c>work-units-per-second</c>.</param>
+public readonly record struct RecordId(string Validation, string Metric)
+{
+    /// <summary>Orders records by validation, then metric, ordinally.</summary>
+    public static IComparer<RecordId> Comparer { get; } = Comparer<RecordId>.Create(static (a, b) =>
+    {
+        var byValidation = string.CompareOrdinal(a.Validation, b.Validation);
+        return byValidation != 0 ? byValidation : string.CompareOrdinal(a.Metric, b.Metric);
+    });
+
+    /// <inheritdoc/>
+    public override string ToString() => $"{Validation}.{Metric}";
+}

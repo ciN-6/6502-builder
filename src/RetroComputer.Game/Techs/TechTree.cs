@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Game.Mods;
+using RetroComputer.Modding;
 
 namespace RetroComputer.Game;
 
@@ -7,23 +8,36 @@ namespace RetroComputer.Game;
 /// The techs and their prerequisites, which follow from their unlock conditions: a part placed needs the
 /// techs whose batch holds it, a record threshold the tech that carries its validation. Computed and
 /// checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
-/// Only read once built.
+/// It also holds the validations the mods give, which the techs carry by id. Only read once built.
 /// </summary>
 public sealed class TechTree
 {
     private readonly Dictionary<string, TechData> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<string>> _prerequisites = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IValidation> _validations = new(StringComparer.Ordinal);
 
     /// <summary>A tree with no tech.</summary>
     public static TechTree Empty { get; } = new([], new PartRegistry());
 
     /// <param name="techs">The techs, in load order; ids are unique.</param>
     /// <param name="parts">The parts their batches and conditions may name.</param>
-    /// <exception cref="ModLoadException">A tech names an unknown part or validation, or the prerequisites make a cycle.</exception>
-    public TechTree(IEnumerable<TechData> techs, PartRegistry parts)
+    /// <param name="validations">
+    /// The validations the mods give, ids unique; none unless given. A tech may carry the id of a validation no mod gives,
+    /// which never runs; a record threshold naming a validation given must name one of its metrics.
+    /// </param>
+    /// <exception cref="ModLoadException">A tech names an unknown part, validation or metric, or the prerequisites make a cycle.</exception>
+    public TechTree(IEnumerable<TechData> techs, PartRegistry parts, IEnumerable<IValidation>? validations = null)
     {
         ArgumentNullException.ThrowIfNull(techs);
         ArgumentNullException.ThrowIfNull(parts);
+
+        List<IValidation> given = [.. validations ?? []];
+        foreach (var validation in given)
+        {
+            if (!_validations.TryAdd(validation.Id, validation))
+                throw new ArgumentException($"Two validations have the id '{validation.Id}'.", nameof(validations));
+        }
+        Validations = given;
 
         List<TechData> loaded = [.. techs];
         foreach (var tech in loaded)
@@ -33,12 +47,18 @@ public sealed class TechTree
         }
 
         foreach (var tech in loaded)
-            _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts);
+            _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts, _validations);
         Techs = InTreeOrder(loaded);
     }
 
     /// <summary>The techs in tree order: each after its prerequisites, otherwise in load order.</summary>
     public IReadOnlyList<TechData> Techs { get; }
+
+    /// <summary>The validations the mods give, in load order.</summary>
+    public IReadOnlyList<IValidation> Validations { get; }
+
+    /// <summary>The validation with this id.</summary>
+    public bool TryGetValidation(string id, [NotNullWhen(true)] out IValidation? validation) => _validations.TryGetValue(id, out validation);
 
     /// <summary>The tech with this id.</summary>
     public bool TryGet(string id, [NotNullWhen(true)] out TechData? tech) => _byId.TryGetValue(id, out tech);
@@ -46,7 +66,8 @@ public sealed class TechTree
     /// <summary>The ids of the techs <paramref name="techId"/> needs before it, in id order.</summary>
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];
 
-    private static IReadOnlyList<string> Prerequisites(TechData tech, List<TechData> techs, PartRegistry parts)
+    private static IReadOnlyList<string> Prerequisites(
+        TechData tech, List<TechData> techs, PartRegistry parts, Dictionary<string, IValidation> validations)
     {
         foreach (var part in tech.Batch)
         {
@@ -73,6 +94,9 @@ public sealed class TechTree
                     var carriers = techs.Where(other => other.Validations.Contains(threshold.ValidationId)).ToList();
                     if (carriers.Count == 0)
                         throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for a record of the unknown validation '{threshold.ValidationId}'.");
+                    if (validations.TryGetValue(threshold.ValidationId, out var validation)
+                        && !validation.Metrics.Any(metric => metric.Id == threshold.Metric))
+                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for a record of the metric '{threshold.Metric}', which the validation '{threshold.ValidationId}' does not take.");
                     foreach (var carrier in carriers)
                         prerequisites.Add(carrier.Id);
                     break;

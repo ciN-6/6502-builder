@@ -27,6 +27,9 @@ internal sealed class CareerFile
     /// <summary>The grade of each piece of equipment owned, by part id.</summary>
     public SortedDictionary<string, string>? EquipmentGrades { get; init; }
 
+    /// <summary>The records: for each validation, the best value of each of its metrics.</summary>
+    public SortedDictionary<string, SortedDictionary<string, double>>? Records { get; init; }
+
     /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
     public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
 

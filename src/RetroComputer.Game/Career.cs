@@ -5,13 +5,15 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// One game the player has going. For now: the main build on its workbench, the inventory, the money,
-/// the unlocked techs and the unlock conditions already met, and where the panels of its drawers sit. Once
+/// the records, the unlocked techs and the unlock conditions already met, and where the panels of its drawers sit. Once
 /// handed to the logic thread, only that thread touches it.
 /// </summary>
 public sealed class Career
 {
     private readonly SortedSet<string> _unlockedTechs = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, string> _equipmentGrades = new(StringComparer.Ordinal);
+
+    private readonly SortedDictionary<RecordId, double> _records = new(RecordId.Comparer);
 
     /// <summary>For each locked tech, the parts of its "part placed" unlock conditions placed so far.</summary>
     private readonly SortedDictionary<string, SortedSet<string>> _partsPlaced = new(StringComparer.Ordinal);
@@ -52,6 +54,12 @@ public sealed class Career
     /// module, is bought once at a grade and kept, and placed at that grade.
     /// </summary>
     public IReadOnlyDictionary<string, string> EquipmentGrades => _equipmentGrades;
+
+    /// <summary>
+    /// Its records: the best value each metric of each validation reached over a complete streak on the main build.
+    /// A metric with no complete streak yet has none.
+    /// </summary>
+    public IReadOnlyDictionary<RecordId, double> Records => _records;
 
     /// <summary>Where the panels of its drawers sit; <see langword="null"/> for the default arrangement.</summary>
     public DrawerLayout? DrawerLayout { get; set; }
@@ -121,6 +129,24 @@ public sealed class Career
         _equipmentGrades[partId] = grade;
     }
 
+    /// <summary>
+    /// A complete streak on the main build measured a metric: its record rises if the value beats it, or is set if there
+    /// was none. Record thresholds are not checked here: <see cref="UnlockReadyTechs"/> does.
+    /// </summary>
+    /// <param name="record">The validation and the metric.</param>
+    /// <param name="value">What the metric measured over the streak.</param>
+    /// <returns>Whether the record changed.</returns>
+    public bool Measured(RecordId record, double value)
+    {
+        if (!double.IsFinite(value)) return false;
+        if (_records.TryGetValue(record, out var best) && best >= value) return false;
+        _records[record] = value;
+        return true;
+    }
+
+    /// <summary>A record reached earlier, as a saved career brings it back.</summary>
+    internal void RestoreRecord(RecordId record, double value) => _records[record] = value;
+
     /// <summary>A tech unlocked earlier, as a saved career brings it back: nothing is handed out again.</summary>
     internal void RestoreUnlocked(string techId) => _unlockedTechs.Add(techId);
 
@@ -139,8 +165,8 @@ public sealed class Career
             var met = condition switch
             {
                 PartPlaced placed => _partsPlaced.TryGetValue(tech.Id, out var parts) && parts.Contains(placed.PartId),
-                // Records arrive with the validations: until then no threshold is met.
-                RecordThreshold => false,
+                RecordThreshold threshold => _records.TryGetValue(new RecordId(threshold.ValidationId, threshold.Metric), out var record)
+                    && record > threshold.Threshold,
                 _ => false,
             };
             if (!met) return false;
