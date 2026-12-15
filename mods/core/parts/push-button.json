@@ -1,0 +1,26 @@
+{
+  "id": "core.push-button",
+  "nameKey": "core.part.push-button",
+  "class": "RetroComputer.Mods.Core.PushButtonPart",
+  "price": 0.50,
+  "package": { "kind": "dip", "pins": 4, "width": "narrow" },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" },
+    { "name": "3", "kind": "passive" },
+    { "name": "4", "kind": "passive" }
+  ],
+  "controls": [
+    {
+      "id": "press",
+      "nameKey": "core.part.push-button.press",
+      "kind": "push-button",
+      "bounds": { "x": -30, "y": -230, "width": 160, "height": 160 }
+    }
+  ],
+  "contacts": [
+    { "pins": [1, 4] },
+    { "pins": [2, 3] },
+    { "pins": [1, 2], "control": "press" }
+  ]
+}

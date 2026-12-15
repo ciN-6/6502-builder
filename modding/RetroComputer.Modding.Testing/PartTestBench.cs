@@ -348,32 +348,49 @@ public sealed class PartTestBench
         foreach (var part in _parts)
         {
             part.SwitchedLinks.Clear();
+
+            // Pins its contacts always join are one node, reached by whichever of them is wired.
+            var node = new int[part.Data.Pins.Count];
+            for (var pin = 0; pin < node.Length; pin++)
+                node[pin] = pin;
+            int Find(int pin) => node[pin] == pin ? pin : node[pin] = Find(node[pin]);
             foreach (var contact in part.Data.Contacts)
             {
-                var control = contact.ControlId is null ? -1 : part.Data.ControlIndex(contact.ControlId);
-                var first = -1;
-                foreach (var pin in contact.Pins)
-                {
-                    var net = part.NetOfPin[pin - 1];
-                    if (net == Unwired) continue;
-                    if (first < 0)
-                    {
-                        first = net;
-                        continue;
-                    }
-                    if (net == first) continue;
-                    if (control >= 0)
-                        part.SwitchedLinks.Add((control, links.Count));
-                    closed.Add(control < 0 || part.Controls[control] != 0);
-                    links.Add(new NetLink(first, net, NetLinkKind.Contact));
-                }
+                if (contact.ControlId is not null) continue;
+                for (var c = 1; c < contact.Pins.Count; c++)
+                    node[Find(contact.Pins[c] - 1)] = Find(contact.Pins[0] - 1);
+            }
+            var netOfNode = new int[node.Length];
+            Array.Fill(netOfNode, Unwired);
+            for (var pin = 0; pin < node.Length; pin++)
+            {
+                var net = part.NetOfPin[pin];
+                if (net == Unwired) continue;
+                var root = Find(pin);
+                if (netOfNode[root] == Unwired)
+                    netOfNode[root] = net;
+                else if (netOfNode[root] != net)
+                    Add(netOfNode[root], net, NetLinkKind.Contact, -1);
+            }
+            int NetOf(int pin) => netOfNode[Find(pin - 1)];
+
+            foreach (var contact in part.Data.Contacts)
+            {
+                if (contact.ControlId is null) continue;
+                var control = part.Data.ControlIndex(contact.ControlId);
+                for (var c = 1; c < contact.Pins.Count; c++)
+                    Add(NetOf(contact.Pins[0]), NetOf(contact.Pins[c]), NetLinkKind.Contact, control);
             }
             foreach (var resistor in part.Data.Resistors)
+                Add(NetOf(resistor.FirstPin), NetOf(resistor.SecondPin), NetLinkKind.Resistor, -1);
+
+            void Add(int first, int second, NetLinkKind kind, int control)
             {
-                var (first, second) = (part.NetOfPin[resistor.FirstPin - 1], part.NetOfPin[resistor.SecondPin - 1]);
-                if (first == Unwired || second == Unwired || first == second) continue;
-                closed.Add(true);
-                links.Add(new NetLink(first, second, NetLinkKind.Resistor));
+                if (first == Unwired || second == Unwired || first == second) return;
+                if (control >= 0)
+                    part.SwitchedLinks.Add((control, links.Count));
+                closed.Add(kind == NetLinkKind.Resistor || control < 0 || part.Controls[control] != 0);
+                links.Add(new NetLink(first, second, kind));
             }
         }
 

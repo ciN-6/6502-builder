@@ -38,3 +38,15 @@ public sealed class ClockModulePart : IPartClass
 
     public IPartDrawing? Drawing => ClockModule.Data.Drawing;
 }
+
+/// <summary>The class of <c>core.resistor-1k</c>: its colour bands.</summary>
+public sealed class ResistorPart : IPartClass
+{
+    public IPartDrawing? Drawing => Resistor.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.push-button</c>: its drawing.</summary>
+public sealed class PushButtonPart : IPartClass
+{
+    public IPartDrawing? Drawing => PushButton.Data.Drawing;
+}
