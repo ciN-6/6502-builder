@@ -1,6 +1,6 @@
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>The shape of an instruction's operand, before the assembler picks page zero or a full address.</summary>
 internal enum OperandForm

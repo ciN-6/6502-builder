@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// The instructions of an <see cref="OpcodeTable"/> by mnemonic: for each, the opcode of each addressing

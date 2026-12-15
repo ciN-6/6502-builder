@@ -1,11 +1,11 @@
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// The assembler of the 6502 family, driven by a processor's <see cref="OpcodeTable"/>: a mod of the family
 /// supplies only its table. It reads the subset of vasm's oldstyle syntax the videos use, as
-/// <c>vasm6502_oldstyle -Fbin -dotdir -c02</c> does, and writes the same bytes.
+/// <c>vasm6502_oldstyle -Fbin -dotdir -wdc02</c> does, and writes the same bytes.
 /// </summary>
 /// <remarks>
 /// <para>

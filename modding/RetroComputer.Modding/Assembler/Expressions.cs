@@ -1,4 +1,4 @@
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>An expression of an operand, read from the source; evaluated on each pass.</summary>
 internal abstract record Expression(int Column);

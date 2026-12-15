@@ -4,7 +4,7 @@ namespace RetroComputer.Mods.Core.Tests.Assembler;
 
 /// <summary>
 /// vasm as the oracle: each program of <c>Programs/</c> assembles to exactly the bytes
-/// <c>vasm6502_oldstyle -Fbin -dotdir -c02</c> made of it (<c>Programs/regenerate.sh</c>).
+/// <c>vasm6502_oldstyle -Fbin -dotdir -wdc02</c> made of it (<c>Programs/regenerate.sh</c>).
 /// </summary>
 public sealed class VasmOracleTests
 {

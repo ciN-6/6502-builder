@@ -1,6 +1,6 @@
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// Reads a source in vasm's oldstyle syntax, line by line, into statements, the segments the editor colours

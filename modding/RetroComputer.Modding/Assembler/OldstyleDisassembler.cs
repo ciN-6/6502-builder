@@ -1,7 +1,7 @@
 using System.Globalization;
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// Reads bytes back into the mnemonics of the 6502 family, driven by the processor's <see cref="OpcodeTable"/>,

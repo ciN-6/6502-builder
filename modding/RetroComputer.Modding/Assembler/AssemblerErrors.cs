@@ -1,4 +1,4 @@
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// The keys of the errors the assembler reports, each with its English text in <c>mods/core/lang/en.json</c>.

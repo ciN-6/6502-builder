@@ -9,13 +9,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-# The game's assembler: -Fbin, -dotdir and -c02 are always on.
-for source in *.s; do
-    vasm6502_oldstyle -Fbin -dotdir -c02 -quiet -o "${source%.s}.bin" "$source"
-done
-
-# The WDC instructions (RMB, SMB, BBR, BBS, WAI, STP), which vasm only accepts with -wdc02;
-# the game accepts them since the W65C02S's opcode table has them.
-for source in wdc02/*.s; do
+# The game's assembler: -Fbin, -dotdir and -wdc02 are always on. -wdc02 is -c02 plus the WDC
+# instructions (RMB, SMB, BBR, BBS, WAI, STP), which the W65C02S's opcode table has.
+for source in *.s wdc02/*.s; do
     vasm6502_oldstyle -Fbin -dotdir -wdc02 -quiet -o "${source%.s}.bin" "$source"
 done
