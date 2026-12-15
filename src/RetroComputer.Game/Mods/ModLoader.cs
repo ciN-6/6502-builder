@@ -298,7 +298,9 @@ public static class ModLoader
                     read.Content.Size,
                     read.Content.Erased is >= 0 and <= 0xFF
                         ? (byte)read.Content.Erased
-                        : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")));
+                        : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
+                read.Socket is null ? null : new SocketData(
+                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils));
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);

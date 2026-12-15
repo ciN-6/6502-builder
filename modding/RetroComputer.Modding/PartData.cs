@@ -31,6 +31,7 @@ public sealed class PartData
     /// For a chip with non-volatile memory, such as an EEPROM, how much it holds and what an erased one holds; none by
     /// default.
     /// </param>
+    /// <param name="socket">For a programmer, the socket that holds a programmable chip apart from the circuit; none by default.</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
@@ -54,7 +55,8 @@ public sealed class PartData
         IAssembler? assembler = null,
         IReadOnlyList<ContactData>? contacts = null,
         IReadOnlyList<ResistorData>? resistors = null,
-        ContentData? content = null)
+        ContentData? content = null,
+        SocketData? socket = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -109,6 +111,7 @@ public sealed class PartData
         Contacts = [.. contacts];
         Resistors = [.. resistors];
         Content = content;
+        Socket = socket;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -186,6 +189,12 @@ public sealed class PartData
     /// its chip reads them through <see cref="IChipContext.Content"/>.
     /// </summary>
     public ContentData? Content { get; }
+
+    /// <summary>
+    /// For a programmer, the socket that holds one programmable chip apart from the circuit; <see langword="null"/> for a
+    /// part with none.
+    /// </summary>
+    public SocketData? Socket { get; }
 
     /// <summary>The grade with this id, or <see langword="null"/>.</summary>
     public GradeData? Grade(string? id)

@@ -99,6 +99,21 @@ public static class RejectionKeys
     /// </summary>
     public const string OutsideEditorImage = "core.rejected.outside-editor-image";
 
+    /// <summary>The part has no socket to hold a chip: <c>{part}</c> (name key).</summary>
+    public const string NoSocket = "core.rejected.no-socket";
+
+    /// <summary>The programmer's socket holds no chip.</summary>
+    public const string SocketEmpty = "core.rejected.socket-empty";
+
+    /// <summary>The programmer's socket already holds a chip: <c>{part}</c> (name key), the chip's.</summary>
+    public const string SocketOccupied = "core.rejected.socket-occupied";
+
+    /// <summary>The chip has no non-volatile memory for the programmer to write: <c>{part}</c> (name key).</summary>
+    public const string ChipNotProgrammable = "core.rejected.chip-not-programmable";
+
+    /// <summary>The chip's package does not fit the socket: <c>{part}</c> (name key).</summary>
+    public const string ChipDoesNotFit = "core.rejected.chip-does-not-fit";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -106,5 +121,6 @@ public static class RejectionKeys
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned, OutsideEditorImage,
+        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit,
     ];
 }

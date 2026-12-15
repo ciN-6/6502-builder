@@ -263,6 +263,7 @@ public sealed class DataFolder
                 Pins = part.PlantedPins.Count > 0
                     ? [.. part.PlantedPins.Select(pin => new PlantedPinFile { Pin = pin.Pin, Holder = pin.HolderId, Hole = pin.Hole })]
                     : null,
+                Socket = part.Socket,
                 Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
@@ -307,9 +308,22 @@ public sealed class DataFolder
                     if (pin.Pin < 1 || pin.Pin > data.Pins.Count || !HasHole(build, registry, pin.HolderId, pin.Hole))
                         throw Unreadable(path);
                 }
-                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins));
+                if (part.Socket is not null && (pins.Count > 0 || data.Content is null))
+                    throw Unreadable(path);
+                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket));
                 if (part.Content is not null)
                     build.SetContent(part.Id, ContentOf(part.Content, data, path));
+            }
+            // A socket may hold a chip saved before it: each holds one chip at most, which fits it.
+            var sockets = new HashSet<int>();
+            foreach (var part in build.Parts)
+            {
+                if (part.Socket is not { } holder)
+                    continue;
+                if (!build.TryGetPart(holder, out var programmer) || !registry.TryGet(programmer.PartId, out var registered)
+                    || registered.Data.Socket is not { } socket || !registry.TryGet(part.PartId, out var chip)
+                    || !socket.Fits(chip.Data) || !sockets.Add(holder))
+                    throw Unreadable(path);
             }
             foreach (var wire in file.Wires ?? [])
             {

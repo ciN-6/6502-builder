@@ -82,6 +82,9 @@
               <DataTemplate DataType="panels:ArduinoFaceViewModel">
                 <views:ArduinoFaceView />
               </DataTemplate>
+              <DataTemplate DataType="panels:ProgrammerFaceViewModel">
+                <views:ProgrammerFaceView />
+              </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
         </Panel>

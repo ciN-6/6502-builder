@@ -39,7 +39,14 @@ public sealed class WorkbenchLayout
 
             foreach (var part in topology.Parts)
             {
-                if (part.Data.Holes.Count == 0)
+                if (part.Data.Holes.Count == 0 && !part.Part.IsInSocket)
+                    parts.Add(LayPart(part));
+            }
+
+            // Chips in a socket last: they lie on the programmer that holds them.
+            foreach (var part in topology.Parts)
+            {
+                if (part.Data.Holes.Count == 0 && part.Part.IsInSocket)
                     parts.Add(LayPart(part));
             }
         }
@@ -166,7 +173,31 @@ public sealed class WorkbenchLayout
     }
 
     /// <summary>Where the point of the circuit lies, if it is in the build.</summary>
-    public PaintPoint? PointOf(CircuitPoint point)
+    /// <summary>The part whose body is under a point, the one drawn last if several are, wires aside.</summary>
+    public LaidPart? PartAt(PaintPoint point)
+    {
+        for (var i = Parts.Count - 1; i >= 0; i--)
+        {
+            if (Parts[i].Bounds.Contains(point))
+                return Parts[i];
+        }
+
+        return null;
+    }
+
+    /// <summary>The first part placed with a socket for a chip, such as the programmer, under a point.</summary>
+    public LaidPart? SocketAt(PaintPoint point)
+    {
+        foreach (var part in Parts)
+        {
+            if (part.Part.Data.Socket is not null && part.Bounds.Contains(point))
+                return part;
+        }
+
+        return null;
+    }
+
+        public PaintPoint? PointOf(CircuitPoint point)
     {
         if (!_partsById.TryGetValue(point.PartId, out var part))
             return null;
@@ -252,7 +283,10 @@ public sealed class WorkbenchLayout
         for (var i = 0; i < pins.Length; i++)
             pins[i] = origin + pins[i];
 
+        // A chip in a socket is held by every pin: no wire plugs onto it.
         var planted = new bool[pins.Length];
+        if (part.Part.IsInSocket)
+            Array.Fill(planted, true);
         foreach (var pin in part.Part.PlantedPins)
         {
             if (pin.Pin < 1 || pin.Pin > pins.Length || !_partsById.TryGetValue(pin.HolderId, out var holder))

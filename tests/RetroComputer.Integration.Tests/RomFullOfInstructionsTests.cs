@@ -17,7 +17,7 @@ namespace RetroComputer.Integration.Tests;
 public sealed class RomFullOfInstructionsTests : IDisposable
 {
     private const string TechId = "core.rom-full-of-instructions";
-    private const int Button = 6, Rom = 90;
+    private const int Button = 6, Rom = 90, Programmer = 91;
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "bus-monitor", RomCareer = "rom";
 
@@ -125,6 +125,60 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Equal(content, saved.MainWorkbench.Build.Content(Rom).ToArray());
     }
 
+    [Fact]
+    public void Written_by_the_programmer_from_an_image_of_EA_with_0080_at_7FFC_the_EEPROM_gives_the_processor_8000_as_its_vector()
+    {
+        CopyReference(RomCareer, workbench => WithProgrammer(WithRom(workbench, content: null)));
+        var career = _data.LoadCareer(RomCareer, CoreMod.Loaded.Parts);
+        var holes = career.MainWorkbench.Build.Parts.Single(part => part.Id == Rom).PlantedPins;
+        var image = Filled(0xEA);
+        image[0x7FFC] = 0x00;
+        image[0x7FFD] = 0x80;
+
+        var clock = new HandClock();
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        loop.Send(new MoveChipToProgrammer(1, Rom, Programmer));
+        loop.Send(new FillEditorImage(2, 0xEA));
+        loop.Send(new WriteEditorBytes(3, 0x7FFC, [0x00, 0x80]));
+        loop.Send(new WriteChipFromEditor(4, Programmer));
+        loop.Send(new FillEditorImage(5, 0x00));
+        loop.Send(new ReadChipToEditor(6, Programmer));
+        loop.RunSlice();
+
+        // "Read chip → Editor" gives back the image written.
+        Assert.Equal(image, career.Editor.Bytes.ToArray());
+        Assert.Equal(image, career.MainWorkbench.Build.Content(Rom).ToArray());
+
+        loop.Send(new MoveChipFromProgrammer(7, Programmer, default, holes));
+        var addresses = new HashSet<int>();
+        var events = RunAfterReset(loop, clock, firstCommand: 8, snapshot => addresses.Add(AddressBus(snapshot)));
+
+        Assert.Empty(events.OfType<Rejected>());
+        Assert.Empty(events.OfType<ShortCircuit>());
+        // The reset reads the vector at $FFFC and $FFFD, then the processor fetches at $8000 and on, never at $EAEA.
+        Assert.Contains(0xFFFC, addresses);
+        Assert.Contains(0xFFFD, addresses);
+        Assert.Contains(0x8000, addresses);
+        Assert.Contains(0x8001, addresses);
+        Assert.DoesNotContain(0xEAEA, addresses);
+        Assert.True(career.Records[NopRecord] > 0);
+    }
+
+    /// <summary>The address the processor drives on A0–A15 in a snapshot, its lines read as they are; −1 while one floats.</summary>
+    private static int AddressBus(Snapshot snapshot)
+    {
+        var cpu = snapshot.Topology.Parts.Single(part => part.Part.PartId == "core.w65c02s");
+        var address = 0;
+        for (var line = 0; line < 16; line++)
+        {
+            var pin = cpu.Data.Pins.Single(each => each.Name == $"A{line}").Number;
+            var value = snapshot.NetValues[cpu.NetOfPin[pin - 1]];
+            if (value == NetValue.Strong1) address |= 1 << line;
+            else if (value != NetValue.Strong0) return -1;
+        }
+        return address;
+    }
+
     /// <summary>
     /// Runs the career on a logic loop driven by hand, with the seed 42: the reset pressed from 200 to 500 ms, then 6
     /// simulated seconds at the reference build's 10 Hz. Gives the events.
@@ -132,19 +186,25 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     private static List<GameEvent> RunAfterReset(Career career)
     {
         var clock = new HandClock();
-        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
-        loop.Send(new SetPower(1, On: true));
+        return RunAfterReset(new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs), clock, firstCommand: 1);
+    }
+
+    /// <summary>The same on a loop already made, its commands numbered from <paramref name="firstCommand"/>, each snapshot seen.</summary>
+    private static List<GameEvent> RunAfterReset(LogicLoop loop, HandClock clock, long firstCommand, Action<Snapshot>? seen = null)
+    {
+        loop.Send(new SetPower(firstCommand, On: true));
         loop.RunSlice();
         var events = new List<GameEvent>();
         long simulated = 0;
         while (simulated < 6_500 * Millisecond)
         {
-            if (simulated == 200 * Millisecond) loop.Send(new SetControl(2, Button, "press", 1));
-            if (simulated == 500 * Millisecond) loop.Send(new SetControl(3, Button, "press", 0));
+            if (simulated == 200 * Millisecond) loop.Send(new SetControl(firstCommand + 1, Button, "press", 1));
+            if (simulated == 500 * Millisecond) loop.Send(new SetControl(firstCommand + 2, Button, "press", 0));
             clock.Advance(TimeSpan.FromMilliseconds(4));
             loop.RequestSnapshot();
             loop.RunSlice();
             Assert.True(loop.TryTakeSnapshot(out var snapshot));
+            seen?.Invoke(snapshot);
             simulated = snapshot.SimulatedTime;
             while (loop.TryTakeEvent(out var gameEvent))
                 events.Add(gameEvent);
@@ -189,6 +249,17 @@ public sealed class RomFullOfInstructionsTests : IDisposable
                 ["to"] = new JsonObject { ["part"] = 1, ["hole"] = RomWires[i].To },
             });
         }
+        return workbench;
+    }
+
+    /// <summary>The build with the programmer placed beside the breadboard, its socket empty.</summary>
+    private static JsonObject WithProgrammer(JsonObject workbench)
+    {
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.programmer", out var programmer));
+        workbench["parts"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = Programmer, ["part"] = "core.programmer", ["shape"] = ShapeFingerprint.Of(programmer.Data), ["x"] = 7000, ["y"] = 0,
+        });
         return workbench;
     }
 

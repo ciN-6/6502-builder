@@ -79,6 +79,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
+        ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
+        Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
         Workbench.PartClicked += OnPartClicked;
     }
 
@@ -93,6 +95,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Arduino Mega's face, in the top drawer.</summary>
     public ArduinoFaceViewModel ArduinoFace { get; }
+
+    /// <summary>The programmer's face, in the top drawer: its socket and its two buttons.</summary>
+    public ProgrammerFaceViewModel ProgrammerFace { get; }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
@@ -188,6 +193,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
+        ProgrammerFace.OnSnapshot(snapshot);
     }
 
     /// <summary>The panels each unlocked tech opens, as the career's summary changes; a panel the game does not know is left out.</summary>
@@ -234,11 +240,16 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.OpenPanel(CorePanels.Instruction);
     }
 
-    /// <summary>A click on a placed instrument opens its face in the drawer that holds it, the top one by default.</summary>
+    /// <summary>
+    /// A click on a placed instrument or on the programmer, or on the chip in its socket, opens its face in the drawer that
+    /// holds it, the top one by default.
+    /// </summary>
     private void OnPartClicked(object? sender, TopologyPart part)
     {
         if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
             Drawers.OpenPanel(face);
+        else if (part.Part.IsInSocket)
+            Drawers.OpenPanel(CorePanels.ProgrammerFace);
     }
 
     /// <summary>
@@ -329,6 +340,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.Dispose();
         TechTree.Dispose();
         Console.Dispose();
+        ProgrammerFace.Dispose();
         _mainMenu();
     }
 }

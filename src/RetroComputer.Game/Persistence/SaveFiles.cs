@@ -89,6 +89,9 @@ internal sealed class PlacedPartFile
 
     public List<PlantedPinFile>? Pins { get; init; }
 
+    /// <summary>The id of the part whose socket holds it, apart from the circuit, such as the programmer's; none in the circuit.</summary>
+    public int? Socket { get; init; }
+
     /// <summary>
     /// The bytes of a chip with non-volatile memory, in base 64, as many as its part's content holds; none for an erased
     /// chip and for a part with no content.
