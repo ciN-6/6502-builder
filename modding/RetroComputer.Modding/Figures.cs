@@ -43,4 +43,7 @@ public interface IModClass
 
     /// <summary>Named values of its own, each prefixed with the mod's id.</summary>
     IReadOnlyList<NamedValue> Values => [];
+
+    /// <summary>Its validations, each id prefixed with the mod's id, which its techs, and any other mod's, may carry.</summary>
+    IReadOnlyList<IValidation> Validations => [];
 }

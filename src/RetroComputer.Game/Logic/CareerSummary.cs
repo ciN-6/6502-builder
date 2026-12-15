@@ -4,7 +4,7 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Logic;
 
 /// <summary>
-/// What the view shows of the career: its money, inventory, unlocked techs and equipment grades (later its records).
+/// What the view shows of the career: its money, inventory, unlocked techs, equipment grades and records.
 /// Immutable and shared by reference between snapshots, like the <see cref="Topology"/>: a new one, with
 /// a higher <see cref="Version"/>, only when one of them changes.
 /// </summary>
@@ -13,10 +13,16 @@ namespace RetroComputer.Game.Logic;
 /// <param name="Inventory">The copies of each part in the inventory, by part id; a part with none is absent.</param>
 /// <param name="UnlockedTechs">The ids of the unlocked techs.</param>
 /// <param name="EquipmentGrades">The grade of each piece of equipment owned, by part id, which it is placed at.</param>
+/// <param name="Records">The best value each metric of each validation reached over a complete streak; none unless given.</param>
 public sealed record CareerSummary(
     long Version, Money Money, ImmutableSortedDictionary<string, int> Inventory, ImmutableSortedSet<string> UnlockedTechs,
-    ImmutableSortedDictionary<string, string> EquipmentGrades)
+    ImmutableSortedDictionary<string, string> EquipmentGrades, ImmutableSortedDictionary<RecordId, double>? Records = null)
 {
+    private static readonly ImmutableSortedDictionary<RecordId, double> NoRecords = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
+
+    /// <summary>The best value each metric of each validation reached over a complete streak.</summary>
+    public ImmutableSortedDictionary<RecordId, double> Records { get; init; } = Records ?? NoRecords;
+
     /// <summary>The summary shown before any career is played: nothing, at version 0.</summary>
     internal static CareerSummary None { get; } = new(
         0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
@@ -28,5 +34,6 @@ public sealed record CareerSummary(
         career.Money,
         ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.Inventory.Copies),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs),
-        ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.EquipmentGrades));
+        ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.EquipmentGrades),
+        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, career.Records));
 }

@@ -12,6 +12,14 @@ _Avoid_: Circuit, project, save
 A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current streak growing or starting over.
 _Avoid_: Workload, mission, objective, job, test
 
+**Interface part**:
+A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation runs as soon as its interface part is on the running main build, with nothing to start.
+_Avoid_: Probe, sensor, port
+
+**Judge**:
+The half of a validation that reads its interface part as the build runs and says what it sees: a streak may start, a work unit, or a gap that breaks the streak, which it keeps as what it expected and what it received, for the hints. It is silent: what it says goes to the rules, never to the player.
+_Avoid_: Checker, grader, oracle
+
 **Work unit**:
 One correct answer the build gives to a validation.
 _Avoid_: Point, task

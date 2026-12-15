@@ -176,7 +176,17 @@ public sealed class CoreModTests
         Assert.Equal([new PartPlaced("core.push-button")], tech.UnlockConditions);
         Assert.Equal([new BatchPart("core.arduino-mega", 1)], tech.Batch);
         Assert.Equal(new Money(2000), tech.Money);
-        Assert.Empty(tech.Validations);
+        Assert.Equal(["core.nop"], tech.Validations);
+    }
+
+    [Fact]
+    public void The_core_mod_s_class_gives_the_NOP_validation_watching_the_Arduino_Mega_over_streaks_of_16()
+    {
+        Assert.True(Loaded.Techs.TryGetValidation("core.nop", out var validation));
+
+        Assert.Equal("core.arduino-mega", validation.InterfacePart);
+        Assert.Equal(16, validation.StreakLength);
+        Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
     }
 
     [Fact]

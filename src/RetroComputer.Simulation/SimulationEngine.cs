@@ -230,6 +230,7 @@ public sealed class SimulationEngine
                 EventCount++;
                 _calling = part;
                 part.Chip!.OnScheduledEvent(part, due.EventId);
+                part.Observer?.Observe(part);
                 _calling = null;
                 Settle();
             }
@@ -247,6 +248,23 @@ public sealed class SimulationEngine
     /// </summary>
     public ReadOnlySpan<double> ReadingOf(int partId) =>
         _slotById.TryGetValue(partId, out var slot) ? slot.Reading : ReadOnlySpan<double>.Empty;
+
+    /// <summary>
+    /// Watches a part of the circuit loaded last for a validation: the observer is called after each call to the part's
+    /// chip (<see cref="IChip.OnInputsChanged"/>, <see cref="IChip.OnScheduledEvent"/>,
+    /// <see cref="IChip.OnControlChanged"/>) and, for a part with no chip, each time one of its nets changes. It replaces
+    /// the part's observer, if any, and stays while the part stays in place. An exception it throws is the part's: it
+    /// stops the engine. Allocates nothing.
+    /// </summary>
+    /// <param name="partId">The part's id in the build.</param>
+    /// <param name="observer">What watches it; <see langword="null"/> for nothing.</param>
+    /// <returns>What the observer sees of the part, to read it at once; <see langword="null"/> if no part has that id.</returns>
+    public IObservedPart? Observe(int partId, IPartObserver? observer)
+    {
+        if (!_slotById.TryGetValue(partId, out var slot)) return null;
+        slot.Observer = observer;
+        return slot;
+    }
 
     /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
     public bool HasPart(int partId) => _slotById.ContainsKey(partId);
@@ -290,6 +308,7 @@ public sealed class SimulationEngine
             {
                 _calling = part;
                 part.Chip!.OnControlChanged(part, control);
+                part.Observer?.Observe(part);
                 _calling = null;
             }
             Settle();
@@ -425,8 +444,14 @@ public sealed class SimulationEngine
     /// </summary>
     private void Settle(PartSlot part)
     {
-        var chip = part.Chip!;
         _calling = part;
+        if (part.Chip is not { } chip)
+        {
+            // A part with no chip is queued only when something watches it.
+            part.Observer?.Observe(part);
+            _calling = null;
+            return;
+        }
         var supplyIsRight = part.SupplyIsRight();
         if (supplyIsRight && !part.IsOn)
         {
@@ -446,6 +471,7 @@ public sealed class SimulationEngine
         {
             chip.OnInputsChanged(part);
         }
+        part.Observer?.Observe(part);
         _calling = null;
     }
 
@@ -601,7 +627,7 @@ public sealed class SimulationEngine
 
     private void QueueToSettle(PartSlot part)
     {
-        if (part.QueuedToSettle || part.Chip is null) return;
+        if (part.QueuedToSettle || (part.Chip is null && part.Observer is null)) return;
         part.QueuedToSettle = true;
         _settleQueue[(_settleHead + _settleCount++) % _settleQueue.Length] = part;
     }

@@ -7,7 +7,7 @@ namespace RetroComputer.Game.Mods;
 /// <param name="Refused">The mods refused, by id, and why.</param>
 /// <param name="Conflicts">Each id that a mod loaded later took over from another, in load order.</param>
 /// <param name="Parts">Every part, the last mod loaded winning a conflict.</param>
-/// <param name="Techs">The tech tree, the last mod loaded winning a conflict.</param>
+/// <param name="Techs">The tech tree and the validations, the last mod loaded winning a conflict.</param>
 /// <param name="FigureKinds">The kinds of figure explanations may draw, by name, the last mod loaded winning a conflict.</param>
 /// <param name="Values">The named values: those the mods' classes add, then the data of every part and tech.</param>
 public sealed record LoadedMods(
@@ -56,4 +56,7 @@ public enum ModContent
 
     /// <summary>A kind of figure, from a mod's class.</summary>
     FigureKind,
+
+    /// <summary>A validation, from a mod's class.</summary>
+    Validation,
 }

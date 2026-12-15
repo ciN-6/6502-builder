@@ -8,5 +8,5 @@
   "money": 20,
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
-  "validations": []
+  "validations": [ "core.nop" ]
 }

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Game.Persistence;
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
 
@@ -15,11 +16,11 @@ namespace RetroComputer.Game.Logic;
 /// <remarks>
 /// Each slice: apply the queued commands; simulate at most <see cref="SliceNanoseconds"/> of simulated
 /// time, as much as the simulation speed owes since the last slice; save the career when it is due; publish a
-/// snapshot if one was asked for. Powered on with no command, a slice allocates nothing: allocation happens
-/// only when the build changes, when the power is switched, when an event is told, and when the career is
-/// saved, every few minutes.
+/// snapshot if one was asked for. Validations judge as the simulation runs. Powered on with no command, a slice
+/// allocates nothing: allocation happens only when the build changes, when the power is switched, when an event is
+/// told, when a record rises, and when the career is saved, every few minutes.
 /// </remarks>
-public sealed class LogicLoop : ILogicChannels
+public sealed class LogicLoop : ILogicChannels, IStreakListener
 {
     /// <summary>The most simulated time one slice runs: 4 ms.</summary>
     public const long SliceNanoseconds = 4_000_000;
@@ -67,8 +68,10 @@ public sealed class LogicLoop : ILogicChannels
     private bool _careerChanged;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
-    private int _streakProgress;
     private long _streakStart;
+
+    /// <summary>The validations running on the main build, one per validation and interface part; empty while switched off.</summary>
+    private readonly List<ValidationRun> _runs = [];
 
     private SimulationEngine? _engine;
     private long[] _timeAtOneAtSnapshot = [];
@@ -117,6 +120,9 @@ public sealed class LogicLoop : ILogicChannels
 
     /// <summary>Set when a command arrives or a snapshot is asked for, to wake the logic thread.</summary>
     internal AutoResetEvent Wake { get; } = new(false);
+
+    /// <summary>The validations running on the main build, for the tests.</summary>
+    internal IReadOnlyList<ValidationRun> Runs => _runs;
 
     /// <summary>The career played; commands that need one are refused before.</summary>
     private Career PlayedCareer => _career ?? throw new InvalidOperationException("No career is played.");
@@ -215,6 +221,13 @@ public sealed class LogicLoop : ILogicChannels
         if (slice > 0)
             engine.Advance(slice);
         TakeReports();
+        if (_careerChanged)
+        {
+            // A record rose during the slice, and may have unlocked a tech.
+            _careerChanged = false;
+            _unsaved = true;
+            _careerSummary = CareerSummary.Of(PlayedCareer, _careerSummary.Version + 1);
+        }
 
         if (_time.GetElapsedTime(_speedWindowStart, now) >= SpeedWindow && _engine is not null)
         {
@@ -669,11 +682,53 @@ public sealed class LogicLoop : ILogicChannels
 
     // ---- The build, the engine and the power. ----
 
-    /// <summary>A change to the build breaks the streak: a new one starts now. A hook until validations run.</summary>
+    /// <summary>
+    /// A change to the build, or the power switched, breaks the streak: the validations start judging again from now,
+    /// with new judges once the circuit is loaded.
+    /// </summary>
     private void BreakStreak()
     {
-        _streakProgress = 0;
+        _runs.Clear();
         _streakStart = _engine?.Now ?? 0;
+    }
+
+    /// <summary>
+    /// Starts every validation whose interface part is on the build just loaded: a new judge per validation and per
+    /// copy of the part, watching it from now on.
+    /// </summary>
+    private void StartValidations()
+    {
+        var engine = _engine!;
+        _runs.Clear();
+        if (_techs.Validations.Count == 0) return;
+        foreach (var part in Build.Parts)
+        {
+            ValidationRun? first = null, last = null;
+            foreach (var validation in _techs.Validations)
+            {
+                if (validation.InterfacePart != part.PartId) continue;
+                var run = new ValidationRun(validation, part.Id, this);
+                _runs.Add(run);
+                if (last is null) first = run;
+                else last.Next = run;
+                last = run;
+            }
+            if (first is not null && engine.Observe(part.Id, first) is { } observed)
+                first.Begin(observed);
+        }
+    }
+
+    /// <summary>A streak completed: its metrics are taken, and a record that rises may unlock techs.</summary>
+    void IStreakListener.StreakCompleted(ValidationRun run, StreakMeasure streak)
+    {
+        var career = PlayedCareer;
+        var raised = false;
+        foreach (var metric in run.Validation.Metrics)
+            raised |= career.Measured(new RecordId(run.Validation.Id, metric.Id), metric.Measure(streak));
+        if (!raised) return;
+
+        _careerChanged = _unsaved = true;
+        UnlockReadyTechs();
     }
 
     /// <summary>Compiles the build into a new topology and, while switched on, hands the circuit to the engine.</summary>
@@ -714,7 +769,11 @@ public sealed class LogicLoop : ILogicChannels
     private void Load(Circuit circuit)
     {
         var engine = _engine!;
+        // Parts that stay in place keep their old judges' observers until new ones replace them.
+        _runs.Clear();
         engine.Load(circuit);
+        if (!engine.IsStopped)
+            StartValidations();
         _timeAtOneAtSnapshot = new long[engine.NetCount];
         _simulatedTimeAtSnapshot = engine.Now;
         TakeReports();
@@ -828,6 +887,22 @@ public sealed class LogicLoop : ILogicChannels
 
     // ---- The snapshot. ----
 
+    /// <summary>The streak the top bar shows: the open one furthest along, or the first validation's while none is open.</summary>
+    private void PublishStreak(Snapshot snapshot)
+    {
+        ValidationRun? shown = null;
+        foreach (var run in _runs)
+        {
+            if (shown is null
+                || (run.IsStreakOpen && !shown.IsStreakOpen)
+                || (run.IsStreakOpen && (long)run.Progress * shown.StreakLength > (long)shown.Progress * run.StreakLength))
+                shown = run;
+        }
+        snapshot.StreakProgress = shown?.Progress ?? 0;
+        snapshot.StreakLength = shown?.StreakLength ?? 0;
+        snapshot.StreakStart = shown is { IsStreakOpen: true } ? shown.StreakStart : _streakStart;
+    }
+
     private void Publish()
     {
         var snapshot = _snapshots.WriteBuffer;
@@ -842,8 +917,7 @@ public sealed class LogicLoop : ILogicChannels
         snapshot.AchievedSpeed = _achievedSpeed;
         snapshot.Topology = _topology;
         snapshot.Career = _careerSummary;
-        snapshot.StreakProgress = _streakProgress;
-        snapshot.StreakStart = _streakStart;
+        PublishStreak(snapshot);
         snapshot.Size(_topology);
 
         var values = snapshot.WritableNetValues;

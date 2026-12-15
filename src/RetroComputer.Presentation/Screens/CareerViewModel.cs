@@ -146,6 +146,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         SendLayoutIfChanged();
         Money = snapshot.Career.Money;
         StreakProgress = snapshot.StreakProgress;
+        StreakLength = snapshot.StreakLength;
         CanReplaySameSeed = snapshot.Seed != 0;
         if (snapshot.LastCommandId >= _powerCommandId && snapshot.IsPowered != _isPowered)
         {

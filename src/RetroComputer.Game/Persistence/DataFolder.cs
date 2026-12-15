@@ -157,6 +157,7 @@ public sealed class DataFolder
             EquipmentGrades = career.EquipmentGrades.Count > 0
                 ? new SortedDictionary<string, string>(career.EquipmentGrades.ToDictionary(), StringComparer.Ordinal)
                 : null,
+            Records = career.Records.Count > 0 ? RecordsFile(career) : null,
             PartsPlaced = new SortedDictionary<string, List<string>>(
                 career.PartsPlaced.ToDictionary(entry => entry.Key, entry => entry.Value.ToList()), StringComparer.Ordinal),
             Drawers = career.DrawerLayout is { } layout
@@ -172,6 +173,18 @@ public sealed class DataFolder
             Workbenches = [MainWorkbenchId],
         };
         VersionedFile.Write(CareerFile(careerId), file, Schemas.Career, SaveFilesContext.Default.CareerFile);
+    }
+
+    private static SortedDictionary<string, SortedDictionary<string, double>> RecordsFile(Career career)
+    {
+        var records = new SortedDictionary<string, SortedDictionary<string, double>>(StringComparer.Ordinal);
+        foreach (var (record, value) in career.Records)
+        {
+            if (!records.TryGetValue(record.Validation, out var metrics))
+                records[record.Validation] = metrics = new SortedDictionary<string, double>(StringComparer.Ordinal);
+            metrics[record.Metric] = value;
+        }
+        return records;
     }
 
     /// <summary>
@@ -204,6 +217,11 @@ public sealed class DataFolder
             {
                 foreach (var part in parts)
                     career.RestorePartPlaced(tech, part);
+            }
+            foreach (var (validation, metrics) in file.Records ?? [])
+            {
+                foreach (var (metric, value) in metrics)
+                    career.RestoreRecord(new RecordId(validation, metric), value);
             }
         }
         catch (ArgumentException exception)
