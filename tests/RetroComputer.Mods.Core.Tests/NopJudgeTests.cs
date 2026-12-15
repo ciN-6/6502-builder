@@ -144,6 +144,7 @@ public sealed class NopJudgeTests
         var validation = new NopValidation();
 
         Assert.Equal(("core.nop", "core.arduino-mega"), (validation.Id, validation.InterfacePart));
+        Assert.Equal("core.validation.nop", validation.NameKey);
         Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
         Assert.Equal(5, validation.Metrics[0].Measure(new StreakMeasure(16, 1_000_000_000, 4_200_000_000)), 9);
         Assert.Null(((IValidation)validation).CreateGenerator());

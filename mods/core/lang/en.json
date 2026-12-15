@@ -66,6 +66,7 @@
   "core.tech.reset": "Reset",
   "core.tech.bus-monitor": "Bus monitor",
   "core.validation.nop": "NOP",
+  "core.metric.work-units-per-second": "{value} work units per second",
   "core.nop.gap.read-write": "Expected a read (R/W {expected}), saw R/W {received}.",
   "core.nop.gap.address": "Expected the next fetch at {expected}, saw {received}.",
   "core.nop.gap.opcode": "Expected the opcode {expected}, saw {received}.",
