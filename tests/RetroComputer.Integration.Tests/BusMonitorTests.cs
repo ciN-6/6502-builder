@@ -110,7 +110,7 @@ public sealed class BusMonitorTests
     /// 22 down to A0 on pin 52; the clock on pin 2; GND to the top − rail; the eight data lines, D7 on pin 39 down to D0
     /// on pin 53; R/W on pin 3.
     /// </summary>
-    private static void PlaceArduino(FakeClient client)
+    internal static void PlaceArduino(FakeClient client)
     {
         client.WaitForAllCommands(snapshot => snapshot.Career.Inventory.ContainsKey("core.arduino-mega"));
         client.Send(id => new PlacePart(id, Arduino, "core.arduino-mega", null, new WorkbenchPoint(1000, -3000)));
@@ -139,7 +139,7 @@ public sealed class BusMonitorTests
     /// <c>$EA</c>, <c>%11101010</c>, on the data bus: each line through a 1 kΩ resistor from row c of its strip to the
     /// rail hole above it, + for a 1, − for a 0.
     /// </summary>
-    private static void HardWireEA(FakeClient client)
+    internal static void HardWireEA(FakeClient client)
     {
         (int Bit, string Rail)[] ties = [(7, "tp19"), (6, "tp18"), (5, "tp17"), (4, "tn16"), (3, "tp16"), (2, "tn15"), (1, "tp14"), (0, "tn13")];
         var placed = 80;

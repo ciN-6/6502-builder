@@ -1,0 +1,1011 @@
+{
+  "schemaVersion": 1,
+  "parts": [
+    {
+      "id": 1,
+      "part": "core.breadboard",
+      "shape": "f9b3f45543bea5f8",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "part": "core.power-module",
+      "shape": "d57a438b3385379c",
+      "x": -300,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "tp1"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tn1"
+        },
+        {
+          "pin": 3,
+          "holder": 1,
+          "hole": "bp1"
+        },
+        {
+          "pin": 4,
+          "holder": 1,
+          "hole": "bn1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "part": "core.w65c02s",
+      "shape": "c199459dbf755cb0",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "f10"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "f11"
+        },
+        {
+          "pin": 3,
+          "holder": 1,
+          "hole": "f12"
+        },
+        {
+          "pin": 4,
+          "holder": 1,
+          "hole": "f13"
+        },
+        {
+          "pin": 5,
+          "holder": 1,
+          "hole": "f14"
+        },
+        {
+          "pin": 6,
+          "holder": 1,
+          "hole": "f15"
+        },
+        {
+          "pin": 7,
+          "holder": 1,
+          "hole": "f16"
+        },
+        {
+          "pin": 8,
+          "holder": 1,
+          "hole": "f17"
+        },
+        {
+          "pin": 9,
+          "holder": 1,
+          "hole": "f18"
+        },
+        {
+          "pin": 10,
+          "holder": 1,
+          "hole": "f19"
+        },
+        {
+          "pin": 11,
+          "holder": 1,
+          "hole": "f20"
+        },
+        {
+          "pin": 12,
+          "holder": 1,
+          "hole": "f21"
+        },
+        {
+          "pin": 13,
+          "holder": 1,
+          "hole": "f22"
+        },
+        {
+          "pin": 14,
+          "holder": 1,
+          "hole": "f23"
+        },
+        {
+          "pin": 15,
+          "holder": 1,
+          "hole": "f24"
+        },
+        {
+          "pin": 16,
+          "holder": 1,
+          "hole": "f25"
+        },
+        {
+          "pin": 17,
+          "holder": 1,
+          "hole": "f26"
+        },
+        {
+          "pin": 18,
+          "holder": 1,
+          "hole": "f27"
+        },
+        {
+          "pin": 19,
+          "holder": 1,
+          "hole": "f28"
+        },
+        {
+          "pin": 20,
+          "holder": 1,
+          "hole": "f29"
+        },
+        {
+          "pin": 21,
+          "holder": 1,
+          "hole": "e29"
+        },
+        {
+          "pin": 22,
+          "holder": 1,
+          "hole": "e28"
+        },
+        {
+          "pin": 23,
+          "holder": 1,
+          "hole": "e27"
+        },
+        {
+          "pin": 24,
+          "holder": 1,
+          "hole": "e26"
+        },
+        {
+          "pin": 25,
+          "holder": 1,
+          "hole": "e25"
+        },
+        {
+          "pin": 26,
+          "holder": 1,
+          "hole": "e24"
+        },
+        {
+          "pin": 27,
+          "holder": 1,
+          "hole": "e23"
+        },
+        {
+          "pin": 28,
+          "holder": 1,
+          "hole": "e22"
+        },
+        {
+          "pin": 29,
+          "holder": 1,
+          "hole": "e21"
+        },
+        {
+          "pin": 30,
+          "holder": 1,
+          "hole": "e20"
+        },
+        {
+          "pin": 31,
+          "holder": 1,
+          "hole": "e19"
+        },
+        {
+          "pin": 32,
+          "holder": 1,
+          "hole": "e18"
+        },
+        {
+          "pin": 33,
+          "holder": 1,
+          "hole": "e17"
+        },
+        {
+          "pin": 34,
+          "holder": 1,
+          "hole": "e16"
+        },
+        {
+          "pin": 35,
+          "holder": 1,
+          "hole": "e15"
+        },
+        {
+          "pin": 36,
+          "holder": 1,
+          "hole": "e14"
+        },
+        {
+          "pin": 37,
+          "holder": 1,
+          "hole": "e13"
+        },
+        {
+          "pin": 38,
+          "holder": 1,
+          "hole": "e12"
+        },
+        {
+          "pin": 39,
+          "holder": 1,
+          "hole": "e11"
+        },
+        {
+          "pin": 40,
+          "holder": 1,
+          "hole": "e10"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "part": "core.clock-module",
+      "grade": "slow",
+      "shape": "e508c095118bfa53",
+      "x": 3900,
+      "y": 1400,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "j40"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "j41"
+        },
+        {
+          "pin": 3,
+          "holder": 1,
+          "hole": "j42"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "b10"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "b5"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "part": "core.push-button",
+      "shape": "6f7d52848b71326b",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "f6"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "f7"
+        },
+        {
+          "pin": 3,
+          "holder": 1,
+          "hole": "e7"
+        },
+        {
+          "pin": 4,
+          "holder": 1,
+          "hole": "e6"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "part": "core.arduino-mega",
+      "shape": "48de4d877c9ea211",
+      "x": 1000,
+      "y": -3000
+    },
+    {
+      "id": 80,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c24"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tp19"
+        }
+      ]
+    },
+    {
+      "id": 81,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c23"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tp18"
+        }
+      ]
+    },
+    {
+      "id": 82,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c22"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tp17"
+        }
+      ]
+    },
+    {
+      "id": 83,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c21"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tn16"
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c20"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tp16"
+        }
+      ]
+    },
+    {
+      "id": 85,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c19"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tn15"
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c18"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tp14"
+        }
+      ]
+    },
+    {
+      "id": 87,
+      "part": "core.resistor-1k",
+      "shape": "0d6ff0f1de229426",
+      "x": 0,
+      "y": 0,
+      "pins": [
+        {
+          "pin": 1,
+          "holder": 1,
+          "hole": "c17"
+        },
+        {
+          "pin": 2,
+          "holder": 1,
+          "hole": "tn13"
+        }
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "id": 10,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "j17"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bp2"
+      }
+    },
+    {
+      "id": 11,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a29"
+      },
+      "to": {
+        "part": 1,
+        "hole": "tn2"
+      }
+    },
+    {
+      "id": 12,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "j11"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bp3"
+      }
+    },
+    {
+      "id": 13,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "j13"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bp4"
+      }
+    },
+    {
+      "id": 14,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "j15"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bp5"
+      }
+    },
+    {
+      "id": 15,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a14"
+      },
+      "to": {
+        "part": 1,
+        "hole": "tp2"
+      }
+    },
+    {
+      "id": 16,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a12"
+      },
+      "to": {
+        "part": 1,
+        "hole": "tp3"
+      }
+    },
+    {
+      "id": 30,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "i40"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bn10"
+      }
+    },
+    {
+      "id": 31,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "i41"
+      },
+      "to": {
+        "part": 1,
+        "hole": "bp10"
+      }
+    },
+    {
+      "id": 32,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "i42"
+      },
+      "to": {
+        "part": 1,
+        "hole": "a13"
+      }
+    },
+    {
+      "id": 40,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a5"
+      },
+      "to": {
+        "part": 1,
+        "hole": "tp5"
+      }
+    },
+    {
+      "id": 41,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "c10"
+      },
+      "to": {
+        "part": 1,
+        "hole": "c6"
+      }
+    },
+    {
+      "id": 42,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a7"
+      },
+      "to": {
+        "part": 1,
+        "hole": "tn7"
+      }
+    },
+    {
+      "id": 50,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a25"
+      },
+      "to": {
+        "part": 7,
+        "pin": 22
+      }
+    },
+    {
+      "id": 51,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a26"
+      },
+      "to": {
+        "part": 7,
+        "pin": 24
+      }
+    },
+    {
+      "id": 52,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a27"
+      },
+      "to": {
+        "part": 7,
+        "pin": 26
+      }
+    },
+    {
+      "id": 53,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a28"
+      },
+      "to": {
+        "part": 7,
+        "pin": 28
+      }
+    },
+    {
+      "id": 54,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h29"
+      },
+      "to": {
+        "part": 7,
+        "pin": 30
+      }
+    },
+    {
+      "id": 55,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h28"
+      },
+      "to": {
+        "part": 7,
+        "pin": 32
+      }
+    },
+    {
+      "id": 56,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h27"
+      },
+      "to": {
+        "part": 7,
+        "pin": 34
+      }
+    },
+    {
+      "id": 57,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h26"
+      },
+      "to": {
+        "part": 7,
+        "pin": 36
+      }
+    },
+    {
+      "id": 58,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h25"
+      },
+      "to": {
+        "part": 7,
+        "pin": 38
+      }
+    },
+    {
+      "id": 59,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h24"
+      },
+      "to": {
+        "part": 7,
+        "pin": 40
+      }
+    },
+    {
+      "id": 60,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h23"
+      },
+      "to": {
+        "part": 7,
+        "pin": 42
+      }
+    },
+    {
+      "id": 61,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h22"
+      },
+      "to": {
+        "part": 7,
+        "pin": 44
+      }
+    },
+    {
+      "id": 62,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h21"
+      },
+      "to": {
+        "part": 7,
+        "pin": 46
+      }
+    },
+    {
+      "id": 63,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h20"
+      },
+      "to": {
+        "part": 7,
+        "pin": 48
+      }
+    },
+    {
+      "id": 64,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h19"
+      },
+      "to": {
+        "part": 7,
+        "pin": 50
+      }
+    },
+    {
+      "id": 65,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "h18"
+      },
+      "to": {
+        "part": 7,
+        "pin": 52
+      }
+    },
+    {
+      "id": 66,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "b13"
+      },
+      "to": {
+        "part": 7,
+        "pin": 2
+      }
+    },
+    {
+      "id": 67,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "tn20"
+      },
+      "to": {
+        "part": 7,
+        "pin": 74
+      }
+    },
+    {
+      "id": 68,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a24"
+      },
+      "to": {
+        "part": 7,
+        "pin": 39
+      }
+    },
+    {
+      "id": 69,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a23"
+      },
+      "to": {
+        "part": 7,
+        "pin": 41
+      }
+    },
+    {
+      "id": 70,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a22"
+      },
+      "to": {
+        "part": 7,
+        "pin": 43
+      }
+    },
+    {
+      "id": 71,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a21"
+      },
+      "to": {
+        "part": 7,
+        "pin": 45
+      }
+    },
+    {
+      "id": 72,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a20"
+      },
+      "to": {
+        "part": 7,
+        "pin": 47
+      }
+    },
+    {
+      "id": 73,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a19"
+      },
+      "to": {
+        "part": 7,
+        "pin": 49
+      }
+    },
+    {
+      "id": 74,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a18"
+      },
+      "to": {
+        "part": 7,
+        "pin": 51
+      }
+    },
+    {
+      "id": 75,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a17"
+      },
+      "to": {
+        "part": 7,
+        "pin": 53
+      }
+    },
+    {
+      "id": 76,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "part": 1,
+        "hole": "a16"
+      },
+      "to": {
+        "part": 7,
+        "pin": 3
+      }
+    }
+  ],
+  "controls": [
+    {
+      "part": 4,
+      "control": "frequency",
+      "value": 3
+    }
+  ]
+}

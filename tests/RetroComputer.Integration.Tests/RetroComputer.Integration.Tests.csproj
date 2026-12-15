@@ -7,6 +7,11 @@
     <ProjectReference Include="..\..\src\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>
 
+  <!-- A saved career per tech of core whose main build completes a streak on each of its validations. -->
+  <ItemGroup>
+    <None Include="ReferenceBuilds\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The core mod, in mods/core/ beside the tests, loaded by the real mod loader. -->
   <Import Project="..\..\mods\core\CoreMod.targets" />
 
