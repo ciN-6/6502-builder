@@ -10,6 +10,7 @@ public sealed class PartClassTests
         Assert.Null(partClass.CreateChip());
         Assert.Null(partClass.Drawing);
         Assert.Null(partClass.Opcodes);
+        Assert.Null(partClass.Assembler);
         Assert.Empty(partClass.Holes);
         Assert.Empty(partClass.HoleGroups);
     }

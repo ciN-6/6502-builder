@@ -269,7 +269,8 @@ public static class ModLoader
                 groups,
                 partClass?.Opcodes,
                 partClass?.Drawing,
-                read.Equipment);
+                read.Equipment,
+                partClass?.Assembler);
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);

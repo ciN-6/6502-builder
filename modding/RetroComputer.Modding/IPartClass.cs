@@ -20,6 +20,9 @@ public interface IPartClass
     /// <summary>For a processor, its opcode table; <see langword="null"/> for a part that runs no program.</summary>
     OpcodeTable? Opcodes => null;
 
+    /// <summary>For a processor, the assembler of its programs; <see langword="null"/> for a part that runs no program.</summary>
+    IAssembler? Assembler => null;
+
     /// <summary>The holes other parts plug into, when they are generated rather than listed in the file.</summary>
     IReadOnlyList<HoleData> Holes => [];
 
