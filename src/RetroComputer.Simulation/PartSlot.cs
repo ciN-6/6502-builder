@@ -6,7 +6,7 @@ namespace RetroComputer.Simulation;
 /// A part as the engine runs it, and the context its chip is handed: one per part, made when the part is
 /// first compiled and kept, with its drives, for as long as the part stays in place.
 /// </summary>
-internal sealed class PartSlot : IChipContext
+internal sealed class PartSlot : IChipContext, IObservedPart
 {
     private const int Unwired = -1;
 
@@ -95,6 +95,18 @@ internal sealed class PartSlot : IChipContext
     }
 
     public bool QueuedToSettle { get; set; }
+
+    /// <summary>What watches the part for a validation, called after its chip; none by default.</summary>
+    public IPartObserver? Observer { get; set; }
+
+    NetValue IInterfacePart.Read(int pin)
+    {
+        CheckPin(pin);
+        var net = NetOfPin[pin - 1];
+        return net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
+    }
+
+    ReadOnlySpan<double> IInterfacePart.Reading => _reading;
 
     /// <summary>Wires the pins to the nets of a new compilation.</summary>
     public void Rewire(int[] netOfPin) => NetOfPin = netOfPin;

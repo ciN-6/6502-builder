@@ -1,0 +1,162 @@
+namespace RetroComputer.Modding;
+
+/// <summary>
+/// A validation: a continuous check the game runs on the build whenever it is running, through one interface part. It
+/// has a judge, which reads only that part, and may have a generator, which draws inputs from the seed and sends them
+/// through the part; a validation that only watches has none. A mod's class gives its validations
+/// (<see cref="IModClass.Validations"/>); a tech carries them by id.
+/// </summary>
+/// <remarks>
+/// It runs live as soon as its interface part is on the running main build, with nothing to start: a judge is made at
+/// power-on and each time the build changes, which also breaks the streak. Operating a control makes no new judge.
+/// </remarks>
+public interface IValidation
+{
+    /// <summary>The id, prefixed with the mod's id and a dot: <c>core.nop</c>.</summary>
+    string Id { get; }
+
+    /// <summary>The id of the interface part, the only part its judge reads: <c>core.arduino-mega</c>.</summary>
+    string InterfacePart { get; }
+
+    /// <summary>How many work units in a row make a complete streak, at least one.</summary>
+    int StreakLength { get; }
+
+    /// <summary>The metrics taken over each complete streak, ids unique; a record is kept for each.</summary>
+    IReadOnlyList<Metric> Metrics { get; }
+
+    /// <summary>A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation loop.</summary>
+    IJudge CreateJudge();
+
+    /// <summary>A new generator, or <see langword="null"/> for a validation that only watches. None by default.</summary>
+    IGenerator? CreateGenerator() => null;
+}
+
+/// <summary>
+/// What a validation sees of its interface part during a call: its pins, its reading and simulated time. It reads and
+/// changes nothing else; valid only during the call it is handed to. No member allocates.
+/// </summary>
+public interface IInterfacePart
+{
+    /// <summary>The simulated time, in nanoseconds since the build was powered on.</summary>
+    long Now { get; }
+
+    /// <summary>
+    /// The value of the net the pin is on, as it is: <see cref="NetValue.Z"/> for a pin floating or on no net. It draws
+    /// no noise, so reading changes nothing in the run.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    NetValue Read(int pin);
+
+    /// <summary>The part's reading as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with none.</summary>
+    ReadOnlySpan<double> Reading { get; }
+}
+
+/// <summary>
+/// The judge of a validation: reads its interface part as the build runs and says what it sees, through its context.
+/// It is silent: what it says goes to the rules layer, never to the player. Called in the simulation loop: it must not
+/// allocate, and takes time from the context alone.
+/// </summary>
+public interface IJudge
+{
+    /// <summary>
+    /// The judge starts watching: at power-on, or after the build changed. No streak is open; whatever the part read
+    /// before counts for nothing. Does nothing by default.
+    /// </summary>
+    void Begin(IJudgeContext context) { }
+
+    /// <summary>
+    /// Called after the interface part's chip was called (it read its inputs, ran an event it scheduled or heard of a
+    /// control) and, for a part with no chip, when one of its nets changed.
+    /// </summary>
+    void Observe(IJudgeContext context);
+}
+
+/// <summary>What a judge sees and says during a call. Valid only during the call; no member allocates.</summary>
+public interface IJudgeContext : IInterfacePart
+{
+    /// <summary>
+    /// A streak may start now: the judge saw what a streak starts from, such as a reset. A streak already open goes on.
+    /// Until a streak is open, work units count for nothing.
+    /// </summary>
+    void StartStreak();
+
+    /// <summary>One correct answer, now. It counts only while a streak is open.</summary>
+    void WorkUnit();
+
+    /// <summary>
+    /// A wrong or missing answer, now: the streak open, if any, breaks, and nothing counts until the judge starts one
+    /// again. The gap is kept for the hints, never shown on its own.
+    /// </summary>
+    void Break(in Gap gap);
+}
+
+/// <summary>What a judge expected and what it received when it broke a streak: what a hint shows first.</summary>
+/// <param name="Key">The message key that says what was compared, prefixed with the mod's id: <c>core.nop.gap.opcode</c>.</param>
+/// <param name="Expected">What the judge expected, such as an address or a byte.</param>
+/// <param name="Received">What it received instead.</param>
+public readonly record struct Gap(string Key, long Expected, long Received);
+
+/// <summary>
+/// The generator of a validation that sends inputs: drawn from the seed, always through its interface part. Called,
+/// before the judge, each time the judge is. Called in the simulation loop: it must not allocate.
+/// </summary>
+public interface IGenerator
+{
+    /// <summary>The interface part was called, as for <see cref="IJudge.Observe"/>.</summary>
+    void Observe(IGeneratorContext context);
+}
+
+/// <summary>What a generator sees and does during a call. Valid only during the call; no member allocates.</summary>
+public interface IGeneratorContext : IInterfacePart
+{
+    /// <summary>The random source drawn from the seed. Draw from nothing else.</summary>
+    SeededRandom Random { get; }
+
+    /// <summary>Drives one of the interface part's pins, as its chip would (<see cref="IChipContext.Drive"/>).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    void Drive(int pin, NetValue value);
+}
+
+/// <summary>
+/// A metric: a measure taken over a complete streak, in simulated time, whose record is the best value it reached.
+/// Higher is better.
+/// </summary>
+public sealed class Metric
+{
+    private readonly Func<StreakMeasure, double> _measure;
+
+    /// <param name="id">Its id, with no space: <c>work-units-per-second</c>.</param>
+    /// <param name="measure">Its value over a complete streak; it must not allocate.</param>
+    public Metric(string id, Func<StreakMeasure, double> measure)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentNullException.ThrowIfNull(measure);
+        if (id.Any(char.IsWhiteSpace))
+            throw new ArgumentException($"A metric id has no space: '{id}'.", nameof(id));
+        Id = id;
+        _measure = measure;
+    }
+
+    /// <summary>Work units per simulated second: the work units of the streak over the time from its start to its last work unit.</summary>
+    public static Metric WorkUnitsPerSecond { get; } = new("work-units-per-second",
+        streak => streak.Duration > 0 ? streak.WorkUnits * 1e9 / streak.Duration : 0);
+
+    /// <summary>Its id: <c>work-units-per-second</c>.</summary>
+    public string Id { get; }
+
+    /// <summary>Its value over a complete streak.</summary>
+    public double Measure(StreakMeasure streak) => _measure(streak);
+
+    /// <inheritdoc/>
+    public override string ToString() => Id;
+}
+
+/// <summary>A complete streak, as metrics measure it.</summary>
+/// <param name="WorkUnits">Its work units: the validation's streak length.</param>
+/// <param name="Start">When it started, in simulated nanoseconds since power-on.</param>
+/// <param name="End">When its last work unit came.</param>
+public readonly record struct StreakMeasure(int WorkUnits, long Start, long End)
+{
+    /// <summary>How long it lasted, in simulated nanoseconds.</summary>
+    public long Duration => End - Start;
+}
