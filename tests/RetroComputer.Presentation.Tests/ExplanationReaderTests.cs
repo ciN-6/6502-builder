@@ -211,4 +211,37 @@ public sealed class ExplanationReaderTests
 
         Assert.Equal([(3, 6), (3, 13), (5, 3)], reading.Errors.Select(error => (error.Line, error.Column)));
     }
+
+    // ---- A hint's text. ----
+
+    [Fact]
+    public void A_hint_s_text_is_one_paragraph_with_inline_code_references_and_values()
+    {
+        var reading = ExplanationReader.ReadInline(
+            "Tie it through a [W65C02S](part:core.w65c02s) of {core.w65c02s.price}, hold [RESB](pin:core.w65c02s/40) at `$EA`.",
+            "core.tech.test.hint.1", "en", Context());
+
+        Assert.Empty(reading.Errors);
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(reading.Document!.Blocks));
+        Assert.Equal("Tie it through a W65C02S of $ 8.00, hold RESB at `$EA`.", Text(paragraph.Inlines));
+        Assert.Equal(
+            [new ReferenceTarget("core.w65c02s"), new ReferenceTarget("core.w65c02s", 40)],
+            paragraph.Inlines.OfType<Reference>().Select(reference => reference.Target));
+    }
+
+    [Theory]
+    [InlineData("# A title", 1, 1)]
+    [InlineData("One.\n\nTwo.", 3, 1)]
+    [InlineData("- a list", 1, 1)]
+    [InlineData("```\nLDA\n```", 1, 1)]
+    [InlineData("Hold [RESB](pin:core.w65c02s/41).", 1, 6)]
+    [InlineData("See [the datasheet](https://wdc65xx.com).", 1, 5)]
+    public void A_hint_s_text_refuses_blocks_a_second_paragraph_and_bad_references_at_their_line_and_column(string text, int line, int column)
+    {
+        var reading = ExplanationReader.ReadInline(text, "core.tech.test.hint.1", "en", Context());
+
+        var error = Assert.Single(reading.Errors);
+        Assert.Equal(("core.tech.test.hint.1", line, column), (error.File, error.Line, error.Column));
+        Assert.Null(reading.Document);
+    }
 }
