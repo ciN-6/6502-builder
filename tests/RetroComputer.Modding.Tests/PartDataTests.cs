@@ -258,6 +258,45 @@ public sealed class PartDataTests
         Assert.Single(Inverter(controls: controls, contacts: [new ContactData([1, 2], "press")]).Contacts);
     }
 
+    [Fact]
+    public void An_instrument_s_board_puts_its_pins_in_headers_across_or_down_from_its_top_left_corner()
+    {
+        var board = new HeaderPackage(1000, 500,
+            [new PinHeader(100, 100, HeaderDirection.Across, [3, 1]), new PinHeader(900, 200, HeaderDirection.Down, [2, 4])]);
+
+        Assert.Equal(4, board.PinCount);
+        Assert.Equal((1000, 500), (board.WidthMils, board.HeightMils));
+        Assert.Equal(new PaintPoint(200, 100), board.PinOffset(1));
+        Assert.Equal(new PaintPoint(900, 200), board.PinOffset(2));
+        Assert.Equal(new PaintPoint(100, 100), board.PinOffset(3));
+        Assert.Equal(new PaintPoint(900, 300), board.PinOffset(4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => board.PinOffset(5));
+        Assert.Equal(board, new HeaderPackage(1000, 500,
+            [new PinHeader(100, 100, HeaderDirection.Across, [3, 1]), new PinHeader(900, 200, HeaderDirection.Down, [2, 4])]));
+        Assert.NotEqual(board, new HeaderPackage(1000, 500,
+            [new PinHeader(100, 100, HeaderDirection.Across, [1, 3]), new PinHeader(900, 200, HeaderDirection.Down, [2, 4])]));
+    }
+
+    [Fact]
+    public void Each_pin_of_an_instrument_s_board_is_in_one_header_numbered_from_one_with_no_gap()
+    {
+        Assert.Throws<ArgumentException>(() => new HeaderPackage(1000, 500, [new PinHeader(0, 0, HeaderDirection.Across, [1, 1])]));
+        Assert.Throws<ArgumentException>(() => new HeaderPackage(1000, 500, [new PinHeader(0, 0, HeaderDirection.Across, [1, 3])]));
+        Assert.Throws<ArgumentException>(() => new PinHeader(0, 0, HeaderDirection.Down, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HeaderPackage(0, 500, [new PinHeader(0, 0, HeaderDirection.Across, [1])]));
+    }
+
+    [Fact]
+    public void A_reading_says_where_each_field_starts_and_equals_another_with_the_same_fields()
+    {
+        var layout = new ReadingLayout([new("count", ReadingFieldKind.Number, 1), new("log", ReadingFieldKind.Bytes, 8), new("pins", ReadingFieldKind.Number, 3)]);
+
+        Assert.Equal((0, 1, 9), (layout.Offset("count"), layout.Offset("log"), layout.Offset("pins")));
+        Assert.Throws<ArgumentException>(() => layout.Offset("missing"));
+        Assert.Equal(layout, new ReadingLayout([new("count", ReadingFieldKind.Number, 1), new("log", ReadingFieldKind.Bytes, 8), new("pins", ReadingFieldKind.Number, 3)]));
+        Assert.NotEqual(layout, new ReadingLayout([new("count", ReadingFieldKind.Number, 1)]));
+    }
+
     private static PartData Inverter(
         string id = "test.inverter",
         PinData[]? pins = null,

@@ -321,7 +321,12 @@ public static class ModLoader
             "board" => new BoardPackage(),
             "two-lead" => new TwoLeadPackage(package.MaxSpan),
             "wire" => new WirePackage(),
-            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead or wire."),
+            "headers" => new HeaderPackage(
+                package.WidthMils ?? throw new ModLoadException(file, "a headers package says how wide its board is (widthMils)."),
+                package.HeightMils ?? throw new ModLoadException(file, "a headers package says how high its board is (heightMils)."),
+                [.. (package.Headers ?? throw new ModLoadException(file, "a headers package lists its headers.")).Select(header =>
+                    new PinHeader(header.XMils, header.YMils, ParseKind<HeaderDirection>(file, header.Direction, "header direction"), header.Pins))]),
+            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead, wire or headers."),
         };
     }
 

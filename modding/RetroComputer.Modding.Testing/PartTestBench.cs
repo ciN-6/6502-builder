@@ -155,6 +155,12 @@ public sealed class PartTestBench
         return placed.Controls[index];
     }
 
+    /// <summary>
+    /// A part's reading, as its chip last wrote it (<see cref="IChipContext.Reading"/>), field after field as its data's
+    /// <see cref="PartData.Reading"/> lays them out; empty for a part with no reading. Valid until the bench runs again.
+    /// </summary>
+    public ReadOnlySpan<double> Reading(BenchPart part) => _parts[part.Index].Reading;
+
     /// <summary>Whether the part is powered: always, unless the bench models supplies.</summary>
     public bool IsPowered(BenchPart part) => _parts[part.Index].IsOn;
 
@@ -445,7 +451,12 @@ public sealed class PartTestBench
             NetOfPin = new int[data.Pins.Count];
             Array.Fill(NetOfPin, Unwired);
             Controls = new int[data.Controls.Count];
+            _reading = new double[data.Reading?.Size ?? 0];
         }
+
+        private readonly double[] _reading;
+
+        public Span<double> Reading => _reading;
 
         public int Index { get; }
         public PartData Data { get; }

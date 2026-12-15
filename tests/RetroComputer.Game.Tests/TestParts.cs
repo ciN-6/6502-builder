@@ -77,7 +77,11 @@ internal static class TestParts
         ],
         isEquipment: true);
 
-    /// <summary>A registry holding every test part.</summary>
+    /// <summary>An instrument with no pins whose reading counts the microseconds since its power-on, after a marker 7.</summary>
+    public static readonly PartData Meter = new(
+        "test.meter", "test.part.meter", [], new BoardPackage(), new Money(100),
+        reading: new ReadingLayout([new("marker", ReadingFieldKind.Number, 1), new("ticks", ReadingFieldKind.Number, 1)]));
+
     /// <summary>A resistor, with no chip, whose leads reach one pin pitch apart at most.</summary>
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
@@ -96,6 +100,7 @@ internal static class TestParts
         registry.Register(Knob, () => new Tie(NetValue.Strong0));
         registry.Register(Lever, () => new LeverChip());
         registry.Register(Resistor);
+        registry.Register(Meter, () => new MeterChip());
         return registry;
     }
 
@@ -182,4 +187,23 @@ internal sealed class LeverChip : IChip
 
     private static void Drive(IChipContext context) =>
         context.Drive(1, context.Control(0) > 0 || context.Control(1) == 1 ? NetValue.Strong1 : NetValue.Strong0);
+}
+
+/// <summary>Writes 7 in its reading's marker at power-on, then counts each microsecond in its ticks.</summary>
+internal sealed class MeterChip : IChip
+{
+    public void OnPowerOn(IChipContext context)
+    {
+        context.Reading[0] = 7;
+        context.Reading[1] = 0;
+        context.Schedule(1000, 0);
+    }
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        context.Reading[1]++;
+        context.Schedule(1000, 0);
+    }
 }

@@ -80,8 +80,8 @@ public sealed class Snapshot
     public ReadOnlySpan<float> PartVisuals => _partVisuals.AsSpan(0, _visualCount);
 
     /// <summary>
-    /// Each instrument's fixed-size reading, at the offsets the <see cref="Topology"/> gives. Zero until
-    /// the contract lets a part fill it.
+    /// Each instrument's fixed-size reading as its chip last wrote it (<see cref="IChipContext.Reading"/>), at the
+    /// offsets the <see cref="Topology"/> gives; zeros while switched off.
     /// </summary>
     public ReadOnlySpan<double> Readings => _readings.AsSpan(0, _readingSize);
 

@@ -53,6 +53,15 @@ internal static class TestParts
         controls: [new ControlData("press", "test.control.press", ControlKind.PushButton)],
         contacts: [new ContactData([1, 4]), new ContactData([2, 3]), new ContactData([1, 2], "press")]);
 
+    /// <summary>An instrument that counts the rising edges on IN in its reading, and keeps the last level it saw.</summary>
+    public static readonly PartData CounterData = new(
+        "test.counter",
+        "test.part.counter",
+        [new(1, "IN", PinKind.Input)],
+        new ModulePackage(1),
+        new Money(1),
+        reading: new ReadingLayout([new("edges", ReadingFieldKind.Number, 1), new("level", ReadingFieldKind.Number, 1)]));
+
     public static readonly PartData TriggerData = new(
         "test.trigger",
         "test.part.trigger",
@@ -164,4 +173,19 @@ internal sealed class Switch : IChip
         var strong = context.Grade?.Id == "strong";
         context.Drive(3, context.Control(0) == 1 ? (strong ? NetValue.Strong1 : NetValue.Weak1) : (strong ? NetValue.Strong0 : NetValue.Weak0));
     }
+}
+
+/// <summary>Counts the rising edges on IN in its reading's <c>edges</c>, and writes the level it saw in <c>level</c>.</summary>
+internal sealed class Counter : IChip
+{
+    public void OnInputsChanged(IChipContext context)
+    {
+        var high = context.Read(1).IsHigh() ? 1 : 0;
+        var reading = context.Reading;
+        if (high == 1 && reading[1] == 0)
+            reading[0]++;
+        reading[1] = high;
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
 }

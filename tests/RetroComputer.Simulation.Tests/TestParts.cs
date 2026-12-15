@@ -28,6 +28,13 @@ internal static class TestParts
         [new(1, "IN", PinKind.Input)],
         new ModulePackage(1), new Money(1));
 
+    /// <summary>An instrument, an off-board module: IN; its reading counts the rising edges it saw.</summary>
+    public static readonly PartData EdgeCounterData = new(
+        "test.edge-counter", "test.part.edge-counter",
+        [new(1, "IN", PinKind.Input)],
+        new ModulePackage(1), new Money(1),
+        reading: new ReadingLayout([new("edges", ReadingFieldKind.Number, 1)]));
+
     /// <summary>A part with a bug, an off-board module: IN.</summary>
     public static readonly PartData ThrowerData = new(
         "test.thrower", "test.part.thrower",
@@ -212,4 +219,19 @@ internal sealed class JitteryClock : IChip
         context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
         context.Schedule(100 + context.Random.NextInt32(50), 0);
     }
+}
+/// <summary>Counts the rising edges on IN in its reading.</summary>
+internal sealed class EdgeCounter : IChip
+{
+    private bool _high;
+
+    public void OnInputsChanged(IChipContext context)
+    {
+        var high = context.Read(1).IsHigh();
+        if (high && !_high)
+            context.Reading[0]++;
+        _high = high;
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
 }

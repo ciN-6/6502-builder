@@ -49,4 +49,12 @@ public interface IChipContext
 
     /// <summary>The grade the part is placed at, or <see langword="null"/> for a part without grades.</summary>
     GradeData? Grade => null;
+
+    /// <summary>
+    /// The part's reading, for an instrument: its <see cref="PartData.Reading"/>'s values, field after field in the
+    /// layout's order (<see cref="ReadingLayout.Offset"/>), which the chip writes as it measures and the view shows. All
+    /// 0 when the part comes into the circuit; what the chip writes stays until it writes again. Empty for a part with
+    /// no reading.
+    /// </summary>
+    Span<double> Reading => Span<double>.Empty;
 }

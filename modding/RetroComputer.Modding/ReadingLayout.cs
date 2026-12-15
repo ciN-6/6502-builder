@@ -27,6 +27,25 @@ public sealed record ReadingLayout
 
     /// <summary>How many values the whole reading holds.</summary>
     public int Size { get; }
+
+    /// <summary>Where a field's values start in the reading: the lengths of the fields before it.</summary>
+    /// <exception cref="ArgumentException">The reading has no field with that id.</exception>
+    public int Offset(string fieldId)
+    {
+        var offset = 0;
+        foreach (var field in Fields)
+        {
+            if (field.Id == fieldId) return offset;
+            offset += field.Length;
+        }
+        throw new ArgumentException($"The reading has no field '{fieldId}'.", nameof(fieldId));
+    }
+
+    /// <summary>Whether the other layout has the same fields, in the same order.</summary>
+    public bool Equals(ReadingLayout? other) => other is not null && Fields.SequenceEqual(other.Fields);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Size, Fields.Count);
 }
 
 /// <summary>A field of an instrument's reading.</summary>

@@ -363,6 +363,26 @@ public sealed class PartTestBenchTests
     }
 
     [Fact]
+    public void An_instrument_writes_its_reading_which_the_bench_reads_back()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var input = bench.AddNet();
+        var counter = bench.Place(TestParts.CounterData, new Counter());
+        bench.Connect(counter, "IN", input);
+        Assert.Equal([0.0, 0.0], bench.Reading(counter).ToArray());
+
+        for (var edge = 0; edge < 3; edge++)
+        {
+            bench.Drive(input, NetValue.Strong1);
+            bench.Drive(input, NetValue.Strong0);
+        }
+        bench.Drive(input, NetValue.Strong1);
+
+        Assert.Equal([4.0, 1.0], bench.Reading(counter).ToArray());
+        Assert.True(bench.Reading(bench.Place(TestParts.TieData, new Tie(NetValue.Strong0))).IsEmpty);
+    }
+
+    [Fact]
     public void A_control_operated_on_the_bench_reaches_the_chip_which_sees_its_grade()
     {
         var bench = new PartTestBench(seed: 1);

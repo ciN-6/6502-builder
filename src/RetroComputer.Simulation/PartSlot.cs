@@ -13,6 +13,7 @@ internal sealed class PartSlot : IChipContext
     private readonly SimulationEngine _engine;
     private readonly int[] _powerPins;
     private readonly int[] _groundPins;
+    private readonly double[] _reading;
 
     public PartSlot(SimulationEngine engine, CircuitPart part)
     {
@@ -29,6 +30,7 @@ internal sealed class PartSlot : IChipContext
             for (var i = 0; i < Controls.Length; i++)
                 Controls[i] = controls[i];
         }
+        _reading = new double[part.Data.Reading?.Size ?? 0];
         Drives = new NetValue[part.Data.Pins.Count];
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
@@ -100,6 +102,9 @@ internal sealed class PartSlot : IChipContext
     public long Now => _engine.Now;
 
     public SeededRandom Random => _engine.Random;
+
+    /// <summary>Its reading, kept for as long as the part stays in place.</summary>
+    public Span<double> Reading => _reading;
 
     public int Control(int index)
     {

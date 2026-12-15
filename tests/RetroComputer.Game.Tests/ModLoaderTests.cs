@@ -118,6 +118,8 @@ public sealed class ModLoaderTests
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [], "price": 1 }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "can" } }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "price": 0.001 }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "headers", "widthMils": 100, "headers": [] } }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "headers", "widthMils": 100, "heightMils": 100, "headers": [ { "xMils": 0, "yMils": 0, "direction": "up", "pins": [1] } ] }, "pins": [ { "name": "A", "kind": "input" } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "colour": "red" }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "class": "Broken.Part" }""")]
     [InlineData("techs/broken.json", """{ "id": "broken.tech", "nameKey": "k", "unlockConditions": [ {} ] }""")]
@@ -183,6 +185,29 @@ public sealed class ModLoaderTests
         Assert.Equal([new HoleData("h1", 0, 100), new HoleData("h2", 100, 100)], data.Holes);
         Assert.Equal(["h1", "h2"], Assert.Single(data.HoleGroups).Holes);
         Assert.Null(part.CreateChip());
+    }
+
+    [Fact]
+    public void An_instrument_s_board_lists_its_headers_in_its_part_file()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/logger.json", """
+            {
+              "id": "full.logger",
+              "nameKey": "full.part.logger",
+              "package": { "kind": "headers", "widthMils": 1000, "heightMils": 600,
+                           "headers": [ { "xMils": 100, "yMils": 100, "direction": "across", "pins": [ 2, 1 ] },
+                                        { "xMils": 900, "yMils": 200, "direction": "down", "pins": [ 3 ] } ] },
+              "pins": [ { "name": "A", "kind": "input" }, { "name": "B", "kind": "input" }, { "name": "GND", "kind": "not-connected" } ]
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(
+            new HeaderPackage(1000, 600, [new PinHeader(100, 100, HeaderDirection.Across, [2, 1]), new PinHeader(900, 200, HeaderDirection.Down, [3])]),
+            data.Package);
     }
 
     [Fact]

@@ -48,6 +48,27 @@ public sealed class ControlTests
         Assert.Equal(NetValue.Weak1, engine.Read(CircuitPoint.AtPin(1, 1)));
     }
 
+    [Fact]
+    public void An_instrument_s_reading_is_what_its_chip_wrote_and_stays_while_it_stays_in_place()
+    {
+        var counter = new EdgeCounter();
+        var clock = new Clock();
+        var engine = new SimulationEngine(seed: 1);
+        var circuit = new Circuit(
+            [new CircuitPart(1, TestParts.ClockData, clock), new CircuitPart(2, TestParts.EdgeCounterData, counter)],
+            [new CircuitWire(1, CircuitPoint.AtPin(1, 1), CircuitPoint.AtPin(2, 1))]);
+        engine.Load(circuit);
+        var atPowerOn = engine.ReadingOf(2)[0]; // IN floats for a moment, and may read a 1.
+
+        engine.Advance(4 * Clock.HalfPeriodNs);
+        engine.Load(circuit);
+        engine.Advance(2 * Clock.HalfPeriodNs);
+
+        Assert.Equal([atPowerOn + 3], engine.ReadingOf(2).ToArray());
+        Assert.True(engine.ReadingOf(1).IsEmpty);
+        Assert.True(engine.ReadingOf(99).IsEmpty);
+    }
+
     private sealed class Lever : IChip
     {
         public int ControlsChanged { get; private set; }
