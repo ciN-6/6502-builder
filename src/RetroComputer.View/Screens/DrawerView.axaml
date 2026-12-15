@@ -67,6 +67,12 @@
               <DataTemplate DataType="panels:TechPanelViewModel">
                 <views:TechPanelView />
               </DataTemplate>
+              <DataTemplate DataType="panels:ConsoleViewModel">
+                <views:ConsoleView />
+              </DataTemplate>
+              <DataTemplate DataType="panels:ArduinoFaceViewModel">
+                <views:ArduinoFaceView />
+              </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>
         </Panel>

@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.Presentation.Instruments;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
@@ -32,6 +33,9 @@ public sealed partial class App : Application
     /// <summary>The techs' explanations in the mods loaded, read once at startup for their errors.</summary>
     public TechExplanations Explanations { get; private set; } = null!;
 
+    /// <summary>The sketches in the mods loaded, read once at startup.</summary>
+    public Sketches Sketches { get; private set; } = Sketches.None;
+
     public override void Initialize()
     {
         Mods = ModLoader.Load(ModsFolder);
@@ -39,6 +43,7 @@ public sealed partial class App : Application
         foreach (var mod in Mods.Mods)
             Localizer.AddModTables(mod.Folder);
         Explanations = TechExplanations.Load(Mods, Localizer);
+        Sketches = Sketches.Load(Mods);
         AvaloniaXamlLoader.Load(this);
     }
 
@@ -69,7 +74,8 @@ public sealed partial class App : Application
     /// commands go nowhere. The menu lists the careers saved in <paramref name="data"/>, if given.
     /// </summary>
     public MainWindow CreateMainWindow(ILogicChannels? channels = null, DataFolder? data = null) =>
-        new() { DataContext = new ShellViewModel(Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data) };
+        new() { DataContext = new ShellViewModel(
+            Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches) };
 
     /// <summary>
     /// Reads the player's settings from <paramref name="data"/> and applies the language; the settings are saved

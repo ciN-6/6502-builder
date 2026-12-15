@@ -6,6 +6,7 @@ using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.Presentation.Instruments;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Workbenches;
@@ -24,6 +25,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private bool _isPowered;
     private long _powerCommandId;
     private bool _layoutChanged;
+    private readonly TechTree _techs;
+    private long _careerVersion = -1;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -32,10 +35,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="parts">The parts the game knows; none unless given.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
     /// <param name="explanations">The techs' explanations, which the Tech panel shows; none unless given.</param>
+    /// <param name="techs">The tech tree, whose techs say which panels they open; none unless given.</param>
+    /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     public CareerViewModel(
         Localizer localizer, Action mainMenu, TimeProvider? time = null,
-        ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null)
+        ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null,
+        TechTree? techs = null, Sketches? sketches = null)
     {
+        _techs = techs ?? TechTree.Empty;
         _localizer = localizer;
         _mainMenu = mainMenu;
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
@@ -56,7 +63,18 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
         Tech = new TechPanelViewModel(explanations, Workbench.Highlight);
         Drawers.SetPanelContent(CorePanels.Tech, Tech);
+        Console = new ConsoleViewModel(localizer);
+        Drawers.SetPanelContent(CorePanels.Console, Console);
+        ArduinoFace = new ArduinoFaceViewModel(sketches);
+        Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
+        Workbench.PartClicked += OnPartClicked;
     }
+
+    /// <summary>The Console: what the Arduino Mega prints.</summary>
+    public ConsoleViewModel Console { get; }
+
+    /// <summary>The Arduino Mega's face, in the top drawer.</summary>
+    public ArduinoFaceViewModel ArduinoFace { get; }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
@@ -121,7 +139,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>
     /// A snapshot the frame loop hands on: the top bar's money, power and streak, then the workbench and its
-    /// Inventory.
+    /// Inventory, the panels the unlocked techs open, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -138,6 +156,45 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
         Workbench.OnSnapshot(snapshot);
         Tech.Update(snapshot.Career);
+        ShowPanelsOf(snapshot.Career);
+        ShowFacesOf(snapshot.Topology);
+        Console.OnSnapshot(snapshot);
+        ArduinoFace.OnSnapshot(snapshot);
+    }
+
+    /// <summary>The panels each unlocked tech opens, as the career's summary changes; a panel the game does not know is left out.</summary>
+    private void ShowPanelsOf(CareerSummary summary)
+    {
+        if (summary.Version == _careerVersion)
+            return;
+        _careerVersion = summary.Version;
+        foreach (var techId in summary.UnlockedTechs)
+        {
+            if (!_techs.TryGet(techId, out var tech))
+                continue;
+            foreach (var panel in tech.Panels)
+            {
+                if (Drawers.Knows(panel))
+                    Drawers.ShowPanel(panel);
+            }
+        }
+    }
+
+    /// <summary>The face of each instrument placed, which then makes it useful.</summary>
+    private void ShowFacesOf(Topology topology)
+    {
+        foreach (var part in topology.Parts)
+        {
+            if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
+                Drawers.ShowPanel(face);
+        }
+    }
+
+    /// <summary>A click on a placed instrument opens its face in the drawer that holds it, the top one by default.</summary>
+    private void OnPartClicked(object? sender, TopologyPart part)
+    {
+        if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
+            Drawers.OpenPanel(face);
     }
 
     /// <summary>
@@ -222,6 +279,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         SendLayoutIfChanged();
         IsPowered = false;
         Tech.Dispose();
+        Console.Dispose();
         _mainMenu();
     }
 }

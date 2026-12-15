@@ -105,7 +105,7 @@ What turns an assembly source into the bytes a chip holds, for one processor: th
 _Avoid_: Compiler, assembler engine, toolchain
 
 **Console**:
-Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. Nothing in it is kept.
+Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when it missed some because the instrument wrote faster than it read. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log
 
 **Control**:
@@ -115,6 +115,10 @@ _Avoid_: Setting, knob, input, widget
 **Equipment**:
 A part bought once at a grade and kept, such as an instrument, the programmer or the clock module, as opposed to a part used up in a build and paid for each time. The career remembers the grade it owns, and the part is placed at that grade.
 _Avoid_: Tool, device, gear
+
+**Face**:
+The enlarged front of an instrument or of the programmer, shown as a panel in a drawer when the player clicks the part on the workbench: the Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
+_Avoid_: Front panel, inspector, detail view
 
 **Grade**:
 A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; equipment such as instruments and the programmer is bought once at a grade and kept, while parts used up in a build are paid for at their grade each time. A worse grade never fails at random; it only behaves worse.

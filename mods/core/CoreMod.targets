@@ -30,6 +30,7 @@
       <CoreModData Include="$(CoreModSource)parts/**/*.json" Folder="parts/" />
       <CoreModData Include="$(CoreModSource)techs/**/*.json" Folder="techs/" />
       <CoreModData Include="$(CoreModSource)lang/**/*.json;$(CoreModSource)lang/**/*.md" Folder="lang/" />
+      <CoreModData Include="$(CoreModSource)sketches/**/*.ino" Folder="sketches/" />
     </ItemGroup>
 
     <Copy SourceFiles="@(CoreModFile)" DestinationFolder="$(CoreModDestination)" SkipUnchangedFiles="true" />

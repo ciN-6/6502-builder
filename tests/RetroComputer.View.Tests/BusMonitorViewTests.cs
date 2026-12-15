@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -6,6 +7,8 @@ using Avalonia.VisualTree;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
+using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Instruments;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
 using RetroComputer.Simulation;
@@ -67,7 +70,13 @@ public sealed class BusMonitorViewTests : IDisposable
         // Placing the push-button unlocks Bus monitor: the Arduino Mega.
         Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Bus monitor");
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
+        // It opens the Console in the bottom drawer; the Arduino's face waits for the Arduino.
+        Until(() => Career.Drawers.Bottom.Tabs.Any(tab => tab.Id == CorePanels.Console));
+        Render();
+        Assert.Single(Find<DrawerView>(_window, "BottomDrawer").GetVisualDescendants().OfType<ConsoleView>());
+        Assert.DoesNotContain(Career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Drop(Arduino, new PaintPoint(3100, -1700));
+        Until(() => Career.Drawers.Top.Tabs.Any(tab => tab.Id == CorePanels.ArduinoMegaFace));
         var arduino = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Arduino);
         Assert.Empty(arduino.Part.Part.PlantedPins);
         Assert.All(Enumerable.Range(1, ArduinoMega.PinCount), pin => Assert.False(arduino.IsPlanted(pin)));
@@ -87,6 +96,38 @@ public sealed class BusMonitorViewTests : IDisposable
         Until(() => !Career.Announcement.IsShown && !Career.Refusal.IsShown, seconds: 10);
         Render();
         Screenshots.Save(_window, "bus-monitor.png");
+
+        // The Console prints the cycles as the sketch does.
+        Until(() => Career.Console.Lines.Count >= 2);
+        Assert.All(Career.Console.Lines.Where(line => !line.IsNote),
+            line => Assert.Matches("^[01]{16}   [01]{8}   [0-9a-f]{4}  [rW] [0-9a-f]{2}$", line.Text));
+        Render();
+        Assert.Contains(Find<DrawerView>(_window, "BottomDrawer").GetVisualDescendants().OfType<TextBlock>(),
+            block => block.Classes.Contains("line"));
+
+        // A click on the Arduino's board opens its face in the top drawer.
+        Assert.False(Career.Drawers.Top.IsOpen);
+        var board = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Arduino).Bounds;
+        var viewport = Find<Panel>(_window, "Viewport");
+        (x, y) = Workbench.ToViewport(board.Centre);
+        Workbench.PanBy(viewport.Bounds.Width / 2 - x, viewport.Bounds.Height * 0.3 - y);
+        Render();
+        (x, y) = Workbench.ToViewport(new PaintPoint(board.Centre.X, board.Centre.Y + 400));
+        Click(_window, viewport.TranslatePoint(new Point(x, y), _window)!.Value);
+        Until(() => Career.Drawers.Top.IsOpen && Career.Drawers.Top.ActiveTab?.Id == CorePanels.ArduinoMegaFace);
+        Render();
+        var face = Assert.Single(Find<DrawerView>(_window, "TopDrawer").GetVisualDescendants().OfType<ArduinoFaceView>());
+        Assert.Contains("attachInterrupt(digitalPinToInterrupt(CLOCK), onClock, RISING);", Find<SelectableTextBlock>(face, "SketchText").Text);
+        Assert.Equal(ArduinoMega.PinCount, Career.ArduinoFace.Pins.Count);
+        Assert.Contains(Career.ArduinoFace.Pins, pin => pin.Level != PinLevel.NotRead);
+
+        // For the author's screenshot: the Console in the bottom drawer, the face in the top one.
+        Career.Drawers.Top.Resize(300);
+        Career.Drawers.Bottom.Resize(240);
+        Until(() => !Career.Announcement.IsShown && !Career.Refusal.IsShown, seconds: 10);
+        Render();
+        Render();
+        Screenshots.Save(_window, "bus-monitor-console-and-face.png");
     }
 
     /// <summary>The power module to the rails, the processor's supply and inputs, and the clock to PHI2.</summary>
