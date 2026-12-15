@@ -17,6 +17,15 @@ internal static class TestParts
         new ModulePackage(3),
         new Money(20));
 
+    /// <summary>A memory of four bytes, erased to <c>$A5</c>, whose chip puts the byte its two inputs select on its outputs.</summary>
+    public static readonly PartData TinyRomData = new(
+        "test.tiny-rom",
+        "test.part.tiny-rom",
+        [new(1, "A0", PinKind.Input), new(2, "A1", PinKind.Input), .. Enumerable.Range(0, 8).Select(bit => new PinData(3 + bit, $"D{bit}", PinKind.PushPull))],
+        new ModulePackage(10),
+        new Money(10),
+        content: new ContentData(4, erased: 0xA5));
+
     public static readonly PartData TieData = new(
         "test.tie",
         "test.part.tie",
@@ -109,6 +118,20 @@ internal sealed class FlipFlop : IChip
 }
 
 /// <summary>Drives OUT with a fixed value.</summary>
+/// <summary>The chip of <see cref="TestParts.TinyRomData"/>: the byte at the address on A0–A1, on D0–D7.</summary>
+internal sealed class TinyRom : IChip
+{
+    public void OnInputsChanged(IChipContext context)
+    {
+        var address = (context.Read(1).IsHigh() ? 1 : 0) | (context.Read(2).IsHigh() ? 2 : 0);
+        var value = context.Content[address];
+        for (var bit = 0; bit < 8; bit++)
+            context.Drive(3 + bit, (value >> bit & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+    }
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+}
+
 internal sealed class Tie(NetValue value) : IChip
 {
     public void OnInputsChanged(IChipContext context) => context.Drive(1, value);

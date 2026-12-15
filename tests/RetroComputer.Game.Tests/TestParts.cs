@@ -87,6 +87,12 @@ internal static class TestParts
         "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
         new TwoLeadPackage(maxSpan: 1), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
 
+    /// <summary>A memory of four bytes, erased to <c>$FF</c>, in a two-pin DIP, driving OUT from bit 0 of its first byte.</summary>
+    public static readonly PartData Memory = new(
+        "test.memory", "test.part.memory",
+        [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected)],
+        new DipPackage(2, DipWidth.Narrow), new Money(100), content: new ContentData(4));
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -101,6 +107,7 @@ internal static class TestParts
         registry.Register(Lever, () => new LeverChip());
         registry.Register(Resistor);
         registry.Register(Meter, () => new MeterChip());
+        registry.Register(Memory, () => new MemoryChip());
         return registry;
     }
 
@@ -119,6 +126,15 @@ internal static class TestParts
         career.Inventory.Add(Resistor.Id, 2);
         return career;
     }
+}
+
+/// <summary>The chip of <see cref="TestParts.Memory"/>: OUT is bit 0 of its first byte.</summary>
+internal sealed class MemoryChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) =>
+        context.Drive(1, (context.Content[0] & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
 }
 
 internal sealed class Tie(NetValue value) : IChip

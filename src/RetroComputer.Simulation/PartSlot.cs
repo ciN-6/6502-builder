@@ -14,6 +14,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     private readonly int[] _powerPins;
     private readonly int[] _groundPins;
     private readonly double[] _reading;
+    private readonly ReadOnlyMemory<byte> _content;
 
     public PartSlot(SimulationEngine engine, CircuitPart part)
     {
@@ -31,6 +32,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
                 Controls[i] = controls[i];
         }
         _reading = new double[part.Data.Reading?.Size ?? 0];
+        _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
@@ -118,6 +120,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Its reading, kept for as long as the part stays in place.</summary>
     public Span<double> Reading => _reading;
 
+    /// <summary>Its non-volatile memory, kept for as long as the part stays in place.</summary>
+    public ReadOnlySpan<byte> Content => _content.Span;
+
     public int Control(int index)
     {
         if ((uint)index >= (uint)Controls.Length)
@@ -153,6 +158,22 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     {
         ArgumentOutOfRangeException.ThrowIfNegative(delayNanoseconds);
         _engine.Schedule(this, delayNanoseconds, eventId);
+    }
+
+    /// <summary>The bytes the part comes with: those given, or an erased chip's.</summary>
+    private static ReadOnlyMemory<byte> ContentOf(CircuitPart part)
+    {
+        if (part.Data.Content is not { } content)
+        {
+            if (!part.Content.IsEmpty)
+                throw new ArgumentException($"'{part.Data.Id}' holds no content, yet {part.Content.Length} bytes were given.", nameof(part));
+            return ReadOnlyMemory<byte>.Empty;
+        }
+        if (part.Content.IsEmpty)
+            return content.NewErased();
+        if (part.Content.Length != content.Size)
+            throw new ArgumentException($"'{part.Data.Id}' holds {content.Size} bytes, not {part.Content.Length}.", nameof(part));
+        return part.Content;
     }
 
     private NetValue SupplyLevel(int index)
