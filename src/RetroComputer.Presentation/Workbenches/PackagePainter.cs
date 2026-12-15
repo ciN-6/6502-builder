@@ -21,6 +21,8 @@ public static class PackagePainter
     public static readonly PaintColor ModuleBody = new(0x1E, 0x5C, 0x3A);
     public static readonly PaintColor HeaderPin = new(0xD4, 0xB0, 0x48);
     public static readonly PaintColor LeadBody = new(0xD9, 0xC6, 0x98);
+    public static readonly PaintColor InstrumentBody = new(0x00, 0x7C, 0x88);
+    public static readonly PaintColor HeaderBody = new(0x1C, 0x1C, 0x1E);
 
     /// <summary>The colours wires take in turn, by their id: red, black, blue, yellow, green, orange, white.</summary>
     public static readonly IReadOnlyList<PaintColor> WireColours =
@@ -44,6 +46,7 @@ public static class PackagePainter
             case DipPackage dip: Dip(painter, data, dip, body, marked); break;
             case ModulePackage: Module(painter, data, body); break;
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
+            case HeaderPackage headers: Headers(painter, headers, body); break;
             default: Holder(painter, data, body); break;
         }
     }
@@ -106,6 +109,20 @@ public static class PackagePainter
         var hasControls = data.Controls.Any(control => control.Bounds is not null);
         var at = hasControls ? new PaintPoint(body.Centre.X, body.Y + PackageGeometry.ModuleNameMargin / 2.0 + 20) : body.Centre;
         painter.Text(PaintText.Translated(data.NameKey), at, 90, ChipMarking, TextAlignment.Centre);
+    }
+
+    /// <summary>An instrument's board, each header a black strip with a socket for each pin, where wires plug in.</summary>
+    private static void Headers(IPainter painter, HeaderPackage package, PaintRectangle body)
+    {
+        painter.Rectangle(body, InstrumentBody, new PaintStroke(Darker(InstrumentBody), 10), cornerRadius: 40);
+        foreach (var header in package.Headers)
+        {
+            var first = header.PinAt(0);
+            var last = header.PinAt(header.Pins.Count - 1);
+            painter.Rectangle(PaintRectangle.Between(first, last).Inflate(48), HeaderBody);
+        }
+        foreach (var pin in painter.Pins)
+            painter.Rectangle(new PaintRectangle(pin.X - 22, pin.Y - 22, 44, 44), Darker(HeaderBody), new PaintStroke(Metal, 4));
     }
 
     private static void TwoLeads(IPainter painter, IReadOnlyList<PaintPoint> pins)

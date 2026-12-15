@@ -71,6 +71,24 @@ public sealed class BuildPainterTests
     }
 
     [Fact]
+    public void An_instrument_s_board_is_drawn_from_its_data_with_a_socket_on_each_header_pin()
+    {
+        var board = Assert.IsType<HeaderPackage>(ArduinoMega.Data.Package);
+        var painter = new RecordingPainter(PackageGeometry.PinOffsets(ArduinoMega.Data));
+
+        PackagePainter.Draw(painter, ArduinoMega.Data);
+
+        var body = Assert.IsType<RectangleCall>(painter.Calls[0]);
+        Assert.Equal((new PaintRectangle(0, 0, 4000, 2100), PackagePainter.InstrumentBody), (body.Rectangle, body.Fill));
+        var headers = painter.Calls.OfType<RectangleCall>().Where(call => call.Fill == PackagePainter.HeaderBody).ToList();
+        Assert.Equal(board.Headers.Count, headers.Count);
+        var sockets = painter.Calls.OfType<RectangleCall>().Where(call => call.Stroke?.Colour == PackagePainter.Metal).ToList();
+        Assert.Equal(86, sockets.Count);
+        Assert.Contains(sockets, socket => socket.Rectangle.Contains(board.PinOffset(22)));
+        Assert.Contains(headers, header => header.Rectangle.Contains(board.PinOffset(53)));
+    }
+
+    [Fact]
     public void The_build_draws_each_package_then_the_part_s_own_drawing_in_its_coordinates_then_the_wires()
     {
         var layout = Layout(

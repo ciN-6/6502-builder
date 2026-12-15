@@ -40,6 +40,7 @@ internal static class TestParts
         foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Resistor, Module])
             registry.Register(part);
         registry.Register(ClockModule.Data, () => new ClockModule());
+        registry.Register(ArduinoMega.Data, () => new ArduinoMega());
         return registry;
     }
 
