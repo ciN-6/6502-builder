@@ -81,6 +81,70 @@ public sealed class SimulationEngineAllocationTests
         Assert.Equal(0, after - before);
     }
 
+    private static readonly PartData ResistorData = new(
+        "test.resistor", "test.part.resistor",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+        new TwoLeadPackage(), new Money(1), resistors: [new ResistorData(1, 2, 1000)]);
+
+    private static readonly PartData ButtonData = new(
+        "test.button", "test.part.button",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive), new(3, "3", PinKind.Passive), new(4, "4", PinKind.Passive)],
+        new DipPackage(4, DipWidth.Narrow), new Money(1),
+        controls: [new ControlData("press", "test.control.press", ControlKind.PushButton)],
+        contacts: [new ContactData([1, 4]), new ContactData([2, 3]), new ContactData([1, 2], "press")]);
+
+    /// <summary>
+    /// Resistors and contacts allocate nothing either: an inverter whose input a resistor pulls up, a clock pulling it
+    /// down through a second resistor in series and a push-button to ground pressed and released between slices.
+    /// </summary>
+    [Fact]
+    public void Resistors_and_a_button_pressed_while_running_do_not_allocate()
+    {
+        const int board = 1, supply = 2, clock = 3, inverter = 4, pullUp = 5, series = 6, button = 7;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(board, Breadboard.Data, null),
+                new CircuitPart(supply, SupplyData, new Supply()),
+                new CircuitPart(clock, ModuleData, new Clock()),
+                new CircuitPart(inverter, InverterData, new Inverter(), Dip(4, board, column: 30)),
+                new CircuitPart(pullUp, ResistorData, null, [new(1, board, "a25"), new(2, board, "g30")]),
+                new CircuitPart(series, ResistorData, null, [new(1, board, "h30"), new(2, board, "a35")]),
+                new CircuitPart(button, ButtonData, null, Dip(4, board, column: 40)),
+            ],
+            [
+                Wire(11, CircuitPoint.AtPin(supply, 1), Hole(board, "tp1")),
+                Wire(12, CircuitPoint.AtPin(supply, 2), Hole(board, "tn1")),
+                Wire(13, Hole(board, "tp25"), Hole(board, "b25")),
+                Wire(14, Hole(board, "tp30"), Hole(board, "a30")),
+                Wire(15, Hole(board, "tn31"), Hole(board, "j31")),
+                Wire(17, CircuitPoint.AtPin(clock, 1), Hole(board, "b35")),
+                Wire(18, Hole(board, "i30"), Hole(board, "j40")),
+                Wire(19, Hole(board, "tn41"), Hole(board, "a41")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        Press(engine, button);
+
+        var eventsBefore = engine.EventCount;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var slice = 0; slice < 100; slice++)
+            Press(engine, button);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(engine.EventCount - eventsBefore > 1_000, $"{engine.EventCount - eventsBefore} events");
+        Assert.False(engine.IsStopped);
+        Assert.Equal(0, after - before);
+    }
+
+    /// <summary>A slice with the button pressed, then one with it released.</summary>
+    private static void Press(SimulationEngine engine, int button)
+    {
+        engine.SetControl(button, 0, 1);
+        Slice(engine);
+        engine.SetControl(button, 0, 0);
+        Slice(engine);
+    }
+
     /// <summary>
     /// One slice of simulation as the logic loop runs it: advance, read, take the reports. Returns how
     /// many short circuits started. No xUnit assertion here: they allocate.

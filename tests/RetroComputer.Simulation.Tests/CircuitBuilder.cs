@@ -34,7 +34,7 @@ internal sealed class CircuitBuilder
     /// Plants a DIP across the groove of a breadboard, pin 1 at row f of the column, pins running right
     /// along row f and back along row e, and returns its id.
     /// </summary>
-    public int AddDip(PartData data, IChip chip, int board, int column)
+    public int AddDip(PartData data, IChip? chip, int board, int column)
     {
         var id = _nextId++;
         var count = data.Pins.Count;
@@ -45,6 +45,14 @@ internal sealed class CircuitBuilder
             planted.Add(new PlantedPin(pin, board, hole));
         }
         _parts.Add(new CircuitPart(id, data, chip, planted));
+        return id;
+    }
+
+    /// <summary>Plants a part with two leads and no chip, such as a resistor, from one hole to another, and returns its id.</summary>
+    public int AddLeads(PartData data, int board, string first, string second)
+    {
+        var id = _nextId++;
+        _parts.Add(new CircuitPart(id, data, null, [new PlantedPin(1, board, first), new PlantedPin(2, board, second)]));
         return id;
     }
 
