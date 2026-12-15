@@ -7,7 +7,7 @@ public static class CorePanels
 {
     public const string Inventory = "core.inventory";
     public const string Shop = "core.shop";
-    public const string Tech = "core.tech";
+    public const string Instruction = "core.instruction";
     public const string TechTree = "core.tech-tree";
     public const string Editor = "core.editor";
     public const string Console = "core.console";
@@ -24,7 +24,7 @@ public static class CorePanels
     [
         new(Inventory, "core.ui.panel.inventory", DrawerSide.Left),
         new(Shop, "core.ui.panel.shop", DrawerSide.Left),
-        new(Tech, "core.ui.panel.tech", DrawerSide.Right),
+        new(Instruction, "core.ui.panel.instruction", DrawerSide.Right),
         new(TechTree, "core.ui.panel.tech-tree", DrawerSide.Right),
         new(Editor, "core.ui.panel.editor", DrawerSide.Right),
         new(Console, "core.ui.panel.console", DrawerSide.Bottom),

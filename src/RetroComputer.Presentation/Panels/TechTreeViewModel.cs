@@ -11,7 +11,7 @@ namespace RetroComputer.Presentation.Panels;
 /// <summary>
 /// The Tech tree panel: every tech of the career's mods in the tree's order, unlocked or not, with its unlock conditions
 /// and the records of its validations with their values, as the career's summary has them. Choosing an unlocked tech
-/// shows its explanation in the Tech panel. Its texts follow the language; they are made again only when the summary's
+/// shows its explanation in the Instruction panel. Its texts follow the language; they are made again only when the summary's
 /// version or the language changes, never per frame.
 /// </summary>
 public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
@@ -75,7 +75,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    /// <summary>The tech the Tech panel shows, marked in the tree; none marks none.</summary>
+    /// <summary>The tech the Instruction panel shows, marked in the tree; none marks none.</summary>
     public void OnShown(string? techId)
     {
         foreach (var node in Techs)
@@ -160,7 +160,7 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     [NotifyCanExecuteChangedFor(nameof(ChooseCommand))]
     public partial bool IsUnlocked { get; internal set; }
 
-    /// <summary>Whether the Tech panel shows its explanation.</summary>
+    /// <summary>Whether the Instruction panel shows its explanation.</summary>
     [ObservableProperty]
     public partial bool IsShown { get; internal set; }
 
@@ -172,7 +172,7 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     [ObservableProperty]
     public partial IReadOnlyList<string> Records { get; internal set; } = [];
 
-    /// <summary>Shows its explanation in the Tech panel.</summary>
+    /// <summary>Shows its explanation in the Instruction panel.</summary>
     [RelayCommand(CanExecute = nameof(IsUnlocked))]
     private void Choose() => choose(TechId);
 }

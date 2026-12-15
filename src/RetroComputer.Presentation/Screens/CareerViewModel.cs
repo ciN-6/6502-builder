@@ -34,7 +34,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="channels">The three channels to the logic thread, numbered with the shell's commands if they are <see cref="ViewChannels"/>; with none, commands go nowhere.</param>
     /// <param name="parts">The parts the game knows; none unless given.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
-    /// <param name="explanations">The techs' explanations, which the Tech panel shows; none unless given.</param>
+    /// <param name="explanations">The techs' explanations, which the Instruction panel shows; none unless given.</param>
     /// <param name="techs">The tech tree, whose techs say which panels they open; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     public CareerViewModel(
@@ -51,7 +51,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Tech, CorePanels.TechTree])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -64,14 +64,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
         Shop = new ShopViewModel(parts, _techs, localizer, _channels);
         Drawers.SetPanelContent(CorePanels.Shop, Shop);
-        Tech = new TechPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
-        Drawers.SetPanelContent(CorePanels.Tech, Tech);
+        Instruction = new InstructionPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
+        Drawers.SetPanelContent(CorePanels.Instruction, Instruction);
         TechTree = new TechTreeViewModel(localizer, _techs, parts, ChooseTech);
         Drawers.SetPanelContent(CorePanels.TechTree, TechTree);
-        Tech.PropertyChanged += (_, e) =>
+        Instruction.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TechPanelViewModel.TechId))
-                TechTree.OnShown(Tech.TechId);
+            if (e.PropertyName == nameof(InstructionPanelViewModel.TechId))
+                TechTree.OnShown(Instruction.TechId);
         };
         Editor = new EditorViewModel(_channels);
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
@@ -97,8 +97,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
 
-    /// <summary>The Tech panel: the current tech's explanation and its hints.</summary>
-    public TechPanelViewModel Tech { get; }
+    /// <summary>The Instruction panel: the current tech's explanation and its hints.</summary>
+    public InstructionPanelViewModel Instruction { get; }
 
     /// <summary>The Tech tree panel: every tech, its unlock conditions and its records; choosing one explains it.</summary>
     public TechTreeViewModel TechTree { get; }
@@ -181,7 +181,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
         Workbench.OnSnapshot(snapshot);
         Shop.Update(snapshot.Career);
-        Tech.Update(snapshot.Career);
+        Instruction.Update(snapshot.Career);
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
         Editor.OnSnapshot(snapshot);
@@ -227,11 +227,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
     }
 
-    /// <summary>A tech chosen in the Tech tree: the Tech panel shows its explanation, its tab brought to the front.</summary>
+    /// <summary>A tech chosen in the Tech tree: the Instruction panel shows its explanation, its tab brought to the front.</summary>
     private void ChooseTech(string techId)
     {
-        Tech.Show(techId);
-        Drawers.OpenPanel(CorePanels.Tech);
+        Instruction.Choose(techId);
+        Drawers.OpenPanel(CorePanels.Instruction);
     }
 
     /// <summary>A click on a placed instrument opens its face in the drawer that holds it, the top one by default.</summary>
@@ -243,7 +243,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>
     /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a hint's answer
-    /// shown in the Tech panel, a saved career's
+    /// shown in the Instruction panel, a saved career's
     /// drawers arranged as it left them, a failed save told.
     /// </summary>
     public void OnEvent(GameEvent gameEvent)
@@ -251,11 +251,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
         switch (gameEvent)
         {
             case TechUnlocked unlocked:
-                Tech.OnTechUnlocked(unlocked.TechId);
+                Instruction.OnTechUnlocked(unlocked.TechId);
                 Workbench.OnEvent(gameEvent);
                 break;
             case HintGiven hint:
-                Tech.OnHintGiven(hint);
+                Instruction.OnHintGiven(hint);
                 break;
             case CareerOpened opened:
                 OnCareerOpened(opened.DrawerLayout);
@@ -326,7 +326,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         SendLayoutIfChanged();
         IsPowered = false;
-        Tech.Dispose();
+        Instruction.Dispose();
         TechTree.Dispose();
         Console.Dispose();
         _mainMenu();

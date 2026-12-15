@@ -12,17 +12,20 @@ using static RetroComputer.Presentation.Tests.ExplanationFixture;
 
 namespace RetroComputer.Presentation.Tests;
 
-/// <summary>The Tech panel: the explanation of the current tech, which follows the techs unlocked and the language.</summary>
-public sealed class TechPanelTests : IDisposable
+/// <summary>
+/// The Instruction panel: the explanation of the tech the player chose among those unlocked, or until they choose one,
+/// of the last one unlocked; it follows the language.
+/// </summary>
+public sealed class InstructionPanelTests : IDisposable
 {
     private const string First = "core.first", Second = "core.second", Third = "core.third";
     private readonly TemporaryFolder _folder = new();
     private readonly Localizer _localizer = Localizer();
     private readonly List<ReferenceTarget?> _highlighted = [];
-    private readonly TechPanelViewModel _panel;
+    private readonly InstructionPanelViewModel _panel;
     private readonly List<string?> _notified = [];
 
-    public TechPanelTests()
+    public InstructionPanelTests()
     {
         _folder.Write($"core/lang/en/techs/{First}.md", "Seat the [W65C02S](part:core.w65c02s).");
         _folder.Write($"core/lang/en/techs/{Second}.md", "Hold [RESB](pin:core.w65c02s/40) high.");
@@ -36,7 +39,9 @@ public sealed class TechPanelTests : IDisposable
         var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
         var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
 
-        _panel = new TechPanelViewModel(TechExplanations.Load(mods, _localizer), _highlighted.Add);
+        _localizer.AddTable("en", """{ "core.tech.first": "First", "core.tech.second": "Second", "core.tech.third": "Third" }""");
+        _localizer.AddTable("fr", """{ "core.tech.first": "Première" }""");
+        _panel = new InstructionPanelViewModel(TechExplanations.Load(mods, _localizer), _highlighted.Add, techs);
         ((INotifyPropertyChanged)_panel).PropertyChanged += (_, e) => _notified.Add(e.PropertyName);
     }
 
@@ -71,7 +76,7 @@ public sealed class TechPanelTests : IDisposable
 
         Assert.Equal(Second, _panel.TechId);
         Assert.Equal("Hold RESB high.", ShownText());
-        Assert.Contains(nameof(TechPanelViewModel.Document), _notified);
+        Assert.Contains(nameof(InstructionPanelViewModel.Document), _notified);
     }
 
     [Fact]
@@ -88,15 +93,74 @@ public sealed class TechPanelTests : IDisposable
     }
 
     [Fact]
-    public void A_tech_chosen_by_the_tech_tree_is_shown_until_another_unlocks()
+    public void The_choices_are_the_techs_unlocked_in_the_tree_s_order_by_name_the_one_shown_selected()
     {
-        _panel.OnTechUnlocked(Second);
+        Assert.Empty(_panel.Choices);
+        Assert.Null(_panel.Shown);
 
-        _panel.Show(First);
+        _panel.Update(Summary(1, Third, First));
+
+        Assert.Equal([First, Third], _panel.Choices.Select(choice => choice.TechId));
+        Assert.Equal(["First", "Third"], _panel.Choices.Select(choice => choice.Name));
+        Assert.Equal(Third, _panel.Shown?.TechId);
+
+        // A tech unlocked joins them at once, before the next summary says so.
+        _panel.OnTechUnlocked(Second);
+        Assert.Equal([First, Second, Third], _panel.Choices.Select(choice => choice.TechId));
+        Assert.Equal(Second, _panel.Shown?.TechId);
+    }
+
+    [Fact]
+    public void The_choices_follow_the_language()
+    {
+        _panel.Update(Summary(1, First));
+
+        _localizer.Language = "fr";
+
+        Assert.Equal("Première", Assert.Single(_panel.Choices).Name);
+        Assert.Equal(First, _panel.Shown?.TechId);
+    }
+
+    [Fact]
+    public void Choosing_a_tech_in_the_panel_shows_its_explanation()
+    {
+        _panel.Update(Summary(1, First, Second));
+        Assert.Equal(Second, _panel.TechId);
+
+        _panel.Shown = _panel.Choices[0];
+
+        Assert.Equal(First, _panel.TechId);
         Assert.Equal("Seat the W65C02S.", ShownText());
+        Assert.Equal(First, _panel.Shown?.TechId);
+    }
+
+    [Fact]
+    public void An_unlock_after_the_player_chose_a_tech_leaves_the_tech_shown()
+    {
+        _panel.Update(Summary(1, First, Second));
+        _panel.Choose(First);
+        _notified.Clear();
 
         _panel.OnTechUnlocked(Third);
-        Assert.Equal("Clock it.", ShownText());
+        _panel.Update(Summary(2, First, Second, Third));
+
+        Assert.Equal(First, _panel.TechId);
+        Assert.Equal("Seat the W65C02S.", ShownText());
+        Assert.DoesNotContain(nameof(InstructionPanelViewModel.Document), _notified);
+        Assert.Equal([First, Second, Third], _panel.Choices.Select(choice => choice.TechId));
+    }
+
+    [Fact]
+    public void A_locked_tech_cannot_be_chosen()
+    {
+        _panel.Update(Summary(1, First));
+
+        _panel.Choose(Second);
+        Assert.Equal(First, _panel.TechId);
+
+        // Refused, it is no choice: the next unlock is still shown.
+        _panel.OnTechUnlocked(Third);
+        Assert.Equal(Third, _panel.TechId);
     }
 
     [Fact]
@@ -108,7 +172,7 @@ public sealed class TechPanelTests : IDisposable
 
         _localizer.Language = "fr";
 
-        Assert.Equal([nameof(TechPanelViewModel.Document)], _notified);
+        Assert.Equal([nameof(InstructionPanelViewModel.Document)], _notified.Where(name => name == nameof(InstructionPanelViewModel.Document)));
         Assert.NotSame(english, _panel.Document);
         Assert.Equal("Tenez RESB haut.", ShownText());
     }
@@ -123,7 +187,7 @@ public sealed class TechPanelTests : IDisposable
         _localizer.Language = "fr";
 
         // Only the explanation shown tells the panel; the one left behind was let go.
-        Assert.Equal([nameof(TechPanelViewModel.Document)], _notified);
+        Assert.Equal([nameof(InstructionPanelViewModel.Document)], _notified.Where(name => name == nameof(InstructionPanelViewModel.Document)));
     }
 
     [Fact]
