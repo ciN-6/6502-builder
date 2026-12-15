@@ -92,6 +92,10 @@ _Avoid_: IDE, code window
 The editor's way of writing a chip's program as mnemonics, labels and directives, assembled into bytes, rather than typing the bytes in hex. A tech opens it once the player has written a program byte by byte.
 _Avoid_: Assembler mode, ASM editor, code mode
 
+**Assembler**:
+What turns an assembly source into the bytes a chip holds, for one processor: the processor's part names it. Besides the bytes it says which line each address came from, where each error lies (line and column), and what each piece of the source is (mnemonic, operand, label, directive, number, string, comment) so the editor can colour it; it may come with a disassembler, which reads bytes back into mnemonics. The core mod's follows the syntax of vasm's oldstyle module, which the videos use.
+_Avoid_: Compiler, assembler engine, toolchain
+
 **Console**:
 Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log

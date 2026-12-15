@@ -23,6 +23,7 @@ public sealed class PartData
     /// <param name="holes">The holes other parts plug into, names unique within the part; none by default.</param>
     /// <param name="holeGroups">The holes joined by metal, each hole in one group at most; none by default.</param>
     /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
+    /// <param name="assembler">For a processor, the assembler of its programs; none by default.</param>
     /// <param name="drawing">What the part draws over its package; none by default, and the package alone is drawn.</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
@@ -43,7 +44,8 @@ public sealed class PartData
         IReadOnlyList<HoleGroupData>? holeGroups = null,
         OpcodeTable? opcodes = null,
         IPartDrawing? drawing = null,
-        bool isEquipment = false)
+        bool isEquipment = false,
+        IAssembler? assembler = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -90,6 +92,7 @@ public sealed class PartData
         Opcodes = opcodes;
         Drawing = drawing;
         IsEquipment = isEquipment;
+        Assembler = assembler;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -133,6 +136,12 @@ public sealed class PartData
     /// that runs no program.
     /// </summary>
     public OpcodeTable? Opcodes { get; }
+
+    /// <summary>
+    /// For a processor, the assembler of its programs, which the editor runs on the assembly the player
+    /// writes for it; <see langword="null"/> for a part that runs no program.
+    /// </summary>
+    public IAssembler? Assembler { get; }
 
     /// <summary>
     /// What the part draws over its package, run by the view; <see langword="null"/> for a part whose
