@@ -88,7 +88,23 @@ public sealed class BuildCommandTests
         { "removing a missing wire", id => new RemoveWire(id, 3), RejectionKeys.NoSuchWire },
         { "replaying before any power-on", id => new SetPower(id, On: true, ReplaySameSeed: true), RejectionKeys.NoSeedToReplay },
         { "unknown control", id => new SetControl(id, 3, "mode", 1), RejectionKeys.NoSuchControl },
+        { "leads planted too far apart", id => new PlacePart(id, 20, TestParts.Resistor.Id, null, default, [new(1, Board, "a4"), new(2, Board, "b3")]), RejectionKeys.LeadsTooFar },
     };
+
+    [Fact]
+    public void A_part_with_two_leads_is_planted_from_one_hole_to_another_as_far_apart_as_its_leads_reach()
+    {
+        var driver = new LoopDriver();
+        driver.Send(id => new PlacePart(id, Board, TestParts.Board.Id, null, default));
+        driver.Send(id => new PlacePart(id, 20, TestParts.Resistor.Id, null, default, [new(1, Board, "a1"), new(2, Board, "a2")]));
+        driver.Send(id => new PlacePart(id, 21, TestParts.Resistor.Id, null, default, [new(1, Board, "a4"), new(2, Board, "b4")]));
+        var placed = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        Assert.Equal([Board, 20, 21], placed.Topology.Parts.Select(part => part.Part.Id));
+        Assert.Equal(placed.Topology.Parts[1].NetOfPin[0], placed.Topology.Parts[1].NetOfPin[1]);
+        Assert.NotEqual(placed.Topology.Parts[2].NetOfPin[0], placed.Topology.Parts[2].NetOfPin[1]);
+    }
 
     [Theory]
     [MemberData(nameof(RefusedCommands))]

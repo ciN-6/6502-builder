@@ -336,6 +336,12 @@ public sealed class LogicLoop : ILogicChannels
             }
             if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
         }
+        if (registered.Data.Package is TwoLeadPackage { MaxSpan: { } maxSpan } && pins.Count == 2
+            && Distance(pins[0], pins[1]) > maxSpan * Package.PinPitchMils)
+        {
+            Reject(command, RejectionKeys.LeadsTooFar, EventArgument.Key("part", registered.Data.NameKey), EventArgument.Integer("span", maxSpan));
+            return;
+        }
 
         PlayedCareer.Inventory.TryTake(command.PartId);
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins]));
@@ -599,6 +605,20 @@ public sealed class LogicLoop : ILogicChannels
             return false;
         }
         return true;
+    }
+
+    /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>
+    private double Distance(PlantedPin first, PlantedPin second)
+    {
+        (double X, double Y) At(PlantedPin pin)
+        {
+            Build.TryGetPart(pin.HolderId, out var holder);
+            var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
+            return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
+        }
+
+        var (a, b) = (At(first), At(second));
+        return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
     }
 
     private bool CheckWireEnd(Command command, CircuitPoint end)
