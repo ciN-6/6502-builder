@@ -27,7 +27,8 @@ public sealed class LogicLoopAllocationTests
 
     /// <summary>
     /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
-    /// through an inverter powered from the rails runs for many slices, each publishing the snapshot asked
+    /// through an inverter powered from the rails, watched by an Arduino Mega
+    /// whose reading each snapshot carries, runs for many slices, each publishing the snapshot asked
     /// for, which is taken, with the allocation counter unchanged. Its career is saved to a data folder, and
     /// waiting for the next save allocates nothing either.
     /// </summary>
@@ -40,8 +41,9 @@ public sealed class LogicLoopAllocationTests
         registry.Register(SupplyData, () => new Supply());
         registry.Register(ClockData, () => new Clock());
         registry.Register(InverterData, () => new Inverter());
+        registry.Register(ArduinoMega.Data, () => new ArduinoMega());
         var career = new Career();
-        foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData])
+        foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData, ArduinoMega.Data])
             career.Inventory.Add(part.Id);
         career.Inventory.Add(WireData.Id, 10);
 
@@ -49,7 +51,7 @@ public sealed class LogicLoopAllocationTests
         // The folder is never written: the career changed, but the save interval does not pass.
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
         var loop = new LogicLoop(registry, career, clock, () => 5, data: data);
-        const int board = 1, supply = 2, source = 3, inverter = 4;
+        const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
         var id = 0L;
         loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
         loop.Send(new PlacePart(++id, supply, SupplyData.Id, null, default));
@@ -61,6 +63,10 @@ public sealed class LogicLoopAllocationTests
         loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
         loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "j41")));
         loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "j40")));
+        loop.Send(new PlacePart(++id, arduino, ArduinoMega.Data.Id, null, new WorkbenchPoint(0, -3000)));
+        loop.Send(Wire(++id, 15, CircuitPoint.AtPin(source, 1), CircuitPoint.AtPin(arduino, ArduinoMega.Clock)));
+        loop.Send(Wire(++id, 16, CircuitPoint.AtHole(board, "bn2"), CircuitPoint.AtPin(arduino, ArduinoMega.GroundPins[0])));
+        loop.Send(Wire(++id, 17, CircuitPoint.AtHole(board, "f41"), CircuitPoint.AtPin(arduino, 53)));
         loop.Send(new SetPower(++id, On: true));
         for (var slice = 0; slice < 10; slice++)
             Slice(loop, clock);
@@ -78,6 +84,7 @@ public sealed class LogicLoopAllocationTests
         Assert.True(last.EventCount > 100_000, $"{last.EventCount} events");
         Assert.False(loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
         Assert.Equal(0, after - before);
+        Assert.True(last.Readings[last.Topology.Parts.Single(part => part.Part.Id == arduino).ReadingOffset] > 0);
         Assert.False(Directory.Exists(data.Path));
     }
 

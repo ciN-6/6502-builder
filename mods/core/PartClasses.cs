@@ -50,3 +50,11 @@ public sealed class PushButtonPart : IPartClass
 {
     public IPartDrawing? Drawing => PushButton.Data.Drawing;
 }
+
+/// <summary>The class of <c>core.arduino-mega</c>: its chip, running the bus monitor's sketch, and its drawing.</summary>
+public sealed class ArduinoMegaPart : IPartClass
+{
+    public IChip? CreateChip() => new ArduinoMega();
+
+    public IPartDrawing? Drawing => ArduinoMega.Data.Drawing;
+}

@@ -23,9 +23,9 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
+            ["core.arduino-mega", "core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
-        Assert.Equal(["core.the-bare-processor", "core.clock", "core.reset"], Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor"], Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
     [Fact]
@@ -62,6 +62,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.PushButton")]
+    [InlineData("RetroComputer.Mods.Core.ArduinoMega")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -88,6 +89,7 @@ public sealed class CoreModTests
             declared.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)),
             data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
         Assert.Equal(declared.Resistors, data.Resistors);
+        Assert.Equal(declared.Reading, data.Reading);
     }
 
     private static string Describe<T>(IEnumerable<T> items) => string.Join("; ", items);
@@ -164,6 +166,36 @@ public sealed class CoreModTests
         Assert.Contains(new ReferenceTarget("core.push-button"), references);
         Assert.Contains("active low", TextOf(document.Blocks));
         Assert.Contains("reset vector", TextOf(document.Blocks));
+    }
+
+    [Fact]
+    public void Bus_monitor_unlocks_once_the_push_button_is_placed_and_hands_out_the_Arduino_Mega_and_20()
+    {
+        Assert.True(Loaded.Techs.TryGet("core.bus-monitor", out var tech));
+
+        Assert.Equal([new PartPlaced("core.push-button")], tech.UnlockConditions);
+        Assert.Equal([new BatchPart("core.arduino-mega", 1)], tech.Batch);
+        Assert.Equal(new Money(2000), tech.Money);
+        Assert.Empty(tech.Validations);
+    }
+
+    [Fact]
+    public void Bus_monitor_s_explanation_wires_the_Arduino_to_the_bus_hard_wires_EA_and_steps_through_the_reset()
+    {
+        var document = Explanations().Document("core.bus-monitor")!;
+
+        var figure = Assert.Single(document.Blocks.OfType<Figure>());
+        Assert.Equal(("pinout", "core.w65c02s highlight=26,27,28,29,30,31,32,33,34"), (figure.Kind, figure.Arguments));
+        var references = References(document.Blocks).ToList();
+        foreach (var pin in new[] { 2, 3, 22, 52, 39, 53, 74 })
+            Assert.Contains(new ReferenceTarget("core.arduino-mega", pin), references);
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 25), references);
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 34), references);
+        Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
+        var text = TextOf(document.Blocks);
+        Assert.Contains("noise", text);
+        Assert.Contains("reset vector", text);
+        Assert.Contains("NOP", text);
     }
 
     [Fact]
