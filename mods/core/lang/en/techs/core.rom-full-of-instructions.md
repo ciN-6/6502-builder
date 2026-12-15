@@ -65,4 +65,34 @@ A9 42     ; LDA #$42  load $42 into the accumulator
 
 With CE tied low the EEPROM answers at `$6000` too, so during that write it drives the data bus against the
 processor, and the workbench reports a short circuit. Selecting the chip only for `$8000`–`$FFFF`, where A15 is 1,
-takes a gate: it is the next step.
+takes a gate.
+
+## Decode the address
+
+A [74HC00](part:core.74hc00) holds four NAND gates. A NAND's output is 0 only when both its inputs are 1:
+
+| A | B | Y |
+|---|---|---|
+| 0 | 0 | 1 |
+| 0 | 1 | 1 |
+| 1 | 0 | 1 |
+| 1 | 1 | 0 |
+
+With its two inputs tied together, a NAND is an inverter: 1 in, 0 out.
+
+```pinout core.74hc00 highlight=7,11,12,13,14
+```
+
+14. Seat the 74HC00 across the groove, pin 1 bottom left, and wire [VCC](pin:core.74hc00/14) to a **+** rail and
+    [GND](pin:core.74hc00/7) to a **−** rail.
+15. Wire the processor's [A15](pin:core.w65c02s/25) to both inputs of the fourth gate,
+    [4A](pin:core.74hc00/12) and [4B](pin:core.74hc00/13).
+16. Pull out the wire that ties the EEPROM's [CE](pin:core.at28c256/20) low, and wire CE to the gate's output,
+    [4Y](pin:core.74hc00/11) instead.
+
+Now CE is A15 inverted. From `$8000` to `$FFFF` A15 is 1, CE is 0 and the EEPROM answers; from `$0000` to `$7FFF`
+A15 is 0, CE is 1 and it lets go of the data bus. Reading `$0000` finds nothing there: the data bus floats. The
+EEPROM still sees `$8000` as `$0000` and `$FFFC` as `$7FFC`, so the bytes you wrote stay where they were.
+
+17. Reset and step through the first program again. The write of `$42` to `$6000` meets no EEPROM on the bus: the
+    short circuit is gone. Nothing answers at `$6000` yet; the next chip will.
