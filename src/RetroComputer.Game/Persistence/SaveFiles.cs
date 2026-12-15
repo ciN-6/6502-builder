@@ -85,6 +85,12 @@ internal sealed class PlacedPartFile
     public int Y { get; init; }
 
     public List<PlantedPinFile>? Pins { get; init; }
+
+    /// <summary>
+    /// The bytes of a chip with non-volatile memory, in base 64, as many as its part's content holds; none for an erased
+    /// chip and for a part with no content.
+    /// </summary>
+    public string? Content { get; init; }
 }
 
 internal sealed class PlantedPinFile

@@ -28,7 +28,8 @@ namespace RetroComputer.Modding.Testing;
 /// </para>
 /// <para>
 /// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
-/// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would.
+/// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would. A part with non-volatile memory
+/// (<see cref="PartData.Content"/>) is placed erased, as a new one from the inventory, or with the bytes a test gives.
 /// </para>
 /// <para>
 /// Placing and wiring allocate; driving, reading, advancing time and what parts do through their context
@@ -94,15 +95,31 @@ public sealed class PartTestBench
     /// <param name="data">The part's data.</param>
     /// <param name="chip">Its chip; <see langword="null"/> for a part with none, such as a resistor.</param>
     /// <param name="grade">The id of the grade it is placed at; none by default, or the part has no grades.</param>
-    /// <exception cref="ArgumentException">The part has no such grade.</exception>
-    public BenchPart Place(PartData data, IChip? chip, string? grade = null)
+    /// <param name="content">
+    /// For a part with non-volatile memory, its bytes, as many as <see cref="PartData.Content"/> says, copied; none, the
+    /// default, for an erased chip.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    /// The part has no such grade, or bytes are given for a part with no content or of another size than its content.
+    /// </exception>
+    public BenchPart Place(PartData data, IChip? chip, string? grade = null, byte[]? content = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         GradeData? placedGrade = null;
         if (grade is not null)
             placedGrade = data.Grade(grade) ?? throw new ArgumentException($"'{data.Id}' has no grade '{grade}'.", nameof(grade));
 
-        var part = new PlacedPart(this, _parts.Count, data, chip, placedGrade);
+        byte[] bytes = [];
+        if (data.Content is { } declared)
+        {
+            if (content is not null && content.Length != declared.Size)
+                throw new ArgumentException($"'{data.Id}' holds {declared.Size} bytes, not {content.Length}.", nameof(content));
+            bytes = content is null ? declared.NewErased() : [.. content];
+        }
+        else if (content is not null)
+            throw new ArgumentException($"'{data.Id}' holds no content.", nameof(content));
+
+        var part = new PlacedPart(this, _parts.Count, data, chip, placedGrade, bytes);
         _parts.Add(part);
         _partsToSettle.EnsureCapacity(_parts.Count);
         _events.EnsureCapacity(_parts.Count * EventsReservedPerPart);
@@ -440,9 +457,10 @@ public sealed class PartTestBench
     {
         private readonly PartTestBench _bench;
 
-        public PlacedPart(PartTestBench bench, int index, PartData data, IChip? chip, GradeData? grade)
+        public PlacedPart(PartTestBench bench, int index, PartData data, IChip? chip, GradeData? grade, byte[] content)
         {
             _bench = bench;
+            _content = content;
             Index = index;
             Data = data;
             Chip = chip;
@@ -455,8 +473,11 @@ public sealed class PartTestBench
         }
 
         private readonly double[] _reading;
+        private readonly byte[] _content;
 
         public Span<double> Reading => _reading;
+
+        public ReadOnlySpan<byte> Content => _content;
 
         public int Index { get; }
         public PartData Data { get; }

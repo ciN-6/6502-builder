@@ -57,4 +57,11 @@ public interface IChipContext
     /// no reading.
     /// </summary>
     Span<double> Reading => Span<double>.Empty;
+
+    /// <summary>
+    /// The chip's non-volatile memory, for a part whose data declares one (<see cref="PartData.Content"/>): the bytes
+    /// the build gives it, as they were when the part came into the circuit. They are not the chip's to change while it
+    /// runs: a programmer writes them, outside the circuit. Empty for a part with none.
+    /// </summary>
+    ReadOnlySpan<byte> Content => ReadOnlySpan<byte>.Empty;
 }

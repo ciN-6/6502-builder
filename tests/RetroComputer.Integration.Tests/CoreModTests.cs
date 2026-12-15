@@ -25,9 +25,11 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.arduino-mega", "core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
+            ["core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
-        Assert.Equal(["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor"], Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(
+            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions"],
+            Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
     [Fact]
@@ -50,6 +52,7 @@ public sealed class CoreModTests
         Assert.Equal("0.10", Price("core.resistor-1k"));
         Assert.Equal("0.50", Price("core.push-button"));
         Assert.Equal("25.00", Price("core.arduino-mega"));
+        Assert.Equal("10.00", Price("core.at28c256"));
         Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
         Assert.Equal(new Money(3000), fast.Amount);
     }
@@ -89,6 +92,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.PushButton")]
     [InlineData("RetroComputer.Mods.Core.ArduinoMega")]
+    [InlineData("RetroComputer.Mods.Core.At28C256")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -116,6 +120,7 @@ public sealed class CoreModTests
             data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
         Assert.Equal(declared.Resistors, data.Resistors);
         Assert.Equal(declared.Reading, data.Reading);
+        Assert.Equal(declared.Content, data.Content);
     }
 
     private static string Describe<T>(IEnumerable<T> items) => string.Join("; ", items);
@@ -204,6 +209,40 @@ public sealed class CoreModTests
         Assert.Equal(new Money(2000), tech.Money);
         Assert.Equal(["core.nop"], tech.Validations);
         Assert.Equal(["core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3"], tech.Hints);
+    }
+
+    [Fact]
+    public void A_ROM_full_of_instructions_unlocks_on_a_record_of_NOP_and_hands_out_the_EEPROM_60_wires_a_breadboard_and_50()
+    {
+        Assert.True(Loaded.Techs.TryGet("core.rom-full-of-instructions", out var tech));
+
+        Assert.Equal([new RecordThreshold("core.nop", "work-units-per-second", 0)], tech.UnlockConditions);
+        Assert.Equal([new("core.at28c256", 1), new("core.wire", 60), new("core.breadboard", 1)], tech.Batch);
+        Assert.Equal(new Money(5000), tech.Money);
+        Assert.Equal(["core.editor"], tech.Panels);
+        Assert.Equal(1, tech.SimulationSpeedCeiling);
+        // Its validation, Blink, comes with the LEDs and the 65C22; its hints with it.
+        Assert.Empty(tech.Validations);
+        Assert.Empty(tech.Hints);
+    }
+
+    [Fact]
+    public void A_ROM_full_of_instructions_explains_the_EEPROM_s_wiring_the_reset_vector_and_the_first_program()
+    {
+        var document = Explanations().Document("core.rom-full-of-instructions")!;
+
+        var figure = Assert.Single(document.Blocks.OfType<Figure>());
+        Assert.Equal(("pinout", "core.at28c256 highlight=14,20,22,27,28"), (figure.Kind, figure.Arguments));
+        var references = References(document.Blocks).ToList();
+        foreach (var pin in new[] { 1, 10, 11, 14, 19, 20, 22, 27, 28 })
+            Assert.Contains(new ReferenceTarget("core.at28c256", pin), references);
+        Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
+        var text = TextOf(document.Blocks);
+        foreach (var quoted in new[] { "$7FFC", "$7FFD", "$8000", "$EAEA", "$FF", "Editor", "programmer" })
+            Assert.Contains(quoted, text);
+        var program = Assert.Single(document.Blocks.OfType<CodeListing>()).Code;
+        Assert.Contains("A9 42", program);
+        Assert.Contains("8D 00 60", program);
     }
 
     [Fact]

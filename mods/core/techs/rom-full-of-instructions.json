@@ -1,0 +1,14 @@
+{
+  "id": "core.rom-full-of-instructions",
+  "nameKey": "core.tech.rom-full-of-instructions",
+  "unlockConditions": [ { "record": { "validation": "core.nop", "metric": "work-units-per-second", "threshold": 0 } } ],
+  "batch": [
+    { "part": "core.at28c256", "count": 1 },
+    { "part": "core.wire", "count": 60 },
+    { "part": "core.breadboard", "count": 1 }
+  ],
+  "money": 50,
+  "panels": ["core.editor"],
+  "simulationSpeedCeiling": 1,
+  "validations": []
+}
