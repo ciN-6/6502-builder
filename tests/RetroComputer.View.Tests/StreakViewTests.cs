@@ -43,7 +43,8 @@ public sealed class StreakViewTests
                 if (shown.Count == 0 || shown[^1] != last.Progress)
                     shown.Add(last.Progress);
             }
-            return shown.Count > 20;
+            // Several frames may pass between two looks, and a streak shows 0 for one millisecond only: look until it is seen.
+            return shown.Count > 20 && shown.Contains(0);
         }, seconds: 20);
 
         // The bar shown grew, and started over from zero when a streak completed or broke.
