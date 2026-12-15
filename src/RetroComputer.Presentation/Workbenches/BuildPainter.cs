@@ -23,15 +23,15 @@ public sealed class BuildPainter(ViewLog log)
         {
             var data = part.Part.Data;
             var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade));
-            PackagePainter.Draw(painter, data);
-
             var id = part.Part.Part.Id;
-            if (data.Drawing is null || _failed.Contains(id))
+            var drawsItself = data.Drawing is not null && !_failed.Contains(id);
+            PackagePainter.Draw(painter, data, marked: !drawsItself);
+            if (!drawsItself)
                 continue;
 
             try
             {
-                data.Drawing.Draw(painter);
+                data.Drawing!.Draw(painter);
             }
             catch (Exception exception)
             {
