@@ -67,6 +67,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     private long _sequence;
     private bool _buildChanged;
     private bool _careerChanged;
+    private bool _validationsStale;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
     private long _streakStart;
@@ -229,6 +230,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (slice > 0)
             engine.Advance(slice);
         TakeReports();
+        RefreshValidations();
         if (_careerChanged)
         {
             // A record rose during the slice, and may have unlocked a tech.
@@ -293,6 +295,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             BreakStreak();
             Recompile();
         }
+        RefreshValidations();
         if (_careerChanged)
         {
             _careerChanged = false;
@@ -478,6 +481,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
                     PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
             }
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
+            if (tech.Validations.Count > 0)
+                _validationsStale = true;
             _careerChanged = _unsaved = _saveNow = true;
         }
     }
@@ -721,13 +726,16 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         var engine = _engine!;
         ClearRuns();
-        if (_techs.Validations.Count == 0) return;
+        _validationsStale = false;
+        if (_techs.Validations.Count == 0 || _career is null) return;
+        var judged = JudgedValidations();
+        if (judged.Count == 0) return;
         foreach (var part in Build.Parts)
         {
             ValidationRun? first = null, last = null;
             foreach (var validation in _techs.Validations)
             {
-                if (validation.InterfacePart != part.PartId) continue;
+                if (validation.InterfacePart != part.PartId || !judged.Contains(validation.Id)) continue;
                 var run = new ValidationRun(validation, part.Id, this);
                 _runs.Add(run);
                 if (last is null) first = run;
@@ -737,6 +745,30 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             if (first is not null && engine.Observe(part.Id, first) is { } observed)
                 first.Begin(observed);
         }
+    }
+
+    /// <summary>The ids of the validations some unlocked tech of the career names: the only ones a judge runs for.</summary>
+    private HashSet<string> JudgedValidations()
+    {
+        var judged = new HashSet<string>();
+        foreach (var techId in PlayedCareer.UnlockedTechs)
+        {
+            if (_techs.TryGet(techId, out var tech))
+                judged.UnionWith(tech.Validations);
+        }
+        return judged;
+    }
+
+    /// <summary>
+    /// Once a tech that names validations unlocked, its validations start judging: new judges, started now, which breaks
+    /// the streaks under way. Done between two slices, never inside a judge's call.
+    /// </summary>
+    private void RefreshValidations()
+    {
+        if (!_validationsStale) return;
+        _validationsStale = false;
+        if (_engine is { IsStopped: false })
+            StartValidations();
     }
 
     /// <summary>Lets the runs go, keeping their last gaps for the hints.</summary>
@@ -864,7 +896,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls));
+            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);

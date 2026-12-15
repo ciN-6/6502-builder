@@ -57,6 +57,18 @@ internal sealed class PartFile
 
     /// <summary>The resistors between its pins.</summary>
     public List<ResistorFile>? Resistors { get; init; }
+
+    /// <summary>Its non-volatile memory, for a chip such as an EEPROM.</summary>
+    public ContentFile? Content { get; init; }
+}
+
+internal sealed class ContentFile
+{
+    /// <summary>How many bytes it holds.</summary>
+    public int Size { get; init; }
+
+    /// <summary>What each byte of an erased chip holds, 0 to 255; <c>$FF</c> by default.</summary>
+    public int Erased { get; init; } = 0xFF;
 }
 
 internal sealed class ContactFile
