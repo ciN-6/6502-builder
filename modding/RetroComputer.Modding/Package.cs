@@ -81,11 +81,29 @@ public sealed record BoardPackage : Package
     public override int PinCount => 0;
 }
 
-/// <summary>A part with two leads, such as a resistor or an LED.</summary>
+/// <summary>
+/// A part with two leads, such as a resistor or an LED, planted from one hole to another, its leads bent to reach
+/// them as far apart as <see cref="MaxSpan"/> allows.
+/// </summary>
 public sealed record TwoLeadPackage : Package
 {
+    /// <param name="maxSpan">
+    /// How far apart its leads may be planted, at most, in pin pitches; <see langword="null"/>, the default, for no
+    /// limit.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">The span is less than 1.</exception>
+    public TwoLeadPackage(int? maxSpan = null)
+    {
+        if (maxSpan is < 1)
+            throw new ArgumentOutOfRangeException(nameof(maxSpan), maxSpan, "Leads reach at least one pin pitch apart.");
+        MaxSpan = maxSpan;
+    }
+
     /// <inheritdoc/>
     public override int PinCount => 2;
+
+    /// <summary>How far apart its leads may be planted, at most, in pin pitches; <see langword="null"/> for no limit.</summary>
+    public int? MaxSpan { get; }
 }
 
 /// <summary>A wire, such as a jumper: no pins of its own, two ends that plug into holes or onto pins.</summary>

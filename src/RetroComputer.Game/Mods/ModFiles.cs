@@ -51,6 +51,28 @@ internal sealed class PartFile
 
     /// <summary>Whether it is equipment, bought once at a grade and kept.</summary>
     public bool Equipment { get; init; }
+
+    /// <summary>Its pins joined by metal inside it, always or while a control is on.</summary>
+    public List<ContactFile>? Contacts { get; init; }
+
+    /// <summary>The resistors between its pins.</summary>
+    public List<ResistorFile>? Resistors { get; init; }
+}
+
+internal sealed class ContactFile
+{
+    public required List<int> Pins { get; init; }
+
+    /// <summary>The switch or push-button that makes it; none for a contact always made.</summary>
+    public string? Control { get; init; }
+}
+
+internal sealed class ResistorFile
+{
+    /// <summary>Its two ends.</summary>
+    public required List<int> Pins { get; init; }
+
+    public required double Ohms { get; init; }
 }
 
 internal sealed class PackageFile
@@ -60,6 +82,9 @@ internal sealed class PackageFile
     public int? Pins { get; init; }
 
     public string? Width { get; init; }
+
+    /// <summary>For two leads, how many pin pitches apart they reach at most.</summary>
+    public int? MaxSpan { get; init; }
 }
 
 internal sealed class PinFile

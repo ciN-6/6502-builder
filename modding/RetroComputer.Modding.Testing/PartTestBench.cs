@@ -21,6 +21,12 @@ namespace RetroComputer.Modding.Testing;
 /// at 1 and its <see cref="PinKind.Ground"/> pins at 0; off, its pins are released and its pending events dropped.
 /// </para>
 /// <para>
+/// A part's contacts and resistors (<see cref="PartData.Contacts"/>, <see cref="PartData.Resistors"/>) join the
+/// nets its pins are wired to by the contract's rule (<see cref="NetLinks"/>): nets a made contact joins act as one
+/// and read the same value, and a resistor brings a level, weak, to a net no strong driver holds. A part with no
+/// chip, such as a resistor or a push-button, is placed with none.
+/// </para>
+/// <para>
 /// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
 /// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would.
 /// </para>
@@ -49,6 +55,9 @@ public sealed class PartTestBench
     private readonly List<int> _changedNets = [];
     private readonly EventQueue _events = new();
 
+    private NetLinks _links = new(0, []);
+    private NetDrivers[] _own = [];
+
     private readonly bool _modelsSupplies;
 
     /// <summary>Starts an empty bench at time 0, its random source drawn from the seed.</summary>
@@ -72,6 +81,8 @@ public sealed class PartTestBench
         _nets.Add(new NetState());
         _dirtyNets.EnsureCapacity(_nets.Count);
         _changedNets.EnsureCapacity(_nets.Count);
+        Array.Resize(ref _own, _nets.Count);
+        LinkNets();
         return new BenchNet(_nets.Count - 1);
     }
 
@@ -81,13 +92,12 @@ public sealed class PartTestBench
     /// not yet at the right level.
     /// </summary>
     /// <param name="data">The part's data.</param>
-    /// <param name="chip">Its chip.</param>
+    /// <param name="chip">Its chip; <see langword="null"/> for a part with none, such as a resistor.</param>
     /// <param name="grade">The id of the grade it is placed at; none by default, or the part has no grades.</param>
     /// <exception cref="ArgumentException">The part has no such grade.</exception>
-    public BenchPart Place(PartData data, IChip chip, string? grade = null)
+    public BenchPart Place(PartData data, IChip? chip, string? grade = null)
     {
         ArgumentNullException.ThrowIfNull(data);
-        ArgumentNullException.ThrowIfNull(chip);
         GradeData? placedGrade = null;
         if (grade is not null)
             placedGrade = data.Grade(grade) ?? throw new ArgumentException($"'{data.Id}' has no grade '{grade}'.", nameof(grade));
@@ -122,8 +132,15 @@ public sealed class PartTestBench
         if (placed.Controls[index] == value) return;
 
         placed.Controls[index] = value;
+        foreach (var (control, link) in placed.SwitchedLinks)
+        {
+            if (control != index) continue;
+            _links.SetClosed(link, value != 0);
+            MarkDirty(_links.Links[link].FirstNet);
+            MarkDirty(_links.Links[link].SecondNet);
+        }
         if (placed.IsOn)
-            placed.Chip.OnControlChanged(placed, index);
+            placed.Chip?.OnControlChanged(placed, index);
         Settle();
     }
 
@@ -155,6 +172,8 @@ public sealed class PartTestBench
         placed.NetOfPin[pin - 1] = net.Index;
         state.Pins.Add(new PinRef(placed.Index, pin));
         MarkDirty(net.Index);
+        if (placed.Data.Contacts.Count > 0 || placed.Data.Resistors.Count > 0)
+            LinkNets();
         QueueToSettle(placed);
         Settle();
     }
@@ -211,7 +230,7 @@ public sealed class PartTestBench
             Now = due.Time;
             var part = _parts[due.Part];
             if (due.Generation != part.Generation) continue;
-            part.Chip.OnScheduledEvent(part, due.EventId);
+            part.Chip!.OnScheduledEvent(part, due.EventId);
             Settle();
         }
         Now = target;
@@ -246,6 +265,7 @@ public sealed class PartTestBench
     /// </summary>
     private void Settle(PlacedPart part)
     {
+        if (part.Chip is null) return;
         var supplyIsRight = !_modelsSupplies || part.SupplyIsRight();
         if (supplyIsRight && !part.IsOn)
         {
@@ -280,11 +300,17 @@ public sealed class PartTestBench
     private void ResolveDirtyNets()
     {
         _changedNets.Clear();
+
+        // A net's drivers reach the nets linked to it: they are resolved again with it.
+        for (var i = 0; i < _dirtyNets.Count; i++)
+        {
+            foreach (var linked in _links.Neighbourhood(_dirtyNets[i]))
+                MarkDirty(linked);
+        }
+
         for (var i = 0; i < _dirtyNets.Count; i++)
         {
             var state = _nets[_dirtyNets[i]];
-            state.Dirty = false;
-
             var drivers = new NetDrivers();
             drivers.Add(state.BenchDrive);
             for (var p = 0; p < state.Pins.Count; p++)
@@ -292,8 +318,15 @@ public sealed class PartTestBench
                 var pin = state.Pins[p];
                 drivers.Add(_parts[pin.Part].Drives[pin.Pin - 1]);
             }
+            _own[_dirtyNets[i]] = drivers;
+        }
 
-            var value = drivers.Value;
+        for (var i = 0; i < _dirtyNets.Count; i++)
+        {
+            var state = _nets[_dirtyNets[i]];
+            state.Dirty = false;
+
+            var value = _links.Resolve(_dirtyNets[i], _own);
             if (value == state.Value) continue;
 
             state.Value = value;
@@ -302,6 +335,73 @@ public sealed class PartTestBench
                 QueueToSettle(_parts[state.Pins[p].Part]);
         }
         _dirtyNets.Clear();
+    }
+
+    /// <summary>
+    /// Links the nets anew from the contacts and resistors of every part whose pins are wired, keeping which contacts
+    /// each control makes, and marks every net to resolve again. Allocates, as wiring does.
+    /// </summary>
+    private void LinkNets()
+    {
+        var links = new List<NetLink>();
+        var closed = new List<bool>();
+        foreach (var part in _parts)
+        {
+            part.SwitchedLinks.Clear();
+
+            // Pins its contacts always join are one node, reached by whichever of them is wired.
+            var node = new int[part.Data.Pins.Count];
+            for (var pin = 0; pin < node.Length; pin++)
+                node[pin] = pin;
+            int Find(int pin) => node[pin] == pin ? pin : node[pin] = Find(node[pin]);
+            foreach (var contact in part.Data.Contacts)
+            {
+                if (contact.ControlId is not null) continue;
+                for (var c = 1; c < contact.Pins.Count; c++)
+                    node[Find(contact.Pins[c] - 1)] = Find(contact.Pins[0] - 1);
+            }
+            var netOfNode = new int[node.Length];
+            Array.Fill(netOfNode, Unwired);
+            for (var pin = 0; pin < node.Length; pin++)
+            {
+                var net = part.NetOfPin[pin];
+                if (net == Unwired) continue;
+                var root = Find(pin);
+                if (netOfNode[root] == Unwired)
+                    netOfNode[root] = net;
+                else if (netOfNode[root] != net)
+                    Add(netOfNode[root], net, NetLinkKind.Contact, -1);
+            }
+            int NetOf(int pin) => netOfNode[Find(pin - 1)];
+
+            foreach (var contact in part.Data.Contacts)
+            {
+                if (contact.ControlId is null) continue;
+                var control = part.Data.ControlIndex(contact.ControlId);
+                for (var c = 1; c < contact.Pins.Count; c++)
+                    Add(NetOf(contact.Pins[0]), NetOf(contact.Pins[c]), NetLinkKind.Contact, control);
+            }
+            foreach (var resistor in part.Data.Resistors)
+                Add(NetOf(resistor.FirstPin), NetOf(resistor.SecondPin), NetLinkKind.Resistor, -1);
+
+            void Add(int first, int second, NetLinkKind kind, int control)
+            {
+                if (first == Unwired || second == Unwired || first == second) return;
+                if (control >= 0)
+                    part.SwitchedLinks.Add((control, links.Count));
+                closed.Add(kind == NetLinkKind.Resistor || control < 0 || part.Controls[control] != 0);
+                links.Add(new NetLink(first, second, kind));
+            }
+        }
+
+        _links = new NetLinks(_nets.Count, links);
+        for (var l = 0; l < links.Count; l++)
+        {
+            if (links[l].Kind == NetLinkKind.Contact)
+                _links.SetClosed(l, closed[l]);
+        }
+        for (var net = 0; net < _nets.Count; net++)
+            MarkDirty(net);
     }
 
     private void MarkDirty(int net)
@@ -314,7 +414,7 @@ public sealed class PartTestBench
 
     private void QueueToSettle(PlacedPart part)
     {
-        if (part.QueuedToSettle) return;
+        if (part.QueuedToSettle || part.Chip is null) return;
         part.QueuedToSettle = true;
         _partsToSettle.Enqueue(part.Index);
     }
@@ -334,7 +434,7 @@ public sealed class PartTestBench
     {
         private readonly PartTestBench _bench;
 
-        public PlacedPart(PartTestBench bench, int index, PartData data, IChip chip, GradeData? grade)
+        public PlacedPart(PartTestBench bench, int index, PartData data, IChip? chip, GradeData? grade)
         {
             _bench = bench;
             Index = index;
@@ -349,7 +449,10 @@ public sealed class PartTestBench
 
         public int Index { get; }
         public PartData Data { get; }
-        public IChip Chip { get; }
+        public IChip? Chip { get; }
+
+        /// <summary>The links its contacts made by a control are, as (control index, link index).</summary>
+        public List<(int Control, int Link)> SwitchedLinks { get; } = [];
         public NetValue[] Drives { get; }
         public int[] NetOfPin { get; }
         public bool QueuedToSettle { get; set; }

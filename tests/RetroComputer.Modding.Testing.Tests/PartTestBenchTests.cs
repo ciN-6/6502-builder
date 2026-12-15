@@ -408,4 +408,64 @@ public sealed class PartTestBenchTests
         Assert.False(bench.IsPowered(part));
         Assert.Equal(NetValue.Z, bench.Read(output));
     }
+
+    [Fact]
+    public void A_resistor_with_no_chip_brings_a_level_weakly_to_the_net_on_its_other_lead()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var resistor = bench.Place(TestParts.ResistorData, chip: null);
+        var (supply, pin) = (bench.AddNet(), bench.AddNet());
+        bench.Connect(resistor, 1, supply);
+        bench.Connect(resistor, 2, pin);
+
+        bench.Drive(supply, NetValue.Strong1);
+        Assert.Equal(NetValue.Weak1, bench.Read(pin));
+
+        bench.Drive(pin, NetValue.Strong0);
+        Assert.Equal((NetValue.Strong1, NetValue.Strong0), (bench.Read(supply), bench.Read(pin)));
+
+        bench.Drive(pin, NetValue.Z);
+        bench.Drive(supply, NetValue.Z);
+        Assert.Equal((NetValue.Z, NetValue.Z), (bench.Read(supply), bench.Read(pin)));
+    }
+
+    [Fact]
+    public void A_pressed_button_makes_the_nets_on_its_two_sides_one_and_its_paired_legs_are_always_joined()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var button = bench.Place(TestParts.ButtonData, chip: null);
+        var nets = new BenchNet[4];
+        for (var pin = 1; pin <= 4; pin++)
+        {
+            nets[pin - 1] = bench.AddNet();
+            bench.Connect(button, pin, nets[pin - 1]);
+        }
+        bench.Drive(nets[0], NetValue.Strong0);
+
+        Assert.Equal([NetValue.Strong0, NetValue.Z, NetValue.Z, NetValue.Strong0], nets.Select(bench.Read));
+
+        bench.SetControl(button, "press", 1);
+        Assert.Equal([NetValue.Strong0, NetValue.Strong0, NetValue.Strong0, NetValue.Strong0], nets.Select(bench.Read));
+
+        bench.SetControl(button, "press", 0);
+        Assert.Equal([NetValue.Strong0, NetValue.Z, NetValue.Z, NetValue.Strong0], nets.Select(bench.Read));
+    }
+
+    [Fact]
+    public void A_chip_on_the_far_side_of_a_pressed_button_hears_the_change()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var button = bench.Place(TestParts.ButtonData, chip: null);
+        var listener = new PinReader();
+        var part = bench.Place(TestParts.TriggerData, listener);
+        var (pressed, released) = (bench.AddNet(), bench.AddNet());
+        bench.Connect(button, 1, pressed);
+        bench.Connect(button, 2, released);
+        bench.Connect(part, 1, released);
+        bench.Drive(pressed, NetValue.Strong1);
+
+        bench.SetControl(button, "press", 1);
+
+        Assert.Equal(NetValue.Strong1, listener.LastRead);
+    }
 }

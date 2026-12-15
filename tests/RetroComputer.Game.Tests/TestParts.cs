@@ -78,6 +78,11 @@ internal static class TestParts
         isEquipment: true);
 
     /// <summary>A registry holding every test part.</summary>
+    /// <summary>A resistor, with no chip, whose leads reach one pin pitch apart at most.</summary>
+    public static readonly PartData Resistor = new(
+        "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+        new TwoLeadPackage(maxSpan: 1), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -90,6 +95,7 @@ internal static class TestParts
         registry.Register(Thrower, () => new ThrowerChip());
         registry.Register(Knob, () => new Tie(NetValue.Strong0));
         registry.Register(Lever, () => new LeverChip());
+        registry.Register(Resistor);
         return registry;
     }
 
@@ -105,6 +111,7 @@ internal static class TestParts
         career.Inventory.Add(Noise.Id, 1);
         career.Inventory.Add(Thrower.Id, 1);
         career.Inventory.Add(Knob.Id, 1);
+        career.Inventory.Add(Resistor.Id, 2);
         return career;
     }
 }

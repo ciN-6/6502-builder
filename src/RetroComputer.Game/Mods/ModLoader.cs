@@ -270,7 +270,11 @@ public static class ModLoader
                 partClass?.Opcodes,
                 partClass?.Drawing,
                 read.Equipment,
-                partClass?.Assembler);
+                partClass?.Assembler,
+                read.Contacts?.Select(contact => new ContactData(contact.Pins, contact.Control)).ToList(),
+                read.Resistors?.Select(resistor => resistor.Pins.Count == 2
+                    ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms)
+                    : throw new ModLoadException(file, $"a resistor joins two pins, not {resistor.Pins.Count}.")).ToList());
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
@@ -315,7 +319,7 @@ public static class ModLoader
             "dip" => new DipPackage(Pins(), ParseKind<DipWidth>(file, package.Width ?? "", "DIP width")),
             "module" => new ModulePackage(Pins()),
             "board" => new BoardPackage(),
-            "two-lead" => new TwoLeadPackage(),
+            "two-lead" => new TwoLeadPackage(package.MaxSpan),
             "wire" => new WirePackage(),
             _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead or wire."),
         };

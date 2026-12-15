@@ -23,9 +23,9 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.breadboard", "core.clock-module", "core.power-module", "core.w65c02s", "core.wire"],
+            ["core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
-        Assert.Equal(["core.the-bare-processor", "core.clock"], Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(["core.the-bare-processor", "core.clock", "core.reset"], Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
     [Fact]
@@ -60,6 +60,8 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Breadboard")]
     [InlineData("RetroComputer.Mods.Core.PowerModule")]
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
+    [InlineData("RetroComputer.Mods.Core.Resistor")]
+    [InlineData("RetroComputer.Mods.Core.PushButton")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -82,6 +84,10 @@ public sealed class CoreModTests
         Assert.Equal(
             declared.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)),
             data.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)));
+        Assert.Equal(
+            declared.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)),
+            data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
+        Assert.Equal(declared.Resistors, data.Resistors);
     }
 
     private static string Describe<T>(IEnumerable<T> items) => string.Join("; ", items);
@@ -132,6 +138,32 @@ public sealed class CoreModTests
         var keys = Loaded.Parts.Parts.Select(part => part.Data.NameKey).Concat(Loaded.Techs.Techs.Select(tech => tech.NameKey));
 
         Assert.All(keys, key => Assert.True(english.ContainsKey(key), $"No English text for {key}"));
+    }
+
+    [Fact]
+    public void Reset_unlocks_once_the_clock_module_is_placed_and_hands_out_ten_1k_resistors_a_push_button_and_20()
+    {
+        Assert.True(Loaded.Techs.TryGet("core.reset", out var tech));
+
+        Assert.Equal([new PartPlaced("core.clock-module")], tech.UnlockConditions);
+        Assert.Equal([new BatchPart("core.resistor-1k", 10), new BatchPart("core.push-button", 1)], tech.Batch);
+        Assert.Equal(new Money(2000), tech.Money);
+        Assert.Empty(tech.Validations);
+    }
+
+    [Fact]
+    public void Reset_s_explanation_shows_RESB_active_low_and_references_the_resistor_and_the_button()
+    {
+        var document = Explanations().Document("core.reset")!;
+
+        var figure = Assert.Single(document.Blocks.OfType<Figure>());
+        Assert.Equal(("pinout", "core.w65c02s highlight=40"), (figure.Kind, figure.Arguments));
+        var references = References(document.Blocks).ToList();
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 40), references);
+        Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
+        Assert.Contains(new ReferenceTarget("core.push-button"), references);
+        Assert.Contains("active low", TextOf(document.Blocks));
+        Assert.Contains("reset vector", TextOf(document.Blocks));
     }
 
     [Fact]

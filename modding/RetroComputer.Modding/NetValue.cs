@@ -69,6 +69,34 @@ public struct NetDrivers
         };
     }
 
+    /// <summary>Adds every driver of another set, such as the drivers of a net a closed contact joins to this one.</summary>
+    public void Add(NetDrivers others) => _seen |= others._seen;
+
+    /// <summary>
+    /// Adds what a driver gives through a resistor: its level, weak. A strong or weak level arrives weak, an
+    /// <see cref="NetValue.X"/> as both weak levels at once, so that it gives <see cref="NetValue.X"/> unless a strong
+    /// driver wins, and <see cref="NetValue.Z"/> adds nothing.
+    /// </summary>
+    public void AddWeakened(NetValue value)
+    {
+        _seen |= value switch
+        {
+            NetValue.Strong0 or NetValue.Weak0 => Weak0Seen,
+            NetValue.Strong1 or NetValue.Weak1 => Weak1Seen,
+            NetValue.X => Weak0Seen | Weak1Seen,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Whether a strong driver or one at <see cref="NetValue.X"/> holds the net: what reaches it through a
+    /// resistor then changes nothing.
+    /// </summary>
+    public readonly bool IsHeld => (_seen & (Strong0Seen | Strong1Seen | XSeen)) != 0;
+
+    /// <summary>Whether a strong 0 and a strong 1 drive the net at once: a short circuit.</summary>
+    public readonly bool IsShorted => (_seen & (Strong0Seen | Strong1Seen)) == (Strong0Seen | Strong1Seen);
+
     /// <summary>The value of the net with the drivers added so far.</summary>
     public readonly NetValue Value
     {

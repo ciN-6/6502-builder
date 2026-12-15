@@ -1,0 +1,12 @@
+{
+  "id": "core.resistor-1k",
+  "nameKey": "core.part.resistor-1k",
+  "class": "RetroComputer.Mods.Core.ResistorPart",
+  "price": 0.10,
+  "package": { "kind": "two-lead", "maxSpan": 6 },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" }
+  ],
+  "resistors": [ { "pins": [1, 2], "ohms": 1000 } ]
+}

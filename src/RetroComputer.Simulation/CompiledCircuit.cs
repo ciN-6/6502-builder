@@ -4,8 +4,9 @@ namespace RetroComputer.Simulation;
 
 /// <summary>
 /// A circuit compiled into nets: union-find over the holes each part's metal joins (a breadboard's strips
-/// and rails), the holes pins are planted in, and wires. Every pin and hole is a node; a net is a set of
-/// joined nodes holding at least one pin. Built at each recompilation, never in the simulation loop.
+/// and rails), the pins its contacts always join, the holes pins are planted in, and wires. Every pin and hole is
+/// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes and resistors do not
+/// merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
 /// </summary>
 internal sealed class CompiledCircuit
 {
@@ -40,6 +41,13 @@ internal sealed class CompiledCircuit
                 var first = nodes.HoleBase + nodes.Holes[group.Holes[0]];
                 for (var h = 1; h < group.Holes.Count; h++)
                     sets.Union(first, nodes.HoleBase + nodes.Holes[group.Holes[h]]);
+            }
+
+            foreach (var contact in part.Data.Contacts)
+            {
+                if (contact.ControlId is not null) continue;
+                for (var c = 1; c < contact.Pins.Count; c++)
+                    sets.Union(nodes.PinBase + contact.Pins[0] - 1, nodes.PinBase + contact.Pins[c] - 1);
             }
 
             var planted = new HashSet<int>();
@@ -100,7 +108,39 @@ internal sealed class CompiledCircuit
             }
         }
         NetPinStart[NetCount] = next;
+
+        var links = new List<CompiledLink>();
+        for (var p = 0; p < parts.Count; p++)
+        {
+            var data = parts[p].Data;
+            var netOfPin = NetOfPin[p];
+            foreach (var contact in data.Contacts)
+            {
+                if (contact.ControlId is null) continue;
+                var control = data.ControlIndex(contact.ControlId);
+                var first = netOfPin[contact.Pins[0] - 1];
+                for (var c = 1; c < contact.Pins.Count; c++)
+                {
+                    var other = netOfPin[contact.Pins[c] - 1];
+                    if (other != first)
+                        links.Add(new CompiledLink(p, control, new NetLink(first, other, NetLinkKind.Contact)));
+                }
+            }
+            foreach (var resistor in data.Resistors)
+            {
+                var (first, second) = (netOfPin[resistor.FirstPin - 1], netOfPin[resistor.SecondPin - 1]);
+                if (first != second)
+                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor)));
+            }
+        }
+        Links = links;
     }
+
+    /// <summary>
+    /// The contacts a control makes and the resistors between nets, in the order of parts: each with the index of
+    /// its part in the circuit and, for a contact, of the control that makes it (−1 for a resistor).
+    /// </summary>
+    public IReadOnlyList<CompiledLink> Links { get; }
 
     /// <summary>How many nets the circuit has.</summary>
     public int NetCount { get; }
@@ -137,6 +177,9 @@ internal sealed class CompiledCircuit
             throw new ArgumentException($"'{nodes.Part.Data.Id}' has no hole '{point.Hole}': {point}.", nameof(point));
         return nodes.HoleBase + hole;
     }
+
+    /// <summary>A link between two nets and the part, by its index in the circuit, that puts it there.</summary>
+    internal readonly record struct CompiledLink(int Part, int Control, NetLink Link);
 
     private sealed record PartNodes(CircuitPart Part, int PinBase, int HoleBase, Dictionary<string, int> Holes);
 

@@ -33,6 +33,8 @@ public sealed class SimulationEngine
     private CompiledCircuit? _circuit;
     private PartSlot[] _slots = [];
     private NetValue[] _netValues = [];
+    private NetDrivers[] _own = [];
+    private NetLinks? _links;
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -159,6 +161,8 @@ public sealed class SimulationEngine
         _settleHead = 0;
         _settleCount = 0;
         _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
+        _own = new NetDrivers[netCount];
+        _links = LinksOf(compiled, slots);
 
         // A short that lasts through the recompilation is not reported again.
         foreach (var (slot, pin) in shortedBefore)
@@ -166,6 +170,8 @@ public sealed class SimulationEngine
             if (slot.NetOfPin[pin] >= 0)
                 _netShorted[slot.NetOfPin[pin]] = true;
         }
+        for (var net = 0; net < netCount; net++)
+            _own[net] = OwnDrivers(net);
         for (var net = 0; net < netCount; net++)
         {
             _netValues[net] = Resolve(net);
@@ -239,8 +245,10 @@ public sealed class SimulationEngine
     public bool HasPart(int partId) => _slotById.ContainsKey(partId);
 
     /// <summary>
-    /// The player operated a control of a part: its new value is kept and, while the part is powered on, its chip
-    /// hears of it (<see cref="IChip.OnControlChanged"/>), then the circuit settles. No simulated time passes.
+    /// The player operated a control of a part: its new value is kept, the contacts it drives are made or broken
+    /// (<see cref="ContactData"/>), and, while the part is powered on, its chip hears of it
+    /// (<see cref="IChip.OnControlChanged"/>), then the circuit settles. No simulated time passes, and nothing is
+    /// compiled again: the nets a contact joins act as one until it breaks, and every chip keeps its state.
     /// Setting the value it already has does nothing.
     /// </summary>
     /// <remarks>A part that throws stops the engine (<see cref="IsStopped"/>); the exception does not come out of the call.</remarks>
@@ -257,12 +265,26 @@ public sealed class SimulationEngine
         if (part.Controls[control] == value) return;
 
         part.Controls[control] = value;
-        if (IsStopped || !part.IsOn || part.Chip is null) return;
+        var contactsChanged = false;
+        foreach (var (made, link) in part.SwitchedLinks)
+        {
+            if (made != control) continue;
+            _links!.SetClosed(link, value != 0);
+            MarkDirty(_links.Links[link].FirstNet);
+            MarkDirty(_links.Links[link].SecondNet);
+            contactsChanged = true;
+        }
+
+        var tellsChip = part.IsOn && part.Chip is not null;
+        if (IsStopped || !(tellsChip || contactsChanged)) return;
         try
         {
-            _calling = part;
-            part.Chip.OnControlChanged(part, control);
-            _calling = null;
+            if (tellsChip)
+            {
+                _calling = part;
+                part.Chip!.OnControlChanged(part, control);
+                _calling = null;
+            }
             Settle();
         }
         catch (Exception exception) when (_calling is not null)
@@ -445,6 +467,19 @@ public sealed class SimulationEngine
     {
         _changedCount = 0;
         var circuit = _circuit!;
+
+        // A net's drivers reach the nets linked to it by contacts and resistors: they are resolved again with it.
+        if (_links is { } links)
+        {
+            for (var i = 0; i < _dirtyCount; i++)
+            {
+                foreach (var linked in links.Neighbourhood(_dirtyNets[i]))
+                    MarkDirty(linked);
+            }
+        }
+        for (var i = 0; i < _dirtyCount; i++)
+            _own[_dirtyNets[i]] = OwnDrivers(_dirtyNets[i]);
+
         for (var i = 0; i < _dirtyCount; i++)
         {
             var net = _dirtyNets[i];
@@ -461,32 +496,92 @@ public sealed class SimulationEngine
         _dirtyCount = 0;
     }
 
-    /// <summary>The net's value from its drivers; a short circuit starting on it is reported.</summary>
-    private NetValue Resolve(int net)
+    /// <summary>What the net's own pins drive onto it.</summary>
+    private NetDrivers OwnDrivers(int net)
     {
         var circuit = _circuit!;
         var drivers = new NetDrivers();
-        var firstStrong = -1;
-        bool strong0 = false, strong1 = false;
         for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-        {
-            var drive = _slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]];
-            drivers.Add(drive);
-            if (drive is not (NetValue.Strong0 or NetValue.Strong1)) continue;
+            drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        return drivers;
+    }
 
-            strong0 |= drive == NetValue.Strong0;
-            strong1 |= drive == NetValue.Strong1;
-            if (firstStrong < 0) firstStrong = p;
+    /// <summary>
+    /// The net's value from the drivers of every net (<see cref="_own"/>, up to date for this net and those linked to
+    /// it) and the links between them; a short circuit starting on it, or on the nets made contacts join it to, is
+    /// reported once.
+    /// </summary>
+    private NetValue Resolve(int net)
+    {
+        if (_links is not { } links || !links.IsLinked(net))
+        {
+            var own = _own[net];
+            if (own.IsShorted && !_netShorted[net])
+                ReportShort([net]);
+            _netShorted[net] = own.IsShorted;
+            return own.Value;
         }
 
-        var shorted = strong0 && strong1;
-        if (shorted && !_netShorted[net])
+        // Nets a made contact joins are one: their drivers count together, and one short is reported for all.
+        var joined = links.JoinedNets(net);
+        var drivers = new NetDrivers();
+        var wasShorted = false;
+        foreach (var each in joined)
         {
-            var part = _slots[circuit.NetPinPart[firstStrong]];
-            Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, part.Id, circuit.NetPinIndex[firstStrong] + 1, null));
+            drivers.Add(_own[each]);
+            wasShorted |= _netShorted[each];
         }
-        _netShorted[net] = shorted;
-        return drivers.Value;
+        if (drivers.IsShorted && !wasShorted)
+            ReportShort(joined);
+        _netShorted[net] = drivers.IsShorted;
+        return links.Resolve(net, _own);
+    }
+
+    /// <summary>Reports a short circuit starting on the nets, naming the first pin that drives them strongly.</summary>
+    private void ReportShort(ReadOnlySpan<int> nets)
+    {
+        var circuit = _circuit!;
+        foreach (var net in nets)
+        {
+            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+            {
+                var drive = _slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]];
+                if (drive is not (NetValue.Strong0 or NetValue.Strong1)) continue;
+                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetPinPart[p]].Id, circuit.NetPinIndex[p] + 1, null));
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The links of a new compilation between its nets, its contacts made as their controls are set, and each part's
+    /// share of them; <see langword="null"/> when no part links nets.
+    /// </summary>
+    private static NetLinks? LinksOf(CompiledCircuit compiled, PartSlot[] slots)
+    {
+        foreach (var slot in slots)
+            slot.SwitchedLinks = [];
+        if (compiled.Links.Count == 0)
+            return null;
+
+        var netLinks = new NetLink[compiled.Links.Count];
+        for (var l = 0; l < netLinks.Length; l++)
+            netLinks[l] = compiled.Links[l].Link;
+        var links = new NetLinks(compiled.NetCount, netLinks);
+        var switched = new List<(int Control, int Link)>[slots.Length];
+        for (var l = 0; l < compiled.Links.Count; l++)
+        {
+            var (part, control, _) = compiled.Links[l];
+            if (control < 0) continue;
+            links.SetClosed(l, slots[part].Controls[control] != 0);
+            (switched[part] ??= []).Add((control, l));
+        }
+        for (var p = 0; p < slots.Length; p++)
+        {
+            if (switched[p] is { } list)
+                slots[p].SwitchedLinks = [.. list];
+        }
+        return links;
     }
 
     /// <summary>Adds a report; past the room reserved, the list grows, which allocates.</summary>

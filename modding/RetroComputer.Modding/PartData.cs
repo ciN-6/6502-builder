@@ -25,6 +25,8 @@ public sealed class PartData
     /// <param name="opcodes">For a processor, its opcode table, which the assembler shares; none by default.</param>
     /// <param name="assembler">For a processor, the assembler of its programs; none by default.</param>
     /// <param name="drawing">What the part draws over its package; none by default, and the package alone is drawn.</param>
+    /// <param name="contacts">Its pins joined by metal inside it, always or while a control is on; none by default.</param>
+    /// <param name="resistors">The resistors between its pins; none by default.</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
@@ -45,7 +47,9 @@ public sealed class PartData
         OpcodeTable? opcodes = null,
         IPartDrawing? drawing = null,
         bool isEquipment = false,
-        IAssembler? assembler = null)
+        IAssembler? assembler = null,
+        IReadOnlyList<ContactData>? contacts = null,
+        IReadOnlyList<ResistorData>? resistors = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -73,6 +77,10 @@ public sealed class PartData
         RequireUniqueIds(id, visualChannels.Select(channel => channel.Id), "visual channel", nameof(visualChannels));
         RequireGradesWithinControls(id, grades, controls);
 
+        contacts ??= [];
+        resistors ??= [];
+        RequireLinksOfKnownPins(id, pins.Count, contacts, resistors, controls);
+
         holes ??= [];
         holeGroups ??= [];
         RequireUniqueIds(id, holes.Select(hole => hole.Name), "hole", nameof(holes));
@@ -93,6 +101,8 @@ public sealed class PartData
         Drawing = drawing;
         IsEquipment = isEquipment;
         Assembler = assembler;
+        Contacts = [.. contacts];
+        Resistors = [.. resistors];
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -155,6 +165,15 @@ public sealed class PartData
     /// </summary>
     public bool IsEquipment { get; }
 
+    /// <summary>
+    /// Its pins joined by metal inside it, such as a push-button's paired legs and, while it is pressed, its contact:
+    /// pins a contact joins are on one net.
+    /// </summary>
+    public IReadOnlyList<ContactData> Contacts { get; }
+
+    /// <summary>The resistors between its pins, each joining two nets without merging them.</summary>
+    public IReadOnlyList<ResistorData> Resistors { get; }
+
     /// <summary>The grade with this id, or <see langword="null"/>.</summary>
     public GradeData? Grade(string? id)
     {
@@ -190,6 +209,31 @@ public sealed class PartData
                     throw new ArgumentException(
                         $"The grade '{grade.Id}' of '{partId}' opens {limit.Positions} positions of '{limit.ControlId}', which has {control.PositionKeys.Count}.", "grades");
             }
+        }
+    }
+
+    private static void RequireLinksOfKnownPins(
+        string partId, int pinCount, IReadOnlyList<ContactData> contacts, IReadOnlyList<ResistorData> resistors, IReadOnlyList<ControlData> controls)
+    {
+        void RequirePin(int pin, string what)
+        {
+            if (pin < 1 || pin > pinCount)
+                throw new ArgumentException($"{what} of '{partId}' names the pin {pin}, which it does not have.", what == "A contact" ? "contacts" : "resistors");
+        }
+
+        foreach (var contact in contacts)
+        {
+            foreach (var pin in contact.Pins)
+                RequirePin(pin, "A contact");
+            if (contact.ControlId is { } controlId
+                && controls.FirstOrDefault(control => control.Id == controlId) is not { Kind: ControlKind.Switch or ControlKind.PushButton })
+                throw new ArgumentException($"A contact of '{partId}' follows '{controlId}', which is not a switch or a push-button of the part.", "contacts");
+        }
+
+        foreach (var resistor in resistors)
+        {
+            RequirePin(resistor.FirstPin, "A resistor");
+            RequirePin(resistor.SecondPin, "A resistor");
         }
     }
 
@@ -259,6 +303,12 @@ public enum PinKind
 
     /// <summary>A ground supply pin: the part is powered while it is at 0 and its power pins at 1.</summary>
     Ground,
+
+    /// <summary>
+    /// A lead of a part that drives nothing by itself, such as a resistor's or a push-button's: what joins it to the
+    /// part's other pins is in the part's data (<see cref="PartData.Contacts"/>, <see cref="PartData.Resistors"/>).
+    /// </summary>
+    Passive,
 }
 
 /// <summary>

@@ -99,7 +99,9 @@ public sealed class BuildPainterTests
         var log = new ViewLog();
         var painter = new BuildPainter(log);
 
-        Assert.True(painter.Draw(new RecordingPainter(), layout));
+        var first = new RecordingPainter();
+        Assert.True(painter.Draw(first, layout));
+        Assert.DoesNotContain(first.Calls, call => call is TextCall { Text.Text: var key } && key == Throwing.NameKey);
 
         var failure = Assert.IsType<PartDrawingFailed>(Assert.Single(log.Entries));
         Assert.Equal(("test", Throwing.Id, 2), (failure.ModId, failure.PartId, failure.PlacedId));
@@ -108,6 +110,7 @@ public sealed class BuildPainterTests
         var again = new RecordingPainter();
         Assert.False(painter.Draw(again, layout));
         Assert.Contains(again.Calls, call => call is RectangleCall { Fill: var fill } && fill == PackagePainter.ChipBody);
+        Assert.Contains(again.Calls, call => call is TextCall { Text: { IsKey: true, Text: var key } } && key == Throwing.NameKey);
         Assert.DoesNotContain(again.Calls, call => call is EllipseCall { Fill: var fill } && fill == ThrowingDrawing.Red);
         Assert.Single(log.Entries);
     }

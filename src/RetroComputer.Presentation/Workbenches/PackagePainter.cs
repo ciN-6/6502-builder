@@ -30,12 +30,18 @@ public static class PackagePainter
     ];
 
     /// <summary>Draws the part's package in its own coordinates, its pins where <see cref="IPainter.Pins"/> says.</summary>
-    public static void Draw(IPainter painter, PartData data)
+    /// <param name="painter">The painter, in the part's coordinates.</param>
+    /// <param name="data">The part's data.</param>
+    /// <param name="marked">
+    /// Whether a DIP carries its name; a part whose own drawing goes over its package, such as a push-button on a
+    /// DIP's legs, carries its own markings instead.
+    /// </param>
+    public static void Draw(IPainter painter, PartData data, bool marked = true)
     {
         var body = PackageGeometry.Body(data, painter.Pins);
         switch (data.Package)
         {
-            case DipPackage dip: Dip(painter, data, dip, body); break;
+            case DipPackage dip: Dip(painter, data, dip, body, marked); break;
             case ModulePackage: Module(painter, data, body); break;
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
             default: Holder(painter, data, body); break;
@@ -58,7 +64,7 @@ public static class PackagePainter
         painter.Ellipse(path[^1], 16, 16, Metal);
     }
 
-    private static void Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body)
+    private static void Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body, bool marked)
     {
         var rows = dip.Width.RowSpacingMils();
         foreach (var pin in painter.Pins)
@@ -81,6 +87,8 @@ public static class PackagePainter
         painter.Path(notch, ChipEdge);
         painter.Ellipse(new PaintPoint(body.X + 45, body.Bottom - 40), 14, 14, ChipEdge);
 
+        if (!marked)
+            return;
         var size = Math.Min(80, body.Height * 0.42);
         painter.Text(PaintText.Translated(data.NameKey), body.Centre, size, ChipMarking, TextAlignment.Centre);
     }

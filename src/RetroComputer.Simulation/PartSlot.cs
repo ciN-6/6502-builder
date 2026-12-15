@@ -53,6 +53,9 @@ internal sealed class PartSlot : IChipContext
     /// <summary>The value of each of its controls, in the order its data declares them.</summary>
     public int[] Controls { get; }
 
+    /// <summary>The engine's links its contacts are, each with the index of the control that makes it.</summary>
+    public (int Control, int Link)[] SwitchedLinks { get; set; } = [];
+
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
 

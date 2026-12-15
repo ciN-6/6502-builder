@@ -121,7 +121,7 @@ A device beside the breadboard that writes a programmable chip: the player moves
 _Avoid_: Burner, flasher
 
 **Net**:
-A set of points in the build joined by bare metal (breadboard strips, rails, wires), which are therefore always at the same level. A resistor or an LED joins two different nets; it does not merge them.
+A set of points in the build joined by bare metal (breadboard strips, rails, wires, the legs a part joins inside it), which are therefore always at the same level. A switch or a push-button joins its two sides into one net while it is closed or pressed. A resistor or an LED joins two different nets; it does not merge them: a resistor only brings the level of one side, weak, to the other side when nothing drives it strongly, as a pull-up does.
 _Avoid_: Node, wire, connection
 
 **Simulation speed**:

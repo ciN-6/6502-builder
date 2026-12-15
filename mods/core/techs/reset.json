@@ -1,0 +1,13 @@
+{
+  "id": "core.reset",
+  "nameKey": "core.tech.reset",
+  "unlockConditions": [ { "partPlaced": "core.clock-module" } ],
+  "batch": [
+    { "part": "core.resistor-1k", "count": 10 },
+    { "part": "core.push-button", "count": 1 }
+  ],
+  "money": 20,
+  "panels": [],
+  "simulationSpeedCeiling": 1,
+  "validations": []
+}
