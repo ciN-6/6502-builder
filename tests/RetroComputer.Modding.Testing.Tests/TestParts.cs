@@ -34,6 +34,25 @@ internal static class TestParts
         grades: [new("weak", "test.grade.weak", new Money(1)), new("strong", "test.grade.strong", new Money(2))],
         controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
 
+    /// <summary>A resistor, with no chip: two leads joined by a resistance.</summary>
+    public static readonly PartData ResistorData = new(
+        "test.resistor",
+        "test.part.resistor",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+        new TwoLeadPackage(),
+        new Money(1),
+        resistors: [new RetroComputer.Modding.ResistorData(1, 2, 1000)]);
+
+    /// <summary>A push-button, with no chip: legs 1 and 4, and 2 and 3, always joined; both pairs while it is pressed.</summary>
+    public static readonly PartData ButtonData = new(
+        "test.button",
+        "test.part.button",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive), new(3, "3", PinKind.Passive), new(4, "4", PinKind.Passive)],
+        new DipPackage(4, DipWidth.Narrow),
+        new Money(1),
+        controls: [new ControlData("press", "test.control.press", ControlKind.PushButton)],
+        contacts: [new ContactData([1, 4]), new ContactData([2, 3]), new ContactData([1, 2], "press")]);
+
     public static readonly PartData TriggerData = new(
         "test.trigger",
         "test.part.trigger",
