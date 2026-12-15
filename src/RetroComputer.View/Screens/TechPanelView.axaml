@@ -6,12 +6,35 @@
              x:Class="RetroComputer.View.Screens.TechPanelView"
              x:DataType="panels:TechPanelViewModel">
 
-  <!-- The Tech panel: the current tech's explanation, drawn by the view's own renderer. -->
+  <!-- The Tech panel: the current tech's explanation, drawn by the view's own renderer, and under it its hints, on
+       request: what the judge saw, then each written pointer, drawn by the same renderer. -->
   <Panel>
     <TextBlock x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-      <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" Margin="0,0,8,12" />
+      <StackPanel Margin="0,0,8,12" Spacing="12">
+        <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" />
+        <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource StripBrush}"
+                BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{l:T core.ui.tech.hints}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                  <TextBlock.Text>
+                    <MultiBinding StringFormat="{}{0} / {1}">
+                      <Binding Path="PointersShown" />
+                      <Binding Path="PointerCount" />
+                    </MultiBinding>
+                  </TextBlock.Text>
+                </TextBlock>
+                <Button x:Name="HintButton" Content="{l:T core.ui.tech.hint}" Command="{Binding AskHintCommand}" Padding="12,3" />
+              </StackPanel>
+            </Grid>
+            <e:ExplanationView x:Name="Hints" Document="{Binding Hints}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </ScrollViewer>
   </Panel>
 </UserControl>

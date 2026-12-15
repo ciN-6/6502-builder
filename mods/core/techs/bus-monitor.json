@@ -8,5 +8,6 @@
   "money": 20,
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
-  "validations": [ "core.nop" ]
+  "validations": [ "core.nop" ],
+  "hints": [ "core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3" ]
 }

@@ -73,6 +73,12 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     /// <summary>The validations running on the main build, one per validation and interface part; empty while switched off.</summary>
     private readonly List<ValidationRun> _runs = [];
 
+    /// <summary>
+    /// The last gap of each validation whose runs were let go, by validation id, for the hints: kept when the build
+    /// changes or the power is switched, dropped with the career.
+    /// </summary>
+    private readonly Dictionary<string, Gap> _lastGaps = new(StringComparer.Ordinal);
+
     private SimulationEngine? _engine;
     private long[] _timeAtOneAtSnapshot = [];
     private long _simulatedTimeAtSnapshot;
@@ -319,6 +325,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
+            case AskHint hint: Answer(hint); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -425,6 +432,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             SaveIfUnsaved();
         _career = career;
         _careerId = careerId;
+        _lastGaps.Clear();
         _unsaved = careerId is null;
         _saveNow = false;
         _lastSave = _time.GetTimestamp();
@@ -688,7 +696,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     /// </summary>
     private void BreakStreak()
     {
-        _runs.Clear();
+        ClearRuns();
         _streakStart = _engine?.Now ?? 0;
     }
 
@@ -699,7 +707,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     private void StartValidations()
     {
         var engine = _engine!;
-        _runs.Clear();
+        ClearRuns();
         if (_techs.Validations.Count == 0) return;
         foreach (var part in Build.Parts)
         {
@@ -716,6 +724,60 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             if (first is not null && engine.Observe(part.Id, first) is { } observed)
                 first.Begin(observed);
         }
+    }
+
+    /// <summary>Lets the runs go, keeping their last gaps for the hints.</summary>
+    private void ClearRuns()
+    {
+        foreach (var run in _runs)
+        {
+            if (run.LastGap is not null && LastGapOf(run.Validation.Id) is { } latest)
+                _lastGaps[run.Validation.Id] = latest;
+        }
+        _runs.Clear();
+    }
+
+    /// <summary>The gap a run of the validation saw last, the latest of its copies; none if no run saw one.</summary>
+    private Gap? LastGapOf(string validationId)
+    {
+        ValidationRun? latest = null;
+        foreach (var run in _runs)
+        {
+            if (run.Validation.Id == validationId && run.LastGap is not null && (latest is null || run.LastGapTime > latest.LastGapTime))
+                latest = run;
+        }
+        return latest?.LastGap;
+    }
+
+    // ---- Hints. ----
+
+    /// <summary>Answers a hint with what the judges of the tech's validations saw; changes nothing.</summary>
+    private void Answer(AskHint command)
+    {
+        if (!_techs.TryGet(command.TechId, out var tech))
+        {
+            Reject(command, RejectionKeys.NoSuchTech, EventArgument.Raw("tech", command.TechId));
+            return;
+        }
+
+        var seen = new List<WhatTheJudgeSaw>();
+        foreach (var validationId in tech.Validations)
+        {
+            if (!_techs.TryGetValidation(validationId, out var validation))
+                continue;
+            var watching = false;
+            var streakOpen = false;
+            foreach (var run in _runs)
+            {
+                if (run.Validation.Id != validationId) continue;
+                watching = true;
+                streakOpen |= run.IsStreakOpen;
+            }
+            var gap = LastGapOf(validationId) ?? (_lastGaps.TryGetValue(validationId, out var kept) ? kept : null);
+            var part = _registry.TryGet(validation.InterfacePart, out var registered) ? registered.Data.NameKey : validation.InterfacePart;
+            seen.Add(new WhatTheJudgeSaw(validationId, part, watching, streakOpen, gap));
+        }
+        _events.Enqueue(new HintGiven(command.Id, tech.Id, seen));
     }
 
     /// <summary>A streak completed: its metrics are taken, and a record that rises may unlock techs.</summary>
@@ -770,7 +832,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         var engine = _engine!;
         // Parts that stay in place keep their old judges' observers until new ones replace them.
-        _runs.Clear();
+        ClearRuns();
         engine.Load(circuit);
         if (!engine.IsStopped)
             StartValidations();

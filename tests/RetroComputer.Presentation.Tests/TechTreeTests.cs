@@ -1,0 +1,176 @@
+using System.Collections.Immutable;
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Game.Mods;
+using RetroComputer.Modding;
+using RetroComputer.Mods.Core;
+using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Explanations;
+using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Panels;
+using RetroComputer.Presentation.Screens;
+using static RetroComputer.Presentation.Tests.ExplanationFixture;
+
+namespace RetroComputer.Presentation.Tests;
+
+/// <summary>
+/// The Tech tree panel: every tech, unlocked or not, its unlock conditions and the records of its validations, from the
+/// career's summary; choosing a tech shows its explanation in the Tech panel.
+/// </summary>
+public sealed class TechTreeTests : IDisposable
+{
+    private const string Start = "core.start", Monitor = "core.monitor", Next = "core.next";
+    private static readonly RecordId Nop = new(NopValidation.ValidationId, Metric.WorkUnitsPerSecond.Id);
+
+    private readonly Localizer _localizer = Localizer();
+    private readonly TechTree _techs;
+    private readonly List<string> _chosen = [];
+    private readonly TechTreeViewModel _tree;
+
+    public TechTreeTests()
+    {
+        _localizer.AddTable("en", """
+            {
+              "core.ui.tech-tree.unlocked": "Unlocked",
+              "core.ui.tech-tree.locked": "Locked",
+              "core.ui.tech-tree.no-condition": "Unlocked when the career starts",
+              "core.ui.tech-tree.part-placed": "Place on the main build: {part}",
+              "core.ui.tech-tree.record-above": "A record of {validation} above {threshold}",
+              "core.ui.tech-tree.record": "Record of {validation}: {value}",
+              "core.ui.tech-tree.no-record": "Record of {validation}: none yet",
+              "core.validation.nop": "NOP",
+              "core.metric.work-units-per-second": "{value} work units per second",
+              "core.tech.start": "Start",
+              "core.tech.monitor": "Monitor",
+              "core.tech.next": "Next",
+              "core.part.breadboard": "Breadboard"
+            }
+            """);
+        _localizer.AddTable("fr", """
+            {
+              "core.ui.tech-tree.unlocked": "Débloquée",
+              "core.ui.tech-tree.record": "Record de {validation} : {value}",
+              "core.metric.work-units-per-second": "{value} unités de travail par seconde",
+              "core.tech.monitor": "Moniteur"
+            }
+            """);
+        _techs = Tree();
+        _tree = new TechTreeViewModel(_localizer, _techs, Parts(), _chosen.Add);
+    }
+
+    public void Dispose() => _tree.Dispose();
+
+    private static TechTree Tree() => new(
+        [
+            new TechData(Next, "core.tech.next", [new RecordThreshold(NopValidation.ValidationId, Metric.WorkUnitsPerSecond.Id, 2.5)]),
+            new TechData(Monitor, "core.tech.monitor", [new PartPlaced("core.breadboard")], validations: [NopValidation.ValidationId]),
+            new TechData(Start, "core.tech.start", [], batch: [new BatchPart("core.breadboard", 1)]),
+        ],
+        Parts(), [new NopValidation()]);
+
+    private static CareerSummary Summary(long version, string[] unlocked, params (RecordId Id, double Value)[] records) => new(
+        version, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal),
+        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record.Id, record.Value))));
+
+    private TechNodeViewModel Node(string id) => _tree.Techs.Single(node => node.TechId == id);
+
+    [Fact]
+    public void Every_tech_shows_in_the_tree_s_order_with_its_unlock_conditions_locked_until_the_summary_says_otherwise()
+    {
+        Assert.Equal([Start, Monitor, Next], _tree.Techs.Select(node => node.TechId));
+        Assert.Equal(["Start", "Monitor", "Next"], _tree.Techs.Select(node => node.Name));
+        Assert.All(_tree.Techs, node => Assert.Equal(("Locked", false), (node.State, node.IsUnlocked)));
+        Assert.Equal(["Unlocked when the career starts"], Node(Start).Conditions);
+        Assert.Equal(["Place on the main build: Breadboard"], Node(Monitor).Conditions);
+        Assert.Equal(["A record of NOP above 2.50 work units per second"], Node(Next).Conditions);
+
+        _tree.Update(Summary(1, [Start, Monitor]));
+
+        Assert.Equal([true, true, false], _tree.Techs.Select(node => node.IsUnlocked));
+        Assert.Equal(["Unlocked", "Unlocked", "Locked"], _tree.Techs.Select(node => node.State));
+    }
+
+    [Fact]
+    public void A_tech_s_validations_show_their_records_with_their_values_or_none_yet()
+    {
+        _tree.Update(Summary(1, [Start, Monitor]));
+        Assert.Equal(["Record of NOP: none yet"], Node(Monitor).Records);
+        Assert.Empty(Node(Start).Records);
+
+        _tree.Update(Summary(2, [Start, Monitor], (Nop, 5)));
+
+        Assert.Equal(["Record of NOP: 5 work units per second"], Node(Monitor).Records);
+    }
+
+    [Fact]
+    public void The_same_summary_version_changes_nothing()
+    {
+        _tree.Update(Summary(1, [Start]));
+        var conditions = Node(Monitor).Conditions;
+
+        _tree.Update(Summary(1, [Start, Monitor], (Nop, 5)));
+
+        Assert.False(Node(Monitor).IsUnlocked);
+        Assert.Same(conditions, Node(Monitor).Conditions);
+    }
+
+    [Fact]
+    public void The_tree_follows_the_language()
+    {
+        _tree.Update(Summary(1, [Start, Monitor], (Nop, 4.25)));
+
+        _localizer.Language = "fr";
+
+        Assert.Equal(("Moniteur", "Débloquée"), (Node(Monitor).Name, Node(Monitor).State));
+        Assert.Equal(["Record de NOP : 4,25 unités de travail par seconde"], Node(Monitor).Records);
+    }
+
+    [Fact]
+    public void Only_an_unlocked_tech_can_be_chosen_and_choosing_it_asks_for_its_explanation()
+    {
+        _tree.Update(Summary(1, [Start]));
+        Assert.False(Node(Next).ChooseCommand.CanExecute(null));
+
+        Node(Start).ChooseCommand.Execute(null);
+        _tree.OnShown(Start);
+
+        Assert.Equal([Start], _chosen);
+        Assert.Equal([true, false, false], _tree.Techs.Select(node => node.IsShown));
+    }
+}
+
+/// <summary>The Tech tree in the career's screen: it follows the snapshots, and a tech chosen there is explained in the Tech panel.</summary>
+public sealed class CareerTechTreeTests : IDisposable
+{
+    private readonly TemporaryFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public void Choosing_a_tech_in_the_tree_explains_it_in_the_Tech_panel_brought_to_the_front_and_marks_it()
+    {
+        _folder.Write("core/lang/en/techs/core.first.md", "First.");
+        _folder.Write("core/lang/en/techs/core.second.md", "Second.");
+        var parts = Parts();
+        var techs = new TechTree([new TechData("core.first", "core.tech.first", []), new TechData("core.second", "core.tech.second", [])], parts);
+        var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
+        var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
+        var localizer = Localizer();
+        var career = new CareerViewModel(localizer, () => { }, parts: parts, explanations: TechExplanations.Load(mods, localizer), techs: techs);
+        Assert.Same(career.TechTree, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.TechTree).Content);
+        career.OnEvent(new TechUnlocked("core.first", "core.tech.first"));
+        career.OnEvent(new TechUnlocked("core.second", "core.tech.second"));
+        career.TechTree.Update(new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+        career.Drawers.OpenPanel(CorePanels.TechTree);
+
+        career.TechTree.Techs[0].ChooseCommand.Execute(null);
+
+        Assert.Equal("core.first", career.Tech.TechId);
+        Assert.Same(career.Tech, career.Drawers.Right.ActiveTab?.Content);
+        Assert.True(career.TechTree.Techs[0].IsShown);
+        Assert.False(career.TechTree.Techs[1].IsShown);
+    }
+}

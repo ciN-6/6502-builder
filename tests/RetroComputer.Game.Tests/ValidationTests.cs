@@ -205,6 +205,62 @@ public sealed class ValidationTests : IDisposable
         Assert.Contains("latency", error.Message);
     }
 
+    private static HintGiven Hint(LoopDriver driver, string techId = "test.validated")
+    {
+        var asked = driver.Send(id => new AskHint(id, techId));
+        driver.Slice(TimeSpan.Zero);
+        var given = Assert.Single(driver.Events().OfType<HintGiven>());
+        Assert.Equal((asked, techId), (given.CommandId, given.TechId));
+        return given;
+    }
+
+    [Fact]
+    public void A_hint_says_the_judge_watches_nothing_before_its_interface_part_is_on_the_running_build()
+    {
+        var driver = Driver();
+
+        var seen = Assert.Single(Hint(driver).Seen);
+
+        Assert.Equal(new WhatTheJudgeSaw(Ticks.Id, TestParts.Meter.NameKey, IsWatching: false, IsStreakOpen: false, LastGap: null), seen);
+    }
+
+    [Fact]
+    public void A_hint_says_what_the_judge_expected_and_received_when_it_last_broke_the_streak_even_once_switched_off()
+    {
+        var judged = new TestValidation("test.count", TestParts.Meter.Id, 3000, startAt: [500, 1800], breakAt: 1500);
+        var driver = Driver(judged);
+        PlaceMeterAndPowerOn(driver);
+        var watching = Assert.Single(Hint(driver).Seen);
+        Assert.Equal((true, false, null), (watching.IsWatching, watching.IsStreakOpen, watching.LastGap));
+
+        driver.Slice(TimeSpan.FromMilliseconds(2));
+        var broken = Assert.Single(Hint(driver).Seen);
+        Assert.Equal((true, true, new Gap("test.gap.tick", 1499, 1500)), (broken.IsWatching, broken.IsStreakOpen, broken.LastGap));
+
+        driver.Send(id => new SetPower(id, On: false));
+        var off = Assert.Single(Hint(driver).Seen);
+
+        Assert.Equal((false, false, new Gap("test.gap.tick", 1499, 1500)), (off.IsWatching, off.IsStreakOpen, off.LastGap));
+    }
+
+    [Fact]
+    public void A_hint_changes_nothing_and_a_tech_the_game_does_not_know_is_refused()
+    {
+        var driver = Driver();
+        PlaceMeterAndPowerOn(driver);
+        var before = driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        Hint(driver);
+        var after = driver.Slice(TimeSpan.FromMilliseconds(1));
+        var refused = driver.Send(id => new AskHint(id, "test.nothing"));
+        driver.Slice(TimeSpan.Zero);
+
+        Assert.Same(before.Career, after.Career);
+        Assert.Equal(2000, after.StreakProgress);
+        var rejected = Assert.Single(driver.Events().OfType<Rejected>());
+        Assert.Equal((refused, RejectionKeys.NoSuchTech, "test.nothing"), (rejected.CommandId, rejected.MessageKey, rejected.Argument("tech")?.Text));
+    }
+
     private static (int Progress, int Length) Streak(Snapshot snapshot) => (snapshot.StreakProgress, snapshot.StreakLength);
 
     /// <summary>

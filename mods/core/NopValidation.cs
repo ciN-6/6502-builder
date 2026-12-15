@@ -19,6 +19,9 @@ public sealed class NopValidation : IValidation
     public string Id => ValidationId;
 
     /// <inheritdoc/>
+    public string NameKey => "core.validation.nop";
+
+    /// <inheritdoc/>
     public string InterfacePart => ArduinoMega.Data.Id;
 
     /// <inheritdoc/>

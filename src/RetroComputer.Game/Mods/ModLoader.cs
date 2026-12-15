@@ -374,6 +374,7 @@ public static class ModLoader
                 read.Panels,
                 read.SimulationSpeedCeiling ?? 1,
                 read.Validations,
+                read.Hints,
                 file);
         }
         catch (ArgumentException exception)

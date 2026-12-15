@@ -45,11 +45,11 @@ What a tech waits for before it unlocks: a record reaching a threshold, or, in t
 _Avoid_: Gesture, trigger, requirement, milestone
 
 **Tech tree**:
-The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances.
+The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances. Its panel lists every tech, unlocked or not, with its unlock conditions and the records of its validations; choosing an unlocked tech shows its explanation.
 _Avoid_: Campaign, stages, levels
 
 **Hint**:
-Advice the player asks for, free and only on request, when a validation does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last.
+Advice the player asks for, free and only on request, when a validation does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last. Each time the player asks, the game says again what its judge saw and shows the next pointer; pointers already shown stay with the tech. Only techs with a validation have hints.
 _Avoid_: Tip, help, clue
 
 **Explanation**:

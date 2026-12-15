@@ -15,6 +15,12 @@ public interface IValidation
     /// <summary>The id, prefixed with the mod's id and a dot: <c>core.nop</c>.</summary>
     string Id { get; }
 
+    /// <summary>
+    /// The key of its translated name, which the Tech tree shows beside its records: <c>core.validation.nop</c>. Its id
+    /// unless the validation gives one, so a missing name still shows.
+    /// </summary>
+    string NameKey => Id;
+
     /// <summary>The id of the interface part, the only part its judge reads: <c>core.arduino-mega</c>.</summary>
     string InterfacePart { get; }
 
@@ -127,22 +133,36 @@ public sealed class Metric
 
     /// <param name="id">Its id, with no space: <c>work-units-per-second</c>.</param>
     /// <param name="measure">Its value over a complete streak; it must not allocate.</param>
-    public Metric(string id, Func<StreakMeasure, double> measure)
+    /// <param name="valueKey">
+    /// The key of how one of its values is written, its <c>{value}</c> a number: <c>{value} work units per second</c>.
+    /// Its id unless given.
+    /// </param>
+    public Metric(string id, Func<StreakMeasure, double> measure, string? valueKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(measure);
         if (id.Any(char.IsWhiteSpace))
             throw new ArgumentException($"A metric id has no space: '{id}'.", nameof(id));
         Id = id;
+        ValueKey = string.IsNullOrWhiteSpace(valueKey) ? id : valueKey;
         _measure = measure;
     }
 
-    /// <summary>Work units per simulated second: the work units of the streak over the time from its start to its last work unit.</summary>
+    /// <summary>
+    /// Work units per simulated second: the work units of the streak over the time from its start to its last work unit.
+    /// Its values are written as <c>core.metric.work-units-per-second</c> says, a text of the core mod.
+    /// </summary>
     public static Metric WorkUnitsPerSecond { get; } = new("work-units-per-second",
-        streak => streak.Duration > 0 ? streak.WorkUnits * 1e9 / streak.Duration : 0);
+        streak => streak.Duration > 0 ? streak.WorkUnits * 1e9 / streak.Duration : 0, "core.metric.work-units-per-second");
 
     /// <summary>Its id: <c>work-units-per-second</c>.</summary>
     public string Id { get; }
+
+    /// <summary>
+    /// The key of how one of its values, a record or a threshold, is written, its <c>{value}</c> a number:
+    /// <c>core.metric.work-units-per-second</c>.
+    /// </summary>
+    public string ValueKey { get; }
 
     /// <summary>Its value over a complete streak.</summary>
     public double Measure(StreakMeasure streak) => _measure(streak);

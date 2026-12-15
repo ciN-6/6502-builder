@@ -46,7 +46,7 @@ public sealed class StreakViewTests
             return shown.Count > 20;
         }, seconds: 20);
 
-        // Frames skip snapshots, but the bar shown grew, and started over when a streak completed or broke.
+        // The bar shown grew, and started over from zero when a streak completed or broke.
         Assert.Contains(0, shown);
         Assert.Contains(Enumerable.Range(1, shown.Count - 1), i => shown[i] > shown[i - 1]);
         Assert.Contains(Enumerable.Range(1, shown.Count - 1), i => shown[i] < shown[i - 1]);
@@ -56,7 +56,7 @@ public sealed class StreakViewTests
     }
 
     /// <summary>
-    /// A logic loop run by hand, one millisecond of simulated time per snapshot taken, whose validation counts the
+    /// A logic loop run by hand, one millisecond of simulated time per snapshot requested, whose validation counts the
     /// ticker's milliseconds: a streak of 8, which the judge breaks at every twelfth millisecond.
     /// </summary>
     private sealed class TickChannels : ILogicChannels
@@ -68,6 +68,7 @@ public sealed class StreakViewTests
 
         private readonly HandClock _clock = new();
         private readonly LogicLoop _loop;
+        private bool _requested;
 
         public TickChannels()
         {
@@ -93,10 +94,25 @@ public sealed class StreakViewTests
                 _loop.Send(new PlacePart(command.Id, 1, Ticker.Id, null, new WorkbenchPoint(500, 500)));
         }
 
-        public void RequestSnapshot() => _loop.RequestSnapshot();
+        public void RequestSnapshot()
+        {
+            _requested = true;
+            _loop.RequestSnapshot();
+        }
 
+        /// <summary>
+        /// Advances only for a snapshot the view asked for, so however often a frame polls, each frame sees the next
+        /// millisecond and none is skipped between two frames.
+        /// </summary>
         public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
         {
+            if (!_requested)
+            {
+                snapshot = null;
+                return false;
+            }
+
+            _requested = false;
             _clock.Advance(TimeSpan.FromMilliseconds(1));
             _loop.RunSlice();
             if (!_loop.TryTakeSnapshot(out snapshot)) return false;

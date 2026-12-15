@@ -5,7 +5,9 @@ using RetroComputer.Game;
 using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Panels;
 
 namespace RetroComputer.Integration.Tests;
 
@@ -177,6 +179,13 @@ public sealed class CoreModTests
         Assert.Equal([new BatchPart("core.arduino-mega", 1)], tech.Batch);
         Assert.Equal(new Money(2000), tech.Money);
         Assert.Equal(["core.nop"], tech.Validations);
+        Assert.Equal(["core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3"], tech.Hints);
+    }
+
+    [Fact]
+    public void Only_the_techs_with_a_validation_have_hints_the_tutorial_s_only_an_explanation()
+    {
+        Assert.All(Loaded.Techs.Techs, tech => Assert.Equal(tech.Validations.Count > 0, tech.Hints.Count > 0));
     }
 
     [Fact]
@@ -240,6 +249,83 @@ public sealed class CoreModTests
         Assert.Contains(new ReferenceTarget("core.power-module"), References(document.Blocks));
     }
 
+    [Fact]
+    public void Every_hint_of_core_reads_in_English_with_no_error_and_points_at_parts_and_pins_that_exist()
+    {
+        var hints = Hints();
+
+        var errors = hints.Errors(Localizer.English);
+
+        Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
+        var third = hints.Pointer("core.tech.bus-monitor.hint.3");
+        Assert.Equal(
+            [new ReferenceTarget("core.resistor-1k"), new ReferenceTarget("core.w65c02s", 40)],
+            References([third]));
+        Assert.Contains("$EA", third.Inlines.OfType<InlineCode>().Select(code => code.Code));
+    }
+
+    [Theory]
+    [InlineData("core.nop.gap.opcode", 0xEA, 0xFF, "What the judge of NOP saw: expected the opcode $EA, a NOP, and saw $FF.")]
+    [InlineData("core.nop.gap.address", 0x8001, 0x8005, "What the judge of NOP saw: expected the next fetch at $8001 and saw a cycle at $8005.")]
+    [InlineData("core.nop.gap.read-write", 1, 0, "What the judge of NOP saw: expected a read, R/W high, and saw a write, R/W low.")]
+    [InlineData("core.nop.gap.missed", 64, 130, "What the judge of NOP saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
+    public void What_the_NOP_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
+    {
+        var seen = Hints().Seen(new WhatTheJudgeSaw("core.nop", "core.part.arduino-mega", true, false, new Gap(key, expected, received)));
+
+        Assert.Equal(text, TextOf([seen]));
+    }
+
+    [Fact]
+    public void Every_text_core_uses_exists_in_English()
+    {
+        var english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", "en.json")))!;
+        var keys = Loaded.Parts.Parts.Select(part => part.Data.NameKey)
+            .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
+            .Concat(Loaded.Techs.Validations.SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
+            .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
+            .Concat(RejectionKeys.All)
+            .Concat(TechHints.Keys)
+            .Concat(TechTreeViewModel.Keys)
+            .Concat(KeysInTheViewSource());
+
+        var missing = keys.Distinct().Where(key => !english.ContainsKey(key)).Order(StringComparer.Ordinal).ToList();
+
+        Assert.True(missing.Count == 0, "No English text for " + string.Join(", ", missing));
+    }
+
+    /// <summary>The <c>core.ui.</c> keys the view models and the screens name in their source.</summary>
+    private static IEnumerable<string> KeysInTheViewSource()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "RetroComputer.slnx")))
+            root = root.Parent;
+        Assert.NotNull(root);
+
+        var keys = new List<string>();
+        foreach (var project in (string[])["RetroComputer.Presentation", "RetroComputer.View"])
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(root.FullName, "src", project), "*.*", SearchOption.AllDirectories)
+                         .Where(file => file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".axaml", StringComparison.Ordinal))
+                         .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                     && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+            {
+                foreach (System.Text.RegularExpressions.Match match in
+                         System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(file), @"(?:""|l:T )(core\.ui\.[a-z0-9.-]+[a-z0-9])"))
+                    keys.Add(match.Groups[1].Value);
+            }
+        }
+        Assert.NotEmpty(keys);
+        return keys;
+    }
+
+    private static TechHints Hints()
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        return new TechHints(Loaded.Techs, ExplanationContext.Of(Loaded, localizer));
+    }
+
     private static TechExplanations Explanations()
     {
         var localizer = new Localizer();
@@ -275,6 +361,7 @@ public sealed class CoreModTests
     private static string TextOf(IEnumerable<ExplanationInline> inlines) => string.Concat(inlines.Select(inline => inline switch
     {
         PlainText text => text.Text,
+        InlineCode code => code.Code,
         Reference reference => TextOf(reference.Inlines),
         Emphasis emphasis => TextOf(emphasis.Inlines),
         _ => "",

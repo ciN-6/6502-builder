@@ -75,11 +75,15 @@ public static class RejectionKeys
     /// <summary>A saved build holds a part whose shape or grades a mod has changed since: <c>{part}</c> (name key).</summary>
     public const string SaveChangedPart = "core.rejected.save-changed-part";
 
+    /// <summary>A hint was asked on a tech no mod loaded provides: <c>{tech}</c>, raw.</summary>
+    public const string NoSuchTech = "core.rejected.no-such-tech";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
+        NoSuchTech,
     ];
 }

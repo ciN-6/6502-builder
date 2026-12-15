@@ -61,6 +61,36 @@ public sealed class ExplanationReader
             : new ExplanationReading(null, [.. reader._errors]);
     }
 
+    /// <summary>
+    /// Reads the text of a hint's written pointer, <paramref name="text"/>, the text of the key <paramref name="key"/> in
+    /// <paramref name="language"/>: one paragraph in the inline subset (emphasis, inline code, references) with the
+    /// named values. Anything else, a second paragraph included, is refused at its line and column.
+    /// </summary>
+    /// <returns>A document of one paragraph (none for an empty text), or every error found; errors name the key as their file.</returns>
+    public static ExplanationReading ReadInline(string text, string key, string language, ExplanationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(language);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var reader = new ExplanationReader(key, language, context);
+        var blocks = new List<ExplanationBlock>();
+        foreach (var block in Markdown.Parse(text, Pipeline))
+        {
+            if (block is Md.LinkReferenceDefinitionGroup or Md.BlankLineBlock)
+                continue;
+            if (block is Md.ParagraphBlock paragraph && blocks.Count == 0)
+                blocks.Add(new Paragraph(reader.Inlines(paragraph.Inline)));
+            else
+                reader.Error(block, "a hint is one paragraph of text: emphasis, inline code and references.");
+        }
+
+        return reader._errors.Count == 0
+            ? new ExplanationReading(new ExplanationDocument(blocks), [])
+            : new ExplanationReading(null, [.. reader._errors]);
+    }
+
     // ---- Blocks. ----
 
     private List<ExplanationBlock> Blocks(Md.ContainerBlock container)
