@@ -202,13 +202,22 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
     }
 
-    /// <summary>The face of each instrument placed, which then makes it useful.</summary>
+    /// <summary>The face of each instrument placed, which then makes it useful; one no copy of its instrument is placed for goes away.</summary>
     private void ShowFacesOf(Topology topology)
     {
+        var placed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in topology.Parts)
         {
             if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
+                placed.Add(face);
+        }
+
+        foreach (var face in CorePanels.Faces.Values)
+        {
+            if (placed.Contains(face))
                 Drawers.ShowPanel(face);
+            else
+                Drawers.HidePanel(face);
         }
     }
 

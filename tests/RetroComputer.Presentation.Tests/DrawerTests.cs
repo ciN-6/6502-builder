@@ -188,6 +188,41 @@ public sealed class DrawerTests
         Assert.Equal(drawers.ToLayout().Drawers.Select(Describe), reloaded.ToLayout().Drawers.Select(Describe));
     }
 
+    [Fact]
+    public void A_panel_hidden_leaves_its_drawer_and_comes_back_in_its_place()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Tech, DrawerSide.Left);
+        drawers.HidePanel(CorePanels.Shop);
+
+        Assert.Equal([CorePanels.Inventory, CorePanels.Tech], TabIds(drawers.Left));
+
+        drawers.ShowPanel(CorePanels.Shop);
+
+        Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Tech], TabIds(drawers.Left));
+    }
+
+    [Fact]
+    public void Hiding_the_tab_shown_shows_another_and_leaves_no_hole_in_the_saved_layout()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.OpenPanel(CorePanels.ArduinoMegaFace);
+        drawers.HidePanel(CorePanels.ArduinoMegaFace);
+
+        Assert.Equal(CorePanels.ProgrammerFace, drawers.Top.ActiveTab?.Id);
+        var top = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top);
+        Assert.Equal(CorePanels.ProgrammerFace, top.ActivePanel);
+
+        drawers.HidePanel(CorePanels.ProgrammerFace);
+        drawers.HidePanel(CorePanels.ProgrammerFace);
+
+        Assert.Empty(drawers.Top.Tabs);
+        Assert.Null(drawers.Top.ActiveTab);
+        Assert.False(drawers.Top.IsExpanded);
+        Assert.Null(drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top).ActivePanel);
+        Assert.Throws<ArgumentException>(() => drawers.HidePanel("some-mod.unknown"));
+    }
+
     private static string Describe(DrawerState state) =>
         $"{state.Side}: {string.Join(",", state.Panels)} active {state.ActivePanel} open {state.IsOpen} size {state.Size}";
 }
