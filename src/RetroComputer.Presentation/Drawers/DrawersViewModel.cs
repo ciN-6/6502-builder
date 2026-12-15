@@ -91,6 +91,21 @@ public sealed class DrawersViewModel
         Holding(id).Show(panel);
     }
 
+    /// <summary>
+    /// Brings a panel to the front, as a click on an instrument does for its face: shown if it was not, the tab shown
+    /// in the drawer that holds it, which opens.
+    /// </summary>
+    public void OpenPanel(string id)
+    {
+        ShowPanel(id);
+        var drawer = Holding(id);
+        drawer.Activate(id);
+        drawer.IsOpen = true;
+    }
+
+    /// <summary>Whether the game knows a panel with this id.</summary>
+    public bool Knows(string id) => _known.ContainsKey(id);
+
     /// <summary>What a panel shows, such as the Inventory's view model, now or once it is shown.</summary>
     public void SetPanelContent(string id, object content)
     {

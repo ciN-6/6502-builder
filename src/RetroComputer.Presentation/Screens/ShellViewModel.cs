@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.Presentation.Instruments;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Workbenches;
@@ -22,6 +23,8 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly TimeProvider? _time;
     private readonly TechExplanations? _explanations;
     private readonly DataFolder? _data;
+    private readonly TechTree? _techs;
+    private readonly Sketches? _sketches;
 
     /// <summary>The number of the command that started the career shown; what came before belongs to another.</summary>
     private long _careerStart = long.MaxValue;
@@ -36,10 +39,14 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
     /// <param name="data">Where the careers are saved, which the main menu lists; with none, it lists none.</param>
     /// <param name="explanations">The techs' explanations, from the mods loaded; none unless given.</param>
+    /// <param name="techs">The tech tree, from the mods loaded, whose techs open panels; none unless given.</param>
+    /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     public ShellViewModel(
         Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null,
-        DataFolder? data = null, TechExplanations? explanations = null)
+        DataFolder? data = null, TechExplanations? explanations = null, TechTree? techs = null, Sketches? sketches = null)
     {
+        _techs = techs;
+        _sketches = sketches;
         _localizer = localizer;
         _quit = quit;
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
@@ -127,5 +134,6 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private void ShowCareer() =>
         CurrentScreen = new CareerViewModel(
-            _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations);
+            _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations,
+            techs: _techs, sketches: _sketches);
 }

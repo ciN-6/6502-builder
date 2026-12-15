@@ -6,7 +6,7 @@
     { "part": "core.arduino-mega", "count": 1 }
   ],
   "money": 20,
-  "panels": [],
+  "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
   "validations": []
 }
