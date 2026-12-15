@@ -1,6 +1,6 @@
 using RetroComputer.Modding;
 
-namespace RetroComputer.Mods.Core.Assembler;
+namespace RetroComputer.Modding;
 
 /// <summary>
 /// The assembler of the 6502 family, driven by a processor's <see cref="OpcodeTable"/>: a mod of the family

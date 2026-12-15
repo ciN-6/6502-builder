@@ -1,6 +1,5 @@
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core.Cpu;
-using RetroComputer.Mods.Core.Assembler;
 
 namespace RetroComputer.Mods.Core.Tests.Assembler;
 

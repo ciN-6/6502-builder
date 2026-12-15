@@ -1,6 +1,5 @@
 using System.Text.Json;
 using RetroComputer.Modding;
-using RetroComputer.Mods.Core.Assembler;
 using RetroComputer.Mods.Core.Cpu;
 
 namespace RetroComputer.Mods.Core.Tests.Assembler;

@@ -1,5 +1,4 @@
 using RetroComputer.Modding;
-using RetroComputer.Mods.Core.Assembler;
 using static RetroComputer.Mods.Core.Cpu.W65C02SPins;
 
 namespace RetroComputer.Mods.Core.Cpu;
