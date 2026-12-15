@@ -1,4 +1,5 @@
 using RetroComputer.Game.Drawers;
+using RetroComputer.Modding;
 
 namespace RetroComputer.Game.Logic;
 
@@ -54,6 +55,26 @@ public sealed record PartExceptionThrown(string ModId, string PartId, int Placed
 /// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 public sealed record TechUnlocked(string TechId, string NameKey) : GameEvent;
+
+/// <summary>
+/// The answer to an <see cref="AskHint"/>: what the judge of each of the tech's validations saw, the first thing a hint
+/// shows. A symptom, never a cause: what the judge expected and what it received at its interface part.
+/// </summary>
+/// <param name="CommandId">The number of the command that asked.</param>
+/// <param name="TechId">The tech's id.</param>
+/// <param name="Seen">What each of its validations' judges saw, in the tech's order; a validation no mod gives is left out.</param>
+public sealed record HintGiven(long CommandId, string TechId, IReadOnlyList<WhatTheJudgeSaw> Seen) : GameEvent;
+
+/// <summary>What the judge of one validation saw, for a hint.</summary>
+/// <param name="ValidationId">The validation's id: <c>core.nop</c>.</param>
+/// <param name="InterfacePartNameKey">The key of the name of its interface part, the only part its judge reads.</param>
+/// <param name="IsWatching">Whether its interface part is on the running main build, so that a judge watches it now.</param>
+/// <param name="IsStreakOpen">Whether a judge watching now has a streak open: it saw what a streak starts from, and no gap since.</param>
+/// <param name="LastGap">
+/// What a judge expected and what it received when it last broke a streak, this session, on this career; none yet. Kept
+/// when the build changes or the power is switched off.
+/// </param>
+public sealed record WhatTheJudgeSaw(string ValidationId, string InterfacePartNameKey, bool IsWatching, bool IsStreakOpen, Gap? LastGap);
 
 /// <summary>A saved career was opened, every workbench switched off, in answer to an <see cref="OpenCareer"/> command.</summary>
 /// <param name="CommandId">The number of the command that opened it.</param>

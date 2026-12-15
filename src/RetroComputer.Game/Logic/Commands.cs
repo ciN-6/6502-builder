@@ -68,3 +68,10 @@ public sealed record SetPower(long Id, bool On, bool ReplaySameSeed = false) : C
 /// <param name="ControlId">The control's id, as the part's data declares it.</param>
 /// <param name="Value">For a selector, the index of its position; for a switch or a push-button, 1 for on and 0 for off.</param>
 public sealed record SetControl(long Id, int PlacedId, string ControlId, int Value) : Command(Id);
+
+/// <summary>
+/// The player asks for a hint on a tech: what the judges of its validations saw comes back as a <see cref="HintGiven"/>
+/// event. Free, and it changes nothing; a tech the game does not know is refused.
+/// </summary>
+/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+public sealed record AskHint(long Id, string TechId) : Command(Id);

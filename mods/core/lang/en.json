@@ -98,6 +98,7 @@
   "core.rejected.save-unreadable": "{file} cannot be read. It is left untouched.",
   "core.rejected.save-unknown-part": "The career holds {part}, which no mod loaded provides.",
   "core.rejected.save-changed-part": "The career holds {part}, which a mod has changed since it was placed.",
+  "core.rejected.no-such-tech": "There is no tech {tech}.",
   "core.asm.error.instruction-in-column-one": "{mnemonic} is in column 1, where it reads as a label: indent the instruction.",
   "core.asm.error.directive-in-column-one": "{directive} is in column 1, where it reads as a label: indent the directive.",
   "core.asm.error.invalid-label": "{text} cannot be a label: a label starts with a letter or _.",
