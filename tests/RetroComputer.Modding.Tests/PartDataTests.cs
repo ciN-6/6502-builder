@@ -215,12 +215,57 @@ public sealed class PartDataTests
         Assert.True(new PartData("test.scope", "test.part.scope", [], new BoardPackage(), new Money(1), isEquipment: true).IsEquipment);
     }
 
+    [Fact]
+    public void A_push_button_joins_its_paired_legs_always_and_its_two_sides_while_it_is_pressed()
+    {
+        var part = new PartData(
+            "test.button", "test.part.button", [.. Enumerable.Range(1, 4).Select(pin => new PinData(pin, $"{pin}", PinKind.Passive))],
+            new DipPackage(4, DipWidth.Narrow), new Money(10),
+            controls: [new ControlData("press", "test.press", ControlKind.PushButton)],
+            contacts: [new ContactData([1, 4]), new ContactData([2, 3]), new ContactData([1, 2], "press")]);
+
+        Assert.Equal([null, null, "press"], part.Contacts.Select(contact => contact.ControlId));
+        Assert.Equal([1, 2], part.Contacts[2].Pins);
+        Assert.Empty(part.Resistors);
+    }
+
+    [Fact]
+    public void A_resistor_joins_two_pins_with_a_resistance_and_its_leads_reach_a_few_holes_apart()
+    {
+        var part = new PartData(
+            "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+            new TwoLeadPackage(maxSpan: 6), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
+
+        Assert.Equal(1000, Assert.Single(part.Resistors).Ohms);
+        Assert.Equal(6, ((TwoLeadPackage)part.Package).MaxSpan);
+        Assert.Null(new TwoLeadPackage().MaxSpan);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TwoLeadPackage(maxSpan: 0));
+    }
+
+    [Fact]
+    public void Contacts_and_resistors_join_pins_the_part_has_and_a_contact_follows_a_switch_or_a_push_button()
+    {
+        ControlData[] controls = [new("mode", "test.mode", ControlKind.Selector, ["test.a", "test.b"]), new("press", "test.press", ControlKind.PushButton)];
+
+        Assert.Throws<ArgumentException>(() => new ContactData([1]));
+        Assert.Throws<ArgumentException>(() => new ContactData([1, 1]));
+        Assert.Throws<ArgumentException>(() => new ResistorData(2, 2, 1000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ResistorData(1, 2, 0));
+        Assert.Throws<ArgumentException>(() => Inverter(controls: controls, contacts: [new ContactData([1, 5])]));
+        Assert.Throws<ArgumentException>(() => Inverter(controls: controls, contacts: [new ContactData([1, 2], "mode")]));
+        Assert.Throws<ArgumentException>(() => Inverter(controls: controls, contacts: [new ContactData([1, 2], "missing")]));
+        Assert.Throws<ArgumentException>(() => Inverter(resistors: [new ResistorData(1, 9, 1000)]));
+        Assert.Single(Inverter(controls: controls, contacts: [new ContactData([1, 2], "press")]).Contacts);
+    }
+
     private static PartData Inverter(
         string id = "test.inverter",
         PinData[]? pins = null,
         Package? package = null,
         GradeData[]? grades = null,
-        ControlData[]? controls = null) =>
+        ControlData[]? controls = null,
+        ContactData[]? contacts = null,
+        ResistorData[]? resistors = null) =>
         new(
             id,
             "test.part.inverter",
@@ -228,5 +273,7 @@ public sealed class PartDataTests
             package ?? new DipPackage(4, DipWidth.Narrow),
             new Money(50),
             grades: grades,
-            controls: controls);
+            controls: controls,
+            contacts: contacts,
+            resistors: resistors);
 }
