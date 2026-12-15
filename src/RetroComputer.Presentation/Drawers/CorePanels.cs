@@ -18,6 +18,7 @@ public static class CorePanels
     public static IReadOnlyDictionary<string, string> Faces { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["core.arduino-mega"] = ArduinoMegaFace,
+        ["core.programmer"] = ProgrammerFace,
     };
 
     public static IReadOnlyList<PanelDefinition> All { get; } =

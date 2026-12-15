@@ -60,6 +60,19 @@ internal sealed class PartFile
 
     /// <summary>Its non-volatile memory, for a chip such as an EEPROM.</summary>
     public ContentFile? Content { get; init; }
+
+    public SocketFile? Socket { get; init; }
+}
+
+internal sealed class SocketFile
+{
+    public required int Pins { get; init; }
+
+    public required string Width { get; init; }
+
+    public required int XMils { get; init; }
+
+    public required int YMils { get; init; }
 }
 
 internal sealed class ContentFile

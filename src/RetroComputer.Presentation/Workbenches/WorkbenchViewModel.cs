@@ -242,6 +242,33 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Send(id => new AddWire(id, NextPlacedId(), wireData.Id, GradeOf(wireData), start.Point, end.Point));
     }
 
+    /// <summary>Whether a programmable chip, such as an EEPROM, lies under the pointer, which a drag then moves.</summary>
+    public bool IsChipAt(PaintPoint at) => Layout.PartAt(at) is { Part.Data.Content: not null };
+
+    /// <summary>
+    /// A programmable chip dragged from <paramref name="from"/> and dropped at <paramref name="to"/>: dropped on the
+    /// programmer, it goes into its socket; taken from the socket and dropped near holes, it is planted there as a DIP
+    /// dropped from the Inventory is. Anything else does nothing: moving a part across the breadboard is not a gesture yet.
+    /// </summary>
+    public void DragChip(PaintPoint from, PaintPoint to)
+    {
+        if (Layout.PartAt(from) is not { Part.Data.Content: not null } chip)
+            return;
+
+        var placed = chip.Part.Part;
+        if (Layout.SocketAt(to) is { } programmer)
+        {
+            if (placed.Socket != programmer.Part.Part.Id)
+                Send(id => new MoveChipToProgrammer(id, placed.Id, programmer.Part.Part.Id));
+            return;
+        }
+
+        if (placed.Socket is not { } socket)
+            return;
+        if (Layout.SnapPins(chip.Part.Data, chip.Origin + (to - from)) is { } placement)
+            Send(id => new MoveChipFromProgrammer(id, socket, placement.Position, placement.PlantedPins));
+    }
+
     /// <summary>
     /// The pointer pressed on the workbench: if it is on a control of a part, operates it as a hand would. A
     /// selector turns to its next open position, back to the first after the last; a switch flips; a push-button is

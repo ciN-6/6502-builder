@@ -93,6 +93,17 @@ internal static class TestParts
         [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected)],
         new DipPackage(2, DipWidth.Narrow), new Money(100), content: new ContentData(4));
 
+    /// <summary>A memory of four bytes in a four-pin DIP: too many pins for <see cref="Programmer"/>'s socket.</summary>
+    public static readonly PartData WideMemory = new(
+        "test.wide-memory", "test.part.wide-memory",
+        [.. Enumerable.Range(1, 4).Select(pin => new PinData(pin, $"NC{pin}", PinKind.NotConnected))],
+        new DipPackage(4, DipWidth.Narrow), new Money(100), content: new ContentData(4));
+
+    /// <summary>Equipment with no pins and a socket for a narrow two-pin DIP, pin 1 at (100, 300): a programmer.</summary>
+    public static readonly PartData Programmer = new(
+        "test.programmer", "test.part.programmer", [], new HeaderPackage(500, 400, []), new Money(100),
+        isEquipment: true, socket: new SocketData(2, DipWidth.Narrow, 100, 300));
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -108,6 +119,8 @@ internal static class TestParts
         registry.Register(Resistor);
         registry.Register(Meter, () => new MeterChip());
         registry.Register(Memory, () => new MemoryChip());
+        registry.Register(WideMemory);
+        registry.Register(Programmer);
         return registry;
     }
 

@@ -98,3 +98,36 @@ public sealed record WriteEditorBytes(long Id, int Offset, ImmutableArray<byte> 
 /// <summary>Fills the whole of the Editor's image with one byte.</summary>
 /// <param name="Value">The byte: <c>$EA</c>, a NOP.</param>
 public sealed record FillEditorImage(long Id, byte Value) : Command(Id);
+
+/// <summary>
+/// Moves a programmable chip from the build into the programmer's socket, apart from the circuit: it keeps its bytes, and
+/// it is a change to the build. Refused for a chip with no non-volatile memory, one that does not fit the socket, one on
+/// which a wire hangs, and a socket that already holds a chip.
+/// </summary>
+/// <param name="ChipId">The chip's id in the build.</param>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record MoveChipToProgrammer(long Id, int ChipId, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// Moves the chip in the programmer's socket back into the build, its pins planted in free holes, with its bytes. Refused
+/// when the socket is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+/// <param name="Position">Where the chip lies on the workbench.</param>
+/// <param name="PlantedPins">Its pins planted in free holes of parts of the build.</param>
+public sealed record MoveChipFromProgrammer(long Id, int ProgrammerId, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins)
+    : Command(Id);
+
+/// <summary>
+/// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip
+/// address <c>$0000</c>. Refused when the socket is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record ReadChipToEditor(long Id, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// "Write from Editor": writes the Editor's image, from chip address <c>$0000</c>, into the chip in the programmer's socket,
+/// as many bytes as it holds. Refused when the socket is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record WriteChipFromEditor(long Id, int ProgrammerId) : Command(Id);

@@ -61,9 +61,24 @@ public sealed class Build
     /// <summary>Every chip's bytes that are not erased, by part id.</summary>
     public IEnumerable<KeyValuePair<int, byte[]>> Contents => _contents;
 
+    /// <summary>The part the socket of the part <paramref name="holderId"/> holds, if any.</summary>
+    public bool TryGetSocketed(int holderId, [NotNullWhen(true)] out PlacedPart? chip)
+    {
+        foreach (var part in _parts.Values)
+        {
+            if (part.Socket == holderId)
+            {
+                chip = part;
+                return true;
+            }
+        }
+        chip = null;
+        return false;
+    }
+
     /// <summary>
-    /// Whether nothing else hangs on the part: no pin planted in its holes, no wire plugged into its holes
-    /// or onto its pins. Only such a part can be removed.
+    /// Whether nothing else hangs on the part: no pin planted in its holes, no chip in its socket, no wire plugged into
+    /// its holes or onto its pins. Only such a part can be removed, or a chip moved.
     /// </summary>
     public bool IsFree(int partId)
     {
@@ -71,6 +86,7 @@ public sealed class Build
         {
             if (holder == partId) return false;
         }
+        if (TryGetSocketed(partId, out _)) return false;
         foreach (var wire in _wires.Values)
         {
             if (wire.From.PartId == partId || wire.To.PartId == partId) return false;
@@ -117,6 +133,20 @@ public sealed class Build
         }
     }
 
+    /// <summary>
+    /// Puts a part somewhere else, keeping its id, its controls and its content: its pins planted in other holes, or in a
+    /// socket. The caller checks that the holes are free and that the part is free (<see cref="IsFree(int)"/>).
+    /// </summary>
+    internal void Move(PlacedPart moved)
+    {
+        var part = _parts[moved.Id];
+        foreach (var pin in part.PlantedPins)
+            _occupants.Remove((pin.HolderId, pin.Hole));
+        _parts[moved.Id] = moved;
+        foreach (var pin in moved.PlantedPins)
+            _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
+    }
+
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
 
     /// <summary>
@@ -137,7 +167,16 @@ public sealed class Build
 /// <param name="Grade">The id of its grade, or <see langword="null"/> for a part without grades.</param>
 /// <param name="Position">Where it lies on the workbench, in thousandths of an inch.</param>
 /// <param name="PlantedPins">Its pins planted in the holes of other parts, such as a breadboard's; empty for a part reached by wires only.</param>
-public sealed record PlacedPart(int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);
+/// <param name="Socket">
+/// The id of the part whose socket holds it, such as the programmer's, apart from the circuit: its pins are then planted
+/// nowhere and on no net, and it does not run; <see langword="null"/> for a part in the circuit.
+/// </param>
+public sealed record PlacedPart(
+    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null)
+{
+    /// <summary>Whether a socket holds it, apart from the circuit.</summary>
+    public bool IsInSocket => Socket is not null;
+}
 
 /// <summary>
 /// A wire placed in a build: a path of points from one end to the other, each end plugged into a hole or

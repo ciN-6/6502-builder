@@ -334,6 +334,10 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case Buy buy: Buy(buy); break;
             case WriteEditorBytes write: Write(write); break;
             case FillEditorImage fill: Fill(fill); break;
+            case MoveChipToProgrammer move: Move(move); break;
+            case MoveChipFromProgrammer move: Move(move); break;
+            case ReadChipToEditor read: Read(read); break;
+            case WriteChipFromEditor write: Write(write); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -407,6 +411,139 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         if (PlayedCareer.Editor.Fill(command.Value))
             _careerChanged = true;
+    }
+
+    // ---- The programmer. ----
+
+    /// <summary>Moves a programmable chip into a programmer's socket, out of the circuit, with its bytes.</summary>
+    private void Move(MoveChipToProgrammer command)
+    {
+        if (!TryGetSocket(command, command.ProgrammerId, out _, out var socket)) return;
+        if (!Build.TryGetPart(command.ChipId, out var chip) || !_registry.TryGet(chip.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", command.ChipId));
+            return;
+        }
+        if (chip.Socket == command.ProgrammerId) return;
+
+        var name = EventArgument.Key("part", registered.Data.NameKey);
+        if (registered.Data.Content is null)
+        {
+            Reject(command, RejectionKeys.ChipNotProgrammable, name);
+            return;
+        }
+        if (!socket.Fits(registered.Data))
+        {
+            Reject(command, RejectionKeys.ChipDoesNotFit, name);
+            return;
+        }
+        if (Build.TryGetSocketed(command.ProgrammerId, out var held))
+        {
+            Reject(command, RejectionKeys.SocketOccupied, PartName(held.PartId));
+            return;
+        }
+        if (!Build.IsFree(chip.Id))
+        {
+            Reject(command, RejectionKeys.PartNotFree, name);
+            return;
+        }
+
+        Build.TryGetPart(command.ProgrammerId, out var programmer);
+        var position = new WorkbenchPoint(programmer!.Position.XMils + socket.XMils, programmer.Position.YMils + socket.YMils);
+        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId });
+        _buildChanged = true;
+    }
+
+    /// <summary>Moves the chip in a programmer's socket back into the circuit, planted in free holes, with its bytes.</summary>
+    private void Move(MoveChipFromProgrammer command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var data = Data(chip.PartId);
+        var pins = command.PlantedPins;
+        var planted = new HashSet<int>();
+        var holes = new HashSet<(int, string)>();
+        foreach (var pin in pins)
+        {
+            if (pin.Pin < 1 || pin.Pin > data.Pins.Count)
+            {
+                Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
+                return;
+            }
+            if (!planted.Add(pin.Pin))
+            {
+                Reject(command, RejectionKeys.PinPlantedTwice, EventArgument.Integer("pin", pin.Pin));
+                return;
+            }
+            if (!holes.Add((pin.HolderId, pin.Hole)))
+            {
+                Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", pin.Hole));
+                return;
+            }
+            if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
+        }
+
+        Build.Move(chip with { Position = command.Position, PlantedPins = [.. pins], Socket = null });
+        _buildChanged = true;
+    }
+
+    /// <summary>"Read chip → Editor": the chip's bytes, or an erased chip's, into the Editor's image from <c>$0000</c>.</summary>
+    private void Read(ReadChipToEditor command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var memory = Data(chip.PartId).Content!;
+        var content = Build.Content(chip.Id);
+        var bytes = content.IsEmpty ? memory.NewErased() : content.ToArray();
+        if (PlayedCareer.Editor.Write(0, bytes.AsSpan(0, Math.Min(bytes.Length, EditorImage.Size))))
+            _careerChanged = true;
+    }
+
+    /// <summary>
+    /// "Write from Editor": the Editor's image from <c>$0000</c> into the chip, as many bytes as it holds, an image shorter
+    /// than the chip leaving the rest erased. The chip is out of the circuit, so the streak runs on.
+    /// </summary>
+    private void Write(WriteChipFromEditor command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var memory = Data(chip.PartId).Content!;
+        var bytes = memory.NewErased();
+        var image = PlayedCareer.Editor.Bytes;
+        image[..Math.Min(image.Length, bytes.Length)].CopyTo(bytes);
+        Build.SetContent(chip.Id, bytes);
+        _unsaved = true;
+    }
+
+    /// <summary>The socket of a part of the build, or a refusal.</summary>
+    private bool TryGetSocket(Command command, int programmerId, [NotNullWhen(true)] out PlacedPart? programmer, [NotNullWhen(true)] out SocketData? socket)
+    {
+        socket = null;
+        if (!Build.TryGetPart(programmerId, out programmer) || !_registry.TryGet(programmer.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", programmerId));
+            return false;
+        }
+        socket = registered.Data.Socket;
+        if (socket is null)
+        {
+            Reject(command, RejectionKeys.NoSocket, EventArgument.Key("part", registered.Data.NameKey));
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>The chip in a programmer's socket, or a refusal.</summary>
+    private bool TryGetSocketed(Command command, int programmerId, [NotNullWhen(true)] out PlacedPart? chip)
+    {
+        chip = null;
+        if (!TryGetSocket(command, programmerId, out _, out _)) return false;
+        if (!Build.TryGetSocketed(programmerId, out chip))
+        {
+            Reject(command, RejectionKeys.SocketEmpty);
+            return false;
+        }
+        return true;
     }
 
     private void Add(AddWire command)
@@ -874,7 +1011,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             var data = Data(part.PartId);
             var netOfPin = new int[data.Pins.Count];
             for (var pin = 1; pin <= netOfPin.Length; pin++)
-                netOfPin[pin - 1] = nets.NetOf(CircuitPoint.AtPin(part.Id, pin));
+                netOfPin[pin - 1] = part.IsInSocket ? -1 : nets.NetOf(CircuitPoint.AtPin(part.Id, pin));
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = Build.ControlValue(part.Id, data.Controls[c].Id);
@@ -913,6 +1050,9 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         var parts = new List<CircuitPart>(build.PartCount);
         foreach (var part in build.Parts)
         {
+            // A chip in a socket is out of the circuit.
+            if (part.IsInSocket)
+                continue;
             var chip = withChips ? _chips.GetValueOrDefault(part.Id) : null;
             var data = Data(part.PartId);
             var controls = new int[data.Controls.Count];
