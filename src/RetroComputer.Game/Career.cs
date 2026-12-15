@@ -5,7 +5,7 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// One game the player has going. For now: the main build on its workbench, the inventory, the money,
-/// the records, the unlocked techs and the unlock conditions already met, and where the panels of its drawers sit. Once
+/// the records, the unlocked techs and the unlock conditions already met, the Editor's image, and where the panels of its drawers sit. Once
 /// handed to the logic thread, only that thread touches it.
 /// </summary>
 public sealed class Career
@@ -26,6 +26,9 @@ public sealed class Career
 
     /// <summary>The workbench of the main build.</summary>
     public Workbench MainWorkbench { get; } = new();
+
+    /// <summary>The image of the Editor, which the player writes in hex; erased in a new career.</summary>
+    public EditorImage Editor { get; } = new();
 
     /// <summary>The parts owned but not placed.</summary>
     public Inventory Inventory { get; } = new();

@@ -170,6 +170,7 @@ public sealed class DataFolder
                     Size = drawer.Size,
                 })]
                 : null,
+            Editor = career.Editor.IsErased ? null : Convert.ToBase64String(career.Editor.Bytes),
             Workbenches = [MainWorkbenchId],
         };
         VersionedFile.Write(CareerFile(careerId), file, Schemas.Career, SaveFilesContext.Default.CareerFile);
@@ -234,6 +235,9 @@ public sealed class DataFolder
             career.DrawerLayout = new DrawerLayout([.. drawers.Select(drawer =>
                 new DrawerState(drawer.Side, [.. drawer.Panels ?? []], drawer.ActivePanel, drawer.IsOpen, drawer.Size))]);
         }
+
+        if (file.Editor is { } editor)
+            career.Editor.Write(0, EditorImageOf(editor, path));
 
         var workbenchPath = WorkbenchFile(careerId, MainWorkbenchId);
         var workbench = VersionedFile.Read(workbenchPath, Schemas.Workbench, SaveFilesContext.Default.WorkbenchFile);
@@ -327,6 +331,20 @@ public sealed class DataFolder
         catch (ArgumentException exception)
         {
             // Two parts with one id, or two pins in one hole.
+            throw Unreadable(path, exception);
+        }
+    }
+
+    /// <summary>The Editor's saved image, if it is base 64 and exactly as big as an image.</summary>
+    private static byte[] EditorImageOf(string saved, string path)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(saved);
+            return bytes.Length == EditorImage.Size ? bytes : throw Unreadable(path);
+        }
+        catch (FormatException exception)
+        {
             throw Unreadable(path, exception);
         }
     }

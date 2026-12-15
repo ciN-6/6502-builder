@@ -73,6 +73,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
             if (e.PropertyName == nameof(InstructionPanelViewModel.TechId))
                 TechTree.OnShown(Instruction.TechId);
         };
+        Editor = new EditorViewModel(_channels);
+        Drawers.SetPanelContent(CorePanels.Editor, Editor);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
@@ -82,6 +84,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
     public ShopViewModel Shop { get; }
+
+    /// <summary>The Editor: the image the player writes in hex, which <em>A ROM full of instructions</em> opens.</summary>
+    public EditorViewModel Editor { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }
@@ -159,7 +164,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>
     /// A snapshot the frame loop hands on: the top bar's money, power and streak, then the workbench and its
-    /// Inventory, the Shop, the panels the unlocked techs open, the Console and the faces of the instruments placed.
+    /// Inventory, the Shop, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -179,6 +184,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.Update(snapshot.Career);
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
+        Editor.OnSnapshot(snapshot);
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
@@ -202,13 +208,22 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
     }
 
-    /// <summary>The face of each instrument placed, which then makes it useful.</summary>
+    /// <summary>The face of each instrument placed, which then makes it useful; one no copy of its instrument is placed for goes away.</summary>
     private void ShowFacesOf(Topology topology)
     {
+        var placed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in topology.Parts)
         {
             if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
+                placed.Add(face);
+        }
+
+        foreach (var face in CorePanels.Faces.Values)
+        {
+            if (placed.Contains(face))
                 Drawers.ShowPanel(face);
+            else
+                Drawers.HidePanel(face);
         }
     }
 

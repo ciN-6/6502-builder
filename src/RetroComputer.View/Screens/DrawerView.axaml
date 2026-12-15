@@ -73,6 +73,9 @@
               <DataTemplate DataType="panels:TechTreeViewModel">
                 <views:TechTreeView />
               </DataTemplate>
+              <DataTemplate DataType="panels:EditorViewModel">
+                <views:EditorView />
+              </DataTemplate>
               <DataTemplate DataType="panels:ConsoleViewModel">
                 <views:ConsoleView />
               </DataTemplate>

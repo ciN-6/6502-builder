@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RetroComputer.Game.Drawers;
 using RetroComputer.Simulation;
 
@@ -85,3 +86,15 @@ public sealed record AskHint(long Id, string TechId) : Command(Id);
 /// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
 /// <param name="Quantity">How many copies, 1 to <see cref="Shop.MaxQuantity"/>; 1 for a grade of equipment.</param>
 public sealed record Buy(long Id, string PartId, string? Grade, int Quantity) : Command(Id);
+
+/// <summary>
+/// Writes bytes into the Editor's image from a chip address, as the player types them in hex or takes an edit back. Bytes
+/// that do not all lie inside the image are refused, and none is written.
+/// </summary>
+/// <param name="Offset">The chip address of the first byte, from <c>$0000</c>.</param>
+/// <param name="Bytes">The bytes, in address order.</param>
+public sealed record WriteEditorBytes(long Id, int Offset, ImmutableArray<byte> Bytes) : Command(Id);
+
+/// <summary>Fills the whole of the Editor's image with one byte.</summary>
+/// <param name="Value">The byte: <c>$EA</c>, a NOP.</param>
+public sealed record FillEditorImage(long Id, byte Value) : Command(Id);

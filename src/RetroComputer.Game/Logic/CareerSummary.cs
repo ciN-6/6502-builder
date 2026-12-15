@@ -4,7 +4,7 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Logic;
 
 /// <summary>
-/// What the view shows of the career: its money, inventory, unlocked techs, equipment grades and records.
+/// What the view shows of the career: its money, inventory, unlocked techs, equipment grades, records and the Editor's image.
 /// Immutable and shared by reference between snapshots, like the <see cref="Topology"/>: a new one, with
 /// a higher <see cref="Version"/>, only when one of them changes.
 /// </summary>
@@ -23,6 +23,12 @@ public sealed record CareerSummary(
     /// <summary>The best value each metric of each validation reached over a complete streak.</summary>
     public ImmutableSortedDictionary<RecordId, double> Records { get; init; } = Records ?? NoRecords;
 
+    /// <summary>
+    /// The Editor's image, 32 KiB from chip address <c>$0000</c>: the same array from one summary to the next until a write
+    /// changes it. Empty before any career is played.
+    /// </summary>
+    public ImmutableArray<byte> Editor { get; init; } = [];
+
     /// <summary>The summary shown before any career is played: nothing, at version 0.</summary>
     internal static CareerSummary None { get; } = new(
         0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
@@ -35,5 +41,8 @@ public sealed record CareerSummary(
         ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.Inventory.Copies),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs),
         ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.EquipmentGrades),
-        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, career.Records));
+        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, career.Records))
+    {
+        Editor = career.Editor.Published,
+    };
 }

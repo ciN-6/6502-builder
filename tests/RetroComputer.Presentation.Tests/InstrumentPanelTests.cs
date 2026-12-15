@@ -113,4 +113,25 @@ public sealed class InstrumentPanelTests
         Assert.True(_career.Drawers.Right.IsOpen);
         Assert.Empty(_career.Drawers.Top.Tabs);
     }
+
+    [Fact]
+    public void The_face_goes_when_the_Arduino_is_removed_and_comes_back_when_one_is_placed_again()
+    {
+        Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
+        Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
+        Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
+        Assert.Single(_career.Drawers.Top.Tabs);
+
+        Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
+        Workbench.RemoveSelected();
+        Frame();
+        Frame();
+        Assert.Empty(_career.Drawers.Top.Tabs);
+        Assert.Null(_career.Drawers.Top.ActiveTab);
+
+        Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
+        var face = Assert.Single(_career.Drawers.Top.Tabs);
+        Assert.Equal(CorePanels.ArduinoMegaFace, face.Id);
+        Assert.Same(_career.ArduinoFace, face.Content);
+    }
 }
