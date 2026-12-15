@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             x:Class="RetroComputer.View.Screens.ConsoleView"
+             x:DataType="panels:ConsoleViewModel">
+
+  <!-- The Console: what the Arduino prints, green on black in a fixed-width font, kept scrolled to its last line
+       until the player scrolls up. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.line">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
+    </Style>
+    <Style Selector="TextBlock.line.note">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Background="Black" CornerRadius="4" Padding="8,6">
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto">
+      <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="panels:ConsoleLine">
+            <TextBlock Classes="line" Classes.note="{Binding IsNote}" Text="{Binding Text}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Border>
+</UserControl>

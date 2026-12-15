@@ -16,8 +16,8 @@ internal sealed class LoopChannels : ILogicChannels
     private ulong _seed;
 
     /// <summary>Seeds are 1, 2, 3… in the order of power-ons. Careers are saved to <paramref name="data"/>, if given.</summary>
-    public LoopChannels(PartRegistry registry, Career? career, Func<Career>? newCareer = null, DataFolder? data = null) =>
-        _loop = new LogicLoop(registry, career, newSeed: () => ++_seed, newCareer: newCareer, data: data);
+    public LoopChannels(PartRegistry registry, Career? career, Func<Career>? newCareer = null, DataFolder? data = null, TechTree? techs = null) =>
+        _loop = new LogicLoop(registry, career, newSeed: () => ++_seed, techs: techs, newCareer: newCareer, data: data);
 
     /// <summary>The game quits: the commands sent are applied and the career played is saved.</summary>
     public void Quit() => _loop.Quit();
