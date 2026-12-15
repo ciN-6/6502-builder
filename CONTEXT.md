@@ -93,7 +93,7 @@ One of the four edges of the screen around the workbench (left, right, top, bott
 _Avoid_: Dock, sidebar, pane, tray
 
 **Editor**:
-Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer.
+Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.
 _Avoid_: IDE, code window
 
 **Assembly**:
