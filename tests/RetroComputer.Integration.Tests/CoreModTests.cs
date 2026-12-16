@@ -28,7 +28,7 @@ public sealed class CoreModTests
             ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions"],
+            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 

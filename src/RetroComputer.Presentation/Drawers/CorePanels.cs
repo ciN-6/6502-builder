@@ -10,6 +10,9 @@ public static class CorePanels
     public const string Instruction = "core.instruction";
     public const string TechTree = "core.tech-tree";
     public const string Editor = "core.editor";
+
+    /// <summary>The Editor's Assembly tab: not a panel of its own, but a tech opens it as one, by this id.</summary>
+    public const string EditorAssembly = "core.editor.assembly";
     public const string Console = "core.console";
     public const string ArduinoMegaFace = "core.face.arduino-mega";
     public const string ProgrammerFace = "core.face.programmer";

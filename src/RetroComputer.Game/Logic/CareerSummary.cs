@@ -4,7 +4,7 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Logic;
 
 /// <summary>
-/// What the view shows of the career: its money, inventory, unlocked techs, equipment grades, records and the Editor's image.
+/// What the view shows of the career: its money, inventory, unlocked techs, equipment grades, records and the Editor's image and source.
 /// Immutable and shared by reference between snapshots, like the <see cref="Topology"/>: a new one, with
 /// a higher <see cref="Version"/>, only when one of them changes.
 /// </summary>
@@ -29,6 +29,12 @@ public sealed record CareerSummary(
     /// </summary>
     public ImmutableArray<byte> Editor { get; init; } = [];
 
+    /// <summary>The Editor's assembly source; empty in a new career.</summary>
+    public string EditorSource { get; init; } = "";
+
+    /// <summary>Whether the Editor's source and image no longer match: one changed since the source was last assembled.</summary>
+    public bool IsEditorOutOfDate { get; init; }
+
     /// <summary>The summary shown before any career is played: nothing, at version 0.</summary>
     internal static CareerSummary None { get; } = new(
         0, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), ImmutableSortedSet.Create<string>(StringComparer.Ordinal),
@@ -44,5 +50,7 @@ public sealed record CareerSummary(
         ImmutableSortedDictionary.CreateRange(RecordId.Comparer, career.Records))
     {
         Editor = career.Editor.Published,
+        EditorSource = career.EditorSource,
+        IsEditorOutOfDate = career.IsEditorOutOfDate,
     };
 }

@@ -23,7 +23,7 @@ public sealed partial class EditorViewModel : ObservableObject
     public const int RowCount = EditorImage.Size / BytesPerRow;
 
     /// <summary>Where the image sits for the processor: chip address <c>$0000</c> is CPU address <c>$8000</c>.</summary>
-    public const int CpuBase = 0x8000;
+    public const int CpuBase = EditorImage.CpuBase;
 
     private readonly ViewChannels _channels;
     private readonly byte[] _image = new byte[EditorImage.Size];
@@ -33,12 +33,46 @@ public sealed partial class EditorViewModel : ObservableObject
     private long _lastSent;
 
     /// <param name="channels">Where its commands are sent.</param>
-    public EditorViewModel(ViewChannels channels)
+    /// <param name="assembly">Its Assembly tab, which a tech opens; none for an Editor in hex only.</param>
+    public EditorViewModel(ViewChannels channels, AssemblyViewModel? assembly = null)
     {
         _channels = channels;
+        Assembly = assembly;
+        if (assembly is not null)
+        {
+            assembly.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(AssemblyViewModel.IsOpen))
+                    return;
+                OnPropertyChanged(nameof(IsAssemblyOpen));
+                ShowsAssembly = assembly.IsOpen;
+            };
+        }
         Array.Fill(_image, EditorImage.Erased);
         VisibleRows = Rows();
     }
+
+    /// <summary>The Assembly tab, beside the hex one once a tech opens it; none for an Editor in hex only.</summary>
+    public AssemblyViewModel? Assembly { get; }
+
+    /// <summary>Whether a tech has opened the Assembly tab, so that the tabs show.</summary>
+    public bool IsAssemblyOpen => Assembly?.IsOpen == true;
+
+    /// <summary>Whether the Assembly tab is in front, as it is once a tech opens it; the hex tab otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsHex))]
+    public partial bool ShowsAssembly { get; private set; }
+
+    /// <summary>Whether the hex tab is in front.</summary>
+    public bool ShowsHex => !ShowsAssembly;
+
+    /// <summary>Brings the Assembly tab to the front, once open.</summary>
+    [RelayCommand]
+    private void ShowAssembly() => ShowsAssembly = IsAssemblyOpen;
+
+    /// <summary>Brings the hex tab to the front.</summary>
+    [RelayCommand]
+    private void ShowHex() => ShowsAssembly = false;
 
     /// <summary>The image as the panel shows it, from chip address <c>$0000</c>.</summary>
     public ReadOnlySpan<byte> Image => _image;
@@ -96,6 +130,7 @@ public sealed partial class EditorViewModel : ObservableObject
     public void OnSnapshot(Snapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        Assembly?.OnSnapshot(snapshot);
         var image = snapshot.Career.Editor;
         if (image.Length != EditorImage.Size || image == _shown || snapshot.LastCommandId < _lastSent)
             return;

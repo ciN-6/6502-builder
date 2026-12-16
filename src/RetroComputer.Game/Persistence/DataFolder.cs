@@ -171,6 +171,8 @@ public sealed class DataFolder
                 })]
                 : null,
             Editor = career.Editor.IsErased ? null : Convert.ToBase64String(career.Editor.Bytes),
+            EditorSource = career.EditorSource.Length > 0 ? career.EditorSource : null,
+            EditorOutOfDate = career.IsEditorOutOfDate ? true : null,
             Workbenches = [MainWorkbenchId],
         };
         VersionedFile.Write(CareerFile(careerId), file, Schemas.Career, SaveFilesContext.Default.CareerFile);
@@ -238,6 +240,7 @@ public sealed class DataFolder
 
         if (file.Editor is { } editor)
             career.Editor.Write(0, EditorImageOf(editor, path));
+        career.RestoreEditorSource(file.EditorSource ?? "", file.EditorOutOfDate ?? false);
 
         var workbenchPath = WorkbenchFile(careerId, MainWorkbenchId);
         var workbench = VersionedFile.Read(workbenchPath, Schemas.Workbench, SaveFilesContext.Default.WorkbenchFile);
@@ -265,6 +268,8 @@ public sealed class DataFolder
                     : null,
                 Socket = part.Socket,
                 Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
+                Source = build.Source(part.Id)?.Text,
+                SourceOutOfDate = build.Source(part.Id) is { IsOutOfDate: true } ? true : null,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
             {
@@ -313,6 +318,12 @@ public sealed class DataFolder
                 build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket));
                 if (part.Content is not null)
                     build.SetContent(part.Id, ContentOf(part.Content, data, path));
+                if (part.Source is not null)
+                {
+                    if (data.Content is null)
+                        throw Unreadable(path);
+                    build.SetSource(part.Id, new ChipSource(part.Source, part.SourceOutOfDate ?? false));
+                }
             }
             // A socket may hold a chip saved before it: each holds one chip at most, which fits it.
             var sockets = new HashSet<int>();

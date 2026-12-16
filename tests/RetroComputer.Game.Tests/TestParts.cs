@@ -113,6 +113,10 @@ internal static class TestParts
         "test.flag", "test.part.flag", [new(1, "OUT", PinKind.PushPull)], new ModulePackage(1), new Money(10),
         controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
 
+    /// <summary>A processor with no pins and an assembler, <see cref="HexAssembler"/>.</summary>
+    public static readonly PartData Processor = new(
+        "test.processor", "test.part.processor", [], new BoardPackage(), new Money(100), assembler: new HexAssembler());
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -132,6 +136,7 @@ internal static class TestParts
         registry.Register(Programmer);
         registry.Register(Lamp, () => new LampChip());
         registry.Register(Flag, () => new FlagChip());
+        registry.Register(Processor);
         return registry;
     }
 
@@ -272,4 +277,61 @@ internal sealed class FlagChip : IChip
     public void OnControlChanged(IChipContext context, int control) => Drive(context);
 
     private static void Drive(IChipContext context) => context.Drive(1, context.Control(0) == 1 ? NetValue.Strong1 : NetValue.Strong0);
+}
+
+/// <summary>
+/// The assembler of <see cref="TestParts.Processor"/>: each line is an address and bytes in hex, <c>8000 A9 42</c>; a
+/// blank line writes nothing, and anything that is not hex is an error, <c>test.asm.error</c>, where it starts. Every
+/// address is a <see cref="SegmentKind.Label"/>, every byte a <see cref="SegmentKind.Number"/>.
+/// </summary>
+internal sealed class HexAssembler : IAssembler
+{
+    public const string ErrorKey = "test.asm.error";
+
+    public AssemblerResult Assemble(string source)
+    {
+        var written = new SortedDictionary<int, byte>();
+        var lines = new List<AddressLine>();
+        var errors = new List<AssemblerError>();
+        var segments = new List<SourceSegment>();
+        var number = 0;
+        foreach (var text in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            number++;
+            var column = 1;
+            int? address = null;
+            var count = 0;
+            foreach (var word in text.Split(' '))
+            {
+                if (word.Length > 0)
+                {
+                    if (!int.TryParse(word, System.Globalization.NumberStyles.AllowHexSpecifier, null, out var value))
+                    {
+                        errors.Add(new AssemblerError(ErrorKey, number, column, [TextArgument.Raw("text", word)]));
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Error));
+                    }
+                    else if (address is null)
+                    {
+                        address = value;
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Label));
+                    }
+                    else
+                    {
+                        written[address.Value + count++] = (byte)value;
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Number));
+                    }
+                }
+                column += word.Length + 1;
+            }
+            if (address is { } start && count > 0)
+                lines.Add(new AddressLine(start, count, number));
+        }
+        if (errors.Count > 0 || written.Count == 0)
+            return new AssemblerResult(0, [], errors.Count > 0 ? [] : lines, errors, segments);
+        var origin = written.Keys.First();
+        var bytes = new byte[written.Keys.Last() - origin + 1];
+        foreach (var (at, value) in written)
+            bytes[at - origin] = value;
+        return new AssemblerResult(origin, bytes, lines, [], segments);
+    }
 }

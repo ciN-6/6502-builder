@@ -14,7 +14,7 @@ namespace RetroComputer.View.Explanations;
 /// An explanation document turned into controls by the view's own renderer, not a Markdown control, which
 /// would read the raw text again past the references, values and figures (Docs/architecture.md, "The
 /// view"): an <see cref="ExplanationTextBlock"/> per block of text, a read-only AvaloniaEdit with a "copy"
-/// button per code block, a <see cref="Grid"/> per list and per table, a <see cref="FigureControl"/> per
+/// button per code block, an <c>asm</c> block coloured as the Editor colours its source, a <see cref="Grid"/> per list and per table, a <see cref="FigureControl"/> per
 /// figure. Built again whenever <see cref="Document"/> changes, as it does on a change of language.
 /// </summary>
 public sealed class ExplanationView : UserControl
@@ -103,6 +103,8 @@ public sealed class ExplanationView : UserControl
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
+        if (code.Segments.Count > 0)
+            editor.TextArea.TextView.LineTransformers.Add(new Screens.SourceColorizer { Segments = code.Segments });
         var copy = new Button
         {
             Content = Localizer["core.ui.tech.copy"],

@@ -21,6 +21,10 @@
       <Setter Property="Padding" Value="10,3" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="ToggleButton.tab">
+      <Setter Property="Padding" Value="12,3" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
@@ -30,6 +34,18 @@
 
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <!-- Once Assembly opens it, the Assembly tab beside the hex one, each brought to the front by its button. -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="0,0,0,8" IsVisible="{Binding IsAssemblyOpen}">
+      <ToggleButton x:Name="AssemblyTab" Classes="tab" Content="{l:T core.ui.editor.tab.assembly}"
+                    IsChecked="{Binding ShowsAssembly, Mode=OneWay}" Command="{Binding ShowAssemblyCommand}" />
+      <ToggleButton x:Name="HexTab" Classes="tab" Content="{l:T core.ui.editor.tab.hex}"
+                    IsChecked="{Binding ShowsHex, Mode=OneWay}" Command="{Binding ShowHexCommand}" />
+    </StackPanel>
+    <Panel>
+    <Panel IsVisible="{Binding ShowsAssembly}">
+      <views:AssemblyView x:Name="AssemblyPanel" DataContext="{Binding Assembly}" />
+    </Panel>
+    <DockPanel x:Name="HexPanel" IsVisible="{Binding ShowsHex}">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock Classes="label" Text="{l:T core.ui.editor.fill-with}" />
@@ -51,5 +67,7 @@
         <ScrollBar x:Name="Scroll" Grid.Column="2" Orientation="Vertical" AllowAutoHide="False" Minimum="0" SmallChange="1" />
       </Grid>
     </Border>
+    </DockPanel>
+    </Panel>
   </DockPanel>
 </UserControl>

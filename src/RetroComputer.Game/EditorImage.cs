@@ -12,6 +12,9 @@ public sealed class EditorImage
     /// <summary>How many bytes it holds: a 28C256's 32 KiB, chip addresses <c>$0000</c>–<c>$7FFF</c>.</summary>
     public const int Size = 32 * 1024;
 
+    /// <summary>Where the image sits for the processor: chip address <c>$0000</c> is CPU address <c>$8000</c>.</summary>
+    public const int CpuBase = 0x8000;
+
     /// <summary>What every byte of a new image holds, as in an erased EEPROM.</summary>
     public const byte Erased = 0xFF;
 
