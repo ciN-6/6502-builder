@@ -19,7 +19,8 @@
       <CoreModDestination>$(OutDir)mods/core/</CoreModDestination>
     </PropertyGroup>
 
-    <MSBuild Projects="$(CoreModSource)RetroComputer.Mods.Core.csproj" Targets="GetTargetPath">
+    <!-- The core mod is built for any platform, as its project reference builds it, even when this project is published for one. -->
+    <MSBuild Projects="$(CoreModSource)RetroComputer.Mods.Core.csproj" Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir">
       <Output TaskParameter="TargetOutputs" ItemName="CoreModAssembly" />
     </MSBuild>
 

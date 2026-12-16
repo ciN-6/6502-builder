@@ -21,4 +21,26 @@
   <!-- The core mod, in mods/core/ beside the executable, loaded by the mod loader at startup as any mod. -->
   <Import Project="..\..\mods\core\CoreMod.targets" />
 
+  <!--
+    Published for macOS, the view is also packaged as "6502 Builder.app" beside the publish folder (AppBundleDir):
+    the publish output, mods/core/ included, in Contents/MacOS/ and Info.plist in Contents/. Unsigned: on a Mac,
+    the bundle is only signed ad hoc, which Apple Silicon requires to run it at all; Gatekeeper still blocks it
+    (README.md).
+  -->
+  <Target Name="PublishAppBundle" AfterTargets="Publish" DependsOnTargets="PublishCoreMod" Condition="$(RuntimeIdentifier.StartsWith('osx'))">
+    <PropertyGroup>
+      <AppBundleDir Condition="'$(AppBundleDir)' == ''">$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(PublishDir)', '..', '6502 Builder.app'))))</AppBundleDir>
+      <AppBundleDir>$([MSBuild]::EnsureTrailingSlash('$(AppBundleDir)'))</AppBundleDir>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <AppBundleFile Include="$(PublishDir)**/*" />
+    </ItemGroup>
+
+    <RemoveDir Directories="$(AppBundleDir)" />
+    <Copy SourceFiles="@(AppBundleFile)" DestinationFiles="@(AppBundleFile->'$(AppBundleDir)Contents/MacOS/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="macOS/Info.plist" DestinationFolder="$(AppBundleDir)Contents/" />
+    <Exec Condition="$([MSBuild]::IsOSPlatform('OSX'))" Command="codesign --force --deep --sign - &quot;$(AppBundleDir.TrimEnd('/'))&quot;" />
+  </Target>
+
 </Project>

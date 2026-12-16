@@ -51,15 +51,32 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var data = new DataFolder(UserDataFolder);
-            var settings = ApplySettings(data);
-            var logic = StartLogicThread(data, settings.SaveInterval);
-            // Quitting stops the logic thread, which cuts the power and saves the career played.
-            desktop.Exit += (_, _) => logic.Dispose();
-            desktop.MainWindow = CreateMainWindow(logic, data);
+            if (SmokeTest.IsRequested(desktop.Args))
+                StartSmokeTest(desktop);
+            else
+                StartGame(desktop);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void StartGame(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var data = new DataFolder(UserDataFolder);
+        var settings = ApplySettings(data);
+        var logic = StartLogicThread(data, settings.SaveInterval);
+        // Quitting stops the logic thread, which cuts the power and saves the career played.
+        desktop.Exit += (_, _) => logic.Dispose();
+        desktop.MainWindow = CreateMainWindow(logic, data);
+    }
+
+    /// <summary>The CI's smoke test of the published executable: with no data folder, nothing is read or saved.</summary>
+    private void StartSmokeTest(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var logic = StartLogicThread();
+        desktop.Exit += (_, _) => logic.Dispose();
+        desktop.MainWindow = CreateMainWindow(logic);
+        SmokeTest.QuitOnceOpened(desktop.MainWindow, Mods, Console.Error, desktop.Shutdown);
     }
 
     /// <summary>
