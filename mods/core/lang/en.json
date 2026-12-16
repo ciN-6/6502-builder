@@ -93,6 +93,7 @@
   "core.part.arduino-mega": "Arduino Mega",
   "core.part.at28c256": "28C256 EEPROM, 32 KiB",
   "core.part.74hc00": "74HC00 quad NAND gate",
+  "core.part.w65c22": "W65C22 versatile interface adapter",
   "core.part.programmer": "Programmer",
   "core.part.push-button.press": "Press",
   "core.tech.the-bare-processor": "The bare processor",

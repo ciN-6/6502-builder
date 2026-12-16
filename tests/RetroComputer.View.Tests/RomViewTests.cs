@@ -19,7 +19,7 @@ namespace RetroComputer.View.Tests;
 /// </summary>
 public sealed class RomViewTests : IDisposable
 {
-    private const string Rom = "core.at28c256", Nand = "core.74hc00", CareerId = "rom";
+    private const string Rom = "core.at28c256", Nand = "core.74hc00", Via = "core.w65c22", CareerId = "rom";
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
 
@@ -112,7 +112,47 @@ public sealed class RomViewTests : IDisposable
         window.Close();
     }
 
-    /// <summary>A career that has just unlocked <em>A ROM full of instructions</em>: a breadboard placed, the EEPROM and the 74HC00 in hand.</summary>
+    [AvaloniaFact]
+    public void The_65C22_dropped_across_the_groove_straddles_it_600_mils_wide_and_shows_its_silkscreen()
+    {
+        var data = new DataFolder(_folder);
+        SaveCareer(data);
+        using var logic = CurrentApp.StartLogicThread(data);
+        var window = CurrentApp.CreateMainWindow(logic, data);
+        window.Width = 1600;
+        window.Height = 1000;
+        window.Show();
+
+        Click(window, Find<Button>(window, "ContinueButton"));
+        Until(() => window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
+        var workbench = career.Workbench;
+        Until(() => workbench.Layout.Parts.Count == 1 && workbench.Inventory.Items.Any(item => item.PartId == Via));
+        Assert.Equal("W65C22 versatile interface adapter", workbench.Inventory.Items.Single(item => item.PartId == Via).Name.Text);
+
+        // Dropped by its body, pin 1 on f20: pins 1–20 along row f and 21–40 back along row b, 600 mils apart.
+        var body = PackageGeometry.Body(W65C22.Data, PackageGeometry.PinOffsets(W65C22.Data));
+        workbench.DropPart(Via, Hole("f20") + body.Centre);
+        Until(() => workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Via));
+        var via = workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Via);
+        Assert.Equal(
+            [.. Enumerable.Range(20, 20).Select(column => Hole($"f{column}")), .. Enumerable.Range(20, 20).Reverse().Select(column => Hole($"b{column}"))],
+            via.Pins);
+        Assert.DoesNotContain(workbench.Inventory.Items, item => item.PartId == Via);
+
+        // For the author's screenshot: the 65C22 up close, its silkscreen untranslated.
+        Click(window, Find<Button>(window, "ZoomToFitButton"));
+        var (x, y) = workbench.ToViewport(Hole("d29"));
+        workbench.ZoomAround(3, x, y);
+        (x, y) = workbench.ToViewport(Hole("d29"));
+        workbench.PanBy(423 - x, 330 - y);
+        Until(() => !career.Announcement.IsShown && !career.Refusal.IsShown, seconds: 10);
+        Render();
+        Screenshots.Save(window, "w65c22.png");
+        window.Close();
+    }
+
+    /// <summary>A career that has just unlocked <em>A ROM full of instructions</em>: a breadboard placed, the EEPROM, the 74HC00 and the 65C22 in hand.</summary>
     private static void SaveCareer(DataFolder data)
     {
         var careerFile = new JsonObject
@@ -121,7 +161,7 @@ public sealed class RomViewTests : IDisposable
             ["mode"] = "career",
             ["savedAt"] = "2026-12-15T00:00:00+00:00",
             ["money"] = 13000,
-            ["inventory"] = new JsonObject { [Rom] = 1, [Nand] = 1, ["core.wire"] = 80 },
+            ["inventory"] = new JsonObject { [Rom] = 1, [Nand] = 1, [Via] = 1, ["core.wire"] = 80 },
             ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", "core.rom-full-of-instructions", "core.the-bare-processor"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
             ["partsPlaced"] = new JsonObject(),

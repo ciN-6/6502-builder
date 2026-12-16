@@ -96,3 +96,47 @@ EEPROM still sees `$8000` as `$0000` and `$FFFC` as `$7FFC`, so the bytes you wr
 
 17. Reset and step through the first program again. The write of `$42` to `$6000` meets no EEPROM on the bus: the
     short circuit is gone. Nothing answers at `$6000` yet; the next chip will.
+
+## Add the interface adapter
+
+A [65C22](part:core.w65c22) is a *versatile interface adapter*, a VIA: two 8-bit ports, port A and port B, whose lines
+the processor sets as inputs or outputs and reads or writes as if they were memory.
+
+```pinout core.w65c22 highlight=1,20,22,23,24,25,34,35,36,37,38
+```
+
+18. Seat the 65C22 on the new breadboard, across its groove, pin 1 bottom left. Wire [VDD](pin:core.w65c22/20) to a
+    **+** rail and [VSS](pin:core.w65c22/1) to a **−** rail, and join that board's rails to the first board's.
+
+## Decode its address
+
+The VIA is selected when [CS1](pin:core.w65c22/24) is 1 and [CS2B](pin:core.w65c22/23) is 0. It should answer from
+`$6000` to `$7FFF`: there A15 is 0, A14 is 1 and A13 is 1.
+
+19. Use the 74HC00's third gate. Wire A15 inverted, the fourth gate's output [4Y](pin:core.74hc00/11), to
+    [3A](pin:core.74hc00/9), and the processor's [A14](pin:core.w65c02s/24) to [3B](pin:core.74hc00/10). Wire the
+    gate's output [3Y](pin:core.74hc00/8) to CS2B: it is 0 only when A15 is 0 and A14 is 1. Then wire the processor's
+    [A13](pin:core.w65c02s/23) straight to CS1.
+
+## Bus and control
+
+20. Wire the VIA's [R/WB](pin:core.w65c22/22) to the processor's [R/WB](pin:core.w65c02s/34),
+    [PHI2](pin:core.w65c22/25) to the clock, [RESB](pin:core.w65c22/34) to the reset line, and
+    [D0](pin:core.w65c22/33)–[D7](pin:core.w65c22/26) to the data bus. When the processor reads it, the VIA drives the
+    data bus while the clock is high; when the processor writes, the VIA takes the byte as the clock falls.
+
+## Select its registers
+
+21. Wire the processor's A0–A3 to [RS0](pin:core.w65c22/38)–[RS3](pin:core.w65c22/35). They pick one of the VIA's
+    registers:
+
+| Address | Register | What it does |
+|---|---|---|
+| `$6000` | ORB / IRB | Port B: written, the levels of its output lines; read, the levels on its lines |
+| `$6001` | ORA / IRA | Port A, the same |
+| `$6002` | DDRB | Port B's directions: a bit at 1 makes its line an output, at 0 an input |
+| `$6003` | DDRA | Port A's directions |
+
+After a reset DDRB and DDRA are 0: every line is an input and drives nothing. Store `$FF` at `$6002` and port B becomes
+eight outputs; store `$55` at `$6000` and [PB0](pin:core.w65c22/10)–[PB7](pin:core.w65c22/17) carry `01010101`,
+PB0 first at 1. The VIA's other registers, timers, shift register and interrupts, wait for later techs.
