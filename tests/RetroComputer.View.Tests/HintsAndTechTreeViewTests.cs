@@ -5,6 +5,7 @@ using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
 using RetroComputer.View.Explanations;
@@ -52,7 +53,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         UnlockBusMonitorWithTheArduinoLooseAndPowered();
         Career.Drawers.Right.Resize(560);
         Render();
-        var panel = Assert.Single(Right.GetVisualDescendants().OfType<TechPanelView>());
+        var panel = Assert.Single(Right.GetVisualDescendants().OfType<InstructionPanelView>());
         Assert.True(Find<Border>(panel, "HintSection").IsEffectivelyVisible);
         var hints = Find<ExplanationView>(panel, "Hints");
         Assert.Empty(hints.Blocks);
@@ -65,7 +66,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
             Render();
             Click(_window, hint);
             var expected = asked;
-            Until(() => Career.Tech.Hints?.Blocks.Count == expected);
+            Until(() => Career.Instruction.Hints?.Blocks.Count == expected);
             Render();
         }
 
@@ -91,20 +92,20 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Render();
         var tree = Assert.Single(Right.GetVisualDescendants().OfType<TechTreeView>());
         Assert.Equal(
-            ["The bare processor", "Clock", "Reset", "Bus monitor"],
+            ["The bare processor", "Clock", "Reset", "Bus monitor", "A ROM full of instructions", "Assembly"],
             tree.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tech-name")).Select(button => button.Content));
         var records = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("record")).Select(text => text.Text);
-        Assert.Equal(["Record of NOP: none yet"], records);
+        Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet", "Record of Rotation: none yet"], records);
         var conditions = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("condition")).Select(text => text.Text);
         Assert.Contains("Place on the main build: Push-button", conditions);
         Screenshots.Save(_window, "tech-tree.png");
 
-        // Choosing Clock in the tree shows its explanation in the Tech panel, brought back to the front.
+        // Choosing Clock in the tree shows its explanation in the Instruction panel, brought back to the front.
         var clock = tree.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Clock"));
         Click(_window, clock);
-        Until(() => Career.Tech.TechId == "core.clock" && Right.GetVisualDescendants().OfType<TechPanelView>().Any());
+        Until(() => Career.Instruction.TechId == "core.clock" && Right.GetVisualDescendants().OfType<InstructionPanelView>().Any());
         Render();
-        panel = Assert.Single(Right.GetVisualDescendants().OfType<TechPanelView>());
+        panel = Assert.Single(Right.GetVisualDescendants().OfType<InstructionPanelView>());
         var explanation = Find<ExplanationView>(panel, "Explanation");
         Assert.Equal("Clock", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
         Assert.False(Find<Border>(panel, "HintSection").IsVisible);
@@ -114,9 +115,39 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => Right.GetVisualDescendants().OfType<TechTreeView>().Any());
         Render();
         Click(_window, Right.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Bus monitor")));
-        Until(() => Career.Tech.TechId == "core.bus-monitor" && Right.GetVisualDescendants().OfType<TechPanelView>().Any());
+        Until(() => Career.Instruction.TechId == "core.bus-monitor" && Right.GetVisualDescendants().OfType<InstructionPanelView>().Any());
         Render();
-        Assert.Equal(4, Find<ExplanationView>(Assert.Single(Right.GetVisualDescendants().OfType<TechPanelView>()), "Hints").Blocks.Count);
+        Assert.Equal(4, Find<ExplanationView>(Assert.Single(Right.GetVisualDescendants().OfType<InstructionPanelView>()), "Hints").Blocks.Count);
+    }
+
+    [AvaloniaFact]
+    public void The_tab_is_named_Instruction_and_choosing_a_tech_in_it_changes_the_explanation()
+    {
+        Click(_window, Find<Button>(_window, "NewCareerButton"));
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Drop(Board, new PaintPoint(3100, 850));
+        Drop(Cpu, Hole("f10") + new PaintPoint(950, -300));
+        Until(() => Career.Instruction.TechId == "core.clock" && Career.Instruction.Choices.Count == 2);
+        Render();
+
+        var titles = Right.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("tab"))
+            .SelectMany(border => border.GetVisualDescendants().OfType<TextBlock>()).Select(text => text.Text);
+        Assert.Equal(["Instruction", "Tech tree"], titles);
+        var panel = Assert.Single(Right.GetVisualDescendants().OfType<InstructionPanelView>());
+        var explanation = Find<ExplanationView>(panel, "Explanation");
+        Assert.Equal("Clock", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
+
+        var choice = Find<ComboBox>(panel, "TechChoice");
+        Assert.Equal(["The bare processor", "Clock"], choice.Items.Cast<InstructionChoice>().Select(item => item.Name));
+        Assert.Equal("Clock", Assert.IsType<InstructionChoice>(choice.SelectedItem).Name);
+        choice.SelectedIndex = 0;
+        Until(() => Career.Instruction.TechId == "core.the-bare-processor");
+        Render();
+
+        Assert.Equal("The bare processor", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
+        Until(() => !Career.Announcement.IsShown, seconds: 10);
+        Render();
+        Screenshots.Save(_window, "instruction-tab.png");
     }
 
     private void ClickTab(string title)
@@ -144,7 +175,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
         Drop(Arduino, new PaintPoint(3100, -1700));
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
-        Until(() => Career.IsPowered && Career.StreakLength == NopValidation.Length && Career.Tech.TechId == "core.bus-monitor", seconds: 10);
+        Until(() => Career.IsPowered && Career.StreakLength == NopValidation.Length && Career.Instruction.TechId == "core.bus-monitor", seconds: 10);
     }
 
     private void Drop(string partId, PaintPoint at)

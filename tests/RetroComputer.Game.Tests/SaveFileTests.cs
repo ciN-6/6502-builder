@@ -281,6 +281,54 @@ public sealed class SaveFileTests : IDisposable
         Assert.NotEqual(ShapeFingerprint.Of(TestParts.Board), ShapeFingerprint.Of(TestParts.Wire));
     }
 
+    [Fact]
+    public void A_chip_s_bytes_make_the_round_trip_and_an_erased_chip_saves_none()
+    {
+        var career = TestParts.Career();
+        var build = career.MainWorkbench.Build;
+        build.Add(new PlacedPart(1, TestParts.Memory.Id, null, default, []));
+        build.Add(new PlacedPart(2, TestParts.Memory.Id, null, new WorkbenchPoint(500, 0), []));
+        build.SetContent(1, [0xEA, 0x00, 0x80, 0x42]);
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build;
+
+        Assert.Equal([0xEA, 0x00, 0x80, 0x42], loaded.Content(1).ToArray());
+        Assert.True(loaded.Content(2).IsEmpty);
+        var parts = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!["parts"]!.AsArray();
+        Assert.Equal("6gCAQg==", (string)parts[0]!["content"]!);
+        Assert.False(parts[1]!.AsObject().ContainsKey("content"));
+    }
+
+    [Theory]
+    [InlineData("6gCA")]
+    [InlineData("not base 64")]
+    public void Saved_bytes_that_do_not_fit_the_chip_refuse_the_career_as_unreadable(string content)
+    {
+        var career = TestParts.Career();
+        career.MainWorkbench.Build.Add(new PlacedPart(1, TestParts.Memory.Id, null, default, []));
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var path = _data.WorkbenchFile("career-1", "main");
+        var workbench = JsonNode.Parse(File.ReadAllText(path))!;
+        workbench["parts"]![0]!["content"] = content;
+        File.WriteAllText(path, workbench.ToJsonString());
+        File.Delete(path + ".bak");
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
+
+        Assert.Equal(RejectionKeys.SaveUnreadable, refused.MessageKey);
+    }
+
+    [Fact]
+    public void The_size_of_a_chip_s_content_is_part_of_its_shape()
+    {
+        var bigger = new PartData(TestParts.Memory.Id, TestParts.Memory.NameKey, TestParts.Memory.Pins, TestParts.Memory.Package,
+            TestParts.Memory.Price, content: new ContentData(8));
+
+        Assert.NotEqual(ShapeFingerprint.Of(TestParts.Memory), ShapeFingerprint.Of(bigger));
+        Assert.NotEqual(ShapeFingerprint.Of(TestParts.High), ShapeFingerprint.Of(TestParts.Memory));
+    }
+
     // ---- The list of careers. ----
 
     [Fact]

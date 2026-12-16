@@ -15,7 +15,7 @@ namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
 /// The Tech tree panel: every tech, unlocked or not, its unlock conditions and the records of its validations, from the
-/// career's summary; choosing a tech shows its explanation in the Tech panel.
+/// career's summary; choosing a tech shows its explanation in the Instruction panel.
 /// </summary>
 public sealed class TechTreeTests : IDisposable
 {
@@ -140,7 +140,7 @@ public sealed class TechTreeTests : IDisposable
     }
 }
 
-/// <summary>The Tech tree in the career's screen: it follows the snapshots, and a tech chosen there is explained in the Tech panel.</summary>
+/// <summary>The Tech tree in the career's screen: it follows the snapshots, and a tech chosen there is explained in the Instruction panel.</summary>
 public sealed class CareerTechTreeTests : IDisposable
 {
     private readonly TemporaryFolder _folder = new();
@@ -148,7 +148,7 @@ public sealed class CareerTechTreeTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public void Choosing_a_tech_in_the_tree_explains_it_in_the_Tech_panel_brought_to_the_front_and_marks_it()
+    public void Choosing_a_tech_in_the_tree_explains_it_in_the_Instruction_panel_brought_to_the_front_and_marks_it()
     {
         _folder.Write("core/lang/en/techs/core.first.md", "First.");
         _folder.Write("core/lang/en/techs/core.second.md", "Second.");
@@ -168,9 +168,37 @@ public sealed class CareerTechTreeTests : IDisposable
 
         career.TechTree.Techs[0].ChooseCommand.Execute(null);
 
-        Assert.Equal("core.first", career.Tech.TechId);
-        Assert.Same(career.Tech, career.Drawers.Right.ActiveTab?.Content);
+        Assert.Equal("core.first", career.Instruction.TechId);
+        Assert.Same(career.Instruction, career.Drawers.Right.ActiveTab?.Content);
         Assert.True(career.TechTree.Techs[0].IsShown);
         Assert.False(career.TechTree.Techs[1].IsShown);
+    }
+
+    [Fact]
+    public void A_tech_unlocked_after_one_is_chosen_in_the_tree_leaves_the_explanation_shown()
+    {
+        _folder.Write("core/lang/en/techs/core.first.md", "First.");
+        _folder.Write("core/lang/en/techs/core.second.md", "Second.");
+        _folder.Write("core/lang/en/techs/core.third.md", "Third.");
+        var parts = Parts();
+        var techs = new TechTree(
+            [new TechData("core.first", "core.tech.first", []), new TechData("core.second", "core.tech.second", []), new TechData("core.third", "core.tech.third", [])],
+            parts);
+        var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
+        var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
+        var localizer = Localizer();
+        var career = new CareerViewModel(localizer, () => { }, parts: parts, explanations: TechExplanations.Load(mods, localizer), techs: techs);
+        career.OnEvent(new TechUnlocked("core.first", "core.tech.first"));
+        career.OnEvent(new TechUnlocked("core.second", "core.tech.second"));
+        career.TechTree.Update(new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+        career.TechTree.Techs[0].ChooseCommand.Execute(null);
+
+        career.OnEvent(new TechUnlocked("core.third", "core.tech.third"));
+
+        Assert.Equal("core.first", career.Instruction.TechId);
+        Assert.True(career.TechTree.Techs[0].IsShown);
+        Assert.Contains(career.Instruction.Choices, choice => choice.TechId == "core.third");
     }
 }

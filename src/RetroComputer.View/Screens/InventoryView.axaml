@@ -23,7 +23,7 @@
       <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
     </Style>
-    <!-- A reference hovered in the Tech panel points at this part or one of its pins. -->
+    <!-- A reference hovered in the Instruction panel points at this part or one of its pins. -->
     <Style Selector="Border.inventory-item.highlighted">
       <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
     </Style>

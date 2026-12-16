@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RetroComputer.Game.Drawers;
 using RetroComputer.Simulation;
 
@@ -75,3 +76,74 @@ public sealed record SetControl(long Id, int PlacedId, string ControlId, int Val
 /// </summary>
 /// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
 public sealed record AskHint(long Id, string TechId) : Command(Id);
+
+/// <summary>
+/// Buys from the Shop: copies of a part at a grade, into the inventory, their price taken from the money even into debt;
+/// or a better grade of equipment, once, out of a positive balance, which the career keeps. A part no unlocked tech
+/// makes available is refused.
+/// </summary>
+/// <param name="PartId">The part's id: <c>core.wire</c>.</param>
+/// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="Quantity">How many copies, 1 to <see cref="Shop.MaxQuantity"/>; 1 for a grade of equipment.</param>
+public sealed record Buy(long Id, string PartId, string? Grade, int Quantity) : Command(Id);
+
+/// <summary>
+/// Writes bytes into the Editor's image from a chip address, as the player types them in hex or takes an edit back. Bytes
+/// that do not all lie inside the image are refused, and none is written.
+/// </summary>
+/// <param name="Offset">The chip address of the first byte, from <c>$0000</c>.</param>
+/// <param name="Bytes">The bytes, in address order.</param>
+public sealed record WriteEditorBytes(long Id, int Offset, ImmutableArray<byte> Bytes) : Command(Id);
+
+/// <summary>Fills the whole of the Editor's image with one byte.</summary>
+/// <param name="Value">The byte: <c>$EA</c>, a NOP.</param>
+public sealed record FillEditorImage(long Id, byte Value) : Command(Id);
+
+/// <summary>
+/// Gives the Editor its assembly source as the player typed it, saved with the career. A source that changes no longer
+/// matches the image until it is assembled again.
+/// </summary>
+/// <param name="Source">The whole source.</param>
+public sealed record SetEditorSource(long Id, string Source) : Command(Id);
+
+/// <summary>
+/// "Assemble": assembles the Editor's source with the assembler of the processor placed on the main build, and puts the
+/// image it gives in place of the Editor's, source and image matching again; or answers with the errors, keeping the image.
+/// Either way a <see cref="SourceAssembled"/> event answers. Refused when no part placed on the main build has an
+/// assembler.
+/// </summary>
+public sealed record AssembleEditorSource(long Id) : Command(Id);
+
+/// <summary>
+/// Moves a programmable chip from the build into the programmer's socket, apart from the circuit: it keeps its bytes, and
+/// it is a change to the build. Refused for a chip with no non-volatile memory, one that does not fit the socket, one on
+/// which a wire hangs, and a socket that already holds a chip.
+/// </summary>
+/// <param name="ChipId">The chip's id in the build.</param>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record MoveChipToProgrammer(long Id, int ChipId, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// Moves the chip in the programmer's socket back into the build, its pins planted in free holes, with its bytes. Refused
+/// when the socket is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+/// <param name="Position">Where the chip lies on the workbench.</param>
+/// <param name="PlantedPins">Its pins planted in free holes of parts of the build.</param>
+public sealed record MoveChipFromProgrammer(long Id, int ProgrammerId, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins)
+    : Command(Id);
+
+/// <summary>
+/// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip
+/// address <c>$0000</c>, and the source it was written with, if any, into the Editor's source. Refused when the socket
+/// is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record ReadChipToEditor(long Id, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// "Write from Editor": writes the Editor's image, from chip address <c>$0000</c>, into the chip in the programmer's socket,
+/// as many bytes as it holds, and keeps the Editor's source with the chip. Refused when the socket is empty.
+/// </summary>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record WriteChipFromEditor(long Id, int ProgrammerId) : Command(Id);

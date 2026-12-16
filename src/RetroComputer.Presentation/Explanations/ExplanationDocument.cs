@@ -23,7 +23,18 @@ public sealed record Paragraph(IReadOnlyList<ExplanationInline> Inlines) : Expla
 /// <summary>A fenced block of code, shown as written, with a "copy" button.</summary>
 /// <param name="Language">Its language: <c>asm</c>, or empty when the block names none.</param>
 /// <param name="Code">Its lines, joined by <c>\n</c>, never with values put in.</param>
-public sealed record CodeListing(string Language, string Code) : ExplanationBlock;
+public sealed record CodeListing(string Language, string Code) : ExplanationBlock
+{
+    /// <summary>
+    /// What each piece of an <c>asm</c> block is, for the view to colour as the Editor does, read by the first assembler the
+    /// game knows; errors are left uncoloured, since a listing may show a line on its own. None for a block in no language.
+    /// </summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
+
+    public bool Equals(CodeListing? other) => other is not null && Language == other.Language && Code == other.Code;
+
+    public override int GetHashCode() => HashCode.Combine(Language, Code);
+}
 
 /// <summary>A bulleted list, or a numbered one counting from <paramref name="Start"/>.</summary>
 public sealed record ExplanationList(bool Numbered, int Start, IReadOnlyList<ListItem> Items) : ExplanationBlock;

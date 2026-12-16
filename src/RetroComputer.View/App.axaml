@@ -29,6 +29,7 @@
     <SolidColorBrush x:Key="AnnouncementBrush" Color="#1D2A3A" />
     <SolidColorBrush x:Key="RefusalBrush" Color="#3A1F22" />
     <SolidColorBrush x:Key="RefusalEdgeBrush" Color="#C0504D" />
+    <SolidColorBrush x:Key="DebtBrush" Color="#F06060" />
     <SolidColorBrush x:Key="ConsoleBrush" Color="#33FF66" />
     <SolidColorBrush x:Key="ArduinoBrush" Color="#00708A" />
     <FontFamily x:Key="MonospaceFont">Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace</FontFamily>

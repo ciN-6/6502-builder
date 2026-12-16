@@ -27,6 +27,11 @@ public sealed class PartData
     /// <param name="drawing">What the part draws over its package; none by default, and the package alone is drawn.</param>
     /// <param name="contacts">Its pins joined by metal inside it, always or while a control is on; none by default.</param>
     /// <param name="resistors">The resistors between its pins; none by default.</param>
+    /// <param name="content">
+    /// For a chip with non-volatile memory, such as an EEPROM, how much it holds and what an erased one holds; none by
+    /// default.
+    /// </param>
+    /// <param name="socket">For a programmer, the socket that holds a programmable chip apart from the circuit; none by default.</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
@@ -49,7 +54,9 @@ public sealed class PartData
         bool isEquipment = false,
         IAssembler? assembler = null,
         IReadOnlyList<ContactData>? contacts = null,
-        IReadOnlyList<ResistorData>? resistors = null)
+        IReadOnlyList<ResistorData>? resistors = null,
+        ContentData? content = null,
+        SocketData? socket = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -103,6 +110,8 @@ public sealed class PartData
         Assembler = assembler;
         Contacts = [.. contacts];
         Resistors = [.. resistors];
+        Content = content;
+        Socket = socket;
     }
 
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
@@ -173,6 +182,19 @@ public sealed class PartData
 
     /// <summary>The resistors between its pins, each joining two nets without merging them.</summary>
     public IReadOnlyList<ResistorData> Resistors { get; }
+
+    /// <summary>
+    /// For a chip with non-volatile memory, how much it holds and what an erased one holds; <see langword="null"/> for
+    /// a part with none. Its bytes are part of the build: they go with the chip, survive power-off and are saved, and
+    /// its chip reads them through <see cref="IChipContext.Content"/>.
+    /// </summary>
+    public ContentData? Content { get; }
+
+    /// <summary>
+    /// For a programmer, the socket that holds one programmable chip apart from the circuit; <see langword="null"/> for a
+    /// part with none.
+    /// </summary>
+    public SocketData? Socket { get; }
 
     /// <summary>The grade with this id, or <see langword="null"/>.</summary>
     public GradeData? Grade(string? id)
@@ -369,6 +391,37 @@ public sealed record GradeQuantity(string Id, double Value, string Unit);
 /// <param name="ControlId">The selector's id.</param>
 /// <param name="Positions">How many of its first positions are open, at least 1.</param>
 public sealed record SelectorLimit(string ControlId, int Positions);
+
+/// <summary>
+/// The non-volatile memory of a chip, such as an EEPROM's: its bytes are part of the build, not of the powered-on
+/// state, so they go with the chip, survive power-off and are saved.
+/// </summary>
+public sealed record ContentData
+{
+    /// <param name="size">How many bytes it holds, at least 1.</param>
+    /// <param name="erased">What each byte of an erased chip holds, as a new one from the inventory: <c>$FF</c> for an EEPROM.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The size is not positive.</exception>
+    public ContentData(int size, byte erased = 0xFF)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
+        Size = size;
+        Erased = erased;
+    }
+
+    /// <summary>How many bytes it holds.</summary>
+    public int Size { get; }
+
+    /// <summary>What each byte of an erased chip holds.</summary>
+    public byte Erased { get; }
+
+    /// <summary>The bytes of an erased chip, as a new one from the inventory holds them.</summary>
+    public byte[] NewErased()
+    {
+        var bytes = new byte[Size];
+        Array.Fill(bytes, Erased);
+        return bytes;
+    }
+}
 
 /// <summary>What a part shows that changes as it runs, such as an LED's brightness.</summary>
 /// <param name="Id">Its id, unique within the part.</param>

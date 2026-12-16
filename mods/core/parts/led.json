@@ -1,0 +1,12 @@
+{
+  "id": "core.led",
+  "nameKey": "core.part.led",
+  "class": "RetroComputer.Mods.Core.LedPart",
+  "price": 0.20,
+  "package": { "kind": "two-lead", "maxSpan": 4 },
+  "pins": [
+    { "name": "A", "kind": "passive" },
+    { "name": "K", "kind": "passive" }
+  ],
+  "visualChannels": [ "brightness" ]
+}

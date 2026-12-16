@@ -76,6 +76,18 @@ public sealed record HintGiven(long CommandId, string TechId, IReadOnlyList<What
 /// </param>
 public sealed record WhatTheJudgeSaw(string ValidationId, string InterfacePartNameKey, bool IsWatching, bool IsStreakOpen, Gap? LastGap);
 
+/// <summary>
+/// The answer to an <see cref="AssembleEditorSource"/>: the source assembled into the Editor's image, or the errors that
+/// kept it from assembling, the image left as it was.
+/// </summary>
+/// <param name="CommandId">The number of the command that asked.</param>
+/// <param name="Errors">The errors, in the order of the source, each a key with its line and column; none when it assembled.</param>
+public sealed record SourceAssembled(long CommandId, IReadOnlyList<AssemblerError> Errors) : GameEvent
+{
+    /// <summary>Whether the source assembled into the image.</summary>
+    public bool Succeeded => Errors.Count == 0;
+}
+
 /// <summary>A saved career was opened, every workbench switched off, in answer to an <see cref="OpenCareer"/> command.</summary>
 /// <param name="CommandId">The number of the command that opened it.</param>
 /// <param name="CareerId">The career's id.</param>

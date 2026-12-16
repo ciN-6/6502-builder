@@ -20,7 +20,8 @@ public sealed class ShellTests
         var localizer = new Localizer();
         localizer.AddTable("en", """
             {
-              "core.ui.career.money": "$ {amount}",
+              "core.ui.career.money": "{amount}",
+              "core.ui.money": "${amount}",
               "core.rejected.not-in-inventory": "No {part} left in the inventory.",
               "test.part.chip": "74HC00"
             }
@@ -58,7 +59,7 @@ public sealed class ShellTests
         StartCareer();
 
         Assert.IsType<NewCareer>(Assert.Single(_channels.Sent));
-        Assert.Equal("$ 100.00", Career.MoneyText.Text);
+        Assert.Equal("$100.00", Career.MoneyText.Text);
         Assert.Contains(Career.Workbench.Inventory.Items, item => item.PartId == Breadboard.Data.Id);
     }
 

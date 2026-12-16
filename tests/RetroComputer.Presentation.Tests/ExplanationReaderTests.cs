@@ -134,7 +134,7 @@ public sealed class ExplanationReaderTests
     public void A_value_is_formatted_by_the_localizer_in_the_explanation_s_language()
     {
         Assert.Equal(
-            "It costs $ 8.00: a W65C02S microprocessor, marked W65C02S6TPG-14, clocked at 500 Hz.",
+            "It costs $8.00: a W65C02S microprocessor, marked W65C02S6TPG-14, clocked at 500 Hz.",
             Text(Inlines("It costs {core.w65c02s.price}: a {core.w65c02s.name}, marked {test.marking}, clocked at {test.clock}.")));
 
         var localizer = Localizer();
@@ -159,7 +159,7 @@ public sealed class ExplanationReaderTests
     [Fact]
     public void A_value_inside_emphasis_or_a_reference_is_formatted_too()
     {
-        Assert.Equal("Only $ 8.00 for a W65C02S microprocessor.", Text(Inlines("Only **{core.w65c02s.price}** for a [{core.w65c02s.name}](part:core.w65c02s).")));
+        Assert.Equal("Only $8.00 for a W65C02S microprocessor.", Text(Inlines("Only **{core.w65c02s.price}** for a [{core.w65c02s.name}](part:core.w65c02s).")));
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class ExplanationReaderTests
 
         Assert.Empty(reading.Errors);
         var paragraph = Assert.IsType<Paragraph>(Assert.Single(reading.Document!.Blocks));
-        Assert.Equal("Tie it through a W65C02S of $ 8.00, hold RESB at `$EA`.", Text(paragraph.Inlines));
+        Assert.Equal("Tie it through a W65C02S of $8.00, hold RESB at `$EA`.", Text(paragraph.Inlines));
         Assert.Equal(
             [new ReferenceTarget("core.w65c02s"), new ReferenceTarget("core.w65c02s", 40)],
             paragraph.Inlines.OfType<Reference>().Select(reference => reference.Target));

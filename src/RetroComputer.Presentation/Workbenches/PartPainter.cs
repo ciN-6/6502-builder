@@ -11,8 +11,10 @@ namespace RetroComputer.Presentation.Workbenches;
 /// <param name="pins">Where its pins are on the workbench.</param>
 /// <param name="controls">The values of its controls, as the build holds them; none by default.</param>
 /// <param name="grade">The grade it is placed at; none by default.</param>
+/// <param name="visuals">The values of its visual channels, for its visuals' drawing; none by default.</param>
 public sealed class PartPainter(
-    IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<int>? controls = null, GradeData? grade = null) : IPainter
+    IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<int>? controls = null, GradeData? grade = null,
+    IReadOnlyList<double>? visuals = null) : IPainter
 {
     /// <summary>The pins, from the part's origin.</summary>
     public IReadOnlyList<PaintPoint> Pins { get; } = [.. pins.Select(pin => pin - origin)];
@@ -22,6 +24,9 @@ public sealed class PartPainter(
 
     /// <inheritdoc/>
     public GradeData? Grade { get; } = grade;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<double> Visuals { get; } = visuals ?? [];
 
     public void Line(PaintPoint from, PaintPoint to, PaintStroke stroke) => workbench.Line(from + origin, to + origin, stroke);
 

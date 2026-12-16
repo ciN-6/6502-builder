@@ -1,0 +1,9 @@
+{
+  "id": "core.programmer",
+  "nameKey": "core.part.programmer",
+  "class": "RetroComputer.Mods.Core.ProgrammerPart",
+  "price": 30.00,
+  "equipment": true,
+  "package": { "kind": "headers", "widthMils": 2600, "heightMils": 1500, "headers": [] },
+  "socket": { "pins": 28, "width": "wide", "xMils": 850, "yMils": 1100 }
+}

@@ -13,7 +13,7 @@ using static RetroComputer.Presentation.Tests.ExplanationFixture;
 namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
-/// Hints in the Tech panel, on request, for a tech whose validation does not succeed: first what the judge saw, then
+/// Hints in the Instruction panel, on request, for a tech whose validation does not succeed: first what the judge saw, then
 /// each written pointer, more precise than the last, in the player's language.
 /// </summary>
 public sealed class HintTests : IDisposable
@@ -24,7 +24,7 @@ public sealed class HintTests : IDisposable
     private readonly TemporaryFolder _folder = new();
     private readonly Localizer _localizer = Localizer();
     private readonly Channels _channels = new();
-    private readonly TechPanelViewModel _panel;
+    private readonly InstructionPanelViewModel _panel;
 
     public HintTests()
     {
@@ -63,7 +63,7 @@ public sealed class HintTests : IDisposable
         var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
         var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
 
-        _panel = new TechPanelViewModel(TechExplanations.Load(mods, _localizer), techs: techs, channels: _channels);
+        _panel = new InstructionPanelViewModel(TechExplanations.Load(mods, _localizer), techs: techs, channels: _channels);
         _panel.OnTechUnlocked(Validated);
     }
 
@@ -106,14 +106,14 @@ public sealed class HintTests : IDisposable
         Ask(Opcode);
         Ask(Opcode);
         Assert.Equal(
-            ["What the judge of Count saw: Expected `$EA`, saw `$00`.", "Seat the W65C02S.", "It costs $ 8.00.", "Hold RESB low."],
+            ["What the judge of Count saw: Expected `$EA`, saw `$00`.", "Seat the W65C02S.", "It costs $8.00.", "Hold RESB low."],
             Shown());
         Assert.Equal((3, 3), (_panel.PointersShown, _panel.PointerCount));
 
         // Past the last pointer, asking again only says again what the judge saw.
         Ask(new Gap("test.gap.opcode", 0xEA, 0xFF));
         Assert.Equal(
-            ["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S.", "It costs $ 8.00.", "Hold RESB low."],
+            ["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S.", "It costs $8.00.", "Hold RESB low."],
             Shown());
     }
 
@@ -149,7 +149,7 @@ public sealed class HintTests : IDisposable
         Ask(Opcode);
         Ask(Opcode);
         var notified = 0;
-        _panel.PropertyChanged += (_, e) => notified += e.PropertyName == nameof(TechPanelViewModel.Hints) ? 1 : 0;
+        _panel.PropertyChanged += (_, e) => notified += e.PropertyName == nameof(InstructionPanelViewModel.Hints) ? 1 : 0;
 
         _localizer.Language = "fr";
 
@@ -163,12 +163,12 @@ public sealed class HintTests : IDisposable
         Ask(Opcode);
         Ask(Opcode);
 
-        _panel.Show(Tutorial);
+        _panel.OnTechUnlocked(Tutorial);
         Assert.False(_panel.HasHints);
         Assert.Null(_panel.Hints);
         Assert.False(_panel.AskHintCommand.CanExecute(null));
 
-        _panel.Show(Validated);
+        _panel.OnTechUnlocked(Validated);
         Assert.Equal(2, Shown().Count);
     }
 

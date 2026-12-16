@@ -22,7 +22,8 @@ public sealed class CareerTests
         localizer.AddTable("en", """
             {
               "core.ui.career.tech-unlocked": "Tech unlocked: {tech}",
-              "core.ui.career.money": "$ {amount}",
+              "core.ui.career.money": "{amount}",
+              "core.ui.money": "${amount}",
               "core.tech.reset.name": "Reset",
               "core.test.refused": "Switch the power off first"
             }
@@ -36,7 +37,7 @@ public sealed class CareerTests
         var career = NewCareer();
 
         Assert.Equal([CorePanels.Inventory, CorePanels.Shop], career.Drawers.Left.Tabs.Select(tab => tab.Id));
-        Assert.Equal([CorePanels.Tech, CorePanels.TechTree], career.Drawers.Right.Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree], career.Drawers.Right.Tabs.Select(tab => tab.Id));
         Assert.Empty(career.Drawers.Bottom.Tabs);
         Assert.Empty(career.Drawers.Top.Tabs);
     }
@@ -73,9 +74,9 @@ public sealed class CareerTests
 
         career.OnEvent(new TechUnlocked("core.reset", "core.tech.reset.name"));
 
-        Assert.Equal("core.reset", career.Tech.TechId);
-        Assert.Same(career.Tech, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Tech).Content);
-        Assert.Same(career.Tech, career.Drawers.Right.ActiveTab?.Content);
+        Assert.Equal("core.reset", career.Instruction.TechId);
+        Assert.Same(career.Instruction, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Instruction).Content);
+        Assert.Same(career.Instruction, career.Drawers.Right.ActiveTab?.Content);
     }
 
     [Fact]
@@ -84,10 +85,10 @@ public sealed class CareerTests
         var career = NewCareer();
         var resb = new ReferenceTarget("core.w65c02s", 40);
 
-        career.Tech.Hover(resb);
+        career.Instruction.Hover(resb);
         Assert.Equal(resb, career.Workbench.Highlighted);
 
-        career.Tech.Hover(null);
+        career.Instruction.Hover(null);
         Assert.Null(career.Workbench.Highlighted);
     }
 
@@ -143,7 +144,7 @@ public sealed class CareerTests
 
         career.Money = new Money(6240);
 
-        Assert.Equal("$ 62.40", career.MoneyText.Text);
+        Assert.Equal("$62.40", career.MoneyText.Text);
     }
 
     [Fact]

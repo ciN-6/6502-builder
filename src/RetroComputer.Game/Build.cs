@@ -1,10 +1,12 @@
+using RetroComputer.Modding;
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Simulation;
 
 namespace RetroComputer.Game;
 
 /// <summary>
-/// What is placed on one workbench: parts, wires and the values of the parts' controls. It is data the
+/// What is placed on one workbench: parts, wires, the values of the parts' controls and the contents of chips with
+/// non-volatile memory. It is data the
 /// rules layer edits; the engine only runs a circuit compiled from it (ADR-0007). Parts and wires share
 /// one space of ids, chosen by the view: a wire is a part like the others.
 /// </summary>
@@ -14,6 +16,8 @@ public sealed class Build
     private readonly SortedDictionary<int, PlacedPart> _parts = [];
     private readonly SortedDictionary<int, PlacedWire> _wires = [];
     private readonly Dictionary<(int PartId, string ControlId), int> _controls = [];
+    private readonly SortedDictionary<int, byte[]> _contents = [];
+    private readonly SortedDictionary<int, ChipSource> _sources = [];
 
     /// <summary>What occupies each hole, by the id of the part holding it: a planted pin's part or a wire.</summary>
     private readonly Dictionary<(int HolderId, string Hole), int> _occupants = [];
@@ -49,8 +53,39 @@ public sealed class Build
     public int ControlValue(int partId, string controlId) => _controls.GetValueOrDefault((partId, controlId));
 
     /// <summary>
-    /// Whether nothing else hangs on the part: no pin planted in its holes, no wire plugged into its holes
-    /// or onto its pins. Only such a part can be removed.
+    /// The bytes of a chip with non-volatile memory (<see cref="PartData.Content"/>), such as an EEPROM's; empty for an
+    /// erased chip, as a new one from the inventory is, and for a part with no content. They go with the chip: removed,
+    /// it goes back to the inventory with the others, erased.
+    /// </summary>
+    public ReadOnlyMemory<byte> Content(int partId) => _contents.TryGetValue(partId, out var bytes) ? bytes : ReadOnlyMemory<byte>.Empty;
+
+    /// <summary>Every chip's bytes that are not erased, by part id.</summary>
+    public IEnumerable<KeyValuePair<int, byte[]>> Contents => _contents;
+
+    /// <summary>
+    /// The Editor's source a chip was written with by the programmer, beside its bytes, and whether it matched them;
+    /// <see langword="null"/> for a chip never written from an Editor with a source. It goes with the chip, as its bytes do.
+    /// </summary>
+    public ChipSource? Source(int partId) => _sources.GetValueOrDefault(partId);
+
+    /// <summary>The part the socket of the part <paramref name="holderId"/> holds, if any.</summary>
+    public bool TryGetSocketed(int holderId, [NotNullWhen(true)] out PlacedPart? chip)
+    {
+        foreach (var part in _parts.Values)
+        {
+            if (part.Socket == holderId)
+            {
+                chip = part;
+                return true;
+            }
+        }
+        chip = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether nothing else hangs on the part: no pin planted in its holes, no chip in its socket, no wire plugged into
+    /// its holes or onto its pins. Only such a part can be removed, or a chip moved.
     /// </summary>
     public bool IsFree(int partId)
     {
@@ -58,6 +93,7 @@ public sealed class Build
         {
             if (holder == partId) return false;
         }
+        if (TryGetSocketed(partId, out _)) return false;
         foreach (var wire in _wires.Values)
         {
             if (wire.From.PartId == partId || wire.To.PartId == partId) return false;
@@ -90,6 +126,8 @@ public sealed class Build
             _occupants.Remove((pin.HolderId, pin.Hole));
         foreach (var key in _controls.Keys.Where(key => key.PartId == id).ToList())
             _controls.Remove(key);
+        _contents.Remove(id);
+        _sources.Remove(id);
     }
 
     internal void RemoveWire(int id)
@@ -103,8 +141,52 @@ public sealed class Build
         }
     }
 
+    /// <summary>
+    /// Puts a part somewhere else, keeping its id, its controls and its content: its pins planted in other holes, or in a
+    /// socket. The caller checks that the holes are free and that the part is free (<see cref="IsFree(int)"/>).
+    /// </summary>
+    internal void Move(PlacedPart moved)
+    {
+        var part = _parts[moved.Id];
+        foreach (var pin in part.PlantedPins)
+            _occupants.Remove((pin.HolderId, pin.Hole));
+        _parts[moved.Id] = moved;
+        foreach (var pin in moved.PlantedPins)
+            _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
+    }
+
+    /// <summary>Places a part at another grade, keeping everything else: a piece of equipment whose better grade was bought.</summary>
+    internal void SetGrade(int partId, string grade) => _parts[partId] = _parts[partId] with { Grade = grade };
+
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
+
+    /// <summary>
+    /// Gives a placed part's chip its bytes, copied: the engine reads them without copying, so they are never changed in
+    /// place. The caller checks their count against the part's <see cref="PartData.Content"/>.
+    /// </summary>
+    internal void SetContent(int partId, ReadOnlySpan<byte> bytes)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        _contents[partId] = bytes.ToArray();
+    }
+
+    /// <summary>Gives a placed chip the source it was written with, or takes it away.</summary>
+    internal void SetSource(int partId, ChipSource? source)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        if (source is null)
+            _sources.Remove(partId);
+        else
+            _sources[partId] = source;
+    }
 }
+
+/// <summary>The Editor's source a chip was written with, kept beside its bytes.</summary>
+/// <param name="Text">The source.</param>
+/// <param name="IsOutOfDate">Whether it no longer matched the image written, as the Editor's flag said.</param>
+public sealed record ChipSource(string Text, bool IsOutOfDate);
 
 /// <summary>A part placed in a build, wires aside.</summary>
 /// <param name="Id">Its id in the build, chosen by the view.</param>
@@ -112,7 +194,16 @@ public sealed class Build
 /// <param name="Grade">The id of its grade, or <see langword="null"/> for a part without grades.</param>
 /// <param name="Position">Where it lies on the workbench, in thousandths of an inch.</param>
 /// <param name="PlantedPins">Its pins planted in the holes of other parts, such as a breadboard's; empty for a part reached by wires only.</param>
-public sealed record PlacedPart(int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins);
+/// <param name="Socket">
+/// The id of the part whose socket holds it, such as the programmer's, apart from the circuit: its pins are then planted
+/// nowhere and on no net, and it does not run; <see langword="null"/> for a part in the circuit.
+/// </param>
+public sealed record PlacedPart(
+    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null)
+{
+    /// <summary>Whether a socket holds it, apart from the circuit.</summary>
+    public bool IsInSocket => Socket is not null;
+}
 
 /// <summary>
 /// A wire placed in a build: a path of points from one end to the other, each end plugged into a hole or

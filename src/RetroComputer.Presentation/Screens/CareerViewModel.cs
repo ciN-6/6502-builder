@@ -34,7 +34,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="channels">The three channels to the logic thread, numbered with the shell's commands if they are <see cref="ViewChannels"/>; with none, commands go nowhere.</param>
     /// <param name="parts">The parts the game knows; none unless given.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
-    /// <param name="explanations">The techs' explanations, which the Tech panel shows; none unless given.</param>
+    /// <param name="explanations">The techs' explanations, which the Instruction panel shows; none unless given.</param>
     /// <param name="techs">The tech tree, whose techs say which panels they open; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     public CareerViewModel(
@@ -51,7 +51,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Tech, CorePanels.TechTree])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -62,21 +62,33 @@ public sealed partial class CareerViewModel : ScreenViewModel
         parts ??= new PartRegistry();
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
-        Tech = new TechPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
-        Drawers.SetPanelContent(CorePanels.Tech, Tech);
+        Shop = new ShopViewModel(parts, _techs, localizer, _channels);
+        Drawers.SetPanelContent(CorePanels.Shop, Shop);
+        Instruction = new InstructionPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
+        Drawers.SetPanelContent(CorePanels.Instruction, Instruction);
         TechTree = new TechTreeViewModel(localizer, _techs, parts, ChooseTech);
         Drawers.SetPanelContent(CorePanels.TechTree, TechTree);
-        Tech.PropertyChanged += (_, e) =>
+        Instruction.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TechPanelViewModel.TechId))
-                TechTree.OnShown(Tech.TechId);
+            if (e.PropertyName == nameof(InstructionPanelViewModel.TechId))
+                TechTree.OnShown(Instruction.TechId);
         };
+        Editor = new EditorViewModel(_channels, new AssemblyViewModel(_channels, localizer, parts));
+        Drawers.SetPanelContent(CorePanels.Editor, Editor);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
+        ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
+        Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
         Workbench.PartClicked += OnPartClicked;
     }
+
+    /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
+    public ShopViewModel Shop { get; }
+
+    /// <summary>The Editor: the image the player writes in hex, which <em>A ROM full of instructions</em> opens.</summary>
+    public EditorViewModel Editor { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }
@@ -84,11 +96,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The Arduino Mega's face, in the top drawer.</summary>
     public ArduinoFaceViewModel ArduinoFace { get; }
 
+    /// <summary>The programmer's face, in the top drawer: its socket and its two buttons.</summary>
+    public ProgrammerFaceViewModel ProgrammerFace { get; }
+
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
 
-    /// <summary>The Tech panel: the current tech's explanation and its hints.</summary>
-    public TechPanelViewModel Tech { get; }
+    /// <summary>The Instruction panel: the current tech's explanation and its hints.</summary>
+    public InstructionPanelViewModel Instruction { get; }
 
     /// <summary>The Tech tree panel: every tech, its unlock conditions and its records; choosing one explains it.</summary>
     public TechTreeViewModel TechTree { get; }
@@ -136,7 +151,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The career's money.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInDebt))]
     public partial Money Money { get; set; }
+
+    /// <summary>Whether the money is below zero, which the top bar shows in red.</summary>
+    public bool IsInDebt => Money.Cents < 0;
 
     /// <summary>The money as the top bar shows it, formatted for the language.</summary>
     [ObservableProperty]
@@ -150,7 +169,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>
     /// A snapshot the frame loop hands on: the top bar's money, power and streak, then the workbench and its
-    /// Inventory, the panels the unlocked techs open, the Console and the faces of the instruments placed.
+    /// Inventory, the Shop, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -166,12 +185,15 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
 
         Workbench.OnSnapshot(snapshot);
-        Tech.Update(snapshot.Career);
+        Shop.Update(snapshot.Career);
+        Instruction.Update(snapshot.Career);
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
+        Editor.OnSnapshot(snapshot);
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
+        ProgrammerFace.OnSnapshot(snapshot);
     }
 
     /// <summary>The panels each unlocked tech opens, as the career's summary changes; a panel the game does not know is left out.</summary>
@@ -186,39 +208,55 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 continue;
             foreach (var panel in tech.Panels)
             {
+                if (panel == CorePanels.EditorAssembly && Editor.Assembly is { } assembly)
+                    assembly.IsOpen = true;
                 if (Drawers.Knows(panel))
                     Drawers.ShowPanel(panel);
             }
         }
     }
 
-    /// <summary>The face of each instrument placed, which then makes it useful.</summary>
+    /// <summary>The face of each instrument placed, which then makes it useful; one no copy of its instrument is placed for goes away.</summary>
     private void ShowFacesOf(Topology topology)
     {
+        var placed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in topology.Parts)
         {
             if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
+                placed.Add(face);
+        }
+
+        foreach (var face in CorePanels.Faces.Values)
+        {
+            if (placed.Contains(face))
                 Drawers.ShowPanel(face);
+            else
+                Drawers.HidePanel(face);
         }
     }
 
-    /// <summary>A tech chosen in the Tech tree: the Tech panel shows its explanation, its tab brought to the front.</summary>
+    /// <summary>A tech chosen in the Tech tree: the Instruction panel shows its explanation, its tab brought to the front.</summary>
     private void ChooseTech(string techId)
     {
-        Tech.Show(techId);
-        Drawers.OpenPanel(CorePanels.Tech);
+        Instruction.Choose(techId);
+        Drawers.OpenPanel(CorePanels.Instruction);
     }
 
-    /// <summary>A click on a placed instrument opens its face in the drawer that holds it, the top one by default.</summary>
+    /// <summary>
+    /// A click on a placed instrument or on the programmer, or on the chip in its socket, opens its face in the drawer that
+    /// holds it, the top one by default.
+    /// </summary>
     private void OnPartClicked(object? sender, TopologyPart part)
     {
         if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
             Drawers.OpenPanel(face);
+        else if (part.Part.IsInSocket)
+            Drawers.OpenPanel(CorePanels.ProgrammerFace);
     }
 
     /// <summary>
     /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a hint's answer
-    /// shown in the Tech panel, a saved career's
+    /// shown in the Instruction panel, a saved career's
     /// drawers arranged as it left them, a failed save told.
     /// </summary>
     public void OnEvent(GameEvent gameEvent)
@@ -226,11 +264,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
         switch (gameEvent)
         {
             case TechUnlocked unlocked:
-                Tech.OnTechUnlocked(unlocked.TechId);
+                Instruction.OnTechUnlocked(unlocked.TechId);
                 Workbench.OnEvent(gameEvent);
                 break;
             case HintGiven hint:
-                Tech.OnHintGiven(hint);
+                Instruction.OnHintGiven(hint);
+                break;
+            case SourceAssembled assembled:
+                Editor.Assembly?.OnEvent(assembled);
                 break;
             case CareerOpened opened:
                 OnCareerOpened(opened.DrawerLayout);
@@ -284,7 +325,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     private MessageText MoneyMessage(Money money) =>
-        new(_localizer, new Message("core.ui.career.money", MessageArgument.Number("amount", money.Cents / 100.0, 2)));
+        new(_localizer, new Message("core.ui.career.money", MessageArgument.Money("amount", money)));
 
     /// <summary>Powers the workbench on again with the seed of its last run, switching it off first if it runs.</summary>
     [RelayCommand(CanExecute = nameof(CanReplaySameSeed))]
@@ -301,9 +342,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         SendLayoutIfChanged();
         IsPowered = false;
-        Tech.Dispose();
+        Instruction.Dispose();
         TechTree.Dispose();
         Console.Dispose();
+        ProgrammerFace.Dispose();
         _mainMenu();
     }
 }

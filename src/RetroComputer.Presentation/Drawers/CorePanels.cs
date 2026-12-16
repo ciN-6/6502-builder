@@ -7,9 +7,12 @@ public static class CorePanels
 {
     public const string Inventory = "core.inventory";
     public const string Shop = "core.shop";
-    public const string Tech = "core.tech";
+    public const string Instruction = "core.instruction";
     public const string TechTree = "core.tech-tree";
     public const string Editor = "core.editor";
+
+    /// <summary>The Editor's Assembly tab: not a panel of its own, but a tech opens it as one, by this id.</summary>
+    public const string EditorAssembly = "core.editor.assembly";
     public const string Console = "core.console";
     public const string ArduinoMegaFace = "core.face.arduino-mega";
     public const string ProgrammerFace = "core.face.programmer";
@@ -18,13 +21,14 @@ public static class CorePanels
     public static IReadOnlyDictionary<string, string> Faces { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["core.arduino-mega"] = ArduinoMegaFace,
+        ["core.programmer"] = ProgrammerFace,
     };
 
     public static IReadOnlyList<PanelDefinition> All { get; } =
     [
         new(Inventory, "core.ui.panel.inventory", DrawerSide.Left),
         new(Shop, "core.ui.panel.shop", DrawerSide.Left),
-        new(Tech, "core.ui.panel.tech", DrawerSide.Right),
+        new(Instruction, "core.ui.panel.instruction", DrawerSide.Right),
         new(TechTree, "core.ui.panel.tech-tree", DrawerSide.Right),
         new(Editor, "core.ui.panel.editor", DrawerSide.Right),
         new(Console, "core.ui.panel.console", DrawerSide.Bottom),

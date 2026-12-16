@@ -31,7 +31,14 @@ public sealed class StreakViewTests
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
 
         var bar = Find<ProgressBar>(window, "StreakBar");
+        // Every progress the top bar takes, frame by frame: several frames may pass between two looks below, and a
+        // streak shows 0 for one millisecond only.
         var shown = new List<int>();
+        career.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CareerViewModel.StreakProgress) && (shown.Count == 0 || shown[^1] != career.StreakProgress))
+                shown.Add(career.StreakProgress);
+        };
         Until(() =>
         {
             Render();
@@ -40,10 +47,8 @@ public sealed class StreakViewTests
                 Assert.Equal(last.Length, career.StreakLength);
                 Assert.Equal((double)last.Progress / last.Length, bar.Value, 9);
                 Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == $"{last.Progress}/{last.Length}");
-                if (shown.Count == 0 || shown[^1] != last.Progress)
-                    shown.Add(last.Progress);
             }
-            return shown.Count > 20;
+            return shown.Count > 20 && shown.Contains(0);
         }, seconds: 20);
 
         // The bar shown grew, and started over from zero when a streak completed or broke.

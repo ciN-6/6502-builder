@@ -25,9 +25,41 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.arduino-mega", "core.breadboard", "core.clock-module", "core.power-module", "core.push-button", "core.resistor-1k", "core.w65c02s", "core.wire"],
+            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
-        Assert.Equal(["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor"], Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(
+            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"],
+            Loaded.Techs.Techs.Select(tech => tech.Id));
+    }
+
+    [Fact]
+    public void The_core_parts_carry_the_provisional_prices_of_the_first_milestone()
+    {
+        string Price(string part, string? grade = null)
+        {
+            Assert.True(Loaded.Parts.TryGet(part, out var registered));
+            var money = grade is null ? registered.Data.Price : registered.Data.Grade(grade)!.Price;
+            return (money.Cents / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Assert.Equal("8.00", Price("core.w65c02s"));
+        Assert.Equal("5.00", Price("core.breadboard"));
+        Assert.Equal("3.00", Price("core.power-module"));
+        Assert.Equal("0.05", Price("core.wire"));
+        Assert.Equal("10.00", Price("core.clock-module"));
+        Assert.Equal("10.00", Price("core.clock-module", "slow"));
+        Assert.Equal("30.00", Price("core.clock-module", "fast"));
+        Assert.Equal("0.10", Price("core.resistor-1k"));
+        Assert.Equal("0.10", Price("core.resistor-220"));
+        Assert.Equal("0.20", Price("core.led"));
+        Assert.Equal("0.50", Price("core.push-button"));
+        Assert.Equal("25.00", Price("core.arduino-mega"));
+        Assert.Equal("10.00", Price("core.at28c256"));
+        Assert.Equal("30.00", Price("core.programmer"));
+        Assert.Equal("0.50", Price("core.74hc00"));
+        Assert.Equal("7.00", Price("core.w65c22"));
+        Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
+        Assert.Equal(new Money(3000), fast.Amount);
     }
 
     [Fact]
@@ -63,8 +95,12 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.PowerModule")]
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
+    [InlineData("RetroComputer.Mods.Core.Resistor220")]
+    [InlineData("RetroComputer.Mods.Core.Led")]
     [InlineData("RetroComputer.Mods.Core.PushButton")]
     [InlineData("RetroComputer.Mods.Core.ArduinoMega")]
+    [InlineData("RetroComputer.Mods.Core.At28C256")]
+    [InlineData("RetroComputer.Mods.Core.Programmer")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -92,6 +128,9 @@ public sealed class CoreModTests
             data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
         Assert.Equal(declared.Resistors, data.Resistors);
         Assert.Equal(declared.Reading, data.Reading);
+        Assert.Equal(declared.Content, data.Content);
+        Assert.Equal(declared.Socket, data.Socket);
+        Assert.Equal(declared.VisualChannels, data.VisualChannels);
     }
 
     private static string Describe<T>(IEnumerable<T> items) => string.Join("; ", items);
@@ -183,6 +222,61 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void A_ROM_full_of_instructions_unlocks_on_a_record_of_NOP_and_hands_out_the_EEPROM_a_74HC00_a_65C22_eight_LEDs_and_220_resistors_60_wires_a_breadboard_the_programmer_and_50()
+    {
+        Assert.True(Loaded.Techs.TryGet("core.rom-full-of-instructions", out var tech));
+
+        Assert.Equal([new RecordThreshold("core.nop", "work-units-per-second", 0)], tech.UnlockConditions);
+        Assert.Equal([new("core.at28c256", 1), new("core.74hc00", 1), new("core.w65c22", 1), new("core.led", 8), new("core.resistor-220", 8), new("core.wire", 60), new("core.breadboard", 1), new("core.programmer", 1)], tech.Batch);
+        Assert.Equal(new Money(5000), tech.Money);
+        Assert.Equal(["core.editor"], tech.Panels);
+        Assert.Equal(1, tech.SimulationSpeedCeiling);
+        Assert.Equal(["core.blink"], tech.Validations);
+        Assert.Equal(
+            ["core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3"],
+            tech.Hints);
+    }
+
+    [Fact]
+    public void A_ROM_full_of_instructions_explains_the_EEPROM_s_wiring_the_reset_vector_the_first_program_and_the_65C22()
+    {
+        var document = Explanations().Document("core.rom-full-of-instructions")!;
+
+        Assert.Equal(
+            [("pinout", "core.at28c256 highlight=14,20,22,27,28"), ("pinout", "core.74hc00 highlight=7,11,12,13,14"),
+             ("pinout", "core.w65c22 highlight=1,20,22,23,24,25,34,35,36,37,38")],
+            document.Blocks.OfType<Figure>().Select(figure => (figure.Kind, figure.Arguments)));
+        var references = References(document.Blocks).ToList();
+        foreach (var pin in new[] { 1, 10, 11, 14, 19, 20, 22, 27, 28 })
+            Assert.Contains(new ReferenceTarget("core.at28c256", pin), references);
+        Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
+        Assert.Contains(new ReferenceTarget("core.programmer"), references);
+        foreach (var pin in new[] { 7, 11, 12, 13, 14 })
+            Assert.Contains(new ReferenceTarget("core.74hc00", pin), references);
+        Assert.Contains(new ReferenceTarget("core.w65c02s", 25), references);
+        foreach (var pin in new[] { 1, 10, 17, 20, 22, 23, 24, 25, 26, 33, 34, 35, 38 })
+            Assert.Contains(new ReferenceTarget("core.w65c22", pin), references);
+        foreach (var pin in new[] { 8, 9, 10 })
+            Assert.Contains(new ReferenceTarget("core.74hc00", pin), references);
+        foreach (var pin in new[] { 23, 24, 34 })
+            Assert.Contains(new ReferenceTarget("core.w65c02s", pin), references);
+        var text = TextOf(document.Blocks);
+        foreach (var quoted in new[] { "$7FFC", "$7FFD", "$8000", "$EAEA", "$FF", "Editor", "programmer", "Write from Editor", "Read chip → Editor", "$0000", "$7FFF", "$FFFF", "NAND", "$6000", "$6001", "$6002", "$6003", "DDRB", "DDRA" })
+            Assert.Contains(quoted, text);
+        var programs = document.Blocks.OfType<CodeListing>().Select(listing => listing.Code).ToList();
+        Assert.Equal(2, programs.Count);
+        Assert.Contains("A9 42", programs[0]);
+        Assert.Contains("8D 00 60", programs[0]);
+        // Steps 2.12 to 2.14: eight LEDs with their 220 Ω resistors on port B, then the loop closed by JMP $8005.
+        Assert.Contains(new ReferenceTarget("core.led"), references);
+        Assert.Contains(new ReferenceTarget("core.resistor-220"), references);
+        foreach (var quoted in new[] { "A9 FF", "8D 02 60", "A9 55", "A9 AA", "4C 05 80" })
+            Assert.Contains(quoted, programs[1]);
+        Assert.Contains("$AA", text);
+        Assert.Contains("$8005", text);
+    }
+
+    [Fact]
     public void Only_the_techs_with_a_validation_have_hints_the_tutorial_s_only_an_explanation()
     {
         Assert.All(Loaded.Techs.Techs, tech => Assert.Equal(tech.Validations.Count > 0, tech.Hints.Count > 0));
@@ -196,6 +290,18 @@ public sealed class CoreModTests
         Assert.Equal("core.arduino-mega", validation.InterfacePart);
         Assert.Equal(16, validation.StreakLength);
         Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
+    }
+
+    [Fact]
+    public void The_core_mod_s_class_gives_the_Blink_validation_reading_every_LED_over_streaks_of_8()
+    {
+        Assert.True(Loaded.Techs.TryGetValidation("core.blink", out var validation));
+
+        Assert.Equal("core.led", validation.InterfacePart);
+        Assert.True(validation.ReadsEveryCopy);
+        Assert.Equal(8, validation.StreakLength);
+        Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
+        Assert.Equal("core.validation.blink", validation.NameKey);
     }
 
     [Fact]
@@ -262,6 +368,9 @@ public sealed class CoreModTests
             [new ReferenceTarget("core.resistor-1k"), new ReferenceTarget("core.w65c02s", 40)],
             References([third]));
         Assert.Contains("$EA", third.Inlines.OfType<InlineCode>().Select(code => code.Code));
+        Assert.Equal([new ReferenceTarget("core.w65c22")], References([hints.Pointer("core.tech.rom-full-of-instructions.hint.1")]));
+        Assert.Equal([new ReferenceTarget("core.74hc00")], References([hints.Pointer("core.tech.rom-full-of-instructions.hint.2")]));
+        Assert.Contains("4C 05 80", hints.Pointer("core.tech.rom-full-of-instructions.hint.3").Inlines.OfType<InlineCode>().Select(code => code.Code));
     }
 
     [Theory]
@@ -276,6 +385,16 @@ public sealed class CoreModTests
         Assert.Equal(text, TextOf([seen]));
     }
 
+    [Theory]
+    [InlineData("core.blink.gap.leds", 8, 7, "What the judge of Blink saw: expected 8 LEDs on the build and found 7.")]
+    [InlineData("core.blink.gap.pattern", 0xAA, 0xAB, "What the judge of Blink saw: expected the LEDs to show $AA and saw $AB, the first LED along the board as bit 0.")]
+    public void What_the_Blink_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
+    {
+        var seen = Hints().Seen(new WhatTheJudgeSaw("core.blink", "core.part.led", true, false, new Gap(key, expected, received)));
+
+        Assert.Equal(text, TextOf([seen]));
+    }
+
     [Fact]
     public void Every_text_core_uses_exists_in_English()
     {
@@ -284,6 +403,7 @@ public sealed class CoreModTests
             .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
             .Concat(Loaded.Techs.Validations.SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
+            .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
             .Concat(RejectionKeys.All)
             .Concat(TechHints.Keys)
             .Concat(TechTreeViewModel.Keys)

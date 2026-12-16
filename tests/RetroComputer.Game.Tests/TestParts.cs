@@ -87,6 +87,36 @@ internal static class TestParts
         "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
         new TwoLeadPackage(maxSpan: 1), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
 
+    /// <summary>A memory of four bytes, erased to <c>$FF</c>, in a two-pin DIP, driving OUT from bit 0 of its first byte.</summary>
+    public static readonly PartData Memory = new(
+        "test.memory", "test.part.memory",
+        [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected)],
+        new DipPackage(2, DipWidth.Narrow), new Money(100), content: new ContentData(4));
+
+    /// <summary>A memory of four bytes in a four-pin DIP: too many pins for <see cref="Programmer"/>'s socket.</summary>
+    public static readonly PartData WideMemory = new(
+        "test.wide-memory", "test.part.wide-memory",
+        [.. Enumerable.Range(1, 4).Select(pin => new PinData(pin, $"NC{pin}", PinKind.NotConnected))],
+        new DipPackage(4, DipWidth.Narrow), new Money(100), content: new ContentData(4));
+
+    /// <summary>Equipment with no pins and a socket for a narrow two-pin DIP, pin 1 at (100, 300): a programmer.</summary>
+    public static readonly PartData Programmer = new(
+        "test.programmer", "test.part.programmer", [], new HeaderPackage(500, 400, []), new Money(100),
+        isEquipment: true, socket: new SocketData(2, DipWidth.Narrow, 100, 300));
+
+    /// <summary>A lamp with no pins, lit a quarter of each microsecond: its brightness, a visual channel, averages 0.25.</summary>
+    public static readonly PartData Lamp = new(
+        "test.lamp", "test.part.lamp", [], new BoardPackage(), new Money(10), visualChannels: [new VisualChannelData("brightness")]);
+
+    /// <summary>A flag driving its one pin high while its switch is on, low otherwise.</summary>
+    public static readonly PartData Flag = new(
+        "test.flag", "test.part.flag", [new(1, "OUT", PinKind.PushPull)], new ModulePackage(1), new Money(10),
+        controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
+
+    /// <summary>A processor with no pins and an assembler, <see cref="HexAssembler"/>.</summary>
+    public static readonly PartData Processor = new(
+        "test.processor", "test.part.processor", [], new BoardPackage(), new Money(100), assembler: new HexAssembler());
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -101,6 +131,12 @@ internal static class TestParts
         registry.Register(Lever, () => new LeverChip());
         registry.Register(Resistor);
         registry.Register(Meter, () => new MeterChip());
+        registry.Register(Memory, () => new MemoryChip());
+        registry.Register(WideMemory);
+        registry.Register(Programmer);
+        registry.Register(Lamp, () => new LampChip());
+        registry.Register(Flag, () => new FlagChip());
+        registry.Register(Processor);
         return registry;
     }
 
@@ -119,6 +155,15 @@ internal static class TestParts
         career.Inventory.Add(Resistor.Id, 2);
         return career;
     }
+}
+
+/// <summary>The chip of <see cref="TestParts.Memory"/>: OUT is bit 0 of its first byte.</summary>
+internal sealed class MemoryChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) =>
+        context.Drive(1, (context.Content[0] & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
 }
 
 internal sealed class Tie(NetValue value) : IChip
@@ -205,5 +250,88 @@ internal sealed class MeterChip : IChip
     {
         context.Reading[1]++;
         context.Schedule(1000, 0);
+    }
+}
+
+/// <summary>Lit for 250 ns at the start of each microsecond since its power-on.</summary>
+internal sealed class LampChip : IChip
+{
+    public void OnPowerOn(IChipContext context) => context.Schedule(0, 1);
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        context.SetVisual(0, eventId);
+        context.Schedule(eventId == 1 ? 250 : 750, 1 - eventId);
+    }
+}
+
+/// <summary>Drives OUT high while its switch is on.</summary>
+internal sealed class FlagChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) => Drive(context);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+
+    public void OnControlChanged(IChipContext context, int control) => Drive(context);
+
+    private static void Drive(IChipContext context) => context.Drive(1, context.Control(0) == 1 ? NetValue.Strong1 : NetValue.Strong0);
+}
+
+/// <summary>
+/// The assembler of <see cref="TestParts.Processor"/>: each line is an address and bytes in hex, <c>8000 A9 42</c>; a
+/// blank line writes nothing, and anything that is not hex is an error, <c>test.asm.error</c>, where it starts. Every
+/// address is a <see cref="SegmentKind.Label"/>, every byte a <see cref="SegmentKind.Number"/>.
+/// </summary>
+internal sealed class HexAssembler : IAssembler
+{
+    public const string ErrorKey = "test.asm.error";
+
+    public AssemblerResult Assemble(string source)
+    {
+        var written = new SortedDictionary<int, byte>();
+        var lines = new List<AddressLine>();
+        var errors = new List<AssemblerError>();
+        var segments = new List<SourceSegment>();
+        var number = 0;
+        foreach (var text in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            number++;
+            var column = 1;
+            int? address = null;
+            var count = 0;
+            foreach (var word in text.Split(' '))
+            {
+                if (word.Length > 0)
+                {
+                    if (!int.TryParse(word, System.Globalization.NumberStyles.AllowHexSpecifier, null, out var value))
+                    {
+                        errors.Add(new AssemblerError(ErrorKey, number, column, [TextArgument.Raw("text", word)]));
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Error));
+                    }
+                    else if (address is null)
+                    {
+                        address = value;
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Label));
+                    }
+                    else
+                    {
+                        written[address.Value + count++] = (byte)value;
+                        segments.Add(new SourceSegment(number, column, word.Length, SegmentKind.Number));
+                    }
+                }
+                column += word.Length + 1;
+            }
+            if (address is { } start && count > 0)
+                lines.Add(new AddressLine(start, count, number));
+        }
+        if (errors.Count > 0 || written.Count == 0)
+            return new AssemblerResult(0, [], errors.Count > 0 ? [] : lines, errors, segments);
+        var origin = written.Keys.First();
+        var bytes = new byte[written.Keys.Last() - origin + 1];
+        foreach (var (at, value) in written)
+            bytes[at - origin] = value;
+        return new AssemblerResult(origin, bytes, lines, [], segments);
     }
 }

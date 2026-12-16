@@ -11,7 +11,8 @@ namespace RetroComputer.View.Workbenches;
 
 /// <summary>
 /// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
-/// it turns the pointer and the keyboard into the view model's gestures: drag from hole to hole, click to select, right click or Delete to
+/// it turns the pointer and the keyboard into the view model's gestures: drag from hole to hole, drag a programmable chip
+/// to the programmer and back, click to select, right click or Delete to
 /// remove, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
 public sealed partial class WorkbenchView : UserControl, IFrameTarget
@@ -28,6 +29,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _pressed;
     private bool _controlHeld;
     private PaintPoint? _wireFrom;
+    private bool _chipHeld;
     private bool _dragged;
 
     public WorkbenchView()
@@ -68,6 +70,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _workbench.PropertyChanged += OnWorkbenchChanged;
         _workbench.SetViewport(Viewport.Bounds.Width, Viewport.Bounds.Height);
         Build.Log = _workbench.Log;
+        ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
 
@@ -146,7 +149,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _pressed = true;
             _pressedAt = at;
             _dragged = false;
-            _wireFrom = workbench.Layout.ConnectionAt(workbench.ToWorkbench(at.X, at.Y))?.At;
+            var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
+            // A press on a programmable chip's body drags the chip: the holes under it are out of reach.
+            _chipHeld = workbench.IsChipAt(onWorkbench);
+            _wireFrom = _chipHeld ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
         }
         else
         {
@@ -191,6 +197,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             var at = e.GetPosition(Viewport);
             if (_dragged && _wireFrom is not null)
                 workbench.ConnectHoles(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
+            else if (_dragged && _chipHeld)
+                workbench.DragChip(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
             else if (!_dragged)
                 workbench.Select(workbench.ToWorkbench(at.X, at.Y));
         }
@@ -248,6 +256,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _pressed = false;
         _dragged = false;
         _wireFrom = null;
+        _chipHeld = false;
         Effects.WireInProgress = null;
     }
 

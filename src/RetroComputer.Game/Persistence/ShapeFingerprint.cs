@@ -6,8 +6,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Persistence;
 
 /// <summary>
-/// A short digest of what placing a part depends on: its package, its pin count and its holes with their
-/// places. Saved beside each placed part, it tells on load whether a mod has changed the part's shape since,
+/// A short digest of what placing a part depends on: its package, its pin count, its holes with their
+/// places, the size of its non-volatile memory, whose saved bytes must fit it, and its socket, whose saved chip must fit it. Saved beside each placed part, it tells on load whether a mod has changed the part's shape since,
 /// which makes it a ghost part (ADR-0006). Its price, name or behaviour may change freely.
 /// </summary>
 public static class ShapeFingerprint
@@ -26,6 +26,12 @@ public static class ShapeFingerprint
         shape.Append(CultureInfo.InvariantCulture, $"|pins {part.Pins.Count}");
         foreach (var hole in part.Holes)
             shape.Append(CultureInfo.InvariantCulture, $"|{hole.Name} {hole.XMils} {hole.YMils}");
+        // Only a part with content says so, so that the others keep the fingerprint they were saved with.
+        if (part.Content is { } content)
+            shape.Append(CultureInfo.InvariantCulture, $"|content {content.Size}");
+        // Likewise only a part with a socket, whose saved chip must fit it.
+        if (part.Socket is { } socket)
+            shape.Append(CultureInfo.InvariantCulture, $"|socket {socket.PinCount} {socket.Width} {socket.XMils} {socket.YMils}");
 
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(shape.ToString()));
         return Convert.ToHexStringLower(digest.AsSpan(0, 8));

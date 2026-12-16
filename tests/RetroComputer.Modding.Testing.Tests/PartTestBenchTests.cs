@@ -488,4 +488,43 @@ public sealed class PartTestBenchTests
 
         Assert.Equal(NetValue.Strong1, listener.LastRead);
     }
+
+    [Fact]
+    public void A_part_with_content_is_placed_erased_or_with_the_bytes_given_copied()
+    {
+        var bench = new PartTestBench(seed: 1);
+        byte[] given = [0x01, 0x02, 0x03, 0x04];
+        var erased = bench.Place(TestParts.TinyRomData, new TinyRom());
+        var written = bench.Place(TestParts.TinyRomData, new TinyRom(), content: given);
+        given[3] = 0xFF;
+        var (a0, a1) = (bench.AddNet(), bench.AddNet());
+        foreach (var part in new[] { erased, written })
+        {
+            bench.Connect(part, "A0", a0);
+            bench.Connect(part, "A1", a1);
+        }
+        var erasedOut = bench.AddNet();
+        var writtenOut = bench.AddNet();
+        bench.Connect(erased, "D2", erasedOut);
+        bench.Connect(written, "D2", writtenOut);
+
+        bench.Drive(a0, NetValue.Strong1);
+        bench.Drive(a1, NetValue.Strong1);
+
+        // $A5 has D2 set; $04, the fourth byte as given before the test changed its array, too.
+        Assert.Equal(NetValue.Strong1, bench.Read(erasedOut));
+        Assert.Equal(NetValue.Strong1, bench.Read(writtenOut));
+        bench.Drive(a1, NetValue.Strong0);
+        Assert.Equal(NetValue.Strong1, bench.Read(erasedOut));
+        Assert.Equal(NetValue.Strong0, bench.Read(writtenOut));
+    }
+
+    [Fact]
+    public void Bytes_for_a_part_with_no_content_or_of_another_size_are_refused()
+    {
+        var bench = new PartTestBench(seed: 1);
+
+        Assert.Throws<ArgumentException>(() => bench.Place(TestParts.TinyRomData, new TinyRom(), content: [1, 2, 3]));
+        Assert.Throws<ArgumentException>(() => bench.Place(TestParts.InverterData, new Inverter(), content: [1]));
+    }
 }

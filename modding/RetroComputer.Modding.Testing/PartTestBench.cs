@@ -28,7 +28,8 @@ namespace RetroComputer.Modding.Testing;
 /// </para>
 /// <para>
 /// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
-/// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would.
+/// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would. A part with non-volatile memory
+/// (<see cref="PartData.Content"/>) is placed erased, as a new one from the inventory, or with the bytes a test gives.
 /// </para>
 /// <para>
 /// Placing and wiring allocate; driving, reading, advancing time and what parts do through their context
@@ -94,15 +95,31 @@ public sealed class PartTestBench
     /// <param name="data">The part's data.</param>
     /// <param name="chip">Its chip; <see langword="null"/> for a part with none, such as a resistor.</param>
     /// <param name="grade">The id of the grade it is placed at; none by default, or the part has no grades.</param>
-    /// <exception cref="ArgumentException">The part has no such grade.</exception>
-    public BenchPart Place(PartData data, IChip? chip, string? grade = null)
+    /// <param name="content">
+    /// For a part with non-volatile memory, its bytes, as many as <see cref="PartData.Content"/> says, copied; none, the
+    /// default, for an erased chip.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    /// The part has no such grade, or bytes are given for a part with no content or of another size than its content.
+    /// </exception>
+    public BenchPart Place(PartData data, IChip? chip, string? grade = null, byte[]? content = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         GradeData? placedGrade = null;
         if (grade is not null)
             placedGrade = data.Grade(grade) ?? throw new ArgumentException($"'{data.Id}' has no grade '{grade}'.", nameof(grade));
 
-        var part = new PlacedPart(this, _parts.Count, data, chip, placedGrade);
+        byte[] bytes = [];
+        if (data.Content is { } declared)
+        {
+            if (content is not null && content.Length != declared.Size)
+                throw new ArgumentException($"'{data.Id}' holds {declared.Size} bytes, not {content.Length}.", nameof(content));
+            bytes = content is null ? declared.NewErased() : [.. content];
+        }
+        else if (content is not null)
+            throw new ArgumentException($"'{data.Id}' holds no content.", nameof(content));
+
+        var part = new PlacedPart(this, _parts.Count, data, chip, placedGrade, bytes);
         _parts.Add(part);
         _partsToSettle.EnsureCapacity(_parts.Count);
         _events.EnsureCapacity(_parts.Count * EventsReservedPerPart);
@@ -160,6 +177,28 @@ public sealed class PartTestBench
     /// <see cref="PartData.Reading"/> lays them out; empty for a part with no reading. Valid until the bench runs again.
     /// </summary>
     public ReadOnlySpan<double> Reading(BenchPart part) => _parts[part.Index].Reading;
+
+    /// <summary>A visual channel's value, by its id, as the part's chip last set it (<see cref="IChipContext.SetVisual"/>); 0 until then.</summary>
+    /// <exception cref="ArgumentException">The part has no such visual channel.</exception>
+    public double Visual(BenchPart part, string channelId) => _parts[part.Index].Visual(VisualIndex(part, channelId));
+
+    /// <summary>
+    /// A visual channel's value, by its id, summed over simulated time since the part was placed, in value × nanoseconds.
+    /// The difference of two sums over the time between them is the value's average over that window, as the view shows
+    /// it: an LED's brightness over a frame.
+    /// </summary>
+    /// <exception cref="ArgumentException">The part has no such visual channel.</exception>
+    public double VisualSum(BenchPart part, string channelId) => _parts[part.Index].VisualSum(VisualIndex(part, channelId));
+
+    private int VisualIndex(BenchPart part, string channelId)
+    {
+        var channels = _parts[part.Index].Data.VisualChannels;
+        for (var c = 0; c < channels.Count; c++)
+        {
+            if (channels[c].Id == channelId) return c;
+        }
+        throw new ArgumentException($"'{_parts[part.Index].Data.Id}' has no visual channel '{channelId}'.", nameof(channelId));
+    }
 
     /// <summary>Whether the part is powered: always, unless the bench models supplies.</summary>
     public bool IsPowered(BenchPart part) => _parts[part.Index].IsOn;
@@ -440,9 +479,10 @@ public sealed class PartTestBench
     {
         private readonly PartTestBench _bench;
 
-        public PlacedPart(PartTestBench bench, int index, PartData data, IChip? chip, GradeData? grade)
+        public PlacedPart(PartTestBench bench, int index, PartData data, IChip? chip, GradeData? grade, byte[] content)
         {
             _bench = bench;
+            _content = content;
             Index = index;
             Data = data;
             Chip = chip;
@@ -452,11 +492,34 @@ public sealed class PartTestBench
             Array.Fill(NetOfPin, Unwired);
             Controls = new int[data.Controls.Count];
             _reading = new double[data.Reading?.Size ?? 0];
+            _visuals = new double[data.VisualChannels.Count];
+            _visualSince = new long[_visuals.Length];
+            _visualSums = new double[_visuals.Length];
+            Array.Fill(_visualSince, bench.Now);
         }
 
         private readonly double[] _reading;
+        private readonly byte[] _content;
+        private readonly double[] _visuals;
+        private readonly long[] _visualSince;
+        private readonly double[] _visualSums;
+
+        public void SetVisual(int channel, double value)
+        {
+            if ((uint)channel >= (uint)_visuals.Length)
+                ThrowNoSuchVisual(channel);
+            _visualSums[channel] += _visuals[channel] * (_bench.Now - _visualSince[channel]);
+            _visuals[channel] = value;
+            _visualSince[channel] = _bench.Now;
+        }
+
+        public double Visual(int channel) => _visuals[channel];
+
+        public double VisualSum(int channel) => _visualSums[channel] + _visuals[channel] * (_bench.Now - _visualSince[channel]);
 
         public Span<double> Reading => _reading;
+
+        public ReadOnlySpan<byte> Content => _content;
 
         public int Index { get; }
         public PartData Data { get; }
@@ -535,6 +598,9 @@ public sealed class PartTestBench
 
         private void ThrowNoSuchControl(int index) =>
             throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
+
+        private void ThrowNoSuchVisual(int channel) =>
+            throw new ArgumentOutOfRangeException(nameof(channel), channel, $"'{Data.Id}' has {_visuals.Length} visual channels.");
 
         private void ThrowNoSuchPin(int pin) =>
             throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {Drives.Length}.");

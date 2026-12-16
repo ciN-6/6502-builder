@@ -36,6 +36,15 @@ internal sealed class CareerFile
     /// <summary>Where the panels of its drawers sit; none for the default arrangement.</summary>
     public List<DrawerFile>? Drawers { get; init; }
 
+    /// <summary>The Editor's image, its 32 KiB in base 64; none while it is erased.</summary>
+    public string? Editor { get; init; }
+
+    /// <summary>The Editor's assembly source; none while it is empty.</summary>
+    public string? EditorSource { get; init; }
+
+    /// <summary>Whether the Editor's source and image no longer match; none while they do.</summary>
+    public bool? EditorOutOfDate { get; init; }
+
     /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
     public List<string>? Workbenches { get; init; }
 }
@@ -85,6 +94,21 @@ internal sealed class PlacedPartFile
     public int Y { get; init; }
 
     public List<PlantedPinFile>? Pins { get; init; }
+
+    /// <summary>The id of the part whose socket holds it, apart from the circuit, such as the programmer's; none in the circuit.</summary>
+    public int? Socket { get; init; }
+
+    /// <summary>
+    /// The bytes of a chip with non-volatile memory, in base 64, as many as its part's content holds; none for an erased
+    /// chip and for a part with no content.
+    /// </summary>
+    public string? Content { get; init; }
+
+    /// <summary>The Editor's source the chip was written with by the programmer; none for a chip never written with one.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>Whether that source no longer matched the bytes written; none while it did.</summary>
+    public bool? SourceOutOfDate { get; init; }
 }
 
 internal sealed class PlantedPinFile

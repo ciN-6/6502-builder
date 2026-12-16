@@ -106,6 +106,17 @@ public sealed partial class DrawerViewModel : ObservableObject
         Changed();
     }
 
+    /// <summary>Takes a panel's tab away but keeps its place among the panels it holds, and shows another tab if it was the one shown.</summary>
+    internal void Hide(string id)
+    {
+        var tab = Tabs.FirstOrDefault(tab => tab.Id == id);
+        if (tab is not null)
+            Tabs.Remove(tab);
+        if (_activeId == id)
+            _activeId = null;
+        Changed();
+    }
+
     internal void Remove(string id)
     {
         _placed.Remove(id);

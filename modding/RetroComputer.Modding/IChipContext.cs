@@ -16,7 +16,8 @@ public interface IChipContext
     /// <summary>
     /// The value of the net wired to the pin. A floating input, wired to nothing or on a net no one drives,
     /// reads what the simulation makes of it: the engine gives noise drawn from the seed, the part test
-    /// bench gives <see cref="NetValue.Z"/>, so a test sees the pin float.
+    /// bench gives <see cref="NetValue.Z"/>, so a test sees the pin float. A <see cref="PinKind.Passive"/>
+    /// lead is no CMOS input: floating, it reads <see cref="NetValue.Z"/> in both, and draws nothing.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
     NetValue Read(int pin);
@@ -57,4 +58,22 @@ public interface IChipContext
     /// no reading.
     /// </summary>
     Span<double> Reading => Span<double>.Empty;
+
+    /// <summary>
+    /// The chip's non-volatile memory, for a part whose data declares one (<see cref="PartData.Content"/>): the bytes
+    /// the build gives it, as they were when the part came into the circuit. They are not the chip's to change while it
+    /// runs: a programmer writes them, outside the circuit. Empty for a part with none.
+    /// </summary>
+    ReadOnlySpan<byte> Content => ReadOnlySpan<byte>.Empty;
+
+    /// <summary>
+    /// Sets the value of one of the part's visual channels (<see cref="PartData.VisualChannels"/>), by its index in the
+    /// order the data declares them, from now on: an LED's brightness, 1 while it is lit and 0 while it is not. The
+    /// simulation keeps it over simulated time, and the view shows its average since the frame before: a value that
+    /// changes faster than the frames shows as the fraction of time it held. 0 when the part comes into the circuit;
+    /// it stays until the chip sets it again.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such visual channel.</exception>
+    void SetVisual(int channel, double value) =>
+        throw new ArgumentOutOfRangeException(nameof(channel), channel, "This context has no visual channels.");
 }

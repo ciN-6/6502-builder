@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             x:Class="RetroComputer.View.Screens.ShopView"
+             x:DataType="panels:ShopViewModel"
+             x:Name="Root">
+
+  <!-- The Shop: one line per offer, its price, a quantity for copies and a button that buys. -->
+  <UserControl.Styles>
+    <Style Selector="Border.shop-item">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.shop-item:pointerover">
+      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.shop}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" x:Name="Empty" Text="{l:T core.ui.shop.empty}" FontSize="13" Foreground="{StaticResource MutedBrush}"
+               IsVisible="{Binding !Items.Count}" />
+    <ScrollViewer>
+      <ItemsControl x:Name="Items" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="panels:ShopItemViewModel">
+            <Border Classes="shop-item">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="name" Text="{Binding Name.Text}" FontSize="13" TextWrapping="Wrap" />
+                <TextBlock Text="{l:T core.ui.shop.better-grade}" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                           IsVisible="{Binding IsEquipmentGrade}" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Classes="price" Text="{Binding Price.Text}" FontSize="13" FontWeight="SemiBold"
+                             Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Column="1" Classes="quantity" Value="{Binding Quantity}" Minimum="1"
+                                 Maximum="{Binding MaxQuantity}" Increment="1" FormatString="0" Width="110" Height="28"
+                                 VerticalAlignment="Center" IsVisible="{Binding HasQuantity}" />
+                  <Button Grid.Column="2" Classes="buy" Content="{l:T core.ui.shop.buy}" Margin="6,0,0,0" Padding="12,3"
+                          VerticalAlignment="Center"
+                          Command="{Binding #Root.((panels:ShopViewModel)DataContext).BuyCommand}" CommandParameter="{Binding}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

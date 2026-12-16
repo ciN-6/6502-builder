@@ -92,6 +92,21 @@ public sealed class DrawersViewModel
     }
 
     /// <summary>
+    /// Removes a panel from its drawer, once nothing makes it useful: the tab goes, and the drawer keeps its place
+    /// among the others, so that <see cref="ShowPanel"/> brings it back where the player left it. A panel not
+    /// shown stays as it is.
+    /// </summary>
+    public void HidePanel(string id)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+        if (!_shown.Remove(id))
+            return;
+
+        Holding(id).Hide(id);
+    }
+
+    /// <summary>
     /// Brings a panel to the front, as a click on an instrument does for its face: shown if it was not, the tab shown
     /// in the drawer that holds it, which opens.
     /// </summary>

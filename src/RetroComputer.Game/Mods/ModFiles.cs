@@ -57,6 +57,31 @@ internal sealed class PartFile
 
     /// <summary>The resistors between its pins.</summary>
     public List<ResistorFile>? Resistors { get; init; }
+
+    /// <summary>Its non-volatile memory, for a chip such as an EEPROM.</summary>
+    public ContentFile? Content { get; init; }
+
+    public SocketFile? Socket { get; init; }
+}
+
+internal sealed class SocketFile
+{
+    public required int Pins { get; init; }
+
+    public required string Width { get; init; }
+
+    public required int XMils { get; init; }
+
+    public required int YMils { get; init; }
+}
+
+internal sealed class ContentFile
+{
+    /// <summary>How many bytes it holds.</summary>
+    public int Size { get; init; }
+
+    /// <summary>What each byte of an erased chip holds, 0 to 255; <c>$FF</c> by default.</summary>
+    public int Erased { get; init; } = 0xFF;
 }
 
 internal sealed class ContactFile
@@ -206,6 +231,8 @@ internal sealed class TechFile
     public List<string>? Validations { get; init; }
 
     public List<string>? Hints { get; init; }
+
+    public List<AvailableGradeFile>? Grades { get; init; }
 }
 
 /// <summary>An unlock condition: exactly one of its members.</summary>
@@ -223,6 +250,13 @@ internal sealed class RecordThresholdFile
     public required string Metric { get; init; }
 
     public required double Threshold { get; init; }
+}
+
+internal sealed class AvailableGradeFile
+{
+    public required string Part { get; init; }
+
+    public required string Grade { get; init; }
 }
 
 internal sealed class BatchPartFile

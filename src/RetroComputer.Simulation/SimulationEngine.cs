@@ -177,6 +177,8 @@ public sealed class SimulationEngine
             _netValues[net] = Resolve(net);
             _netAtOneSince[net] = Now;
         }
+        foreach (var slot in slots)
+            slot.RestartVisualSums();
 
         foreach (var (slot, seen) in seenBefore)
         {
@@ -248,6 +250,25 @@ public sealed class SimulationEngine
     /// </summary>
     public ReadOnlySpan<double> ReadingOf(int partId) =>
         _slotById.TryGetValue(partId, out var slot) ? slot.Reading : ReadOnlySpan<double>.Empty;
+
+    /// <summary>
+    /// A part's visual value, as its chip last set it (<see cref="IChipContext.SetVisual"/>); 0 for a channel never set,
+    /// or no part with that id in the circuit.
+    /// </summary>
+    /// <param name="partId">The part's id in the build.</param>
+    /// <param name="channel">The channel's index, in the order the part's data declares them.</param>
+    /// <exception cref="IndexOutOfRangeException">The part has no such visual channel.</exception>
+    public double Visual(int partId, int channel) =>
+        _slotById.TryGetValue(partId, out var slot) ? slot.Visual(channel) : 0;
+
+    /// <summary>
+    /// A part's visual value summed over simulated time since the circuit was last loaded, in value × nanoseconds; 0 for
+    /// no part with that id in the circuit. The rules layer takes differences of it, as of <see cref="TimeAtOne"/>, to
+    /// give the view each visual value averaged between two snapshots.
+    /// </summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such visual channel.</exception>
+    public double VisualSum(int partId, int channel) =>
+        _slotById.TryGetValue(partId, out var slot) ? slot.VisualSum(channel) : 0;
 
     /// <summary>
     /// Watches a part of the circuit loaded last for a validation: the observer is called after each call to the part's

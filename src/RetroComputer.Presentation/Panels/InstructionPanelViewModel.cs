@@ -10,22 +10,27 @@ using RetroComputer.Presentation.Explanations;
 namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
-/// The Tech panel: the explanation of the current tech, the last one unlocked unless the Tech tree chooses
-/// another, read again when the language or a named value changes. Hovering one of its references highlights
-/// the part or the pin it points at, on the workbench and in the Inventory.
+/// The Instruction panel: the explanation of the tech the player chose among those unlocked, in the panel or in the Tech
+/// tree, read again when the language or a named value changes. Until the player chooses one it is the last tech
+/// unlocked; once they have, an unlock no longer changes it ("Tech unlocked" is announced on its own). Hovering one of its
+/// references highlights the part or the pin it points at, on the workbench and in the Inventory.
 /// </summary>
 /// <remarks>
 /// Under the explanation, the hints of a tech whose validations do not succeed yet (one of them has no record): each
 /// time the player asks, the game says again what the judges saw, and from the second time on the next written pointer
 /// shows, up to the last. What was shown stays for the tech, for as long as the career is shown; nothing is saved.
 /// </remarks>
-public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
+public sealed partial class InstructionPanelViewModel : ObservableObject, IDisposable
 {
     private readonly TechExplanations? _explanations;
     private readonly Action<ReferenceTarget?>? _highlight;
     private readonly TechHints? _hints;
     private readonly ViewChannels? _channels;
+    private readonly TechTree? _techs;
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
+    private ImmutableSortedSet<string>? _summaryUnlocked;
+    private bool _chosen;
     private ImmutableSortedDictionary<RecordId, double> _records = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
     private TechExplanation? _explanation;
     private ExplanationDocument? _hintDocument;
@@ -33,13 +38,16 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
 
     /// <param name="explanations">The explanations of the mods loaded; with none, the panel shows none.</param>
     /// <param name="highlight">Highlights what a hovered reference points at, or nothing; nothing unless given.</param>
-    /// <param name="techs">The techs, whose data lists their hints; with none, no hint is offered.</param>
+    /// <param name="techs">The techs, whose data lists their names and hints; with none, no hint is offered and the choices are named by id.</param>
     /// <param name="channels">Where a hint is asked for; with none, no hint is offered.</param>
-    public TechPanelViewModel(
+    public InstructionPanelViewModel(
         TechExplanations? explanations, Action<ReferenceTarget?>? highlight = null, TechTree? techs = null, ILogicChannels? channels = null)
     {
         _explanations = explanations;
         _highlight = highlight;
+        _techs = techs;
+        if (explanations is not null)
+            explanations.Context.Localizer.LanguageChanged += OnLanguageChanged;
         if (explanations is not null && techs is not null && channels is not null)
         {
             _hints = new TechHints(techs, explanations.Context);
@@ -54,6 +62,24 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
 
     /// <summary>Its explanation in the player's language, notified again when it is read again.</summary>
     public ExplanationDocument? Document => _explanation?.Document;
+
+    /// <summary>The techs the player may choose to explain: those unlocked, in the tree's order, named in the player's language.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<InstructionChoice> Choices { get; private set; } = [];
+
+    /// <summary>
+    /// The choice of the tech shown, or <see langword="null"/>; setting it is the player choosing in the panel, and
+    /// setting it to <see langword="null"/> changes nothing.
+    /// </summary>
+    public InstructionChoice? Shown
+    {
+        get => TechId is { } tech ? Choices.FirstOrDefault(choice => choice.TechId == tech) : null;
+        set
+        {
+            if (value is not null)
+                Choose(value.TechId);
+        }
+    }
 
     /// <summary>The reference under the pointer, if any.</summary>
     [ObservableProperty]
@@ -92,12 +118,20 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>A tech unlocked: its explanation is shown.</summary>
-    public void OnTechUnlocked(string techId) => Show(techId);
+    /// <summary>A tech unlocked: it may be chosen, and its explanation is shown unless the player chose one.</summary>
+    public void OnTechUnlocked(string techId)
+    {
+        ArgumentNullException.ThrowIfNull(techId);
+        if (_unlocked.Add(techId))
+            RefreshChoices();
+        if (!_chosen)
+            Show(techId);
+    }
 
     /// <summary>
-    /// The career's summary: its records say which techs' validations succeed. While no tech is shown, as when a career
-    /// comes back with techs already unlocked, the last one unlocked in the tree's order is shown.
+    /// The career's summary: its techs unlocked may be chosen, and its records say which techs' validations succeed. While
+    /// no tech is shown, as when a career comes back with techs already unlocked, the last one unlocked in the tree's
+    /// order is shown.
     /// </summary>
     public void Update(CareerSummary summary)
     {
@@ -106,6 +140,15 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
         {
             _records = summary.Records;
             HintsChanged(textsToo: false);
+        }
+
+        if (!ReferenceEquals(summary.UnlockedTechs, _summaryUnlocked))
+        {
+            _summaryUnlocked = summary.UnlockedTechs;
+            var count = _unlocked.Count;
+            _unlocked.UnionWith(summary.UnlockedTechs);
+            if (_unlocked.Count != count)
+                RefreshChoices();
         }
 
         if (_explanation is not null || _explanations is null)
@@ -122,10 +165,21 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
             Show(last);
     }
 
-    /// <summary>Shows the explanation of <paramref name="techId"/>, as the Tech tree does when the player picks a tech.</summary>
-    public void Show(string techId)
+    /// <summary>
+    /// The player chooses the tech to explain, in the panel or in the Tech tree: it is shown, and stays shown when other
+    /// techs unlock. A tech still locked cannot be chosen: nothing changes.
+    /// </summary>
+    public void Choose(string techId)
     {
         ArgumentNullException.ThrowIfNull(techId);
+        if (!_unlocked.Contains(techId))
+            return;
+        _chosen = true;
+        Show(techId);
+    }
+
+    private void Show(string techId)
+    {
         if (_explanations is null || _explanation?.TechId == techId)
             return;
 
@@ -134,6 +188,7 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
         _explanation.PropertyChanged += OnExplanationChanged;
         OnPropertyChanged(nameof(TechId));
         OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(Shown));
         HintsChanged(textsToo: true);
     }
 
@@ -175,6 +230,8 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Release();
+        if (_explanations is not null)
+            _explanations.Context.Localizer.LanguageChanged -= OnLanguageChanged;
         if (_hints is not null)
         {
             _hints.Context.Localizer.LanguageChanged -= OnHintTextsChanged;
@@ -241,6 +298,24 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Hints));
     }
 
+    /// <summary>Makes the choices again, in the tree's order and the player's language.</summary>
+    private void RefreshChoices()
+    {
+        if (_explanations is null)
+            return;
+        var localizer = _explanations.Context.Localizer;
+        var choices = new List<InstructionChoice>();
+        foreach (var tech in _explanations.Techs)
+        {
+            if (_unlocked.Contains(tech))
+                choices.Add(new InstructionChoice(tech, _techs is not null && _techs.TryGet(tech, out var data) ? localizer[data.NameKey] : tech));
+        }
+        Choices = choices;
+        OnPropertyChanged(nameof(Shown));
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshChoices();
+
     private void OnHintTextsChanged(object? sender, EventArgs e) => InvalidateHints();
 
     private void OnHintValuesChanged(object? sender, NamedValueChangedEventArgs e) => InvalidateHints();
@@ -264,3 +339,6 @@ public sealed partial class TechPanelViewModel : ObservableObject, IDisposable
         public IReadOnlyList<WhatTheJudgeSaw>? Seen { get; set; }
     }
 }
+
+/// <summary>A tech the player may choose to explain in the Instruction panel: its id and its name in the player's language.</summary>
+public sealed record InstructionChoice(string TechId, string Name);

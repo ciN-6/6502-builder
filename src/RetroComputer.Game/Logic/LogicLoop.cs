@@ -43,6 +43,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     private readonly PartRegistry _registry;
     private readonly TechTree _techs;
+    private readonly Shop _shop;
     private readonly Func<Career> _newCareer;
     private Career? _career;
     private readonly DataFolder? _data;
@@ -66,6 +67,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     private long _sequence;
     private bool _buildChanged;
     private bool _careerChanged;
+    private bool _validationsStale;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
     private long _streakStart;
@@ -81,6 +83,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     private SimulationEngine? _engine;
     private long[] _timeAtOneAtSnapshot = [];
+    private double[] _visualSumsAtSnapshot = [];
     private long _simulatedTimeAtSnapshot;
 
     private long _paceStart;
@@ -111,6 +114,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
         _techs = techs ?? TechTree.Empty;
+        _shop = new Shop(registry, _techs);
         _time = time ?? TimeProvider.System;
         _newSeed = newSeed ?? (() => (ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
         _newCareer = newCareer ?? (() => new Career());
@@ -227,6 +231,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (slice > 0)
             engine.Advance(slice);
         TakeReports();
+        RefreshValidations();
         if (_careerChanged)
         {
             // A record rose during the slice, and may have unlocked a tech.
@@ -291,6 +296,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             BreakStreak();
             Recompile();
         }
+        RefreshValidations();
         if (_careerChanged)
         {
             _careerChanged = false;
@@ -326,6 +332,15 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case AskHint hint: Answer(hint); break;
+            case Buy buy: Buy(buy); break;
+            case WriteEditorBytes write: Write(write); break;
+            case FillEditorImage fill: Fill(fill); break;
+            case SetEditorSource source: Set(source); break;
+            case AssembleEditorSource assemble: Assemble(assemble); break;
+            case MoveChipToProgrammer move: Move(move); break;
+            case MoveChipFromProgrammer move: Move(move); break;
+            case ReadChipToEditor read: Read(read); break;
+            case WriteChipFromEditor write: Write(write); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -369,6 +384,230 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
         PartPlaced(command.PartId);
+    }
+
+    private void Buy(Buy command)
+    {
+        if (_shop.Buy(PlayedCareer, command.PartId, command.Grade, command.Quantity) is { } refusal)
+        {
+            Reject(command, refusal.Key, refusal.Arguments);
+            return;
+        }
+        _careerChanged = true;
+
+        // A better grade of equipment replaces the one owned: the copies already placed take it, so a clock module
+        // on the build runs at once as fast as the grade bought allows.
+        if (!PlayedCareer.EquipmentGrades.TryGetValue(command.PartId, out var owned)) return;
+        foreach (var part in Build.Parts.ToList())
+        {
+            if (part.PartId != command.PartId || part.Grade == owned) continue;
+            Build.SetGrade(part.Id, owned);
+            _buildChanged = true;
+        }
+    }
+
+    /// <summary>Writes bytes into the Editor's image; the build is untouched, so the streak runs on.</summary>
+    private void Write(WriteEditorBytes command)
+    {
+        if (!EditorImage.Holds(command.Offset, command.Bytes.Length))
+        {
+            Reject(command, RejectionKeys.OutsideEditorImage,
+                EventArgument.Integer("offset", command.Offset), EventArgument.Integer("count", command.Bytes.Length));
+            return;
+        }
+        if (PlayedCareer.Editor.Write(command.Offset, command.Bytes.AsSpan()))
+            EditorImageChanged();
+    }
+
+    /// <summary>Fills the Editor's image with one byte; the build is untouched.</summary>
+    private void Fill(FillEditorImage command)
+    {
+        if (PlayedCareer.Editor.Fill(command.Value))
+            EditorImageChanged();
+    }
+
+    /// <summary>The Editor's image changed by hand or from a chip: it no longer comes from the source.</summary>
+    private void EditorImageChanged()
+    {
+        PlayedCareer.IsEditorOutOfDate = true;
+        _careerChanged = true;
+    }
+
+    /// <summary>Gives the Editor a new source; the build is untouched.</summary>
+    private void Set(SetEditorSource command)
+    {
+        if (PlayedCareer.SetEditorSource(command.Source ?? ""))
+            _careerChanged = true;
+    }
+
+    /// <summary>
+    /// Assembles the Editor's source with the assembler of the first part placed on the main build that has one, in the
+    /// order of their ids: its image takes the place of the Editor's, or its errors come back and the image stays.
+    /// </summary>
+    private void Assemble(AssembleEditorSource command)
+    {
+        IAssembler? assembler = null;
+        foreach (var part in PlayedCareer.MainWorkbench.Build.Parts)
+        {
+            if (_registry.TryGet(part.PartId, out var registered) && registered.Data.Assembler is { } found)
+            {
+                assembler = found;
+                break;
+            }
+        }
+        if (assembler is null)
+        {
+            Reject(command, RejectionKeys.NoAssembler);
+            return;
+        }
+
+        var errors = EditorAssembly.Assemble(assembler, PlayedCareer.EditorSource, out var image);
+        if (image is not null)
+        {
+            if (PlayedCareer.Editor.Write(0, image) | PlayedCareer.IsEditorOutOfDate)
+                _careerChanged = true;
+            PlayedCareer.IsEditorOutOfDate = false;
+        }
+        _events.Enqueue(new SourceAssembled(command.Id, errors));
+    }
+
+    // ---- The programmer. ----
+
+    /// <summary>Moves a programmable chip into a programmer's socket, out of the circuit, with its bytes.</summary>
+    private void Move(MoveChipToProgrammer command)
+    {
+        if (!TryGetSocket(command, command.ProgrammerId, out _, out var socket)) return;
+        if (!Build.TryGetPart(command.ChipId, out var chip) || !_registry.TryGet(chip.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", command.ChipId));
+            return;
+        }
+        if (chip.Socket == command.ProgrammerId) return;
+
+        var name = EventArgument.Key("part", registered.Data.NameKey);
+        if (registered.Data.Content is null)
+        {
+            Reject(command, RejectionKeys.ChipNotProgrammable, name);
+            return;
+        }
+        if (!socket.Fits(registered.Data))
+        {
+            Reject(command, RejectionKeys.ChipDoesNotFit, name);
+            return;
+        }
+        if (Build.TryGetSocketed(command.ProgrammerId, out var held))
+        {
+            Reject(command, RejectionKeys.SocketOccupied, PartName(held.PartId));
+            return;
+        }
+        if (!Build.IsFree(chip.Id))
+        {
+            Reject(command, RejectionKeys.PartNotFree, name);
+            return;
+        }
+
+        Build.TryGetPart(command.ProgrammerId, out var programmer);
+        var position = new WorkbenchPoint(programmer!.Position.XMils + socket.XMils, programmer.Position.YMils + socket.YMils);
+        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId });
+        _buildChanged = true;
+    }
+
+    /// <summary>Moves the chip in a programmer's socket back into the circuit, planted in free holes, with its bytes.</summary>
+    private void Move(MoveChipFromProgrammer command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var data = Data(chip.PartId);
+        var pins = command.PlantedPins;
+        var planted = new HashSet<int>();
+        var holes = new HashSet<(int, string)>();
+        foreach (var pin in pins)
+        {
+            if (pin.Pin < 1 || pin.Pin > data.Pins.Count)
+            {
+                Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
+                return;
+            }
+            if (!planted.Add(pin.Pin))
+            {
+                Reject(command, RejectionKeys.PinPlantedTwice, EventArgument.Integer("pin", pin.Pin));
+                return;
+            }
+            if (!holes.Add((pin.HolderId, pin.Hole)))
+            {
+                Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", pin.Hole));
+                return;
+            }
+            if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
+        }
+
+        Build.Move(chip with { Position = command.Position, PlantedPins = [.. pins], Socket = null });
+        _buildChanged = true;
+    }
+
+    /// <summary>"Read chip → Editor": the chip's bytes, or an erased chip's, into the Editor's image from <c>$0000</c>.</summary>
+    private void Read(ReadChipToEditor command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var memory = Data(chip.PartId).Content!;
+        var content = Build.Content(chip.Id);
+        var bytes = content.IsEmpty ? memory.NewErased() : content.ToArray();
+        if (PlayedCareer.Editor.Write(0, bytes.AsSpan(0, Math.Min(bytes.Length, EditorImage.Size))))
+            EditorImageChanged();
+        if (Build.Source(chip.Id) is { } source)
+        {
+            PlayedCareer.RestoreEditorSource(source.Text, source.IsOutOfDate);
+            _careerChanged = true;
+        }
+    }
+
+    /// <summary>
+    /// "Write from Editor": the Editor's image from <c>$0000</c> into the chip, as many bytes as it holds, an image shorter
+    /// than the chip leaving the rest erased. The chip is out of the circuit, so the streak runs on.
+    /// </summary>
+    private void Write(WriteChipFromEditor command)
+    {
+        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+
+        var memory = Data(chip.PartId).Content!;
+        var bytes = memory.NewErased();
+        var image = PlayedCareer.Editor.Bytes;
+        image[..Math.Min(image.Length, bytes.Length)].CopyTo(bytes);
+        Build.SetContent(chip.Id, bytes);
+        Build.SetSource(chip.Id, PlayedCareer.EditorSource.Length == 0 ? null : new ChipSource(PlayedCareer.EditorSource, PlayedCareer.IsEditorOutOfDate));
+        _unsaved = true;
+    }
+
+    /// <summary>The socket of a part of the build, or a refusal.</summary>
+    private bool TryGetSocket(Command command, int programmerId, [NotNullWhen(true)] out PlacedPart? programmer, [NotNullWhen(true)] out SocketData? socket)
+    {
+        socket = null;
+        if (!Build.TryGetPart(programmerId, out programmer) || !_registry.TryGet(programmer.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", programmerId));
+            return false;
+        }
+        socket = registered.Data.Socket;
+        if (socket is null)
+        {
+            Reject(command, RejectionKeys.NoSocket, EventArgument.Key("part", registered.Data.NameKey));
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>The chip in a programmer's socket, or a refusal.</summary>
+    private bool TryGetSocketed(Command command, int programmerId, [NotNullWhen(true)] out PlacedPart? chip)
+    {
+        chip = null;
+        if (!TryGetSocket(command, programmerId, out _, out _)) return false;
+        if (!Build.TryGetSocketed(programmerId, out chip))
+        {
+            Reject(command, RejectionKeys.SocketEmpty);
+            return false;
+        }
+        return true;
     }
 
     private void Add(AddWire command)
@@ -465,6 +704,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
                     PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
             }
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
+            if (tech.Validations.Count > 0)
+                _validationsStale = true;
             _careerChanged = _unsaved = _saveNow = true;
         }
     }
@@ -628,16 +869,17 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         return true;
     }
 
+    /// <summary>Where a planted pin's hole is on the workbench, in thousandths of an inch.</summary>
+    private (double X, double Y) At(PlantedPin pin)
+    {
+        Build.TryGetPart(pin.HolderId, out var holder);
+        var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
+        return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
+    }
+
     /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>
     private double Distance(PlantedPin first, PlantedPin second)
     {
-        (double X, double Y) At(PlantedPin pin)
-        {
-            Build.TryGetPart(pin.HolderId, out var holder);
-            var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
-            return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
-        }
-
         var (a, b) = (At(first), At(second));
         return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
     }
@@ -702,28 +944,122 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     /// <summary>
     /// Starts every validation whose interface part is on the build just loaded: a new judge per validation and per
-    /// copy of the part, watching it from now on.
+    /// copy of the part, or one for every copy of it, ordered along the workbench, for a validation that reads them all;
+    /// watching from now on.
     /// </summary>
-    private void StartValidations()
+    /// <param name="keepRunning">Whether the validations already judging go on with their judges and streaks, as when a tech unlocks.</param>
+    private void StartValidations(bool keepRunning = false)
     {
         var engine = _engine!;
+        var running = keepRunning ? _runs.ToList() : [];
         ClearRuns();
-        if (_techs.Validations.Count == 0) return;
-        foreach (var part in Build.Parts)
+        _validationsStale = false;
+        if (_techs.Validations.Count == 0 || _career is null) return;
+        var judged = JudgedValidations();
+        if (judged.Count == 0) return;
+
+        var watching = new Dictionary<int, List<(ValidationRun Run, int Copy)>>();
+        var started = new List<ValidationRun>();
+        foreach (var validation in _techs.Validations)
         {
-            ValidationRun? first = null, last = null;
-            foreach (var validation in _techs.Validations)
+            if (!judged.Contains(validation.Id)) continue;
+            var goingOn = false;
+            foreach (var run in running)
             {
-                if (validation.InterfacePart != part.PartId) continue;
-                var run = new ValidationRun(validation, part.Id, this);
+                if (run.Validation != validation) continue;
+                goingOn = true;
                 _runs.Add(run);
-                if (last is null) first = run;
-                else last.Next = run;
-                last = run;
+                for (var c = 0; c < run.PartIds.Length; c++)
+                    Watching(run.PartIds[c]).Add((run, c));
             }
-            if (first is not null && engine.Observe(part.Id, first) is { } observed)
-                first.Begin(observed);
+            if (goingOn) continue;
+            var copies = new List<PlacedPart>();
+            foreach (var part in Build.Parts)
+            {
+                if (part.PartId == validation.InterfacePart && engine.HasPart(part.Id))
+                    copies.Add(part);
+            }
+            if (copies.Count == 0) continue;
+
+            if (validation.ReadsEveryCopy)
+            {
+                copies.Sort((a, b) =>
+                {
+                    var (first, second) = (WhereAlong(a), WhereAlong(b));
+                    var across = first.X.CompareTo(second.X);
+                    return across != 0 ? across : first.Y.CompareTo(second.Y);
+                });
+                var ids = new int[copies.Count];
+                for (var c = 0; c < ids.Length; c++)
+                    ids[c] = copies[c].Id;
+                var run = new ValidationRun(validation, ids, this);
+                _runs.Add(run);
+                started.Add(run);
+                for (var c = 0; c < ids.Length; c++)
+                    Watching(ids[c]).Add((run, c));
+            }
+            else
+            {
+                foreach (var part in copies)
+                {
+                    var run = new ValidationRun(validation, [part.Id], this);
+                    _runs.Add(run);
+                    started.Add(run);
+                    Watching(part.Id).Add((run, 0));
+                }
+            }
         }
+
+        foreach (var (partId, runs) in watching)
+        {
+            IPartObserver observer = runs.Count == 1 ? runs[0].Run : new PartObservers([.. runs.Select(each => (IPartObserver)each.Run)]);
+            if (engine.Observe(partId, observer) is not { } observed) continue;
+            foreach (var (run, copy) in runs)
+                run.Watch(copy, observed);
+        }
+        foreach (var run in started)
+            run.Begin();
+
+        List<(ValidationRun, int)> Watching(int partId)
+        {
+            if (!watching.TryGetValue(partId, out var list))
+                watching[partId] = list = [];
+            return list;
+        }
+    }
+
+    /// <summary>Where a part lies along the workbench, to order the copies a judge reads: its first pin's hole, or its own position.</summary>
+    private (double X, double Y) WhereAlong(PlacedPart part)
+    {
+        foreach (var pin in part.PlantedPins)
+        {
+            if (pin.Pin == 1) return At(pin);
+        }
+        return part.PlantedPins.Count > 0 ? At(part.PlantedPins[0]) : (part.Position.XMils, part.Position.YMils);
+    }
+
+    /// <summary>The ids of the validations some unlocked tech of the career names: the only ones a judge runs for.</summary>
+    private HashSet<string> JudgedValidations()
+    {
+        var judged = new HashSet<string>();
+        foreach (var techId in PlayedCareer.UnlockedTechs)
+        {
+            if (_techs.TryGet(techId, out var tech))
+                judged.UnionWith(tech.Validations);
+        }
+        return judged;
+    }
+
+    /// <summary>
+    /// Once a tech that names validations unlocked, its validations start judging: new judges, started now; the
+    /// validations already judging go on, their streaks unbroken. Done between two slices, never inside a judge's call.
+    /// </summary>
+    private void RefreshValidations()
+    {
+        if (!_validationsStale) return;
+        _validationsStale = false;
+        if (_engine is { IsStopped: false })
+            StartValidations(keepRunning: true);
     }
 
     /// <summary>Lets the runs go, keeping their last gaps for the hints.</summary>
@@ -785,8 +1121,10 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         var career = PlayedCareer;
         var raised = false;
-        foreach (var metric in run.Validation.Metrics)
-            raised |= career.Measured(new RecordId(run.Validation.Id, metric.Id), metric.Measure(streak));
+        // Indexed: a foreach over the interface boxes its enumerator, and a streak may complete every few hundred cycles.
+        var metrics = run.Validation.Metrics;
+        for (var m = 0; m < metrics.Count; m++)
+            raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(streak));
         if (!raised) return;
 
         _careerChanged = _unsaved = true;
@@ -807,7 +1145,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             var data = Data(part.PartId);
             var netOfPin = new int[data.Pins.Count];
             for (var pin = 1; pin <= netOfPin.Length; pin++)
-                netOfPin[pin - 1] = nets.NetOf(CircuitPoint.AtPin(part.Id, pin));
+                netOfPin[pin - 1] = part.IsInSocket ? -1 : nets.NetOf(CircuitPoint.AtPin(part.Id, pin));
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = Build.ControlValue(part.Id, data.Controls[c].Id);
@@ -837,6 +1175,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (!engine.IsStopped)
             StartValidations();
         _timeAtOneAtSnapshot = new long[engine.NetCount];
+        _visualSumsAtSnapshot = new double[_topology.VisualCount];
         _simulatedTimeAtSnapshot = engine.Now;
         TakeReports();
     }
@@ -846,12 +1185,15 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         var parts = new List<CircuitPart>(build.PartCount);
         foreach (var part in build.Parts)
         {
+            // A chip in a socket is out of the circuit.
+            if (part.IsInSocket)
+                continue;
             var chip = withChips ? _chips.GetValueOrDefault(part.Id) : null;
             var data = Data(part.PartId);
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls));
+            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
@@ -984,9 +1326,26 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
         var values = snapshot.WritableNetValues;
         var fractions = snapshot.WritableNetFractionsAtOne;
+        var visuals = snapshot.WritablePartVisuals;
+        visuals.Clear();
         if (_engine is { } engine)
         {
             var window = engine.Now - _simulatedTimeAtSnapshot;
+            if (_visualSumsAtSnapshot.Length == visuals.Length)
+            {
+                foreach (var part in _topology.Parts)
+                {
+                    for (var c = 0; c < part.Data.VisualChannels.Count; c++)
+                    {
+                        var at = part.VisualOffset + c;
+                        var sum = engine.VisualSum(part.Part.Id, c);
+                        visuals[at] = window > 0
+                            ? (float)((sum - _visualSumsAtSnapshot[at]) / window)
+                            : (float)engine.Visual(part.Part.Id, c);
+                        _visualSumsAtSnapshot[at] = sum;
+                    }
+                }
+            }
             for (var net = 0; net < values.Length; net++)
             {
                 var value = engine.ValueOfNet(net);
@@ -1004,7 +1363,6 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             values.Fill(NetValue.Z);
             fractions.Clear();
         }
-        snapshot.WritablePartVisuals.Clear();
         var readings = snapshot.WritableReadings;
         readings.Clear();
         if (_engine is { } running)

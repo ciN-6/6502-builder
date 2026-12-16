@@ -13,7 +13,7 @@ A continuous check the game runs on the build whenever it is running, such as a 
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
-A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation runs as soon as its interface part is on the running main build, with nothing to start.
+A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation runs as soon as its interface part is on the running main build, with nothing to start.
 _Avoid_: Probe, sensor, port
 
 **Judge**:
@@ -45,8 +45,12 @@ What a tech waits for before it unlocks: a record reaching a threshold, or, in t
 _Avoid_: Gesture, trigger, requirement, milestone
 
 **Tech tree**:
-The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances. Its panel lists every tech, unlocked or not, with its unlock conditions and the records of its validations; choosing an unlocked tech shows its explanation.
+The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances. Its panel lists every tech, unlocked or not, with its unlock conditions and the records of its validations; choosing an unlocked tech shows its explanation in the Instruction panel.
 _Avoid_: Campaign, stages, levels
+
+**Instruction panel**:
+The panel of the desktop that shows the explanation of one tech, and its hints. The player chooses which, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. Until they choose one it shows the last tech unlocked; once they have, an unlock leaves their choice in place and is only announced. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
+_Avoid_: Tech panel, Tech tab, lesson
 
 **Hint**:
 Advice the player asks for, free and only on request, when a validation does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last. Each time the player asks, the game says again what its judge saw and shows the next pointer; pointers already shown stay with the tech. Only techs with a validation have hints.
@@ -93,7 +97,7 @@ One of the four edges of the screen around the workbench (left, right, top, bott
 _Avoid_: Dock, sidebar, pane, tray
 
 **Editor**:
-Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer.
+Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.
 _Avoid_: IDE, code window
 
 **Assembly**:
@@ -137,7 +141,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into it, writes it from the editor, and puts it back. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into its socket, writes it from the editor or reads it back into the editor, and puts it back. A chip in its socket is out of the circuit. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:
@@ -195,6 +199,10 @@ _Avoid_: Mission, quest, contract
 **Money**:
 What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
+
+**Shop**:
+Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its first grade, and the better grades the unlocked techs make available. Parts are paid for each time and may be bought into debt; a better grade of equipment is bought once, out of a positive balance, and kept.
+_Avoid_: Store, market, catalogue
 
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders.

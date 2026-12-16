@@ -145,7 +145,7 @@ public sealed class TechExplanationsTests : IDisposable
 
         var first = explanation.Document;
         Assert.Same(first, explanation.Document);
-        Assert.Equal("It costs $ 8.00.", FirstText(first));
+        Assert.Equal("It costs $8.00.", FirstText(first));
 
         _localizer.Language = "fr";
         Assert.Equal("Il coûte 8,00 $.", FirstText(explanation.Document));

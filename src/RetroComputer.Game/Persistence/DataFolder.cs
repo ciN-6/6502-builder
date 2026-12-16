@@ -170,6 +170,9 @@ public sealed class DataFolder
                     Size = drawer.Size,
                 })]
                 : null,
+            Editor = career.Editor.IsErased ? null : Convert.ToBase64String(career.Editor.Bytes),
+            EditorSource = career.EditorSource.Length > 0 ? career.EditorSource : null,
+            EditorOutOfDate = career.IsEditorOutOfDate ? true : null,
             Workbenches = [MainWorkbenchId],
         };
         VersionedFile.Write(CareerFile(careerId), file, Schemas.Career, SaveFilesContext.Default.CareerFile);
@@ -235,6 +238,10 @@ public sealed class DataFolder
                 new DrawerState(drawer.Side, [.. drawer.Panels ?? []], drawer.ActivePanel, drawer.IsOpen, drawer.Size))]);
         }
 
+        if (file.Editor is { } editor)
+            career.Editor.Write(0, EditorImageOf(editor, path));
+        career.RestoreEditorSource(file.EditorSource ?? "", file.EditorOutOfDate ?? false);
+
         var workbenchPath = WorkbenchFile(careerId, MainWorkbenchId);
         var workbench = VersionedFile.Read(workbenchPath, Schemas.Workbench, SaveFilesContext.Default.WorkbenchFile);
         if (workbench is not null)
@@ -259,6 +266,10 @@ public sealed class DataFolder
                 Pins = part.PlantedPins.Count > 0
                     ? [.. part.PlantedPins.Select(pin => new PlantedPinFile { Pin = pin.Pin, Holder = pin.HolderId, Hole = pin.Hole })]
                     : null,
+                Socket = part.Socket,
+                Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
+                Source = build.Source(part.Id)?.Text,
+                SourceOutOfDate = build.Source(part.Id) is { IsOutOfDate: true } ? true : null,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
             {
@@ -302,7 +313,28 @@ public sealed class DataFolder
                     if (pin.Pin < 1 || pin.Pin > data.Pins.Count || !HasHole(build, registry, pin.HolderId, pin.Hole))
                         throw Unreadable(path);
                 }
-                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins));
+                if (part.Socket is not null && (pins.Count > 0 || data.Content is null))
+                    throw Unreadable(path);
+                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket));
+                if (part.Content is not null)
+                    build.SetContent(part.Id, ContentOf(part.Content, data, path));
+                if (part.Source is not null)
+                {
+                    if (data.Content is null)
+                        throw Unreadable(path);
+                    build.SetSource(part.Id, new ChipSource(part.Source, part.SourceOutOfDate ?? false));
+                }
+            }
+            // A socket may hold a chip saved before it: each holds one chip at most, which fits it.
+            var sockets = new HashSet<int>();
+            foreach (var part in build.Parts)
+            {
+                if (part.Socket is not { } holder)
+                    continue;
+                if (!build.TryGetPart(holder, out var programmer) || !registry.TryGet(programmer.PartId, out var registered)
+                    || registered.Data.Socket is not { } socket || !registry.TryGet(part.PartId, out var chip)
+                    || !socket.Fits(chip.Data) || !sockets.Add(holder))
+                    throw Unreadable(path);
             }
             foreach (var wire in file.Wires ?? [])
             {
@@ -324,6 +356,34 @@ public sealed class DataFolder
         catch (ArgumentException exception)
         {
             // Two parts with one id, or two pins in one hole.
+            throw Unreadable(path, exception);
+        }
+    }
+
+    /// <summary>The Editor's saved image, if it is base 64 and exactly as big as an image.</summary>
+    private static byte[] EditorImageOf(string saved, string path)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(saved);
+            return bytes.Length == EditorImage.Size ? bytes : throw Unreadable(path);
+        }
+        catch (FormatException exception)
+        {
+            throw Unreadable(path, exception);
+        }
+    }
+
+    /// <summary>A chip's saved bytes, if they are base 64 and as many as its part's content holds.</summary>
+    private static byte[] ContentOf(string saved, PartData data, string path)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(saved);
+            return data.Content is { } content && bytes.Length == content.Size ? bytes : throw Unreadable(path);
+        }
+        catch (FormatException exception)
+        {
             throw Unreadable(path, exception);
         }
     }

@@ -3,15 +3,24 @@
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:e="using:RetroComputer.View.Explanations"
-             x:Class="RetroComputer.View.Screens.TechPanelView"
-             x:DataType="panels:TechPanelViewModel">
+             x:Class="RetroComputer.View.Screens.InstructionPanelView"
+             x:DataType="panels:InstructionPanelViewModel">
 
-  <!-- The Tech panel: the current tech's explanation, drawn by the view's own renderer, and under it its hints, on
-       request: what the judge saw, then each written pointer, drawn by the same renderer. -->
-  <Panel>
-    <TextBlock x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked; under it the tech's
+       explanation, drawn by the view's own renderer, and under that its hints, on request: what the judge saw, then
+       each written pointer, drawn by the same renderer. -->
+  <Grid RowDefinitions="Auto,*">
+    <ComboBox x:Name="TechChoice" Margin="0,0,8,10" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.tech.choose}"
+              ItemsSource="{Binding Choices}" SelectedItem="{Binding Shown, Mode=TwoWay}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="panels:InstructionChoice">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <TextBlock Grid.Row="1" x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
-    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="0,0,8,12" Spacing="12">
         <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" />
         <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource StripBrush}"
@@ -36,5 +45,5 @@
         </Border>
       </StackPanel>
     </ScrollViewer>
-  </Panel>
+  </Grid>
 </UserControl>

@@ -293,7 +293,14 @@ public static class ModLoader
                 read.Contacts?.Select(contact => new ContactData(contact.Pins, contact.Control)).ToList(),
                 read.Resistors?.Select(resistor => resistor.Pins.Count == 2
                     ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms)
-                    : throw new ModLoadException(file, $"a resistor joins two pins, not {resistor.Pins.Count}.")).ToList());
+                    : throw new ModLoadException(file, $"a resistor joins two pins, not {resistor.Pins.Count}.")).ToList(),
+                read.Content is null ? null : new ContentData(
+                    read.Content.Size,
+                    read.Content.Erased is >= 0 and <= 0xFF
+                        ? (byte)read.Content.Erased
+                        : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
+                read.Socket is null ? null : new SocketData(
+                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils));
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
@@ -375,6 +382,7 @@ public static class ModLoader
                 read.SimulationSpeedCeiling ?? 1,
                 read.Validations,
                 read.Hints,
+                read.Grades?.Select(grade => new AvailableGrade(grade.Part, grade.Grade)).ToList(),
                 file);
         }
         catch (ArgumentException exception)

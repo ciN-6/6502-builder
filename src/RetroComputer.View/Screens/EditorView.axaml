@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:views="using:RetroComputer.View.Screens"
+             x:Class="RetroComputer.View.Screens.EditorView"
+             x:DataType="panels:EditorViewModel">
+
+  <!-- The Editor in hex: "fill with byte", "go to", undo and redo above; under them the image's rows on screen, drawn by
+       code, with a scroll bar over the whole image. -->
+  <UserControl.Styles>
+    <Style Selector="TextBox.hex">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.tab">
+      <Setter Property="Padding" Value="12,3" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <!-- Once Assembly opens it, the Assembly tab beside the hex one, each brought to the front by its button. -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="0,0,0,8" IsVisible="{Binding IsAssemblyOpen}">
+      <ToggleButton x:Name="AssemblyTab" Classes="tab" Content="{l:T core.ui.editor.tab.assembly}"
+                    IsChecked="{Binding ShowsAssembly, Mode=OneWay}" Command="{Binding ShowAssemblyCommand}" />
+      <ToggleButton x:Name="HexTab" Classes="tab" Content="{l:T core.ui.editor.tab.hex}"
+                    IsChecked="{Binding ShowsHex, Mode=OneWay}" Command="{Binding ShowHexCommand}" />
+    </StackPanel>
+    <Panel>
+    <Panel IsVisible="{Binding ShowsAssembly}">
+      <views:AssemblyView x:Name="AssemblyPanel" DataContext="{Binding Assembly}" />
+    </Panel>
+    <DockPanel x:Name="HexPanel" IsVisible="{Binding ShowsHex}">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="{l:T core.ui.editor.fill-with}" />
+        <TextBox x:Name="FillBox" Classes="hex" Width="60" Text="{Binding FillText}" />
+        <Button x:Name="FillButton" Content="{l:T core.ui.editor.fill}" Command="{Binding FillCommand}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="{l:T core.ui.editor.go-to}" />
+        <TextBox x:Name="GoToBox" Classes="hex" Width="76" Text="{Binding GoToText}" PlaceholderText="$7FFC" />
+        <Button x:Name="GoToButton" Content="{l:T core.ui.editor.go}" Command="{Binding GoToCommand}" />
+        <Button x:Name="UndoButton" Content="{l:T core.ui.editor.undo}" Command="{Binding UndoCommand}" Margin="12,0,0,0" />
+        <Button x:Name="RedoButton" Content="{l:T core.ui.editor.redo}" Command="{Binding RedoCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <Border Background="#18181A" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <views:HexView x:Name="Hex" Editor="{Binding}"
+                       ChipHeader="{l:T core.ui.editor.chip}" CpuHeader="{l:T core.ui.editor.cpu}" />
+        <ScrollBar x:Name="Scroll" Grid.Column="2" Orientation="Vertical" AllowAutoHide="False" Minimum="0" SmallChange="1" />
+      </Grid>
+    </Border>
+    </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

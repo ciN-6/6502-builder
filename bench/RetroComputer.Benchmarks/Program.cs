@@ -2,7 +2,7 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 using RetroComputer.Testing.Shared;
 
-BenchmarkRunner.Run<CpuLoopBenchmark>(args: args);
+BenchmarkSwitcher.FromTypes([typeof(CpuLoopBenchmark), typeof(ReferenceBuildBenchmark)]).Run(args);
 
 /// <summary>
 /// The W65C02S on the part test bench running Klaus Dormann's functional image as memory. One operation is one clock cycle (the method runs
@@ -38,4 +38,41 @@ public class CpuLoopBenchmark
         for (var i = 0; i < CyclesPerOperation; i++)
             _rig.Cycle();
     }
+}
+
+/// <summary>
+/// The PC's margin: <em>Assembly</em>'s reference build on the real logic loop, engine and rules layer, validations
+/// included, its CPU clocked at 1 MHz and run as fast as the PC allows (<see cref="ReferenceBuildRig"/>). One operation
+/// is one clock cycle of the CPU, so the simulated cycles per real second are <c>1 / mean time</c>; the margin before
+/// 1 MHz is that over a million. Run in Release: Debug turns the JIT optimisations off.
+/// </summary>
+public class ReferenceBuildBenchmark
+{
+    /// <summary>Slices per invocation: 25 of 4 ms, 100 ms of simulated time.</summary>
+    private const int Slices = 25;
+
+    private ReferenceBuildRig _rig = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        _rig = new ReferenceBuildRig();
+        if (!_rig.Career.Records.ContainsKey(new RetroComputer.Game.RecordId("core.rotation", "work-units-per-second")))
+            throw new InvalidOperationException("The reference build did not complete a Rotation streak while warming up: it is not running its program.");
+    }
+
+    [GlobalCleanup]
+    public void Cleanup() => _rig.Dispose();
+
+    /// <summary>Simulated cycles of the CPU, a slice at a time, no snapshot asked for.</summary>
+    [Benchmark(OperationsPerInvoke = Slices * ReferenceBuildRig.CyclesPerSlice)]
+    public void Cycles()
+    {
+        for (var slice = 0; slice < Slices; slice++)
+            _rig.Slice();
+    }
+
+    /// <summary>One recompilation of the build while it runs, as an edit makes one.</summary>
+    [Benchmark]
+    public void Recompilation() => _rig.Recompile();
 }

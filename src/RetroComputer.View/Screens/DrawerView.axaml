@@ -64,17 +64,26 @@
               <DataTemplate DataType="panels:InventoryViewModel">
                 <views:InventoryView />
               </DataTemplate>
-              <DataTemplate DataType="panels:TechPanelViewModel">
-                <views:TechPanelView />
+              <DataTemplate DataType="panels:ShopViewModel">
+                <views:ShopView />
+              </DataTemplate>
+              <DataTemplate DataType="panels:InstructionPanelViewModel">
+                <views:InstructionPanelView />
               </DataTemplate>
               <DataTemplate DataType="panels:TechTreeViewModel">
                 <views:TechTreeView />
+              </DataTemplate>
+              <DataTemplate DataType="panels:EditorViewModel">
+                <views:EditorView />
               </DataTemplate>
               <DataTemplate DataType="panels:ConsoleViewModel">
                 <views:ConsoleView />
               </DataTemplate>
               <DataTemplate DataType="panels:ArduinoFaceViewModel">
                 <views:ArduinoFaceView />
+              </DataTemplate>
+              <DataTemplate DataType="panels:ProgrammerFaceViewModel">
+                <views:ProgrammerFaceView />
               </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>

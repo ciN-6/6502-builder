@@ -75,7 +75,7 @@ public sealed class TheBareProcessorViewTests : IDisposable
             [(Board, "Breadboard", 1), (Module, "5 V power module", 1), (Cpu, "W65C02S microprocessor", 1), (Wire, "Jumper wire", 60)],
             Workbench.Inventory.Items.Select(item => (item.PartId, item.Name.Text, item.Count)));
         Assert.Equal("Tech unlocked: The bare processor", Career.Announcement.Text?.Text);
-        Assert.Equal("$ 20.00", Find<TextBlock>(_window, "Money").Text);
+        Assert.Equal("$20.00", Find<TextBlock>(_window, "Money").Text);
 
         // The breadboard, its holes from the workbench's origin; the module below it.
         DragFromInventory(Board, new PaintPoint(3100, 850));
@@ -129,7 +129,7 @@ public sealed class TheBareProcessorViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_new_career_explains_the_bare_processor_in_the_Tech_panel()
+    public void A_new_career_explains_the_bare_processor_in_the_Instruction_panel()
     {
         // Tall enough for the author to read the whole explanation in the screenshot.
         _window.Height = 1500;

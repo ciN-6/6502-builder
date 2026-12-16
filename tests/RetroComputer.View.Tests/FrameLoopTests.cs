@@ -46,7 +46,7 @@ public sealed class FrameLoopTests
 
         var career = Assert.IsType<CareerViewModel>(_shell.CurrentScreen);
         Assert.True(_target.Snapshots > 0);
-        Assert.Equal("$ 100.00", career.MoneyText.Text);
+        Assert.Equal("$100.00", career.MoneyText.Text);
         Assert.True(_target.Advanced > TimeSpan.Zero, "Effects move on by the real time elapsed between frames.");
     }
 

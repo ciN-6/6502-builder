@@ -24,6 +24,14 @@ public interface IValidation
     /// <summary>The id of the interface part, the only part its judge reads: <c>core.arduino-mega</c>.</summary>
     string InterfacePart { get; }
 
+    /// <summary>
+    /// Whether one judge reads every copy of the interface part on the main build at once, such as the eight LEDs of
+    /// port B, rather than a judge for each copy, as the Arduino Mega has. Its judge then sees them as
+    /// <see cref="IInterfacePart.Copies"/>, ordered along the workbench, and is made even for a count it refuses.
+    /// <see langword="false"/> by default.
+    /// </summary>
+    bool ReadsEveryCopy => false;
+
     /// <summary>How many work units in a row make a complete streak, at least one.</summary>
     int StreakLength { get; }
 
@@ -55,6 +63,21 @@ public interface IInterfacePart
 
     /// <summary>The part's reading as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with none.</summary>
     ReadOnlySpan<double> Reading { get; }
+
+    /// <summary>
+    /// How many copies of the interface part the judge reads: 1, unless its validation reads every copy
+    /// (<see cref="IValidation.ReadsEveryCopy"/>), when it is how many the main build holds.
+    /// </summary>
+    int Copies => 1;
+
+    /// <summary>
+    /// The value of the net a pin of one copy is on, as <see cref="Read"/> gives it. Copies are ordered along the
+    /// workbench by where their first pin is: left to right, then top to bottom at the same place across. Copy 0 is the
+    /// part itself for a validation that does not read every copy.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such pin.</exception>
+    NetValue ReadCopy(int copy, int pin) =>
+        copy == 0 ? Read(pin) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
 }
 
 /// <summary>

@@ -45,6 +45,75 @@ public sealed class ValidationTests : IDisposable
         driver.Slice();
     }
 
+    /// <summary>A tech that carries the count validation and waits for a part to be placed: locked until then.</summary>
+    private static readonly TechData Locked = new(
+        "test.locked", "test.tech.locked", [new PartPlaced(TestParts.High.Id)], validations: [Ticks.Id], source: "locked.json");
+
+    [Fact]
+    public void A_validation_whose_tech_is_locked_judges_nothing_and_records_nothing()
+    {
+        var driver = Driver(techs: Locked);
+        PlaceMeterAndPowerOn(driver);
+
+        var running = driver.Slice(TimeSpan.FromMilliseconds(5));
+
+        Assert.Empty(driver.Loop.Runs);
+        Assert.Equal((0, 0), Streak(running));
+        Assert.Empty(running.Career.Records);
+        Assert.Empty(driver.Career.Records);
+    }
+
+    [Fact]
+    public void A_validation_judges_once_its_tech_unlocks_while_the_build_runs()
+    {
+        var driver = Driver(techs: Locked);
+        PlaceMeterAndPowerOn(driver);
+        Assert.Equal((0, 0), Streak(driver.Slice(TimeSpan.FromMilliseconds(2))));
+
+        driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
+        var unlocked = driver.Slice(TimeSpan.FromMilliseconds(1));
+        Assert.Contains(Locked.Id, unlocked.Career.UnlockedTechs);
+        // The judge started with the unlock, 1 ms before this slice ended.
+        Assert.Single(driver.Loop.Runs);
+        Assert.Equal(1000, Streak(unlocked).Progress);
+        Assert.Equal(2000, Streak(driver.Slice(TimeSpan.FromMilliseconds(1))).Progress);
+    }
+
+    [Fact]
+    public void A_tech_unlocking_a_second_validation_leaves_the_streak_of_the_first_running()
+    {
+        var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
+        var later = new TechData(
+            "test.later", "test.tech.later", [new RecordThreshold(Ticks.Id, Metric.WorkUnitsPerSecond.Id, 0)], validations: [other.Id],
+            source: "later.json");
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id, 1);
+        var driver = new LoopDriver(career, techs: new TechTree([Validated, later], TestParts.Registry(), [Ticks, other]));
+        PlaceMeterAndPowerOn(driver);
+
+        // The first streak of 3000 completes at 3 ms and its record unlocks the tech.
+        var unlocked = driver.Slice(TimeSpan.FromMilliseconds(4));
+        Assert.Contains(later.Id, unlocked.Career.UnlockedTechs);
+        driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(2, driver.Loop.Runs.Count);
+        var ticks = driver.Loop.Runs.Single(run => run.Validation.Id == Ticks.Id);
+        Assert.Equal((1, 2000), (ticks.CompleteStreaks, ticks.Progress));
+        Assert.Equal(1000, driver.Loop.Runs.Single(run => run.Validation.Id == other.Id).Progress);
+    }
+
+    [Fact]
+    public void A_validation_that_another_unlocked_tech_names_judges_though_the_first_tech_is_locked()
+    {
+        var driver = Driver(techs: [Locked, Validated]);
+        PlaceMeterAndPowerOn(driver);
+
+        var running = driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        Assert.Single(driver.Loop.Runs);
+        Assert.Equal(1000, Streak(running).Progress);
+    }
+
     [Fact]
     public void No_streak_shows_until_the_interface_part_is_on_the_running_build()
     {

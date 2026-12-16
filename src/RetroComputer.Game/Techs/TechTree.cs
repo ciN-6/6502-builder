@@ -74,6 +74,13 @@ public sealed class TechTree
             if (!parts.TryGet(part.PartId, out _))
                 throw new ModLoadException(tech.Source, $"the batch of '{tech.Id}' holds the unknown part '{part.PartId}'.");
         }
+        foreach (var grade in tech.Grades)
+        {
+            if (!parts.TryGet(grade.PartId, out var part))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes a grade of the unknown part '{grade.PartId}' available.");
+            if (!part.HasGrade(grade.Grade))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes the unknown grade '{grade.Grade}' of '{grade.PartId}' available.");
+        }
 
         var prerequisites = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var condition in tech.UnlockConditions)

@@ -39,10 +39,24 @@ public sealed class ClockModulePart : IPartClass
     public IPartDrawing? Drawing => ClockModule.Data.Drawing;
 }
 
-/// <summary>The class of <c>core.resistor-1k</c>: its colour bands.</summary>
-public sealed class ResistorPart : IPartClass
+/// <summary>The class of a resistor: its colour bands, from the value its data holds.</summary>
+public abstract class ResistorClass(PartData data) : IPartClass
 {
-    public IPartDrawing? Drawing => Resistor.Data.Drawing;
+    public IPartDrawing? Drawing => data.Drawing;
+}
+
+/// <summary>The class of <c>core.resistor-1k</c>: brown, black, red bands.</summary>
+public sealed class ResistorPart() : ResistorClass(Resistor.Data);
+
+/// <summary>The class of <c>core.resistor-220</c>: red, red, brown bands.</summary>
+public sealed class Resistor220Part() : ResistorClass(Resistor220.Data);
+
+/// <summary>The class of <c>core.led</c>: its chip, which shows its brightness, and its dome.</summary>
+public sealed class LedPart : IPartClass
+{
+    public IChip? CreateChip() => new LedChip();
+
+    public IPartDrawing? Drawing => Led.Data.Drawing;
 }
 
 /// <summary>The class of <c>core.push-button</c>: its drawing.</summary>
@@ -57,4 +71,34 @@ public sealed class ArduinoMegaPart : IPartClass
     public IChip? CreateChip() => new ArduinoMega();
 
     public IPartDrawing? Drawing => ArduinoMega.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.at28c256</c>: its chip and its silkscreen.</summary>
+public sealed class At28C256Part : IPartClass
+{
+    public IChip? CreateChip() => new At28C256();
+
+    public IPartDrawing? Drawing => At28C256.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.programmer</c>: its drawing. Its socket is in its data file; it has no chip.</summary>
+public sealed class ProgrammerPart : IPartClass
+{
+    public IPartDrawing? Drawing => Programmer.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.74hc00</c>: its chip and its silkscreen.</summary>
+public sealed class Hc00Part : IPartClass
+{
+    public IChip? CreateChip() => new Hc00();
+
+    public IPartDrawing? Drawing => Hc00.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.w65c22</c>: its chip and its silkscreen.</summary>
+public sealed class W65C22Part : IPartClass
+{
+    public IChip? CreateChip() => new W65C22();
+
+    public IPartDrawing? Drawing => W65C22.Data.Drawing;
 }
