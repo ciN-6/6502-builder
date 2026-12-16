@@ -12,8 +12,16 @@
   <ItemGroup>
     <ProjectReference Include="..\..\modding\RetroComputer.Modding.Testing\RetroComputer.Modding.Testing.csproj" />
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
+    <ProjectReference Include="..\..\src\RetroComputer.Game\RetroComputer.Game.csproj" />
     <!-- The W65C02S on the bench with its memory, shared with the zero-allocation guard. -->
     <Compile Include="..\..\tests\Shared\CpuMemoryRig.cs" Link="CpuMemoryRig.cs" />
+    <!-- Assembly's reference build on the real logic loop, shared with the zero-allocation guard. -->
+    <Compile Include="..\..\tests\Shared\ReferenceBuildRig.cs" Link="ReferenceBuildRig.cs" />
+    <None Include="..\..\tests\RetroComputer.Integration.Tests\ReferenceBuilds\assembly\**\*.json"
+          LinkBase="ReferenceBuilds\assembly" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- The core mod, in mods/core/ beside the benchmark, loaded by the real mod loader for the reference build. -->
+  <Import Project="..\..\mods\core\CoreMod.targets" />
 
 </Project>

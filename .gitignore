@@ -8,3 +8,4 @@ tests/data/
 bin/
 obj/
 TestResults/
+BenchmarkDotNet.Artifacts/

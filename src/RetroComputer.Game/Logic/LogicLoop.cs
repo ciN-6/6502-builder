@@ -1121,8 +1121,10 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         var career = PlayedCareer;
         var raised = false;
-        foreach (var metric in run.Validation.Metrics)
-            raised |= career.Measured(new RecordId(run.Validation.Id, metric.Id), metric.Measure(streak));
+        // Indexed: a foreach over the interface boxes its enumerator, and a streak may complete every few hundred cycles.
+        var metrics = run.Validation.Metrics;
+        for (var m = 0; m < metrics.Count; m++)
+            raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(streak));
         if (!raised) return;
 
         _careerChanged = _unsaved = true;

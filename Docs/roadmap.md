@@ -89,7 +89,7 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 - Provisional prices for every M1 part, listed in the shop issue.
 - A part id is spelt `core.w65c02s` everywhere, saves included.
 
-**Measured, no threshold.** The PC's margin: simulated cycles per real second of *Assembly*'s reference build, in Release. The 1 MHz threshold belongs to M4. *Result: written here by the PC-margin benchmark issue.*
+**Measured, no threshold.** The PC's margin: simulated cycles per real second of *Assembly*'s reference build, in Release. The 1 MHz threshold belongs to M4. *Result: about 359,000 simulated cycles per real second (2.78 µs a cycle, the CPU clocked at 1 MHz), 0.36 of 1 MHz; a recompilation of the build takes 0.28 ms. Measured on 2026-12-16, Release, .NET 10.0.16, on a cloud Linux VM (Intel Xeon @ 2.10 GHz, 4 cores, Ubuntu 24.04): `bench/RetroComputer.Benchmarks`, `ReferenceBuildBenchmark`.*
 
 **Not in M1.** Build undo, sound, French, orders and customers, parts that burn out, analog models, ghost parts and the mod list, blueprints.
 
