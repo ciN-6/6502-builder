@@ -6,6 +6,8 @@
     { "part": "core.at28c256", "count": 1 },
     { "part": "core.74hc00", "count": 1 },
     { "part": "core.w65c22", "count": 1 },
+    { "part": "core.led", "count": 8 },
+    { "part": "core.resistor-220", "count": 8 },
     { "part": "core.wire", "count": 60 },
     { "part": "core.breadboard", "count": 1 },
     { "part": "core.programmer", "count": 1 }
@@ -13,5 +15,6 @@
   "money": 50,
   "panels": ["core.editor"],
   "simulationSpeedCeiling": 1,
-  "validations": []
+  "validations": [ "core.blink" ],
+  "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3" ]
 }

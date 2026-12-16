@@ -98,16 +98,32 @@ public sealed class BuildLayer : WorkbenchLayer
 }
 
 /// <summary>
-/// The electrical state: levels, an LED's glow. Drawn again at each snapshot; nothing is drawn on it yet,
-/// until the LED comes.
+/// The electrical state: what the parts' visual channels show, such as an LED's glow. Drawn again at each snapshot.
 /// </summary>
 public sealed class ElectricalStateLayer : WorkbenchLayer
 {
-    public void OnSnapshot(Snapshot snapshot) => InvalidateVisual();
+    private long _version = -1;
+    private WorkbenchLayout _layout = WorkbenchLayout.Empty;
+    private VisualsPainter _painter = new(new ViewLog());
 
-    protected override void Draw(DrawingContext context)
+    /// <summary>The view's log, where a part's drawing that throws is written.</summary>
+    public ViewLog Log
     {
+        set => _painter = new VisualsPainter(value);
     }
+
+    public void OnSnapshot(Snapshot snapshot)
+    {
+        if (snapshot.Topology.Version != _version)
+        {
+            _version = snapshot.Topology.Version;
+            _layout = WorkbenchLayout.Of(snapshot.Topology);
+        }
+        _painter.Take(snapshot, _layout);
+        InvalidateVisual();
+    }
+
+    protected override void Draw(DrawingContext context) => _painter.Draw(new DrawingContextPainter(context, Localizer));
 }
 
 /// <summary>

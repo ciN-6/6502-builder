@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "career",
+  "savedAt": "2026-12-15T00:00:00+00:00",
+  "money": 13000,
+  "inventory": {
+    "core.wire": 20
+  },
+  "unlockedTechs": [
+    "core.bus-monitor",
+    "core.clock",
+    "core.reset",
+    "core.rom-full-of-instructions",
+    "core.the-bare-processor"
+  ],
+  "equipmentGrades": {
+    "core.clock-module": "slow"
+  },
+  "partsPlaced": {},
+  "workbenches": [
+    "main"
+  ]
+}

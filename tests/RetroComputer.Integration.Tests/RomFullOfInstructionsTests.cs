@@ -286,7 +286,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     /// <summary>The build with the 74HC00 in, decoding A15 onto the EEPROM's CE in place of its tie to the − rail.</summary>
-    private static JsonObject WithDecoder(JsonObject workbench)
+    internal static JsonObject WithDecoder(JsonObject workbench)
     {
         var wires = workbench["wires"]!.AsArray();
         wires.Remove(wires.Single(wire => (string?)wire!["to"]!["hole"] == "tn31" && (string?)wire["from"]!["hole"] == "a53"));
@@ -329,7 +329,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     /// <summary>The build with a second breadboard below the first, the 65C22 on it, wired at <c>$6000</c>.</summary>
-    private static JsonObject WithVia(JsonObject workbench)
+    internal static JsonObject WithVia(JsonObject workbench)
     {
         var parts = workbench["parts"]!.AsArray();
         var board = parts.Single(part => (int)part!["id"]! == 1)!.DeepClone().AsObject();
@@ -394,7 +394,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         return events;
     }
 
-    private static byte[] Filled(byte value)
+    internal static byte[] Filled(byte value)
     {
         var bytes = new byte[32768];
         Array.Fill(bytes, value);
@@ -402,7 +402,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     /// <summary>The reference build with the resistors out and the EEPROM in, holding the bytes given or erased.</summary>
-    private static JsonObject WithRom(JsonObject workbench, byte[]? content)
+    internal static JsonObject WithRom(JsonObject workbench, byte[]? content)
     {
         var parts = workbench["parts"]!.AsArray();
         foreach (var resistor in parts.Where(part => Resistors.Contains((int)part!["id"]!)).ToList())

@@ -70,6 +70,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _workbench.PropertyChanged += OnWorkbenchChanged;
         _workbench.SetViewport(Viewport.Bounds.Width, Viewport.Bounds.Height);
         Build.Log = _workbench.Log;
+        ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
 

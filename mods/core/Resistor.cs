@@ -27,6 +27,26 @@ public static class Resistor
 }
 
 /// <summary>
+/// A 220 Ω resistor, <c>core.resistor-220</c>: the 1 kΩ's twin (<see cref="Resistor"/>) with another value, in series
+/// with each LED of port B.
+/// </summary>
+public static class Resistor220
+{
+    /// <summary>Its resistance, in ohms.</summary>
+    public const double Ohms = 220;
+
+    /// <summary>The data of the part, as its data file <c>parts/resistor-220.json</c> declares it.</summary>
+    public static PartData Data { get; } = new(
+        "core.resistor-220",
+        "core.part.resistor-220",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+        new TwoLeadPackage(Resistor.MaxSpan),
+        new Money(10),
+        drawing: new ResistorDrawing(Ohms),
+        resistors: [new ResistorData(1, 2, Ohms)]);
+}
+
+/// <summary>
 /// What a resistor draws over its body: its colour bands, read from its leads' end: two digits, a multiplier and a
 /// gold band for 5 %. The body is the one the package draws, along the middle of the leads, turned as they are.
 /// </summary>

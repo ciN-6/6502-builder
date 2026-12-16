@@ -83,6 +83,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     private SimulationEngine? _engine;
     private long[] _timeAtOneAtSnapshot = [];
+    private double[] _visualSumsAtSnapshot = [];
     private long _simulatedTimeAtSnapshot;
 
     private long _paceStart;
@@ -805,16 +806,17 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         return true;
     }
 
+    /// <summary>Where a planted pin's hole is on the workbench, in thousandths of an inch.</summary>
+    private (double X, double Y) At(PlantedPin pin)
+    {
+        Build.TryGetPart(pin.HolderId, out var holder);
+        var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
+        return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
+    }
+
     /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>
     private double Distance(PlantedPin first, PlantedPin second)
     {
-        (double X, double Y) At(PlantedPin pin)
-        {
-            Build.TryGetPart(pin.HolderId, out var holder);
-            var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
-            return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
-        }
-
         var (a, b) = (At(first), At(second));
         return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
     }
@@ -879,31 +881,98 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     /// <summary>
     /// Starts every validation whose interface part is on the build just loaded: a new judge per validation and per
-    /// copy of the part, watching it from now on.
+    /// copy of the part, or one for every copy of it, ordered along the workbench, for a validation that reads them all;
+    /// watching from now on.
     /// </summary>
-    private void StartValidations()
+    /// <param name="keepRunning">Whether the validations already judging go on with their judges and streaks, as when a tech unlocks.</param>
+    private void StartValidations(bool keepRunning = false)
     {
         var engine = _engine!;
+        var running = keepRunning ? _runs.ToList() : [];
         ClearRuns();
         _validationsStale = false;
         if (_techs.Validations.Count == 0 || _career is null) return;
         var judged = JudgedValidations();
         if (judged.Count == 0) return;
-        foreach (var part in Build.Parts)
+
+        var watching = new Dictionary<int, List<(ValidationRun Run, int Copy)>>();
+        var started = new List<ValidationRun>();
+        foreach (var validation in _techs.Validations)
         {
-            ValidationRun? first = null, last = null;
-            foreach (var validation in _techs.Validations)
+            if (!judged.Contains(validation.Id)) continue;
+            var goingOn = false;
+            foreach (var run in running)
             {
-                if (validation.InterfacePart != part.PartId || !judged.Contains(validation.Id)) continue;
-                var run = new ValidationRun(validation, part.Id, this);
+                if (run.Validation != validation) continue;
+                goingOn = true;
                 _runs.Add(run);
-                if (last is null) first = run;
-                else last.Next = run;
-                last = run;
+                for (var c = 0; c < run.PartIds.Length; c++)
+                    Watching(run.PartIds[c]).Add((run, c));
             }
-            if (first is not null && engine.Observe(part.Id, first) is { } observed)
-                first.Begin(observed);
+            if (goingOn) continue;
+            var copies = new List<PlacedPart>();
+            foreach (var part in Build.Parts)
+            {
+                if (part.PartId == validation.InterfacePart && engine.HasPart(part.Id))
+                    copies.Add(part);
+            }
+            if (copies.Count == 0) continue;
+
+            if (validation.ReadsEveryCopy)
+            {
+                copies.Sort((a, b) =>
+                {
+                    var (first, second) = (WhereAlong(a), WhereAlong(b));
+                    var across = first.X.CompareTo(second.X);
+                    return across != 0 ? across : first.Y.CompareTo(second.Y);
+                });
+                var ids = new int[copies.Count];
+                for (var c = 0; c < ids.Length; c++)
+                    ids[c] = copies[c].Id;
+                var run = new ValidationRun(validation, ids, this);
+                _runs.Add(run);
+                started.Add(run);
+                for (var c = 0; c < ids.Length; c++)
+                    Watching(ids[c]).Add((run, c));
+            }
+            else
+            {
+                foreach (var part in copies)
+                {
+                    var run = new ValidationRun(validation, [part.Id], this);
+                    _runs.Add(run);
+                    started.Add(run);
+                    Watching(part.Id).Add((run, 0));
+                }
+            }
         }
+
+        foreach (var (partId, runs) in watching)
+        {
+            IPartObserver observer = runs.Count == 1 ? runs[0].Run : new PartObservers([.. runs.Select(each => (IPartObserver)each.Run)]);
+            if (engine.Observe(partId, observer) is not { } observed) continue;
+            foreach (var (run, copy) in runs)
+                run.Watch(copy, observed);
+        }
+        foreach (var run in started)
+            run.Begin();
+
+        List<(ValidationRun, int)> Watching(int partId)
+        {
+            if (!watching.TryGetValue(partId, out var list))
+                watching[partId] = list = [];
+            return list;
+        }
+    }
+
+    /// <summary>Where a part lies along the workbench, to order the copies a judge reads: its first pin's hole, or its own position.</summary>
+    private (double X, double Y) WhereAlong(PlacedPart part)
+    {
+        foreach (var pin in part.PlantedPins)
+        {
+            if (pin.Pin == 1) return At(pin);
+        }
+        return part.PlantedPins.Count > 0 ? At(part.PlantedPins[0]) : (part.Position.XMils, part.Position.YMils);
     }
 
     /// <summary>The ids of the validations some unlocked tech of the career names: the only ones a judge runs for.</summary>
@@ -919,15 +988,15 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     }
 
     /// <summary>
-    /// Once a tech that names validations unlocked, its validations start judging: new judges, started now, which breaks
-    /// the streaks under way. Done between two slices, never inside a judge's call.
+    /// Once a tech that names validations unlocked, its validations start judging: new judges, started now; the
+    /// validations already judging go on, their streaks unbroken. Done between two slices, never inside a judge's call.
     /// </summary>
     private void RefreshValidations()
     {
         if (!_validationsStale) return;
         _validationsStale = false;
         if (_engine is { IsStopped: false })
-            StartValidations();
+            StartValidations(keepRunning: true);
     }
 
     /// <summary>Lets the runs go, keeping their last gaps for the hints.</summary>
@@ -1041,6 +1110,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (!engine.IsStopped)
             StartValidations();
         _timeAtOneAtSnapshot = new long[engine.NetCount];
+        _visualSumsAtSnapshot = new double[_topology.VisualCount];
         _simulatedTimeAtSnapshot = engine.Now;
         TakeReports();
     }
@@ -1191,9 +1261,26 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
         var values = snapshot.WritableNetValues;
         var fractions = snapshot.WritableNetFractionsAtOne;
+        var visuals = snapshot.WritablePartVisuals;
+        visuals.Clear();
         if (_engine is { } engine)
         {
             var window = engine.Now - _simulatedTimeAtSnapshot;
+            if (_visualSumsAtSnapshot.Length == visuals.Length)
+            {
+                foreach (var part in _topology.Parts)
+                {
+                    for (var c = 0; c < part.Data.VisualChannels.Count; c++)
+                    {
+                        var at = part.VisualOffset + c;
+                        var sum = engine.VisualSum(part.Part.Id, c);
+                        visuals[at] = window > 0
+                            ? (float)((sum - _visualSumsAtSnapshot[at]) / window)
+                            : (float)engine.Visual(part.Part.Id, c);
+                        _visualSumsAtSnapshot[at] = sum;
+                    }
+                }
+            }
             for (var net = 0; net < values.Length; net++)
             {
                 var value = engine.ValueOfNet(net);
@@ -1211,7 +1298,6 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             values.Fill(NetValue.Z);
             fractions.Clear();
         }
-        snapshot.WritablePartVisuals.Clear();
         var readings = snapshot.WritableReadings;
         readings.Clear();
         if (_engine is { } running)

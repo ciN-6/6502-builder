@@ -10,6 +10,12 @@
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>
 
+  <!-- The reference build of A ROM full of instructions, shared with the integration tests. -->
+  <ItemGroup>
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\rom-full-of-instructions\**\*.json"
+          LinkBase="ReferenceBuilds\rom-full-of-instructions" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The core mod, in mods/core/ beside the tests, as the application loads it at startup. -->
   <Import Project="..\..\mods\core\CoreMod.targets" />
 
