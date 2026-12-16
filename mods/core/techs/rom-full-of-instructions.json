@@ -5,6 +5,7 @@
   "batch": [
     { "part": "core.at28c256", "count": 1 },
     { "part": "core.74hc00", "count": 1 },
+    { "part": "core.w65c22", "count": 1 },
     { "part": "core.wire", "count": 60 },
     { "part": "core.breadboard", "count": 1 },
     { "part": "core.programmer", "count": 1 }

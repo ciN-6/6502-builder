@@ -12,12 +12,13 @@ namespace RetroComputer.Integration.Tests;
 /// steps 1 to 5). The test puts the EEPROM in the reference build of <em>Bus monitor</em>
 /// (<c>ReferenceBuilds/bus-monitor</c>) as a save would: the eight resistors out, the EEPROM across the groove at
 /// columns 45 to 58, VCC and WE to the + rail, GND, OE and CE to the − rail, A0–A14 and D0–D7 wired to the processor's,
-/// and its bytes in the file; then a 74HC00 that maps it to <c>$8000</c>–<c>$FFFF</c> (step 2.2).
+/// and its bytes in the file; then a 74HC00 that maps it to <c>$8000</c>–<c>$FFFF</c> (step 2.2), and a 65C22 on a
+/// second breadboard that answers from <c>$6000</c> to <c>$7FFF</c> (steps 2.8 to 2.11).
 /// </summary>
 public sealed class RomFullOfInstructionsTests : IDisposable
 {
     private const string TechId = "core.rom-full-of-instructions";
-    private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92;
+    private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92, SecondBoard = 93, Via = 94;
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "bus-monitor", RomCareer = "rom";
 
@@ -47,6 +48,23 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     private static readonly (string From, string To)[] DecoderWires =
     [
         ("a31", "tp33"), ("j37", "bn33"), ("b25", "a33"), ("b33", "a32"), ("a34", "a53"),
+    ];
+
+    /// <summary>
+    /// The 65C22 on the second breadboard, columns 10 to 29 as the processor on the first, and its wires: its supply
+    /// from the second board's rails, joined to the first's; the third gate of the 74HC00, A15 inverted (4Y, strip 34)
+    /// and A14 (strip 26) into pins 9 and 10, pin 8 (strip 37) to CS2B; A13 (strip 27) to CS1; R/W (strip 16), the clock
+    /// (strip 13), the reset line (strip 10) and D0–D7 (strips 17 to 24); A0–A3 (pins 9 to 12, f18 to f21) to RS0–RS3.
+    /// </summary>
+    private static readonly (int FromBoard, string From, int ToBoard, string To)[] ViaWires =
+    [
+        (SecondBoard, "j29", SecondBoard, "bp30"), (SecondBoard, "j10", SecondBoard, "bn30"),
+        (SecondBoard, "bp1", 1, "tp40"), (SecondBoard, "bn1", 1, "tn40"),
+        (1, "b34", 1, "a36"), (1, "c26", 1, "a35"), (1, "a37", SecondBoard, "a27"), (1, "c27", SecondBoard, "a26"),
+        (1, "b16", SecondBoard, "a28"), (1, "c13", SecondBoard, "a25"), (1, "a10", SecondBoard, "a16"),
+        (1, "c17", SecondBoard, "a17"), (1, "c18", SecondBoard, "a18"), (1, "c19", SecondBoard, "a19"), (1, "c20", SecondBoard, "a20"),
+        (1, "c21", SecondBoard, "a21"), (1, "c22", SecondBoard, "a22"), (1, "c23", SecondBoard, "a23"), (1, "c24", SecondBoard, "a24"),
+        (1, "i18", SecondBoard, "a12"), (1, "i19", SecondBoard, "a13"), (1, "i20", SecondBoard, "a14"), (1, "i21", SecondBoard, "a15"),
     ];
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
@@ -207,6 +225,36 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.All(data[0x0000], value => Assert.Equal(-1, value));
     }
 
+    [Fact]
+    public void Wired_at_6000_the_65C22_takes_FF_into_DDRB_then_55_into_ORB_and_port_B_carries_55()
+    {
+        // Steps 2.2 to 2.11 under LDA #$FF, STA $6002, LDA #$55, STA $6000, then JMP to itself.
+        var content = Filled(0xEA);
+        content[0x7FFC] = 0x00;
+        content[0x7FFD] = 0x80;
+        byte[] program = [0xA9, 0xFF, 0x8D, 0x02, 0x60, 0xA9, 0x55, 0x8D, 0x00, 0x60, 0x4C, 0x0A, 0x80];
+        program.CopyTo(content, 0);
+        CopyReference(RomCareer, workbench => WithVia(WithDecoder(WithRom(workbench, content))));
+        var career = _data.LoadCareer(RomCareer, CoreMod.Loaded.Parts);
+        var clock = new HandClock();
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        var addresses = new HashSet<int>();
+        Snapshot? last = null;
+
+        var events = RunAfterReset(loop, clock, firstCommand: 1, snapshot =>
+        {
+            addresses.Add(AddressBus(snapshot));
+            last = snapshot;
+        });
+
+        Assert.Empty(events.OfType<Rejected>());
+        Assert.Empty(events.OfType<ShortCircuit>());
+        Assert.Contains(0x6002, addresses);
+        Assert.Contains(0x6000, addresses);
+        // PB0–PB7, read on their Nets: $55, PB0 first at 1.
+        Assert.Equal(0x55, PortB(last!));
+    }
+
     /// <summary>The address the processor drives on A0–A15 in a snapshot, its lines read as they are; −1 while one floats.</summary>
     private static int AddressBus(Snapshot snapshot)
     {
@@ -260,6 +308,54 @@ public sealed class RomFullOfInstructionsTests : IDisposable
                 ["id"] = 200 + i, ["part"] = "core.wire", ["shape"] = shape,
                 ["from"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].From },
                 ["to"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].To },
+            });
+        }
+        return workbench;
+    }
+
+    /// <summary>The byte on the 65C22's PB0–PB7 in a snapshot, read on their Nets; −1 while one is not driven strong.</summary>
+    private static int PortB(Snapshot snapshot)
+    {
+        var via = snapshot.Topology.Parts.Single(part => part.Part.PartId == "core.w65c22");
+        var value = 0;
+        for (var line = 0; line < 8; line++)
+        {
+            var pin = via.Data.Pins.Single(each => each.Name == $"PB{line}").Number;
+            var level = snapshot.NetValues[via.NetOfPin[pin - 1]];
+            if (level == NetValue.Strong1) value |= 1 << line;
+            else if (level != NetValue.Strong0) return -1;
+        }
+        return value;
+    }
+
+    /// <summary>The build with a second breadboard below the first, the 65C22 on it, wired at <c>$6000</c>.</summary>
+    private static JsonObject WithVia(JsonObject workbench)
+    {
+        var parts = workbench["parts"]!.AsArray();
+        var board = parts.Single(part => (int)part!["id"]! == 1)!.DeepClone().AsObject();
+        board["id"] = SecondBoard;
+        board["y"] = 2500;
+        parts.Add(board);
+
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.w65c22", out var via));
+        var pins = new JsonArray();
+        for (var pin = 1; pin <= 40; pin++)
+            pins.Add(new JsonObject { ["pin"] = pin, ["holder"] = SecondBoard, ["hole"] = pin <= 20 ? $"f{9 + pin}" : $"e{50 - pin}" });
+        parts.Add(new JsonObject
+        {
+            ["id"] = Via, ["part"] = "core.w65c22", ["shape"] = ShapeFingerprint.Of(via.Data), ["x"] = 0, ["y"] = 2500, ["pins"] = pins,
+        });
+
+        var wires = workbench["wires"]!.AsArray();
+        var shape = ShapeFingerprint.Of(CoreMod.Loaded.Parts.Parts.Single(part => part.Data.Id == "core.wire").Data);
+        for (var i = 0; i < ViaWires.Length; i++)
+        {
+            var (fromBoard, from, toBoard, to) = ViaWires[i];
+            wires.Add(new JsonObject
+            {
+                ["id"] = 300 + i, ["part"] = "core.wire", ["shape"] = shape,
+                ["from"] = new JsonObject { ["part"] = fromBoard, ["hole"] = from },
+                ["to"] = new JsonObject { ["part"] = toBoard, ["hole"] = to },
             });
         }
         return workbench;

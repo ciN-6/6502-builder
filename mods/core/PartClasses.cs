@@ -80,3 +80,11 @@ public sealed class Hc00Part : IPartClass
 
     public IPartDrawing? Drawing => Hc00.Data.Drawing;
 }
+
+/// <summary>The class of <c>core.w65c22</c>: its chip and its silkscreen.</summary>
+public sealed class W65C22Part : IPartClass
+{
+    public IChip? CreateChip() => new W65C22();
+
+    public IPartDrawing? Drawing => W65C22.Data.Drawing;
+}

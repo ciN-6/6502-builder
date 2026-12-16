@@ -1,0 +1,337 @@
+using RetroComputer.Modding;
+using RetroComputer.Modding.Testing;
+
+namespace RetroComputer.Mods.Core.Tests;
+
+/// <summary>
+/// The 65C22 on the part test bench: ports B and A, their data direction registers, the chip selects, PHI2 and RESB.
+/// Registers 4 to 15 wait for their milestones.
+/// </summary>
+public sealed class W65C22Tests
+{
+    [Fact]
+    public void The_65C22_is_a_wide_40_pin_DIP_with_the_W65C22S_pinout()
+    {
+        var data = W65C22.Data;
+
+        Assert.Equal("core.w65c22", data.Id);
+        Assert.Equal("core.part.w65c22", data.NameKey);
+        Assert.Equal(new DipPackage(40, DipWidth.Wide), data.Package);
+        Assert.Equal(
+            [
+                "VSS", "PA0", "PA1", "PA2", "PA3", "PA4", "PA5", "PA6", "PA7",
+                "PB0", "PB1", "PB2", "PB3", "PB4", "PB5", "PB6", "PB7", "CB1", "CB2", "VDD",
+                "IRQB", "R/WB", "CS2B", "CS1", "PHI2", "D7", "D6", "D5", "D4", "D3", "D2", "D1", "D0",
+                "RESB", "RS3", "RS2", "RS1", "RS0", "CA2", "CA1",
+            ],
+            data.Pins.Select(pin => pin.Name));
+        Assert.Equal(PinKind.Ground, data.Pins[W65C22.Vss - 1].Kind);
+        Assert.Equal(PinKind.Power, data.Pins[W65C22.Vdd - 1].Kind);
+        Assert.Equal(PinKind.OpenDrain, data.Pins[W65C22.Irqb - 1].Kind);
+        for (var bit = 0; bit < 8; bit++)
+        {
+            Assert.Equal($"PA{bit}", data.Pins[W65C22.PortAPins[bit] - 1].Name);
+            Assert.Equal($"PB{bit}", data.Pins[W65C22.PortBPins[bit] - 1].Name);
+            Assert.Equal($"D{bit}", data.Pins[W65C22.DataPins[bit] - 1].Name);
+        }
+        for (var bit = 0; bit < 4; bit++)
+            Assert.Equal($"RS{bit}", data.Pins[W65C22.RegisterSelectPins[bit] - 1].Name);
+    }
+
+    [Fact]
+    public void Writing_DDRB_then_ORB_drives_port_B_and_the_lines_left_as_inputs_float()
+    {
+        var via = new Via();
+
+        via.Write(W65C22.Ddrb, 0x0F);
+        via.Write(W65C22.Orb, 0x55);
+
+        Assert.Equal(
+            [NetValue.Strong1, NetValue.Strong0, NetValue.Strong1, NetValue.Strong0, NetValue.Z, NetValue.Z, NetValue.Z, NetValue.Z],
+            via.PortB.Select(via.Bench.Read));
+        Assert.All(via.PortA, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+    }
+
+    [Fact]
+    public void All_ones_in_DDRB_put_ORB_on_port_B_and_DDRA_does_the_same_for_port_A()
+    {
+        var via = new Via();
+
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        via.Write(W65C22.Ddra, 0xFF);
+        via.Write(W65C22.Ora, 0xA0);
+
+        Assert.Equal(0x55, via.PortValue(via.PortB));
+        Assert.Equal(0xA0, via.PortValue(via.PortA));
+        Assert.Equal(0xFF, via.Read(W65C22.Ddrb));
+        Assert.Equal(0xFF, via.Read(W65C22.Ddra));
+    }
+
+    [Fact]
+    public void Reading_IRB_gives_ORB_on_the_outputs_and_the_pins_on_the_inputs()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0x0F);
+        via.Write(W65C22.Orb, 0x05);
+        for (var bit = 4; bit < 8; bit++)
+            via.Bench.Drive(via.PortB[bit], bit is 5 or 7 ? NetValue.Strong1 : NetValue.Strong0);
+
+        Assert.Equal(0xA5, via.Read(W65C22.Orb));
+    }
+
+    [Fact]
+    public void Reading_IRA_gives_the_pins_and_an_input_at_no_level_reads_X()
+    {
+        var via = new Via();
+        for (var bit = 0; bit < 7; bit++)
+            via.Bench.Drive(via.PortA[bit], (0x3C >> bit & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+
+        via.StartRead(W65C22.Ora);
+
+        Assert.Equal(0x3C, via.DataValue(mask: 0x7F));
+        Assert.Equal(NetValue.X, via.Bench.Read(via.Data[7]));
+    }
+
+    [Fact]
+    public void A_read_drives_the_data_bus_only_while_PHI2_is_high()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xC3);
+
+        via.StartRead(W65C22.Ddrb);
+        Assert.Equal(0xC3, via.DataValue());
+
+        via.Bench.Drive(via.Phi2, NetValue.Strong0);
+        Assert.All(via.Data, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void Unselected_it_lets_go_of_the_data_bus_and_ignores_writes(bool cs1, bool cs2b)
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x00);
+
+        via.Write(W65C22.Orb, 0xFF, cs1, cs2b);
+        via.StartRead(W65C22.Ddrb, cs1, cs2b);
+
+        Assert.All(via.Data, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        Assert.Equal(0x00, via.PortValue(via.PortB));
+    }
+
+    [Fact]
+    public void A_write_is_taken_on_the_falling_edge_of_PHI2_not_before()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x00);
+
+        via.Select(W65C22.Orb, write: true);
+        via.DriveData(0x42);
+        via.Bench.Drive(via.Phi2, NetValue.Strong1);
+        Assert.Equal(0x00, via.PortValue(via.PortB));
+
+        via.Bench.Drive(via.Phi2, NetValue.Strong0);
+        Assert.Equal(0x42, via.PortValue(via.PortB));
+    }
+
+    [Fact]
+    public void RESB_low_clears_DDRB_DDRA_ORB_and_ORA_and_every_port_line_floats()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        via.Write(W65C22.Ddra, 0xFF);
+        via.Write(W65C22.Ora, 0xAA);
+
+        via.Bench.Drive(via.Resb, NetValue.Strong0);
+        Assert.All([.. via.PortA, .. via.PortB], net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        via.Bench.Drive(via.Resb, NetValue.Strong1);
+
+        Assert.Equal(0x00, via.Read(W65C22.Ddrb));
+        Assert.Equal(0x00, via.Read(W65C22.Ddra));
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Ddra, 0xFF);
+        Assert.Equal(0x00, via.PortValue(via.PortB));
+        Assert.Equal(0x00, via.PortValue(via.PortA));
+    }
+
+    [Fact]
+    public void Registers_4_to_15_wait_for_their_milestones_they_read_00_and_writing_them_does_nothing()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        via.Write(W65C22.Ddra, 0x0F);
+        via.Write(W65C22.Ora, 0x0A);
+
+        for (var register = 4; register < 16; register++)
+        {
+            via.Write(register, 0xFF);
+            Assert.Equal(0x00, via.Read(register));
+        }
+
+        Assert.Equal(0x55, via.Read(W65C22.Orb));
+        Assert.Equal(0xFF, via.Read(W65C22.Ddrb));
+        Assert.Equal(0x0F, via.Read(W65C22.Ddra));
+        Assert.Equal(0x55, via.PortValue(via.PortB));
+        Assert.Equal(0x0A, via.PortValue(via.PortA, mask: 0x0F));
+        Assert.All(via.PortA.Skip(4), net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        Assert.Equal(NetValue.Z, via.Bench.Read(via.Irqb));
+    }
+
+    [Fact]
+    public void Without_power_its_pins_are_released_and_at_power_on_its_ports_come_from_the_seed_until_a_reset()
+    {
+        var first = PortsAtPowerOn(seed: 3);
+
+        Assert.Equal(first, PortsAtPowerOn(seed: 3));
+        Assert.NotEqual(first, PortsAtPowerOn(seed: 4));
+    }
+
+    [Fact]
+    public void Its_silkscreen_reads_the_W65C22S_untranslated()
+    {
+        Assert.Same(W65C22.Data.Drawing, new W65C22Part().Drawing);
+        Assert.Equal("W65C22S6TPG-14", W65C22Drawing.Marking);
+    }
+
+    /// <summary>Port A and port B as they are driven right after power-on, RESB high.</summary>
+    private static NetValue[] PortsAtPowerOn(ulong seed)
+    {
+        var via = new Via(seed, modelsSupplies: true);
+        via.Bench.Drive(via.Resb, NetValue.Strong1);
+        Assert.False(via.Bench.IsPowered(via.Part));
+        Assert.All([.. via.PortA, .. via.PortB], net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+
+        via.Bench.Drive(via.Vdd, NetValue.Strong1);
+        via.Bench.Drive(via.Vss, NetValue.Strong0);
+        Assert.True(via.Bench.IsPowered(via.Part));
+        return [.. via.PortA.Concat(via.PortB).Select(via.Bench.Read)];
+    }
+
+    /// <summary>A 65C22 on the bench, every pin on a net of its own, reset once so that it starts cleared.</summary>
+    private sealed class Via
+    {
+        public Via(ulong seed = 1, bool modelsSupplies = false)
+        {
+            Bench = new PartTestBench(seed, modelsSupplies);
+            Part = Bench.Place(W65C22.Data, new W65C22());
+            PortA = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.PortAPins[bit]))];
+            PortB = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.PortBPins[bit]))];
+            Data = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.DataPins[bit]))];
+            Rs = [.. Enumerable.Range(0, 4).Select(bit => Wire(W65C22.RegisterSelectPins[bit]))];
+            Rwb = Wire(W65C22.Rwb);
+            Cs1 = Wire(W65C22.Cs1);
+            Cs2b = Wire(W65C22.Cs2b);
+            Phi2 = Wire(W65C22.Phi2);
+            Resb = Wire(W65C22.Resb);
+            Irqb = Wire(W65C22.Irqb);
+            Vdd = Wire(W65C22.Vdd);
+            Vss = Wire(W65C22.Vss);
+            if (modelsSupplies) return;
+
+            Bench.Drive(Phi2, NetValue.Strong0);
+            Bench.Drive(Rwb, NetValue.Strong1);
+            Bench.Drive(Resb, NetValue.Strong0);
+            Bench.Drive(Resb, NetValue.Strong1);
+        }
+
+        public PartTestBench Bench { get; }
+        public BenchPart Part { get; }
+        public BenchNet[] PortA { get; }
+        public BenchNet[] PortB { get; }
+        public BenchNet[] Data { get; }
+        public BenchNet[] Rs { get; }
+        public BenchNet Rwb { get; }
+        public BenchNet Cs1 { get; }
+        public BenchNet Cs2b { get; }
+        public BenchNet Phi2 { get; }
+        public BenchNet Resb { get; }
+        public BenchNet Irqb { get; }
+        public BenchNet Vdd { get; }
+        public BenchNet Vss { get; }
+
+        /// <summary>Selects the register, PHI2 low, the chip selected unless said otherwise.</summary>
+        public void Select(int register, bool write, bool cs1 = true, bool cs2b = false)
+        {
+            Bench.Drive(Phi2, NetValue.Strong0);
+            Bench.Drive(Cs1, Strong(cs1));
+            Bench.Drive(Cs2b, Strong(cs2b));
+            for (var bit = 0; bit < 4; bit++)
+                Bench.Drive(Rs[bit], Strong((register >> bit & 1) != 0));
+            Bench.Drive(Rwb, Strong(!write));
+        }
+
+        public void DriveData(int value)
+        {
+            for (var bit = 0; bit < 8; bit++)
+                Bench.Drive(Data[bit], Strong((value >> bit & 1) != 0));
+        }
+
+        /// <summary>A whole write cycle, as the processor does it: PHI2 rises, then falls with the data on the bus.</summary>
+        public void Write(int register, int value, bool cs1 = true, bool cs2b = false)
+        {
+            Select(register, write: true, cs1, cs2b);
+            DriveData(value);
+            Bench.Drive(Phi2, NetValue.Strong1);
+            Bench.Drive(Phi2, NetValue.Strong0);
+            ReleaseData();
+            Bench.Drive(Rwb, NetValue.Strong1);
+        }
+
+        /// <summary>A read cycle up to PHI2 high, the register on the data bus.</summary>
+        public void StartRead(int register, bool cs1 = true, bool cs2b = false)
+        {
+            Select(register, write: false, cs1, cs2b);
+            Bench.Drive(Phi2, NetValue.Strong1);
+        }
+
+        /// <summary>A whole read cycle: the byte on the data bus while PHI2 is high.</summary>
+        public int Read(int register)
+        {
+            StartRead(register);
+            var value = DataValue();
+            Bench.Drive(Phi2, NetValue.Strong0);
+            return value;
+        }
+
+        /// <summary>The byte on D0–D7; each line under the mask must be strong.</summary>
+        public int DataValue(int mask = 0xFF) => Value(Data, mask);
+
+        /// <summary>The byte on a port's lines; each line under the mask must be strong.</summary>
+        public int PortValue(BenchNet[] port, int mask = 0xFF) => Value(port, mask);
+
+        private int Value(BenchNet[] nets, int mask)
+        {
+            var value = 0;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                if ((mask >> bit & 1) == 0) continue;
+                var level = Bench.Read(nets[bit]);
+                Assert.True(level is NetValue.Strong0 or NetValue.Strong1, $"line {bit} is {level}");
+                if (level == NetValue.Strong1) value |= 1 << bit;
+            }
+            return value;
+        }
+
+        private void ReleaseData()
+        {
+            foreach (var net in Data)
+                Bench.Drive(net, NetValue.Z);
+        }
+
+        private BenchNet Wire(int pin)
+        {
+            var net = Bench.AddNet();
+            Bench.Connect(Part, pin, net);
+            return net;
+        }
+
+        private static NetValue Strong(bool high) => high ? NetValue.Strong1 : NetValue.Strong0;
+    }
+}
