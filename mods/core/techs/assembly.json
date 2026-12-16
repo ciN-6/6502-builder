@@ -1,0 +1,8 @@
+{
+  "id": "core.assembly",
+  "nameKey": "core.tech.assembly",
+  "unlockConditions": [ { "record": { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } } ],
+  "money": 50,
+  "panels": ["core.editor.assembly"],
+  "simulationSpeedCeiling": 1
+}

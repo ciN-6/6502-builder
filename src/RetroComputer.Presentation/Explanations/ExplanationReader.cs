@@ -136,8 +136,16 @@ public sealed class ExplanationReader
     private ExplanationBlock? Fenced(Md.FencedCodeBlock fenced)
     {
         var info = fenced.Info ?? "";
-        if (info.Length == 0 || info == Assembly)
+        if (info.Length == 0)
             return new CodeListing(info, fenced.Lines.ToString());
+        if (info == Assembly)
+        {
+            var code = fenced.Lines.ToString();
+            return new CodeListing(info, code)
+            {
+                Segments = _context.Assembler?.Assemble(code).Segments.Where(segment => segment.Kind != SegmentKind.Error).ToList() ?? [],
+            };
+        }
 
         if (!_context.FigureKinds.TryGetValue(info, out var kind))
         {

@@ -73,7 +73,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
             if (e.PropertyName == nameof(InstructionPanelViewModel.TechId))
                 TechTree.OnShown(Instruction.TechId);
         };
-        Editor = new EditorViewModel(_channels);
+        Editor = new EditorViewModel(_channels, new AssemblyViewModel(_channels, localizer, parts));
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
@@ -208,6 +208,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 continue;
             foreach (var panel in tech.Panels)
             {
+                if (panel == CorePanels.EditorAssembly && Editor.Assembly is { } assembly)
+                    assembly.IsOpen = true;
                 if (Drawers.Knows(panel))
                     Drawers.ShowPanel(panel);
             }
@@ -267,6 +269,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 break;
             case HintGiven hint:
                 Instruction.OnHintGiven(hint);
+                break;
+            case SourceAssembled assembled:
+                Editor.Assembly?.OnEvent(assembled);
                 break;
             case CareerOpened opened:
                 OnCareerOpened(opened.DrawerLayout);

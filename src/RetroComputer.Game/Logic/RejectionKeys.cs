@@ -114,6 +114,9 @@ public static class RejectionKeys
     /// <summary>The chip's package does not fit the socket: <c>{part}</c> (name key).</summary>
     public const string ChipDoesNotFit = "core.rejected.chip-does-not-fit";
 
+    /// <summary>No part placed on the main build has an assembler to assemble the Editor's source with: no processor.</summary>
+    public const string NoAssembler = "core.rejected.no-assembler";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -121,6 +124,6 @@ public static class RejectionKeys
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned, OutsideEditorImage,
-        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit,
+        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit, NoAssembler,
     ];
 }

@@ -335,6 +335,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case Buy buy: Buy(buy); break;
             case WriteEditorBytes write: Write(write); break;
             case FillEditorImage fill: Fill(fill); break;
+            case SetEditorSource source: Set(source); break;
+            case AssembleEditorSource assemble: Assemble(assemble); break;
             case MoveChipToProgrammer move: Move(move); break;
             case MoveChipFromProgrammer move: Move(move); break;
             case ReadChipToEditor read: Read(read); break;
@@ -404,14 +406,59 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             return;
         }
         if (PlayedCareer.Editor.Write(command.Offset, command.Bytes.AsSpan()))
-            _careerChanged = true;
+            EditorImageChanged();
     }
 
     /// <summary>Fills the Editor's image with one byte; the build is untouched.</summary>
     private void Fill(FillEditorImage command)
     {
         if (PlayedCareer.Editor.Fill(command.Value))
+            EditorImageChanged();
+    }
+
+    /// <summary>The Editor's image changed by hand or from a chip: it no longer comes from the source.</summary>
+    private void EditorImageChanged()
+    {
+        PlayedCareer.IsEditorOutOfDate = true;
+        _careerChanged = true;
+    }
+
+    /// <summary>Gives the Editor a new source; the build is untouched.</summary>
+    private void Set(SetEditorSource command)
+    {
+        if (PlayedCareer.SetEditorSource(command.Source ?? ""))
             _careerChanged = true;
+    }
+
+    /// <summary>
+    /// Assembles the Editor's source with the assembler of the first part placed on the main build that has one, in the
+    /// order of their ids: its image takes the place of the Editor's, or its errors come back and the image stays.
+    /// </summary>
+    private void Assemble(AssembleEditorSource command)
+    {
+        IAssembler? assembler = null;
+        foreach (var part in PlayedCareer.MainWorkbench.Build.Parts)
+        {
+            if (_registry.TryGet(part.PartId, out var registered) && registered.Data.Assembler is { } found)
+            {
+                assembler = found;
+                break;
+            }
+        }
+        if (assembler is null)
+        {
+            Reject(command, RejectionKeys.NoAssembler);
+            return;
+        }
+
+        var errors = EditorAssembly.Assemble(assembler, PlayedCareer.EditorSource, out var image);
+        if (image is not null)
+        {
+            if (PlayedCareer.Editor.Write(0, image) | PlayedCareer.IsEditorOutOfDate)
+                _careerChanged = true;
+            PlayedCareer.IsEditorOutOfDate = false;
+        }
+        _events.Enqueue(new SourceAssembled(command.Id, errors));
     }
 
     // ---- The programmer. ----
@@ -497,7 +544,12 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         var content = Build.Content(chip.Id);
         var bytes = content.IsEmpty ? memory.NewErased() : content.ToArray();
         if (PlayedCareer.Editor.Write(0, bytes.AsSpan(0, Math.Min(bytes.Length, EditorImage.Size))))
+            EditorImageChanged();
+        if (Build.Source(chip.Id) is { } source)
+        {
+            PlayedCareer.RestoreEditorSource(source.Text, source.IsOutOfDate);
             _careerChanged = true;
+        }
     }
 
     /// <summary>
@@ -513,6 +565,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         var image = PlayedCareer.Editor.Bytes;
         image[..Math.Min(image.Length, bytes.Length)].CopyTo(bytes);
         Build.SetContent(chip.Id, bytes);
+        Build.SetSource(chip.Id, PlayedCareer.EditorSource.Length == 0 ? null : new ChipSource(PlayedCareer.EditorSource, PlayedCareer.IsEditorOutOfDate));
         _unsaved = true;
     }
 

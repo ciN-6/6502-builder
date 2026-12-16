@@ -100,6 +100,21 @@ public sealed record WriteEditorBytes(long Id, int Offset, ImmutableArray<byte> 
 public sealed record FillEditorImage(long Id, byte Value) : Command(Id);
 
 /// <summary>
+/// Gives the Editor its assembly source as the player typed it, saved with the career. A source that changes no longer
+/// matches the image until it is assembled again.
+/// </summary>
+/// <param name="Source">The whole source.</param>
+public sealed record SetEditorSource(long Id, string Source) : Command(Id);
+
+/// <summary>
+/// "Assemble": assembles the Editor's source with the assembler of the processor placed on the main build, and puts the
+/// image it gives in place of the Editor's, source and image matching again; or answers with the errors, keeping the image.
+/// Either way a <see cref="SourceAssembled"/> event answers. Refused when no part placed on the main build has an
+/// assembler.
+/// </summary>
+public sealed record AssembleEditorSource(long Id) : Command(Id);
+
+/// <summary>
 /// Moves a programmable chip from the build into the programmer's socket, apart from the circuit: it keeps its bytes, and
 /// it is a change to the build. Refused for a chip with no non-volatile memory, one that does not fit the socket, one on
 /// which a wire hangs, and a socket that already holds a chip.
@@ -120,14 +135,15 @@ public sealed record MoveChipFromProgrammer(long Id, int ProgrammerId, Workbench
 
 /// <summary>
 /// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip
-/// address <c>$0000</c>. Refused when the socket is empty.
+/// address <c>$0000</c>, and the source it was written with, if any, into the Editor's source. Refused when the socket
+/// is empty.
 /// </summary>
 /// <param name="ProgrammerId">The programmer's id in the build.</param>
 public sealed record ReadChipToEditor(long Id, int ProgrammerId) : Command(Id);
 
 /// <summary>
 /// "Write from Editor": writes the Editor's image, from chip address <c>$0000</c>, into the chip in the programmer's socket,
-/// as many bytes as it holds. Refused when the socket is empty.
+/// as many bytes as it holds, and keeps the Editor's source with the chip. Refused when the socket is empty.
 /// </summary>
 /// <param name="ProgrammerId">The programmer's id in the build.</param>
 public sealed record WriteChipFromEditor(long Id, int ProgrammerId) : Command(Id);

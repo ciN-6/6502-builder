@@ -17,6 +17,7 @@ public sealed class Build
     private readonly SortedDictionary<int, PlacedWire> _wires = [];
     private readonly Dictionary<(int PartId, string ControlId), int> _controls = [];
     private readonly SortedDictionary<int, byte[]> _contents = [];
+    private readonly SortedDictionary<int, ChipSource> _sources = [];
 
     /// <summary>What occupies each hole, by the id of the part holding it: a planted pin's part or a wire.</summary>
     private readonly Dictionary<(int HolderId, string Hole), int> _occupants = [];
@@ -60,6 +61,12 @@ public sealed class Build
 
     /// <summary>Every chip's bytes that are not erased, by part id.</summary>
     public IEnumerable<KeyValuePair<int, byte[]>> Contents => _contents;
+
+    /// <summary>
+    /// The Editor's source a chip was written with by the programmer, beside its bytes, and whether it matched them;
+    /// <see langword="null"/> for a chip never written from an Editor with a source. It goes with the chip, as its bytes do.
+    /// </summary>
+    public ChipSource? Source(int partId) => _sources.GetValueOrDefault(partId);
 
     /// <summary>The part the socket of the part <paramref name="holderId"/> holds, if any.</summary>
     public bool TryGetSocketed(int holderId, [NotNullWhen(true)] out PlacedPart? chip)
@@ -120,6 +127,7 @@ public sealed class Build
         foreach (var key in _controls.Keys.Where(key => key.PartId == id).ToList())
             _controls.Remove(key);
         _contents.Remove(id);
+        _sources.Remove(id);
     }
 
     internal void RemoveWire(int id)
@@ -159,7 +167,23 @@ public sealed class Build
             throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
         _contents[partId] = bytes.ToArray();
     }
+
+    /// <summary>Gives a placed chip the source it was written with, or takes it away.</summary>
+    internal void SetSource(int partId, ChipSource? source)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        if (source is null)
+            _sources.Remove(partId);
+        else
+            _sources[partId] = source;
+    }
 }
+
+/// <summary>The Editor's source a chip was written with, kept beside its bytes.</summary>
+/// <param name="Text">The source.</param>
+/// <param name="IsOutOfDate">Whether it no longer matched the image written, as the Editor's flag said.</param>
+public sealed record ChipSource(string Text, bool IsOutOfDate);
 
 /// <summary>A part placed in a build, wires aside.</summary>
 /// <param name="Id">Its id in the build, chosen by the view.</param>

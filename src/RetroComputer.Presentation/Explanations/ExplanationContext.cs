@@ -20,6 +20,9 @@ public sealed record ExplanationContext(
         return new(mods.Parts, mods.FigureKinds, mods.Values, localizer);
     }
 
+    /// <summary>The assembler <c>asm</c> blocks are coloured with: the first part's, in the order of their ids, that has one; none otherwise.</summary>
+    public IAssembler? Assembler => Parts.Parts.Select(part => part.Data.Assembler).FirstOrDefault(assembler => assembler is not null);
+
     /// <summary>The data of the part <paramref name="id"/>, or <see langword="null"/> for an unknown one.</summary>
     public PartData? FindPart(string id) => Parts.TryGet(id, out var part) ? part.Data : null;
 }

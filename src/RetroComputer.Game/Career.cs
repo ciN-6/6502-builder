@@ -5,7 +5,7 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// One game the player has going. For now: the main build on its workbench, the inventory, the money,
-/// the records, the unlocked techs and the unlock conditions already met, the Editor's image, and where the panels of its drawers sit. Once
+/// the records, the unlocked techs and the unlock conditions already met, the Editor's image and assembly source, and where the panels of its drawers sit. Once
 /// handed to the logic thread, only that thread touches it.
 /// </summary>
 public sealed class Career
@@ -29,6 +29,38 @@ public sealed class Career
 
     /// <summary>The image of the Editor, which the player writes in hex; erased in a new career.</summary>
     public EditorImage Editor { get; } = new();
+
+    /// <summary>
+    /// The Editor's assembly source, which the player writes once <em>Assembly</em> is unlocked and assembles into
+    /// <see cref="Editor"/>; empty in a new career.
+    /// </summary>
+    public string EditorSource { get; private set; } = "";
+
+    /// <summary>
+    /// Whether the Editor's source and image no longer match: one of them changed since the source was last assembled
+    /// into the image. A new career's empty source and erased image match.
+    /// </summary>
+    public bool IsEditorOutOfDate { get; set; }
+
+    /// <summary>Gives the Editor a new source; a source that changes no longer matches the image.</summary>
+    /// <returns>Whether it changed.</returns>
+    public bool SetEditorSource(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source == EditorSource)
+            return false;
+        EditorSource = source;
+        IsEditorOutOfDate = true;
+        return true;
+    }
+
+    /// <summary>The Editor's source and whether it matches the image, as a saved career or a chip read back brings them.</summary>
+    internal void RestoreEditorSource(string source, bool isOutOfDate)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        EditorSource = source;
+        IsEditorOutOfDate = isOutOfDate;
+    }
 
     /// <summary>The parts owned but not placed.</summary>
     public Inventory Inventory { get; } = new();

@@ -92,7 +92,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Render();
         var tree = Assert.Single(Right.GetVisualDescendants().OfType<TechTreeView>());
         Assert.Equal(
-            ["The bare processor", "Clock", "Reset", "Bus monitor", "A ROM full of instructions"],
+            ["The bare processor", "Clock", "Reset", "Bus monitor", "A ROM full of instructions", "Assembly"],
             tree.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tech-name")).Select(button => button.Content));
         var records = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("record")).Select(text => text.Text);
         Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet"], records);
