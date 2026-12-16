@@ -9,3 +9,4 @@ bin/
 obj/
 TestResults/
 BenchmarkDotNet.Artifacts/
+publish/
