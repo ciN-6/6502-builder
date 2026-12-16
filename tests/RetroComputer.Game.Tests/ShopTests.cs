@@ -118,6 +118,26 @@ public sealed class ShopTests
     }
 
     [Fact]
+    public void The_copies_already_on_the_build_take_the_better_grade_bought_and_their_selector_opens_its_positions()
+    {
+        var driver = Driver(1000);
+        var placed = driver.Send(id => new PlacePart(id, 9, TestParts.Lever.Id, "basic", default));
+        driver.Slice();
+        var closed = driver.Send(id => new SetControl(id, 9, "level", 2));
+        driver.Slice();
+        Assert.Equal(RejectionKeys.NoSuchControlValue, Refusal(driver, closed).MessageKey);
+
+        driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
+        var bought = driver.Slice();
+        Assert.Equal("pro", Assert.Single(bought.Topology.Parts).Part.Grade);
+
+        var open = driver.Send(id => new SetControl(id, 9, "level", 2));
+        var snapshot = driver.Slice();
+        Assert.DoesNotContain(driver.Events(), e => e is Rejected rejected && (rejected.CommandId == open || rejected.CommandId == placed));
+        Assert.Equal([2, 0], Assert.Single(snapshot.Topology.Parts).ControlValues);
+    }
+
+    [Fact]
     public void A_better_grade_of_equipment_is_bought_one_at_a_time()
     {
         var driver = Driver(1000);

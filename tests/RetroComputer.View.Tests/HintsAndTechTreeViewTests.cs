@@ -95,7 +95,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
             ["The bare processor", "Clock", "Reset", "Bus monitor", "A ROM full of instructions", "Assembly"],
             tree.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tech-name")).Select(button => button.Content));
         var records = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("record")).Select(text => text.Text);
-        Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet"], records);
+        Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet", "Record of Rotation: none yet"], records);
         var conditions = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("condition")).Select(text => text.Text);
         Assert.Contains("Place on the main build: Push-button", conditions);
         Screenshots.Save(_window, "tech-tree.png");

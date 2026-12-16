@@ -13,7 +13,7 @@ A continuous check the game runs on the build whenever it is running, such as a 
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
-A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink reads the eight LEDs of port B. A validation runs as soon as its interface part is on the running main build, with nothing to start.
+A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation runs as soon as its interface part is on the running main build, with nothing to start.
 _Avoid_: Probe, sensor, port
 
 **Judge**:

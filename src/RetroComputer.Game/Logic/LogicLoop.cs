@@ -394,6 +394,16 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             return;
         }
         _careerChanged = true;
+
+        // A better grade of equipment replaces the one owned: the copies already placed take it, so a clock module
+        // on the build runs at once as fast as the grade bought allows.
+        if (!PlayedCareer.EquipmentGrades.TryGetValue(command.PartId, out var owned)) return;
+        foreach (var part in Build.Parts.ToList())
+        {
+            if (part.PartId != command.PartId || part.Grade == owned) continue;
+            Build.SetGrade(part.Id, owned);
+            _buildChanged = true;
+        }
     }
 
     /// <summary>Writes bytes into the Editor's image; the build is untouched, so the streak runs on.</summary>

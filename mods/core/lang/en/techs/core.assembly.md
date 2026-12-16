@@ -128,3 +128,46 @@ loop:
 When the source and the image no longer match, because you changed one of them since you last assembled, the Assembly
 tab says the image is not up to date. A chip written with the programmer keeps the source it was written with, and
 "Read chip → Editor" brings it back.
+
+## Rotate through the carry
+
+Now that the assembler counts the bytes for you, changing the program is a matter of a few lines. `ror`, *rotate
+right*, shifts every bit of the accumulator one place to the right: bit 0 goes into the carry flag, and the carry
+comes back into bit 7. The carry is a ninth bit, hidden from the LEDs.
+
+12. Change the loop to load `$50` once, then rotate it and show it, again and again:
+
+```asm
+  .org $8000
+
+reset:
+  lda #$ff
+  sta $6002
+
+  lda #$50
+loop:
+  ror
+  sta $6000
+  jmp loop
+
+  .org $fffc
+  .word reset
+  .word $0000
+```
+
+`lda #$50` stays out of the loop: inside, it would load the same value again at every turn.
+
+13. Assemble, write the EEPROM, put it back and reset. Two lit LEDs walk along the row, one step per store. Once a
+    turn, a lit LED leaves one end and stays away for a step before it comes back at the other: it is in the carry,
+    the hidden ninth position. The carry is whatever it was after the reset, so you may see a third lit LED
+    travelling with the other two.
+
+The **Rotation** validation watches the same eight LEDs as Blink, in the same order. It waits for `$50`, then checks
+each step of `ror` through the carry, always the same way, for two whole turns: 18 steps.
+
+## A faster clock
+
+At {core.clock-module.grade.slow.frequency}, each turn of the loop takes several seconds. The clock module also comes
+at {core.clock-module.grade.fast.frequency}: *Assembly* puts it for sale in the Shop, for
+{core.clock-module.grade.fast.price}. It is equipment: you buy it once, out of a positive balance, and keep it. Your
+clock module is then the faster one, and its knob turns on to 20, 50, 100, 200 and {core.clock-module.grade.fast.frequency}.

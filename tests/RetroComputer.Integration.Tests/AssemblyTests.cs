@@ -57,14 +57,15 @@ public sealed class AssemblyTests : IDisposable
     }
 
     [Fact]
-    public void Assembly_unlocks_on_a_record_of_Blink_pays_50_hands_out_no_part_and_opens_the_Editor_s_assembly()
+    public void Assembly_unlocks_on_a_record_of_Blink_pays_50_hands_out_no_part_opens_the_Editor_s_assembly_and_carries_Rotation_and_the_500_Hz_grade()
     {
         Assert.True(CoreMod.Loaded.Techs.TryGet(TechId, out var tech));
         Assert.Equal([new RecordThreshold("core.blink", "work-units-per-second", 0)], tech.UnlockConditions);
         Assert.Empty(tech.Batch);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor.assembly"], tech.Panels);
-        Assert.Empty(tech.Validations);
+        Assert.Equal(["core.rotation"], tech.Validations);
+        Assert.Equal([new AvailableGrade("core.clock-module", "fast")], tech.Grades);
     }
 
     [Fact]
