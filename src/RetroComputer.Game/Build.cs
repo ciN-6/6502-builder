@@ -155,6 +155,9 @@ public sealed class Build
             _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
     }
 
+    /// <summary>Places a part at another grade, keeping everything else: a piece of equipment whose better grade was bought.</summary>
+    internal void SetGrade(int partId, string grade) => _parts[partId] = _parts[partId] with { Grade = grade };
+
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
 
     /// <summary>

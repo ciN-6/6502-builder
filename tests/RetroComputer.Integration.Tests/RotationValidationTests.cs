@@ -1,0 +1,244 @@
+using System.Text.Json.Nodes;
+using RetroComputer.Game;
+using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
+using RetroComputer.Modding;
+
+namespace RetroComputer.Integration.Tests;
+
+/// <summary>
+/// The Rotation validation and the 500 Hz grade of <em>Assembly</em>, with the core mod, on the reference build of the
+/// tech (<c>ReferenceBuilds/assembly</c>): the build of <see cref="BlinkValidationTests"/>, its EEPROM holding the
+/// program of steps 3.9 and 3.10, assembled from the source the chip keeps: <c>$FF</c> to <c>$6002</c>, <c>$50</c> into
+/// A, then the loop <c>ror</c>, <c>sta $6000</c>, <c>jmp loop</c>. Its main build completes a streak, which proves the
+/// tech is not impossible.
+/// </summary>
+public sealed class RotationValidationTests : IDisposable
+{
+    private const int Button = 6, Clock = 4, Rom = 90;
+    private const long Millisecond = 1_000_000;
+    private const string ReferenceCareer = "assembly", Changed = "changed";
+
+    /// <summary>The LEDs' ids in the reference build, PB0's first.</summary>
+    private static readonly int[] Leds = [400, 401, 402, 403, 404, 405, 406, 407];
+
+    private static readonly RecordId RotationRecord = new("core.rotation", "work-units-per-second");
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
+    private readonly DataFolder _data;
+
+    public RotationValidationTests()
+    {
+        _data = new DataFolder(_folder);
+        CopyReference(ReferenceCareer, career => career, workbench => workbench);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+            Directory.Delete(_folder, recursive: true);
+    }
+
+    [Fact]
+    public void The_source_the_EEPROM_keeps_assembles_to_the_bytes_it_holds()
+    {
+        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
+        var build = career.MainWorkbench.Build;
+        var source = build.Source(Rom);
+        Assert.NotNull(source);
+        Assert.False(source.IsOutOfDate);
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
+
+        loop.Send(new SetEditorSource(1, source.Text));
+        loop.Send(new AssembleEditorSource(2));
+        loop.RunSlice();
+
+        Assert.Contains(Events(loop), gameEvent => gameEvent is SourceAssembled { Succeeded: true });
+        Assert.Equal(build.Content(Rom).ToArray(), career.Editor.Bytes.ToArray());
+    }
+
+    [Fact]
+    public void At_10_Hz_after_a_reset_two_lit_LEDs_rotate_through_the_carry_and_complete_a_streak_whose_record_is_kept()
+    {
+        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
+        var patterns = new List<int>();
+        var progress = new List<int>();
+
+        var events = Run(career, 30_000 * Millisecond, snapshot =>
+        {
+            progress.Add(snapshot.StreakProgress);
+            var pattern = Pattern(snapshot);
+            if (pattern >= 0 && (patterns.Count == 0 || patterns[^1] != pattern))
+                patterns.Add(pattern);
+        });
+
+        Assert.Empty(events.OfType<Rejected>());
+        Assert.Empty(events.OfType<ShortCircuit>());
+        Assert.Empty(events.OfType<PartExceptionThrown>());
+        var rotating = patterns.SkipWhile(pattern => pattern != 0x50).ToList();
+        Assert.True(rotating.Count > 18, string.Join(" ", patterns.Select(pattern => pattern.ToString("X2"))));
+        Assert.Contains(progress, each => each > 9 && each < 18);
+        // Eighteen steps of nine cycles each (ror 2, sta 4, jmp 3) at 10 Hz: 16.2 simulated seconds.
+        Assert.Equal(18 / 16.2, career.Records[RotationRecord], 6);
+    }
+
+    [Fact]
+    public void Before_Assembly_unlocks_the_same_build_rotates_but_the_judge_of_Rotation_records_nothing()
+    {
+        CopyReference(Changed, career =>
+        {
+            var techs = career["unlockedTechs"]!.AsArray();
+            techs.Remove(techs.Single(tech => (string)tech! == "core.assembly"));
+            career.Remove("records");
+            return career;
+        }, workbench => workbench);
+        var career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+
+        Run(career, 30_000 * Millisecond);
+
+        Assert.False(career.Records.ContainsKey(RotationRecord));
+        Assert.DoesNotContain("core.assembly", career.UnlockedTechs);
+    }
+
+    [Fact]
+    public void The_500_Hz_grade_is_refused_before_Assembly()
+    {
+        CopyReference(Changed, career =>
+        {
+            var techs = career["unlockedTechs"]!.AsArray();
+            techs.Remove(techs.Single(tech => (string)tech! == "core.assembly"));
+            career.Remove("records");
+            return career;
+        }, workbench => workbench);
+        var career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
+
+        loop.Send(new Buy(1, "core.clock-module", "fast", 1));
+        loop.RunSlice();
+
+        Assert.Equal(RejectionKeys.GradeNotAvailable, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
+        Assert.Equal("slow", career.EquipmentGrades["core.clock-module"]);
+    }
+
+    [Fact]
+    public void The_500_Hz_grade_is_refused_on_a_negative_balance()
+    {
+        CopyReference(Changed, career =>
+        {
+            career["money"] = -100;
+            return career;
+        }, workbench => workbench);
+        var career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
+
+        loop.Send(new Buy(1, "core.clock-module", "fast", 1));
+        loop.RunSlice();
+
+        Assert.Equal(RejectionKeys.MoneyNotPositive, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
+        Assert.Equal("slow", career.EquipmentGrades["core.clock-module"]);
+    }
+
+    [Fact]
+    public void Bought_after_Assembly_the_500_Hz_grade_takes_the_clock_module_on_the_build_up_to_500_Hz_and_the_streak_runs_faster()
+    {
+        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
+        var clock = new HandClock();
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        var money = career.Money.Cents;
+
+        loop.Send(new Buy(10, "core.clock-module", "fast", 1));
+        loop.Send(new SetControl(11, Clock, "frequency", 8));
+        loop.RunSlice();
+        var events = Events(loop);
+
+        Assert.Empty(events.OfType<Rejected>());
+        Assert.Equal("fast", career.EquipmentGrades["core.clock-module"]);
+        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var module));
+        Assert.Equal("fast", module.Grade);
+        Assert.Equal(money - 3000, career.Money.Cents);
+
+        events = Run(loop, clock, 2_000 * Millisecond);
+        Assert.Empty(events.OfType<Rejected>());
+        // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
+        Assert.Equal(18 / 0.324, career.Records[RotationRecord], 6);
+    }
+
+    /// <summary>The pattern the LEDs show in a snapshot, PB0's as bit 0; −1 while one is neither fully lit nor fully dark.</summary>
+    private static int Pattern(Snapshot snapshot)
+    {
+        var pattern = 0;
+        for (var bit = 0; bit < Leds.Length; bit++)
+        {
+            var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Leds[bit]);
+            var brightness = snapshot.PartVisuals[part.VisualOffset];
+            if (brightness == 1) pattern |= 1 << bit;
+            else if (brightness != 0) return -1;
+        }
+        return pattern;
+    }
+
+    private static List<GameEvent> Events(LogicLoop loop)
+    {
+        var events = new List<GameEvent>();
+        while (loop.TryTakeEvent(out var gameEvent))
+            events.Add(gameEvent);
+        return events;
+    }
+
+    private static List<GameEvent> Run(Career career, long until, Action<Snapshot>? seen = null)
+    {
+        var clock = new HandClock();
+        return Run(new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs), clock, until, seen);
+    }
+
+    /// <summary>
+    /// Powers on with the seed 42, presses the reset from 200 to 500 ms, then runs in slices of 4 ms with a snapshot each,
+    /// until the simulated time given. Gives the events.
+    /// </summary>
+    private static List<GameEvent> Run(LogicLoop loop, HandClock clock, long until, Action<Snapshot>? seen = null)
+    {
+        loop.Send(new SetPower(1, On: true));
+        loop.RunSlice();
+        var events = new List<GameEvent>();
+        long simulated = 0;
+        while (simulated < until)
+        {
+            if (simulated == 200 * Millisecond) loop.Send(new SetControl(2, Button, "press", 1));
+            if (simulated == 500 * Millisecond) loop.Send(new SetControl(3, Button, "press", 0));
+            clock.Advance(TimeSpan.FromMilliseconds(4));
+            loop.RequestSnapshot();
+            loop.RunSlice();
+            Assert.True(loop.TryTakeSnapshot(out var snapshot));
+            seen?.Invoke(snapshot);
+            simulated = snapshot.SimulatedTime;
+            while (loop.TryTakeEvent(out var gameEvent))
+                events.Add(gameEvent);
+        }
+        return events;
+    }
+
+    /// <summary>Copies the reference build's career into the data folder under an id, its career and workbench changed as given.</summary>
+    private void CopyReference(string careerId, Func<JsonObject, JsonObject> changeCareer, Func<JsonObject, JsonObject> changeWorkbench)
+    {
+        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", ReferenceCareer);
+        Directory.CreateDirectory(Path.GetDirectoryName(_data.WorkbenchFile(careerId, "main"))!);
+        var career = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "career.json")))!.AsObject();
+        File.WriteAllText(_data.CareerFile(careerId), changeCareer(career).ToJsonString());
+        var workbench = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "workbenches", "main.json")))!.AsObject();
+        File.WriteAllText(_data.WorkbenchFile(careerId, "main"), changeWorkbench(workbench).ToJsonString());
+    }
+
+    /// <summary>A real clock moved by hand.</summary>
+    private sealed class HandClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(_ticks);
+
+        public void Advance(TimeSpan time) => _ticks += time.Ticks;
+    }
+}
