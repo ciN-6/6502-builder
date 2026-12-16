@@ -140,3 +140,33 @@ The VIA is selected when [CS1](pin:core.w65c22/24) is 1 and [CS2B](pin:core.w65c
 After a reset DDRB and DDRA are 0: every line is an input and drives nothing. Store `$FF` at `$6002` and port B becomes
 eight outputs; store `$55` at `$6000` and [PB0](pin:core.w65c22/10)–[PB7](pin:core.w65c22/17) carry `01010101`,
 PB0 first at 1. The VIA's other registers, timers, shift register and interrupts, wait for later techs.
+
+## Light up port B
+
+An [LED](part:core.led) lights when its anode, the longer lead, is at 1 and its cathode, on the flat side of its dome,
+is at 0. A [220 Ω resistor](part:core.resistor-220) in series keeps the current through it low enough.
+
+22. Plant eight LEDs on the VIA's breadboard, one for each line of port B, [PB0](pin:core.w65c22/10) to
+    [PB7](pin:core.w65c22/17): wire each line to an LED's anode, then plant a 220 Ω resistor from its cathode to a
+    **−** rail. Keep them in a row along the board, PB0 at one end and PB7 at the other.
+
+## Make them blink
+
+23. Write the program at the start of the image, with `$00 $80` still at `$7FFC`:
+
+```
+A9 FF        LDA #$FF
+8D 02 60     STA $6002   ; port B: eight outputs
+A9 55        LDA #$55    ; $8005
+8D 00 60     STA $6000
+A9 AA        LDA #$AA
+8D 00 60     STA $6000
+4C 05 80     JMP $8005
+```
+
+`4C 05 80` jumps back to `$8005`, the second `LDA`: the bytes of an address go low byte first, as in the reset vector.
+Setting the port's directions once is enough, so the loop leaves it out.
+
+24. Write the image to the EEPROM, put it back, reset and run. The LEDs alternate: `01010101`, then `10101010`, every
+    other LED lit in turn. Step the clock with the Arduino watching to see each write: `$FF` to `$6002`, then `$55` and
+    `$AA` to `$6000`, again and again.

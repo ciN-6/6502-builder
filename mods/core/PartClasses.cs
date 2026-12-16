@@ -39,10 +39,24 @@ public sealed class ClockModulePart : IPartClass
     public IPartDrawing? Drawing => ClockModule.Data.Drawing;
 }
 
-/// <summary>The class of <c>core.resistor-1k</c>: its colour bands.</summary>
-public sealed class ResistorPart : IPartClass
+/// <summary>The class of a resistor: its colour bands, from the value its data holds.</summary>
+public abstract class ResistorClass(PartData data) : IPartClass
 {
-    public IPartDrawing? Drawing => Resistor.Data.Drawing;
+    public IPartDrawing? Drawing => data.Drawing;
+}
+
+/// <summary>The class of <c>core.resistor-1k</c>: brown, black, red bands.</summary>
+public sealed class ResistorPart() : ResistorClass(Resistor.Data);
+
+/// <summary>The class of <c>core.resistor-220</c>: red, red, brown bands.</summary>
+public sealed class Resistor220Part() : ResistorClass(Resistor220.Data);
+
+/// <summary>The class of <c>core.led</c>: its chip, which shows its brightness, and its dome.</summary>
+public sealed class LedPart : IPartClass
+{
+    public IChip? CreateChip() => new LedChip();
+
+    public IPartDrawing? Drawing => Led.Data.Drawing;
 }
 
 /// <summary>The class of <c>core.push-button</c>: its drawing.</summary>

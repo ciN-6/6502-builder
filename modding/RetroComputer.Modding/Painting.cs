@@ -24,6 +24,13 @@ public interface IPainter
     /// <summary>The grade the part is placed at, or <see langword="null"/>.</summary>
     GradeData? Grade => null;
 
+    /// <summary>
+    /// The value of each of the part's visual channels, in the order its data declares them (see
+    /// <see cref="PartData.VisualChannels"/>), averaged since the snapshot before: an LED's brightness. Given only to
+    /// <see cref="IPartDrawing.DrawVisuals"/>; empty elsewhere, and while the workbench is switched off.
+    /// </summary>
+    IReadOnlyList<double> Visuals => [];
+
     /// <summary>A straight line.</summary>
     void Line(PaintPoint from, PaintPoint to, PaintStroke stroke);
 
@@ -57,6 +64,13 @@ public interface IPartDrawing
 {
     /// <summary>Draws the part over its package.</summary>
     void Draw(IPainter painter);
+
+    /// <summary>
+    /// Draws what its visual channels show, <see cref="IPainter.Visuals"/>, such as an LED's glow, over the build: the
+    /// view calls it at each snapshot while the workbench is switched on, in the layer of the electrical state, never
+    /// for a part with no visual channel. Does nothing by default.
+    /// </summary>
+    void DrawVisuals(IPainter painter) { }
 }
 
 /// <summary>A point, in thousandths of an inch.</summary>

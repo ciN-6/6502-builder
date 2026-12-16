@@ -11,12 +11,18 @@ public sealed class RecordingPainter : IPainter
     /// <param name="pins">Where the pins of the part being drawn are, pin <c>n</c> at index <c>n − 1</c>; none by default.</param>
     /// <param name="controls">The values of the part's controls, in the order its data declares them; none by default.</param>
     /// <param name="grade">The grade the part is placed at; none by default.</param>
-    public RecordingPainter(IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null)
+    /// <param name="visuals">The values of the part's visual channels, for <see cref="IPartDrawing.DrawVisuals"/>; none by default.</param>
+    public RecordingPainter(
+        IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null, IReadOnlyList<double>? visuals = null)
     {
         Pins = [.. pins ?? []];
         Controls = [.. controls ?? []];
         Grade = grade;
+        Visuals = [.. visuals ?? []];
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<double> Visuals { get; }
 
     /// <inheritdoc/>
     public IReadOnlyList<PaintPoint> Pins { get; }

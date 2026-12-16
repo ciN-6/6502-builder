@@ -15,6 +15,10 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     private readonly int[] _groundPins;
     private readonly double[] _reading;
     private readonly ReadOnlyMemory<byte> _content;
+    private readonly bool[] _passive;
+    private readonly double[] _visuals;
+    private readonly long[] _visualSince;
+    private readonly double[] _visualSums;
 
     public PartSlot(SimulationEngine engine, CircuitPart part)
     {
@@ -32,6 +36,10 @@ internal sealed class PartSlot : IChipContext, IObservedPart
                 Controls[i] = controls[i];
         }
         _reading = new double[part.Data.Reading?.Size ?? 0];
+        _visuals = new double[part.Data.VisualChannels.Count];
+        _visualSince = new long[_visuals.Length];
+        _visualSums = new double[_visuals.Length];
+        Array.Fill(_visualSince, engine.Now);
         _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
         NetOfPin = new int[part.Data.Pins.Count];
@@ -39,8 +47,10 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
         var power = new List<int>();
         var ground = new List<int>();
+        _passive = new bool[part.Data.Pins.Count];
         foreach (var pin in part.Data.Pins)
         {
+            _passive[pin.Number - 1] = pin.Kind == PinKind.Passive;
             if (pin.Kind == PinKind.Power) power.Add(pin.Number - 1);
             else if (pin.Kind == PinKind.Ground) ground.Add(pin.Number - 1);
         }
@@ -132,15 +142,39 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>
     /// The value of the pin's net. A floating input, on no net or on a net no one drives, is a CMOS
-    /// input left in the air: it reads noise, a weak 0 or 1 drawn from the seed at each read.
+    /// input left in the air: it reads noise, a weak 0 or 1 drawn from the seed at each read. A passive
+    /// lead is not an input: it reads Z and draws nothing.
     /// </summary>
     public NetValue Read(int pin)
     {
         CheckPin(pin);
         var net = NetOfPin[pin - 1];
         var value = net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
-        if (value != NetValue.Z) return value;
+        if (value != NetValue.Z || _passive[pin - 1]) return value;
         return _engine.Random.NextBoolean() ? NetValue.Weak1 : NetValue.Weak0;
+    }
+
+    public void SetVisual(int channel, double value)
+    {
+        if ((uint)channel >= (uint)_visuals.Length)
+            ThrowNoSuchVisual(channel);
+        var now = _engine.Now;
+        _visualSums[channel] += _visuals[channel] * (now - _visualSince[channel]);
+        _visuals[channel] = value;
+        _visualSince[channel] = now;
+    }
+
+    /// <summary>A visual channel's value, as the chip last set it.</summary>
+    public double Visual(int channel) => _visuals[channel];
+
+    /// <summary>A visual channel's value summed over simulated time since <see cref="RestartVisualSums"/>, in value × nanoseconds.</summary>
+    public double VisualSum(int channel) => _visualSums[channel] + _visuals[channel] * (_engine.Now - _visualSince[channel]);
+
+    /// <summary>Sums the visual values again from now: the circuit was loaded again.</summary>
+    public void RestartVisualSums()
+    {
+        Array.Clear(_visualSums);
+        Array.Fill(_visualSince, _engine.Now);
     }
 
     public void Drive(int pin, NetValue value)
@@ -190,6 +224,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     private void ThrowNoSuchControl(int index) =>
         throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
+
+    private void ThrowNoSuchVisual(int channel) =>
+        throw new ArgumentOutOfRangeException(nameof(channel), channel, $"'{Data.Id}' has {_visuals.Length} visual channels.");
 
     private void ThrowNoSuchPin(int pin) =>
         throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {Drives.Length}.");

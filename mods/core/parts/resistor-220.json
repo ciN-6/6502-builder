@@ -1,0 +1,12 @@
+{
+  "id": "core.resistor-220",
+  "nameKey": "core.part.resistor-220",
+  "class": "RetroComputer.Mods.Core.Resistor220Part",
+  "price": 0.10,
+  "package": { "kind": "two-lead", "maxSpan": 6 },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" }
+  ],
+  "resistors": [ { "pins": [1, 2], "ohms": 220 } ]
+}

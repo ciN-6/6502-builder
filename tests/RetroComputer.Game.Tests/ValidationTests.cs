@@ -80,6 +80,29 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
+    public void A_tech_unlocking_a_second_validation_leaves_the_streak_of_the_first_running()
+    {
+        var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
+        var later = new TechData(
+            "test.later", "test.tech.later", [new RecordThreshold(Ticks.Id, Metric.WorkUnitsPerSecond.Id, 0)], validations: [other.Id],
+            source: "later.json");
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id, 1);
+        var driver = new LoopDriver(career, techs: new TechTree([Validated, later], TestParts.Registry(), [Ticks, other]));
+        PlaceMeterAndPowerOn(driver);
+
+        // The first streak of 3000 completes at 3 ms and its record unlocks the tech.
+        var unlocked = driver.Slice(TimeSpan.FromMilliseconds(4));
+        Assert.Contains(later.Id, unlocked.Career.UnlockedTechs);
+        driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(2, driver.Loop.Runs.Count);
+        var ticks = driver.Loop.Runs.Single(run => run.Validation.Id == Ticks.Id);
+        Assert.Equal((1, 2000), (ticks.CompleteStreaks, ticks.Progress));
+        Assert.Equal(1000, driver.Loop.Runs.Single(run => run.Validation.Id == other.Id).Progress);
+    }
+
+    [Fact]
     public void A_validation_that_another_unlocked_tech_names_judges_though_the_first_tech_is_locked()
     {
         var driver = Driver(techs: [Locked, Validated]);

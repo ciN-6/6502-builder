@@ -104,6 +104,15 @@ internal static class TestParts
         "test.programmer", "test.part.programmer", [], new HeaderPackage(500, 400, []), new Money(100),
         isEquipment: true, socket: new SocketData(2, DipWidth.Narrow, 100, 300));
 
+    /// <summary>A lamp with no pins, lit a quarter of each microsecond: its brightness, a visual channel, averages 0.25.</summary>
+    public static readonly PartData Lamp = new(
+        "test.lamp", "test.part.lamp", [], new BoardPackage(), new Money(10), visualChannels: [new VisualChannelData("brightness")]);
+
+    /// <summary>A flag driving its one pin high while its switch is on, low otherwise.</summary>
+    public static readonly PartData Flag = new(
+        "test.flag", "test.part.flag", [new(1, "OUT", PinKind.PushPull)], new ModulePackage(1), new Money(10),
+        controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -121,6 +130,8 @@ internal static class TestParts
         registry.Register(Memory, () => new MemoryChip());
         registry.Register(WideMemory);
         registry.Register(Programmer);
+        registry.Register(Lamp, () => new LampChip());
+        registry.Register(Flag, () => new FlagChip());
         return registry;
     }
 
@@ -235,4 +246,30 @@ internal sealed class MeterChip : IChip
         context.Reading[1]++;
         context.Schedule(1000, 0);
     }
+}
+
+/// <summary>Lit for 250 ns at the start of each microsecond since its power-on.</summary>
+internal sealed class LampChip : IChip
+{
+    public void OnPowerOn(IChipContext context) => context.Schedule(0, 1);
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        context.SetVisual(0, eventId);
+        context.Schedule(eventId == 1 ? 250 : 750, 1 - eventId);
+    }
+}
+
+/// <summary>Drives OUT high while its switch is on.</summary>
+internal sealed class FlagChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) => Drive(context);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+
+    public void OnControlChanged(IChipContext context, int control) => Drive(context);
+
+    private static void Drive(IChipContext context) => context.Drive(1, context.Control(0) == 1 ? NetValue.Strong1 : NetValue.Strong0);
 }
