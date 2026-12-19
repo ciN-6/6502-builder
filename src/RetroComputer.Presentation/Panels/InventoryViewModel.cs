@@ -10,8 +10,8 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Inventory panel: the parts the career owns and has not placed, with their translated names and
-/// how many copies are left, as the snapshot's career summary has them. A part with two leads or a wire
-/// is picked here, then placed on the workbench from one hole to another.
+/// how many copies are left, as the snapshot's career summary has them. A part is taken in hand here, then
+/// placed on the workbench.
 /// </summary>
 public sealed partial class InventoryViewModel : ObservableObject
 {
@@ -29,9 +29,9 @@ public sealed partial class InventoryViewModel : ObservableObject
     /// <summary>One line per part with at least one copy, in the order of the parts' ids.</summary>
     public ObservableCollection<InventoryItemViewModel> Items { get; } = [];
 
-    /// <summary>The part picked to be placed from hole to hole, if any.</summary>
+    /// <summary>The line of the part in the player's hand, if any; its copy still counts here.</summary>
     [ObservableProperty]
-    public partial InventoryItemViewModel? Picked { get; private set; }
+    public partial InventoryItemViewModel? InHand { get; private set; }
 
     /// <summary>Follows the career summary; does nothing while its version is the one already shown.</summary>
     public void Update(CareerSummary summary)
@@ -58,15 +58,15 @@ public sealed partial class InventoryViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A click on a line: picks a part with two leads or a wire, to place from hole to hole; a second click
-    /// puts it down. Other parts are dragged onto the workbench, not picked.
+    /// A click on a line: takes a copy in hand, in place of the part already there if any; a second click on
+    /// the same line puts it back.
     /// </summary>
     [RelayCommand]
-    private void Pick(InventoryItemViewModel item)
+    private void Take(InventoryItemViewModel item)
     {
-        if (item.Gesture is not (PartGesture.HoleToHole or PartGesture.Wire))
+        if (item.Gesture == PartGesture.None)
             return;
-        SetPicked(Picked == item ? null : item);
+        SetInHand(InHand == item ? null : item);
     }
 
     /// <summary>Marks the line of <paramref name="partId"/>, which a reference hovered points at; <see langword="null"/> marks none.</summary>
@@ -77,26 +77,26 @@ public sealed partial class InventoryViewModel : ObservableObject
             item.IsHighlighted = item.PartId == partId;
     }
 
-    /// <summary>Puts down the part picked, if any.</summary>
-    public void Unpick() => SetPicked(null);
+    /// <summary>Puts back the part in hand, if any.</summary>
+    public void EmptyHand() => SetInHand(null);
 
-    /// <summary>The first wire left, to draw a wire with when no wire is picked.</summary>
+    /// <summary>The first wire left, to draw a wire with when the hand is empty.</summary>
     public InventoryItemViewModel? FirstWire => Items.FirstOrDefault(item => item.Gesture == PartGesture.Wire);
 
-    private void SetPicked(InventoryItemViewModel? item)
+    private void SetInHand(InventoryItemViewModel? item)
     {
-        if (Picked is not null)
-            Picked.IsPicked = false;
-        Picked = item;
+        if (InHand is not null)
+            InHand.IsInHand = false;
+        InHand = item;
         if (item is not null)
-            item.IsPicked = true;
+            item.IsInHand = true;
     }
 
     private void Remove(int index)
     {
         var item = Items[index];
-        if (Picked == item)
-            SetPicked(null);
+        if (InHand == item)
+            SetInHand(null);
         item.Name.Dispose();
         Items.RemoveAt(index);
     }
@@ -113,7 +113,7 @@ public sealed partial class InventoryViewModel : ObservableObject
         null => PartGesture.None,
         WirePackage => PartGesture.Wire,
         TwoLeadPackage => PartGesture.HoleToHole,
-        _ => PartGesture.Drag,
+        _ => PartGesture.Whole,
     };
 }
 
@@ -132,16 +132,13 @@ public sealed partial class InventoryItemViewModel(string partId, PartData? data
     /// <summary>How it goes onto the workbench.</summary>
     public PartGesture Gesture { get; } = gesture;
 
-    /// <summary>Whether it is dragged onto the workbench.</summary>
-    public bool IsDragged => Gesture == PartGesture.Drag;
-
     /// <summary>How many copies are left.</summary>
     [ObservableProperty]
     public partial int Count { get; set; }
 
-    /// <summary>Whether it is picked, to be placed from hole to hole.</summary>
+    /// <summary>Whether a copy of it is in the player's hand.</summary>
     [ObservableProperty]
-    public partial bool IsPicked { get; set; }
+    public partial bool IsInHand { get; set; }
 
     /// <summary>Whether a reference hovered in an explanation points at it, or at one of its pins.</summary>
     [ObservableProperty]
@@ -154,12 +151,12 @@ public enum PartGesture
     /// <summary>Not at all: the game no longer knows the part.</summary>
     None,
 
-    /// <summary>Dragged from the Inventory onto the workbench, snapping to holes: a DIP, a module, a breadboard.</summary>
-    Drag,
+    /// <summary>Placed whole, snapping to holes: a DIP, a module, a breadboard.</summary>
+    Whole,
 
-    /// <summary>Picked in the Inventory, then placed from one hole to another, its first lead in the first: a resistor, an LED.</summary>
+    /// <summary>Placed one lead after the other, each in a hole: a resistor, an LED.</summary>
     HoleToHole,
 
-    /// <summary>Drawn from one hole to another; picking it chooses which wire.</summary>
+    /// <summary>Placed one end after the other, each in a hole or on a pin.</summary>
     Wire,
 }

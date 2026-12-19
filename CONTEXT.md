@@ -80,6 +80,14 @@ _Avoid_: Missing part, unknown part, placeholder
 A part a blueprint placed before the career unlocked the tech it comes from. It is drawn as an outline and takes no part in the simulation: its wires stay connected, its pins are left floating, and the workbench can still be switched on. It is installed by itself once its tech unlocks, taken from the inventory or bought, and can be removed for free until then.
 _Avoid_: Ghost part, placeholder, locked part
 
+**Hand**:
+What holds the one part the player has taken from the inventory to place on the workbench, until they place it or put it back. The copy in hand still counts in the inventory: only placing it takes it out.
+_Avoid_: Cursor, clipboard, picked part, selection
+
+**Placement preview**:
+The part in the player's hand, shown on the workbench where it would land if they placed it now, and marked when it cannot go there. It is not part of the build, and is seen only while the pointer is over the workbench.
+_Avoid_: Ghost part, ghost, pending part
+
 **Inventory**:
 The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock

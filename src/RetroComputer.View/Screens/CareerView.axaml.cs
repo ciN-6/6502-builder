@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Panels;
@@ -10,8 +11,8 @@ namespace RetroComputer.View.Screens;
 
 /// <summary>
 /// The career screen. Its code-behind handles the pointer on the drawers' tabs (a click selects a tab, a drag
-/// drops it on another drawer) and on the Inventory's lines (a click picks a part placed from hole to hole,
-/// a drag drops a part on the workbench).
+/// drops it on another drawer) and on the Inventory's lines (a press takes the part in hand, to place with a
+/// click on the workbench or by letting go over it), and empties the hand on Escape or a right click.
 /// </summary>
 public sealed partial class CareerView : UserControl
 {
@@ -24,6 +25,8 @@ public sealed partial class CareerView : UserControl
     private bool _dragging;
     private DrawerView? _dropTarget;
     private InventoryItemViewModel? _pressedItem;
+    private bool _wasInHand;
+    private TopLevel? _topLevel;
 
     public CareerView()
     {
@@ -34,16 +37,59 @@ public sealed partial class CareerView : UserControl
         AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag());
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // Escape empties the hand wherever the keyboard is, before whoever has it sees the key.
+        _topLevel = TopLevel.GetTopLevel(this);
+        _topLevel?.AddHandler(KeyDownEvent, OnKeyDownAnywhere, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDownAnywhere);
+        _topLevel = null;
+    }
+
+    private void OnKeyDownAnywhere(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && CancelHand())
+            e.Handled = true;
+    }
+
+    /// <summary>Empties the hand, the drag from the Inventory under way included.</summary>
+    /// <returns>Whether there was a part in it.</returns>
+    private bool CancelHand()
+    {
+        if (DataContext is not CareerViewModel { Workbench.Inventory: { InHand: not null } inventory })
+            return false;
+        inventory.EmptyHand();
+        _pressedItem = null;
+        _dragging = false;
+        return true;
+    }
+
     private DrawerView[] DrawerViews => [LeftDrawer, RightDrawer, TopDrawer, BottomDrawer];
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        var properties = e.GetCurrentPoint(this).Properties;
+        if (properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
+        {
+            e.Handled = CancelHand();
+            return;
+        }
+
+        if (!properties.IsLeftButtonPressed)
             return;
 
         if (InventoryItemAt(e.Source) is { } item)
         {
             _pressedItem = item;
+            _wasInHand = item.IsInHand;
+            if (!_wasInHand)
+                Inventory.TakeCommand.Execute(item);
             _pressedAt = e.GetPosition(this);
             _dragging = false;
             e.Pointer.Capture(this);
@@ -64,17 +110,14 @@ public sealed partial class CareerView : UserControl
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_pressedItem is { IsDragged: true } item)
-        {
-            var at = e.GetPosition(this);
-            if (!_dragging && Distance(at, _pressedAt) < DragThreshold)
-                return;
+        // A button pressed while another is held comes as a move, not as a press.
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed && CancelHand())
+            return;
 
-            _dragging = true;
-            DragGhostText.Text = item.Name.Text;
-            DragGhost.IsVisible = true;
-            Canvas.SetLeft(DragGhost, at.X + 8);
-            Canvas.SetTop(DragGhost, at.Y + 8);
+        if (_pressedItem is not null)
+        {
+            // The pointer is captured here: the workbench does not see it pass over it.
+            Workbench.PointHandAt(e.GetPosition(this), this);
             return;
         }
 
@@ -101,10 +144,17 @@ public sealed partial class CareerView : UserControl
     {
         if (_pressedItem is { } item)
         {
-            if (_dragging)
-                Workbench.DropPart(item.PartId, e.GetPosition(this), this);
-            else
-                Career.Workbench.Inventory.PickCommand.Execute(item);
+            var at = e.GetPosition(this);
+            if (InventoryItemAt(this.InputHitTest(at)) == item)
+            {
+                // A click: the part stays in hand, or goes back if it was there already.
+                if (_wasInHand)
+                    Inventory.TakeCommand.Execute(item);
+            }
+            else if (!Workbench.PlaceInHand(at, this, another: e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+            {
+                Inventory.EmptyHand();
+            }
 
             e.Handled = true;
             e.Pointer.Capture(null);
@@ -131,6 +181,8 @@ public sealed partial class CareerView : UserControl
     }
 
     private CareerViewModel Career => (CareerViewModel)DataContext!;
+
+    private InventoryViewModel Inventory => Career.Workbench.Inventory;
 
     private DrawersViewModel Drawers => Career.Drawers;
 

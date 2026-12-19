@@ -118,35 +118,6 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
-    public void A_part_with_two_leads_picked_in_the_inventory_goes_from_hole_to_hole_first_lead_first()
-    {
-        PlaceBoard();
-        var resistor = Item(TestParts.Resistor.Id);
-
-        _workbench.Inventory.PickCommand.Execute(resistor);
-        Assert.True(resistor.IsPicked);
-        _workbench.ConnectHoles(Hole("c30"), Hole("c34"));
-
-        var place = Assert.IsType<PlacePart>(_channels.Sent[^1]);
-        Assert.Equal(TestParts.Resistor.Id, place.PartId);
-        Assert.Equal(new WorkbenchPoint(2900, 500), place.Position);
-        Assert.Equal([On(1, "c30"), On(2, "c34")], place.PlantedPins);
-
-        // Once placed, it is put down: the next drag draws a wire.
-        Assert.Null(_workbench.Inventory.Picked);
-        _workbench.ConnectHoles(Hole("d30"), Hole("d40"));
-        Assert.IsType<AddWire>(_channels.Sent[^1]);
-    }
-
-    [Fact]
-    public void Parts_dragged_onto_the_workbench_are_not_picked()
-    {
-        _workbench.Inventory.PickCommand.Execute(Item(TestParts.Chip.Id));
-
-        Assert.Null(_workbench.Inventory.Picked);
-    }
-
-    [Fact]
     public void A_right_click_removes_the_part_or_the_wire_under_the_pointer_and_Delete_the_one_selected()
     {
         PlaceBoard();

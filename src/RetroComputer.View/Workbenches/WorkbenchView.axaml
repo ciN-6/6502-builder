@@ -5,13 +5,14 @@
              x:Class="RetroComputer.View.Workbenches.WorkbenchView"
              x:DataType="workbenches:WorkbenchViewModel">
 
-  <!-- The workbench on screen, drawn by code in four layers, each invalidated on its own. Zoom and pan are the
+  <!-- The workbench on screen, drawn by code in five layers, each invalidated on its own. Zoom and pan are the
        transform of the panel holding them, set from the code-behind. -->
   <Panel x:Name="Viewport" Background="{StaticResource WorkbenchBrush}" ClipToBounds="True" Focusable="True">
     <Panel x:Name="Layers" RenderTransformOrigin="0,0" IsHitTestVisible="False">
       <w:StaticBoardLayer x:Name="StaticBoard" />
       <w:BuildLayer x:Name="Build" />
       <w:ElectricalStateLayer x:Name="ElectricalState" />
+      <w:PreviewLayer x:Name="Preview" Opacity="0.7" />
       <w:EffectsLayer x:Name="Effects" />
     </Panel>
   </Panel>

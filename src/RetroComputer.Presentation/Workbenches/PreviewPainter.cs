@@ -1,0 +1,75 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Presentation.Workbenches;
+
+/// <summary>
+/// Draws a placement preview as the part will look once placed, the holes it goes in marked, and covered in
+/// red when it cannot go there. A part's drawing that throws is written to the view's log, and from then on
+/// the part is previewed as its package alone.
+/// </summary>
+public sealed class PreviewPainter(ViewLog log)
+{
+    private static readonly PaintColor Free = new(0x1E, 0x78, 0xE0);
+    private static readonly PaintColor Blocked = new(0xE0, 0x30, 0x30);
+
+    private readonly HashSet<string> _failed = [];
+
+    /// <summary>Draws the preview on a painter in the workbench's coordinates.</summary>
+    /// <returns>Whether the part's drawing threw this time, so the caller draws again.</returns>
+    public bool Draw(IPainter workbench, PlacementPreview preview)
+    {
+        var threw = false;
+        if (preview.Data.Package is WirePackage)
+            PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId);
+        else
+            threw = DrawPart(workbench, preview);
+
+        if (preview.IsBlocked)
+            Cover(workbench, preview);
+
+        foreach (var hole in preview.Holes)
+        {
+            var taken = preview.TakenHoles.Contains(hole);
+            workbench.Ellipse(hole, taken ? 44 : 30, taken ? 44 : 30, taken ? Blocked : null, new PaintStroke(taken ? Blocked : Free, 10));
+        }
+
+        return threw;
+    }
+
+    private bool DrawPart(IPainter workbench, PlacementPreview preview)
+    {
+        var data = preview.Data;
+        var painter = new PartPainter(workbench, preview.Origin, preview.Pins, new int[data.Controls.Count], preview.Grade);
+        var drawsItself = data.Drawing is not null && !_failed.Contains(data.Id);
+        PackagePainter.Draw(painter, data, marked: !drawsItself);
+        if (!drawsItself)
+            return false;
+
+        try
+        {
+            data.Drawing!.Draw(painter);
+            return false;
+        }
+        catch (Exception exception)
+        {
+            _failed.Add(data.Id);
+            log.Write(new PartDrawingFailed(data.ModId, data.Id, preview.PlacedId, exception));
+            return true;
+        }
+    }
+
+    private static void Cover(IPainter workbench, PlacementPreview preview)
+    {
+        if (preview.Data.Package is WirePackage or TwoLeadPackage)
+        {
+            workbench.Line(preview.Pins[0], preview.Pins[1], new PaintStroke(Blocked.WithAlpha(0xB0), 60, RoundCaps: true));
+            return;
+        }
+
+        var pins = preview.Pins.Select(pin => pin - preview.Origin).ToList();
+        var body = PackageGeometry.Body(preview.Data, pins);
+        workbench.Rectangle(
+            body with { X = body.X + preview.Origin.X, Y = body.Y + preview.Origin.Y },
+            Blocked.WithAlpha(0x90), new PaintStroke(Blocked, 14), cornerRadius: 12);
+    }
+}

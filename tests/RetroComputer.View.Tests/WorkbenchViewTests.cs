@@ -123,6 +123,199 @@ public sealed class WorkbenchViewTests
         Assert.Equal(new PlantedPin(14, BoardId, "e30"), place.PlantedPins[13]);
     }
 
+    // ---- The hand. ----
+
+    private static readonly PaintPoint ChipMiddle = new(300, -150);
+
+    private InventoryItemViewModel? InHand => Workbench.Inventory.InHand;
+
+    private PreviewLayer PreviewLayer => Find<PreviewLayer>(_window, "Preview");
+
+    private void MoveTo(Point at)
+    {
+        _window.MouseMove(at);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Press(Key key, PhysicalKey physical)
+    {
+        _window.KeyPress(key, RawInputModifiers.None, physical, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void RightClick(Point at)
+    {
+        _window.MouseDown(at, MouseButton.Right);
+        _window.MouseUp(at, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void A_click_in_the_inventory_takes_a_part_whose_preview_shows_only_over_the_workbench_then_a_click_places_it()
+    {
+        PlaceBoard();
+        var line = Centre(_window, InventoryLine(TestParts.Chip.Id));
+
+        Click(_window, line);
+        MoveTo(line + new Point(3, 3));
+        Assert.Equal(TestParts.Chip.Id, InHand?.PartId);
+        Assert.Null(PreviewLayer.Preview);
+
+        MoveTo(OnScreen(Hole("f30") + ChipMiddle));
+        Assert.Equal(Hole("f30"), PreviewLayer.Preview?.Origin);
+
+        MoveTo(line);
+        Assert.Null(PreviewLayer.Preview);
+
+        Click(_window, OnScreen(Hole("f30") + ChipMiddle));
+        Assert.Equal(new PlantedPin(1, BoardId, "f30"), Assert.IsType<PlacePart>(_channels.Sent[^1]).PlantedPins![0]);
+        Assert.Null(InHand);
+        Assert.Null(PreviewLayer.Preview);
+    }
+
+    [AvaloniaFact]
+    public void A_part_dragged_from_the_inventory_is_previewed_over_the_workbench_and_dropped_on_a_drawer_goes_back()
+    {
+        PlaceBoard();
+        var line = Centre(_window, InventoryLine(TestParts.Chip.Id));
+        var sent = _channels.Sent.Count;
+
+        _window.MouseDown(line, MouseButton.Left);
+        _window.MouseMove(line + new Point(0, 60), RawInputModifiers.LeftMouseButton);
+        Assert.Null(PreviewLayer.Preview);
+        Assert.False(Find<Border>(_window, "DragGhost").IsVisible);
+        _window.MouseMove(OnScreen(Hole("f30") + ChipMiddle), RawInputModifiers.LeftMouseButton);
+        Assert.Equal(Hole("f30"), PreviewLayer.Preview?.Origin);
+        var outside = line + new Point(0, 250);
+        _window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+        Assert.Null(PreviewLayer.Preview);
+        _window.MouseUp(outside, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(InHand);
+        Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    [AvaloniaFact]
+    public void Escape_or_a_right_click_empties_the_hand_and_removes_nothing()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        var sent = _channels.Sent.Count;
+        var line = InventoryLine(TestParts.Inverter.Id);
+
+        Click(_window, line);
+        Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Null(InHand);
+
+        Click(_window, line);
+        MoveTo(OnScreen(Hole("f10") + ChipMiddle));
+        RightClick(OnScreen(Hole("f10") + ChipMiddle));
+        Assert.Null(InHand);
+        Assert.Null(PreviewLayer.Preview);
+
+        Click(_window, line);
+        RightClick(Centre(_window, line));
+        Assert.Null(InHand);
+        Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    [AvaloniaFact]
+    public void A_right_click_during_a_drag_from_the_inventory_cancels_it()
+    {
+        PlaceBoard();
+        var sent = _channels.Sent.Count;
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+
+        _window.MouseDown(Centre(_window, InventoryLine(TestParts.Chip.Id)), MouseButton.Left);
+        _window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+        _window.MouseDown(at, MouseButton.Right, RawInputModifiers.LeftMouseButton);
+        _window.MouseUp(at, MouseButton.Right, RawInputModifiers.LeftMouseButton);
+        _window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(InHand);
+        Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    [AvaloniaFact]
+    public void A_second_click_on_the_same_line_puts_the_part_back()
+    {
+        var line = InventoryLine(TestParts.Chip.Id);
+
+        Click(_window, line);
+        Click(_window, line);
+
+        Assert.Null(InHand);
+    }
+
+    [AvaloniaFact]
+    public void Shift_keeps_another_copy_in_hand_and_a_click_on_a_taken_place_keeps_the_part_there()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Chip.Id));
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+
+        _window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        _window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        Settle();
+        Assert.Equal(TestParts.Chip.Id, InHand?.PartId);
+        Assert.True(PreviewLayer.Preview!.IsBlocked);
+
+        Click(_window, at);
+        Frames(3);
+        Assert.Equal(TestParts.Chip.Id, InHand?.PartId);
+        Assert.Equal("Hole f30 is already taken.", _career.Refusal.Text?.Text);
+    }
+
+    [AvaloniaFact]
+    public void A_resistor_in_hand_goes_in_with_two_clicks_or_one_drag_from_hole_to_hole()
+    {
+        PlaceBoard();
+
+        Click(_window, InventoryLine(TestParts.Resistor.Id));
+        // A click whose pointer slips a little, still on the same hole, is a click.
+        Drag(_window, OnScreen(Hole("c30") + new PaintPoint(-30, 0)), OnScreen(Hole("c30") + new PaintPoint(30, 0)));
+        Frames(3);
+        Assert.True(Workbench.IsFirstEndPlanted);
+        Assert.Null(_career.Refusal.Text);
+        Click(_window, OnScreen(Hole("c34")));
+        Assert.Equal(
+            [new PlantedPin(1, BoardId, "c30"), new PlantedPin(2, BoardId, "c34")],
+            Assert.IsType<PlacePart>(_channels.Sent[^1]).PlantedPins);
+
+        Click(_window, InventoryLine(TestParts.Resistor.Id));
+        Drag(_window, OnScreen(Hole("c40")), OnScreen(Hole("c44")));
+        Assert.Equal(
+            [new PlantedPin(1, BoardId, "c40"), new PlantedPin(2, BoardId, "c44")],
+            Assert.IsType<PlacePart>(_channels.Sent[^1]).PlantedPins);
+        Assert.Null(InHand);
+    }
+
+    [AvaloniaFact]
+    public void The_placement_preview_free_and_blocked_for_the_author_to_review()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f8");
+        _career.Drawers.Right.IsOpen = false;
+        Render();
+        Click(_window, InventoryLine(TestParts.Inverter.Id));
+        MoveTo(OnScreen(Hole("f20") + ChipMiddle));
+        Frames(2);
+        Screenshots.Save(_window, "placement-preview-free.png");
+
+        MoveTo(OnScreen(Hole("f11") + ChipMiddle));
+        Frames(2);
+        Assert.True(PreviewLayer.Preview!.IsBlocked);
+        Screenshots.Save(_window, "placement-preview-blocked.png");
+
+        Click(_window, InventoryLine(TestParts.Resistor.Id));
+        Click(_window, OnScreen(Hole("c30")));
+        MoveTo(OnScreen(Hole("c36")));
+        Frames(2);
+        Screenshots.Save(_window, "placement-preview-resistor.png");
+    }
+
     [AvaloniaFact]
     public void A_drag_from_one_hole_to_another_sends_AddWire()
     {
@@ -246,8 +439,9 @@ public sealed class WorkbenchViewTests
         PlaceChip(TestParts.Inverter.Id, "f20");
         Workbench.DropPart(TestParts.Counter.Id, Hole("f32") + new PaintPoint(350, -150));
         Settle();
-        Workbench.Inventory.PickCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == TestParts.Resistor.Id));
-        Workbench.ConnectHoles(Hole("c48"), Hole("c53"));
+        Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == TestParts.Resistor.Id));
+        Workbench.PlaceInHand(Hole("c48"));
+        Workbench.PlaceInHand(Hole("c53"));
         foreach (var (from, to) in (ReadOnlySpan<(string, string)>)
             [("tp2", "a14"), ("tn2", "a8"), ("j14", "bn13"), ("j20", "bp20"), ("b9", "b21"), ("c10", "j24"), ("a26", "a48"),
              ("d53", "e60"), ("i8", "g34"), ("h39", "bp35")])

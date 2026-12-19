@@ -5,14 +5,15 @@ using Avalonia.Input;
 using Avalonia.Media;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.View.Workbenches;
 
 /// <summary>
 /// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
-/// it turns the pointer and the keyboard into the view model's gestures: drag from hole to hole, drag a programmable chip
-/// to the programmer and back, click to select, right click or Delete to
+/// it turns the pointer and the keyboard into the view model's gestures: click to place the part in hand, drag
+/// from hole to hole, drag a programmable chip to the programmer and back, click to select, right click or Delete to
 /// remove, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
 public sealed partial class WorkbenchView : UserControl, IFrameTarget
@@ -32,13 +33,23 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _chipHeld;
     private bool _dragged;
 
+    /// <summary>Whether the left button went down with a part in hand: the press only places it.</summary>
+    private bool _placing;
+
+    /// <summary>Whether that press was for the first lead or end, so that letting go elsewhere is for the second.</summary>
+    private bool _firstEndOnPress;
+
     public WorkbenchView()
     {
         InitializeComponent();
         Viewport.PointerPressed += OnPointerPressed;
         Viewport.PointerMoved += OnPointerMoved;
         Viewport.PointerReleased += OnPointerReleased;
-        Viewport.PointerExited += (_, _) => Effects.Hovered = null;
+        Viewport.PointerExited += (_, _) =>
+        {
+            Effects.Hovered = null;
+            _workbench?.PointHandAt(null);
+        };
         Viewport.PointerWheelChanged += OnPointerWheelChanged;
         Viewport.PointerCaptureLost += (_, _) => EndGesture();
         Viewport.SizeChanged += (_, e) => _workbench?.SetViewport(e.NewSize.Width, e.NewSize.Height);
@@ -46,16 +57,25 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         KeyUp += OnKeyUp;
     }
 
-    /// <summary>A part dragged from the Inventory and dropped at <paramref name="position"/>, in <paramref name="relativeTo"/>'s coordinates.</summary>
-    public bool DropPart(string partId, Point position, Visual relativeTo)
+    /// <summary>The pointer, captured by a drag from the Inventory, moved to <paramref name="position"/>, in <paramref name="relativeTo"/>'s coordinates.</summary>
+    public void PointHandAt(Point position, Visual relativeTo) => _workbench?.PointHandAt(OnWorkbench(position, relativeTo));
+
+    /// <summary>A drag from the Inventory let go at <paramref name="position"/>, in <paramref name="relativeTo"/>'s coordinates.</summary>
+    /// <returns>Whether it was over the workbench.</returns>
+    public bool PlaceInHand(Point position, Visual relativeTo, bool another)
     {
-        if (_workbench is null || relativeTo.TranslatePoint(position, Viewport) is not { } inViewport
-            || !new Rect(Viewport.Bounds.Size).Contains(inViewport))
+        if (OnWorkbench(position, relativeTo) is not { } at)
             return false;
 
-        _workbench.DropPart(partId, _workbench.ToWorkbench(inViewport.X, inViewport.Y));
+        _workbench!.PlaceInHand(at, another);
         return true;
     }
+
+    /// <summary>The point of the workbench under the pointer, or <see langword="null"/> if it is not over the workbench.</summary>
+    private PaintPoint? OnWorkbench(Point position, Visual relativeTo) =>
+        _workbench is { } workbench && relativeTo.TranslatePoint(position, Viewport) is { } at && new Rect(Viewport.Bounds.Size).Contains(at)
+            ? workbench.ToWorkbench(at.X, at.Y)
+            : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -70,6 +90,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _workbench.PropertyChanged += OnWorkbenchChanged;
         _workbench.SetViewport(Viewport.Bounds.Width, Viewport.Bounds.Height);
         Build.Log = _workbench.Log;
+        Preview.Log = _workbench.Log;
+        Preview.Preview = _workbench.Preview;
         ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
@@ -108,6 +130,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             case nameof(WorkbenchViewModel.Selected) or nameof(WorkbenchViewModel.Layout):
                 Effects.Selection = SelectionOutline();
                 break;
+            case nameof(WorkbenchViewModel.Preview):
+                Preview.Preview = _workbench!.Preview;
+                break;
             case nameof(WorkbenchViewModel.Highlights):
                 Effects.Highlights = _workbench!.Highlights;
                 Effects.InvalidateVisual();
@@ -135,9 +160,21 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         }
         else if (point.Properties.IsRightButtonPressed)
         {
+            // With a part in hand, the career screen empties it, and nothing is removed.
+            if (workbench.Inventory.InHand is not null)
+                return;
             workbench.RemoveAt(workbench.ToWorkbench(at.X, at.Y));
             e.Handled = true;
             return;
+        }
+        else if (point.Properties.IsLeftButtonPressed && workbench.Inventory.InHand is { } inHand)
+        {
+            _placing = true;
+            _pressedAt = at;
+            _dragged = false;
+            _firstEndOnPress = inHand.Gesture != PartGesture.Whole && !workbench.IsFirstEndPlanted;
+            if (_firstEndOnPress)
+                workbench.PlaceInHand(workbench.ToWorkbench(at.X, at.Y));
         }
         else if (point.Properties.IsLeftButtonPressed && workbench.PressControl(workbench.ToWorkbench(at.X, at.Y)))
         {
@@ -170,16 +207,19 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         var at = e.GetPosition(Viewport);
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-        Effects.Hovered = workbench.Layout.ConnectionAt(onWorkbench)?.At;
+        // With a part in hand, its preview marks the holes instead.
+        Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
 
         if (_panningFrom is { } from)
         {
             workbench.PanBy(at.X - from.X, at.Y - from.Y);
             _panningFrom = at;
+            PointHandAt(at, Viewport);
             return;
         }
 
-        if (!_pressed)
+        PointHandAt(at, Viewport);
+        if (!_pressed && !_placing)
             return;
         if (!_dragged && Distance(at, _pressedAt) >= DragThreshold)
             _dragged = true;
@@ -192,7 +232,14 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         if (_workbench is not { } workbench)
             return;
 
-        if (_pressed)
+        if (_placing)
+        {
+            // A drag from hole to hole plants both ends; letting go on the hole the first is in is only its click.
+            var at = e.GetPosition(Viewport);
+            if (!_firstEndOnPress || (_dragged && workbench.IsFirstEndPlanted && !IsSameConnection(workbench, _pressedAt, at)))
+                PlaceInHand(at, Viewport, another: e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        }
+        else if (_pressed)
         {
             var at = e.GetPosition(Viewport);
             if (_dragged && _wireFrom is not null)
@@ -254,11 +301,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         }
         _panningFrom = null;
         _pressed = false;
+        _placing = false;
         _dragged = false;
         _wireFrom = null;
         _chipHeld = false;
         Effects.WireInProgress = null;
     }
+
+    private static bool IsSameConnection(WorkbenchViewModel workbench, Point a, Point b) =>
+        workbench.Layout.ConnectionAt(workbench.ToWorkbench(a.X, a.Y)) == workbench.Layout.ConnectionAt(workbench.ToWorkbench(b.X, b.Y));
 
     /// <summary>The outline the effects layer draws around the part or along the wire selected.</summary>
     private IReadOnlyList<PaintPoint>? SelectionOutline()
