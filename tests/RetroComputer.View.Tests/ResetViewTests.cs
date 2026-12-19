@@ -67,9 +67,10 @@ public sealed class ResetViewTests : IDisposable
         Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Reset");
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Button));
 
-        // The pull-up, picked in the Inventory and planted from RESB's strip to column 5; the button across the groove at column 6.
-        Workbench.Inventory.PickCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == Resistor));
-        Workbench.ConnectHoles(Hole("c10"), Hole("c5"));
+        // The pull-up, taken in hand in the Inventory and planted from RESB's strip to column 5; the button across the groove at column 6.
+        Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == Resistor));
+        Workbench.PlaceInHand(Hole("c10"));
+        Workbench.PlaceInHand(Hole("c5"));
         Until(() => _received.LastCommandId == Workbench.LastCommandId && Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Resistor));
         var buttonBody = PackageGeometry.Body(PushButton.Data, PackageGeometry.PinOffsets(PushButton.Data));
         Drop(Button, Hole("f6") + buttonBody.Centre);

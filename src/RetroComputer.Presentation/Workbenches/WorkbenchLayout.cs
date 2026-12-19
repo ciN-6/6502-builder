@@ -22,6 +22,7 @@ public sealed class WorkbenchLayout
 
     private readonly Dictionary<(long X, long Y), List<LaidHole>> _holesAt = [];
     private readonly Dictionary<int, LaidPart> _partsById = [];
+    private readonly HashSet<(int HolderId, string Hole)> _taken = [];
 
     private WorkbenchLayout(Topology? topology)
     {
@@ -58,6 +59,21 @@ public sealed class WorkbenchLayout
         foreach (var wire in topology?.Wires ?? [])
             wires.Add(LayWire(wire));
         Wires = wires;
+
+        foreach (var part in topology?.Parts ?? [])
+        {
+            foreach (var pin in part.Part.PlantedPins)
+                _taken.Add((pin.HolderId, pin.Hole));
+        }
+
+        foreach (var wire in wires)
+        {
+            foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.Wire.Wire.From, wire.Wire.Wire.To])
+            {
+                if (end.Hole is { } hole)
+                    _taken.Add((end.PartId, hole));
+            }
+        }
     }
 
     /// <summary>The layout of no build at all.</summary>
@@ -79,6 +95,9 @@ public sealed class WorkbenchLayout
 
     /// <summary>The part with this id in the build.</summary>
     public LaidPart? Part(int placedId) => _partsById.GetValueOrDefault(placedId);
+
+    /// <summary>Whether a pin or the end of a wire is already in this hole.</summary>
+    public bool IsTaken(int holderId, string hole) => _taken.Contains((holderId, hole));
 
     /// <summary>The hole nearest <paramref name="point"/> within <see cref="ReachMils"/>, if any.</summary>
     public LaidHole? HoleAt(PaintPoint point)

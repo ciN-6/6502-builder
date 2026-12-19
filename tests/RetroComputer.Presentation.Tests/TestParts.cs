@@ -18,6 +18,10 @@ internal static class TestParts
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", Pins(2), new TwoLeadPackage(), new Money(2));
 
+    /// <summary>A part whose two leads go at most six holes apart.</summary>
+    public static readonly PartData ShortResistor = new(
+        "test.short-resistor", "test.part.short-resistor", Pins(2), new TwoLeadPackage(maxSpan: 6), new Money(2));
+
     public static readonly PartData Module = new(
         "test.module", "test.part.module", Pins(4), new ModulePackage(4), new Money(300));
 
@@ -37,7 +41,7 @@ internal static class TestParts
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
-        foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Resistor, Module])
+        foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Resistor, ShortResistor, Module])
             registry.Register(part);
         registry.Register(ClockModule.Data, () => new ClockModule());
         registry.Register(ArduinoMega.Data, () => new ArduinoMega());

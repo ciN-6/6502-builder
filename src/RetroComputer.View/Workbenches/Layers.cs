@@ -126,6 +126,38 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     protected override void Draw(DrawingContext context) => _painter.Draw(new DrawingContextPainter(context, Localizer));
 }
 
+/// <summary>The placement preview, if any. Drawn again only when what it shows changes.</summary>
+public sealed class PreviewLayer : WorkbenchLayer
+{
+    private PreviewPainter _painter = new(new ViewLog());
+
+    /// <summary>The view's log, where a part's drawing that throws is written.</summary>
+    public ViewLog Log
+    {
+        set => _painter = new PreviewPainter(value);
+    }
+
+    /// <summary>The preview shown, or <see langword="null"/> for none.</summary>
+    public PlacementPreview? Preview
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            InvalidateVisual();
+        }
+    }
+
+    protected override void Draw(DrawingContext context)
+    {
+        // A part's drawing that threw may have drawn half: draw again, the part as its package alone.
+        if (Preview is { } preview && _painter.Draw(new DrawingContextPainter(context, Localizer), preview))
+            Dispatcher.UIThread.Post(InvalidateVisual);
+    }
+}
+
 /// <summary>
 /// What moves every frame: the hole under the pointer, the wire being drawn, the selection, what a
 /// reference hovered in an explanation points at; later smoke and live faces. Drawn again at each frame.

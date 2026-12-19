@@ -150,7 +150,7 @@
       </Grid>
     </DockPanel>
 
-    <!-- A tab or a part being dragged follows the pointer above everything. -->
+    <!-- A tab being dragged follows the pointer above everything. -->
     <Canvas IsHitTestVisible="False">
       <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
               Background="{StaticResource TabActiveBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">

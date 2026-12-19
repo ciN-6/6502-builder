@@ -14,8 +14,8 @@ namespace RetroComputer.Presentation.Workbenches;
 /// <summary>
 /// The workbench on screen: what its build is, where the player looks at it from (zoom and pan), and the
 /// gestures that place and remove parts and wires, each turned into a command. Ids of commands, parts and
-/// wires are chosen here. Nothing is checked ahead: the logic thread decides, and a refusal comes back as
-/// a <see cref="Rejected"/> event shown briefly.
+/// wires are chosen here. The logic thread decides, and a refusal comes back as a <see cref="Rejected"/>
+/// event shown briefly; only the placement preview looks ahead, to show what would be refused.
 /// </summary>
 /// <remarks>
 /// Points on the workbench are in thousandths of an inch; points of the viewport, the control showing it,
@@ -43,6 +43,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>The push-button held down by the pointer, released when the pointer lets go.</summary>
     private LaidControl? _held;
+
+    /// <summary>Where the first lead or end of the part in hand is planted, once it is.</summary>
+    private (CircuitPoint Point, PaintPoint At)? _firstEnd;
+
+    /// <summary>Where the hand is over the workbench, or <see langword="null"/> while the pointer is elsewhere.</summary>
+    private PaintPoint? _handAt;
     private long _topologyVersion = -1;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -63,6 +69,13 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         _techUnlocked = techUnlocked;
         Log = log ?? new ViewLog();
         Inventory = new InventoryViewModel(parts, localizer);
+        Inventory.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(InventoryViewModel.InHand))
+                return;
+            _firstEnd = null;
+            RefreshPreview();
+        };
     }
 
     /// <summary>The Inventory panel, which follows the same snapshots.</summary>
@@ -78,6 +91,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>The part or wire selected by a click, which Delete removes.</summary>
     [ObservableProperty]
     public partial WorkbenchItem? Selected { get; private set; }
+
+    /// <summary>The part in hand where it would land, while the pointer is over the workbench.</summary>
+    [ObservableProperty]
+    public partial PlacementPreview? Preview { get; private set; }
 
     /// <summary>How close the player looks: 1 at the start.</summary>
     [ObservableProperty]
@@ -141,6 +158,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Highlights = HighlightsOf(Highlighted);
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
+        if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
+            _firstEnd = null;
+        RefreshPreview();
     }
 
     /// <summary>An event of the logic thread: a refused command shows its reason, translated; a tech unlocked is announced.</summary>
@@ -188,11 +208,136 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         return new WorkbenchHighlights(parts, pins);
     }
 
+    // ---- The hand. ----
+
+    /// <summary>Whether the first lead or end of the part in hand is planted, the second one following the pointer.</summary>
+    public bool IsFirstEndPlanted => _firstEnd is not null;
+
+    /// <summary>The pointer moved over the workbench, to <paramref name="at"/>, or left it: the preview follows.</summary>
+    public void PointHandAt(PaintPoint? at)
+    {
+        _handAt = at;
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// A click on the workbench with a part in hand: places it where its preview shows it. A part with two leads
+    /// or a wire takes a click for each end; away from holes, such a click does nothing. A part that cannot go
+    /// there stays in hand, and the reason is shown.
+    /// </summary>
+    /// <param name="at">Where the pointer is.</param>
+    /// <param name="another">Whether the hand then takes another copy, while there is one, instead of being empty.</param>
+    public void PlaceInHand(PaintPoint at, bool another = false)
+    {
+        PointHandAt(at);
+        if (Inventory.InHand is not { Data: { } data } item || Preview is not { } preview)
+            return;
+
+        if (item.Gesture == PartGesture.Whole)
+        {
+            DropPart(data.Id, at);
+        }
+        else
+        {
+            if (EndAt(data, at) is not { } end)
+                return;
+            if (_firstEnd is not { } first)
+            {
+                if (preview.IsBlocked)
+                    _refused(new Message(RejectionKeys.HoleOccupied, MessageArgument.Raw("hole", end.Point.Hole!)));
+                else
+                    _firstEnd = end;
+                RefreshPreview();
+                return;
+            }
+
+            SendFromEndToEnd(data, first, end);
+        }
+
+        // A part refused stays in hand.
+        if (preview.IsBlocked)
+            return;
+        if (another)
+            _firstEnd = null;
+        else
+            Inventory.EmptyHand();
+        RefreshPreview();
+    }
+
+    private void RefreshPreview()
+    {
+        var preview = PreviewInHand();
+        if (preview is null || !preview.LooksLike(Preview))
+            Preview = preview;
+    }
+
+    private PlacementPreview? PreviewInHand()
+    {
+        if (_handAt is not { } at || Inventory.InHand is not { Data: { } data } item)
+            return null;
+        return item.Gesture == PartGesture.Whole ? PreviewWhole(data, at) : PreviewEnds(data, at);
+    }
+
+    private PlacementPreview PreviewWhole(PartData data, PaintPoint at)
+    {
+        var (position, planted) = PlaceOf(data, at);
+        var origin = new PaintPoint(position.XMils, position.YMils);
+        var pins = PackageGeometry.PinOffsets(data);
+        for (var i = 0; i < pins.Length; i++)
+            pins[i] += origin;
+        var taken = (planted ?? []).Where(pin => Layout.IsTaken(pin.HolderId, pin.Hole)).Select(pin => pins[pin.Pin - 1]).ToList();
+        return NewPreview(data, origin, pins, [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, taken.Count > 0);
+    }
+
+    private PlacementPreview PreviewEnds(PartData data, PaintPoint at)
+    {
+        var here = EndAt(data, at);
+        var tip = here?.At ?? at;
+        var holes = new List<PaintPoint>();
+        var taken = new List<PaintPoint>();
+        if (_firstEnd is { Point.Hole: not null } planted)
+            holes.Add(planted.At);
+        if (here is { Point: { Hole: { } hole } point })
+        {
+            holes.Add(tip);
+            if (Layout.IsTaken(point.PartId, hole) || point == _firstEnd?.Point)
+                taken.Add(tip);
+        }
+
+        if (_firstEnd is not { } first)
+            return NewPreview(data, tip, [tip, tip + new PaintPoint(PackageGeometry.UnplantedLeadSpan, 0)], holes, taken, taken.Count > 0);
+
+        var (dx, dy) = (tip.X - first.At.X, tip.Y - first.At.Y);
+        var tooFar = data.Package is TwoLeadPackage { MaxSpan: { } span } && Math.Sqrt(dx * dx + dy * dy) > span * Package.PinPitchMils;
+        return NewPreview(data, first.At, [first.At, tip], holes, taken, tooFar || taken.Count > 0 || here?.Point == first.Point);
+    }
+
+    private PlacementPreview NewPreview(
+        PartData data, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<PaintPoint> holes,
+        IReadOnlyList<PaintPoint> taken, bool isBlocked) =>
+        new(data, data.Grade(GradeOf(data)), _nextPlacedId, origin, pins, holes, taken, isBlocked);
+
+    /// <summary>Where an end of the part goes near <paramref name="at"/>: a hole, or a free pin too for a wire.</summary>
+    private (CircuitPoint Point, PaintPoint At)? EndAt(PartData data, PaintPoint at) =>
+        Layout.ConnectionAt(at) is { } end && (end.Point.Hole is not null || data.Package is WirePackage) ? end : null;
+
+    private void SendFromEndToEnd(PartData data, (CircuitPoint Point, PaintPoint At) from, (CircuitPoint Point, PaintPoint At) to)
+    {
+        if (data.Package is WirePackage)
+        {
+            Send(id => new AddWire(id, NextPlacedId(), data.Id, GradeOf(data), from.Point, to.Point));
+            return;
+        }
+
+        var position = new WorkbenchPoint((int)Math.Round(from.At.X), (int)Math.Round(from.At.Y));
+        Send(id => new PlacePart(id, NextPlacedId(), data.Id, GradeOf(data), position,
+            [new PlantedPin(1, from.Point.PartId, from.Point.Hole!), new PlantedPin(2, to.Point.PartId, to.Point.Hole!)]));
+    }
+
     // ---- Gestures. ----
 
     /// <summary>
-    /// A part dragged from the Inventory and dropped at <paramref name="at"/>, which the pointer held it by
-    /// the middle of its body. A DIP snaps to holes, straddling a breadboard's groove with pin 1 bottom
+    /// Places a part at <paramref name="at"/>, where the pointer holds it by the middle of its body. A DIP snaps to holes, straddling a breadboard's groove with pin 1 bottom
     /// left; a module dropped near holes plugs its connector into them, each pin on its own strip; any other
     /// part, or one dropped away from holes, lies on the workbench, on the pin pitch's grid. Equipment is
     /// placed at the grade the career owns.
@@ -202,44 +347,31 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (!_parts.TryGet(partId, out var part))
             return;
 
-        var data = part.Data;
+        var (position, planted) = PlaceOf(part.Data, at);
+        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(part.Data), position, planted));
+    }
+
+    /// <summary>Where a part held by the middle of its body goes: its position, and the holes its pins are planted in if any.</summary>
+    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins) PlaceOf(PartData data, PaintPoint at)
+    {
         var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
         var origin = at - body.Centre;
         if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin) is { } placement)
-        {
-            Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(data), placement.Position, placement.PlantedPins));
-            return;
-        }
-
-        var position = new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y));
-        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(data), position));
+            return (placement.Position, placement.PlantedPins);
+        return (new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y)), null);
     }
 
     /// <summary>
-    /// A drag from one hole to another: places the part with two leads picked in the Inventory, its first
-    /// lead in the first hole, or else draws a wire. A drag that does not start and end on a hole or a
-    /// free pin does nothing.
+    /// A drag from one hole to another with the hand empty: draws a wire, the first left in the Inventory. A drag
+    /// that does not start and end on a hole or a free pin does nothing.
     /// </summary>
     public void ConnectHoles(PaintPoint from, PaintPoint to)
     {
         if (Layout.ConnectionAt(from) is not { } start || Layout.ConnectionAt(to) is not { } end)
             return;
 
-        var picked = Inventory.Picked;
-        if (picked?.Gesture == PartGesture.HoleToHole && start.Point.Hole is not null && end.Point.Hole is not null)
-        {
-            var data = picked.Data!;
-            var position = new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y));
-            Send(id => new PlacePart(id, NextPlacedId(), data.Id, GradeOf(data), position,
-                [new PlantedPin(1, start.Point.PartId, start.Point.Hole), new PlantedPin(2, end.Point.PartId, end.Point.Hole)]));
-            Inventory.Unpick();
-            return;
-        }
-
-        var wire = picked?.Gesture == PartGesture.Wire ? picked : Inventory.FirstWire;
-        if (wire?.Data is not { } wireData)
-            return;
-        Send(id => new AddWire(id, NextPlacedId(), wireData.Id, GradeOf(wireData), start.Point, end.Point));
+        if (Inventory.FirstWire?.Data is { } wire)
+            SendFromEndToEnd(wire, start, end);
     }
 
     /// <summary>Whether a programmable chip, such as an EEPROM, lies under the pointer, which a drag then moves.</summary>
@@ -326,10 +458,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Remove(item);
     }
 
-    /// <summary>Escape: puts down the part picked and drops the selection.</summary>
+    /// <summary>Escape: empties the hand and drops the selection.</summary>
     public void Cancel()
     {
-        Inventory.Unpick();
+        Inventory.EmptyHand();
         Selected = null;
     }
 
