@@ -85,7 +85,7 @@ What holds the one part the player has taken from the inventory to place on the 
 _Avoid_: Cursor, clipboard, picked part, selection
 
 **Placement preview**:
-The part in the player's hand, shown on the workbench where it would land if they placed it now, and marked when it cannot go there. It is not part of the build, and is seen only while the pointer is over the workbench.
+The part in the player's hand, or a placed part they are dragging to move it, shown on the workbench where it would land if they let go now, and marked when it cannot go there. It is not part of the build, and is seen only while the pointer is over the workbench.
 _Avoid_: Ghost part, ghost, pending part
 
 **Inventory**:
@@ -149,7 +149,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into its socket, writes it from the editor or reads it back into the editor, and puts it back. A chip in its socket is out of the circuit. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into its socket, writes it from the editor or reads it back into the editor, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:
