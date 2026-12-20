@@ -10,7 +10,7 @@ namespace RetroComputer.Integration.Tests;
 /// The Rotation validation and the 500 Hz grade of <em>Assembly</em>, with the core mod, on the reference build of the
 /// tech (<c>ReferenceBuilds/assembly</c>): the build of <see cref="BlinkValidationTests"/>, its EEPROM holding the
 /// program of steps 3.9 and 3.10, assembled from the source the chip keeps: <c>$FF</c> to <c>$6002</c>, <c>$50</c> into
-/// A, then the loop <c>ror</c>, <c>sta $6000</c>, <c>jmp loop</c>. Its main build completes a streak, which proves the
+/// A, then the loop <c>ror</c>, <c>sta $6000</c>, <c>jmp loop</c>. Its main build completes a trial, which proves the
 /// tech is not impossible.
 /// </summary>
 public sealed class RotationValidationTests : IDisposable
@@ -58,7 +58,7 @@ public sealed class RotationValidationTests : IDisposable
     }
 
     [Fact]
-    public void At_10_Hz_after_a_reset_two_lit_LEDs_rotate_through_the_carry_and_complete_a_streak_whose_record_is_kept()
+    public void At_10_Hz_after_a_reset_two_lit_LEDs_rotate_through_the_carry_and_complete_a_trial_whose_record_is_kept()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var patterns = new List<int>();
@@ -66,7 +66,7 @@ public sealed class RotationValidationTests : IDisposable
 
         var events = Run(career, 30_000 * Millisecond, snapshot =>
         {
-            progress.Add(snapshot.StreakProgress);
+            progress.Add(snapshot.TrialProgress);
             var pattern = Pattern(snapshot);
             if (pattern >= 0 && (patterns.Count == 0 || patterns[^1] != pattern))
                 patterns.Add(pattern);
@@ -139,7 +139,7 @@ public sealed class RotationValidationTests : IDisposable
     }
 
     [Fact]
-    public void Bought_after_Assembly_the_500_Hz_grade_takes_the_clock_module_on_the_build_up_to_500_Hz_and_the_streak_runs_faster()
+    public void Bought_after_Assembly_the_500_Hz_grade_takes_the_clock_module_on_the_build_up_to_500_Hz_and_the_trial_runs_faster()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var clock = new HandClock();

@@ -13,13 +13,13 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// The streak in the top bar, small: it follows the snapshot, growing with each work unit and starting over from zero
-/// when the streak completes or breaks, and says nothing else.
+/// The trial in the top bar, small: it follows the snapshot, growing with each work unit and starting over from zero
+/// when the trial completes or breaks, and says nothing else.
 /// </summary>
-public sealed class StreakViewTests
+public sealed class TrialViewTests
 {
     [AvaloniaFact]
-    public void The_streak_in_the_top_bar_follows_the_snapshot_growing_and_starting_over()
+    public void The_trial_in_the_top_bar_follows_the_snapshot_growing_and_starting_over()
     {
         var channels = new TickChannels();
         var window = CurrentApp.CreateMainWindow(channels);
@@ -30,39 +30,39 @@ public sealed class StreakViewTests
         Until(() => career.Workbench.Layout.Parts.Count == 1);
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
 
-        var bar = Find<ProgressBar>(window, "StreakBar");
+        var bar = Find<ProgressBar>(window, "TrialBar");
         // Every progress the top bar takes, frame by frame: several frames may pass between two looks below, and a
-        // streak shows 0 for one millisecond only.
+        // trial shows 0 for one millisecond only.
         var shown = new List<int>();
         career.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(CareerViewModel.StreakProgress) && (shown.Count == 0 || shown[^1] != career.StreakProgress))
-                shown.Add(career.StreakProgress);
+            if (e.PropertyName == nameof(CareerViewModel.TrialProgress) && (shown.Count == 0 || shown[^1] != career.TrialProgress))
+                shown.Add(career.TrialProgress);
         };
         Until(() =>
         {
             Render();
-            if (channels.Last is { Length: > 0 } last && career.StreakProgress == last.Progress)
+            if (channels.Last is { Length: > 0 } last && career.TrialProgress == last.Progress)
             {
-                Assert.Equal(last.Length, career.StreakLength);
+                Assert.Equal(last.Length, career.TrialLength);
                 Assert.Equal((double)last.Progress / last.Length, bar.Value, 9);
                 Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == $"{last.Progress}/{last.Length}");
             }
             return shown.Count > 20 && shown.Contains(0);
         }, seconds: 20);
 
-        // The bar shown grew, and started over from zero when a streak completed or broke.
+        // The bar shown grew, and started over from zero when a trial completed or broke.
         Assert.Contains(0, shown);
         Assert.Contains(Enumerable.Range(1, shown.Count - 1), i => shown[i] > shown[i - 1]);
         Assert.Contains(Enumerable.Range(1, shown.Count - 1), i => shown[i] < shown[i - 1]);
         Assert.All(shown, progress => Assert.InRange(progress, 0, 7));
-        Screenshots.Save(window, "streak-top-bar.png");
+        Screenshots.Save(window, "trial-top-bar.png");
         window.Close();
     }
 
     /// <summary>
     /// A logic loop run by hand, one millisecond of simulated time per snapshot requested, whose validation counts the
-    /// ticker's milliseconds: a streak of 8, which the judge breaks at every twelfth millisecond.
+    /// ticker's milliseconds: a trial of 8, which the judge breaks at every twelfth millisecond.
     /// </summary>
     private sealed class TickChannels : ILogicChannels
     {
@@ -88,7 +88,7 @@ public sealed class StreakViewTests
             });
         }
 
-        /// <summary>The streak of the last snapshot taken.</summary>
+        /// <summary>The trial of the last snapshot taken.</summary>
         public (int Progress, int Length)? Last { get; private set; }
 
         /// <summary>Passes the command on; a new career comes with the ticker lying on its workbench, under the same number.</summary>
@@ -121,7 +121,7 @@ public sealed class StreakViewTests
             _clock.Advance(TimeSpan.FromMilliseconds(1));
             _loop.RunSlice();
             if (!_loop.TryTakeSnapshot(out snapshot)) return false;
-            Last = (snapshot.StreakProgress, snapshot.StreakLength);
+            Last = (snapshot.TrialProgress, snapshot.TrialLength);
             return true;
         }
 
@@ -147,7 +147,7 @@ public sealed class StreakViewTests
 
         public string InterfacePart => TickChannels.Ticker.Id;
 
-        public int StreakLength => 8;
+        public int TrialLength => 8;
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 
@@ -169,7 +169,7 @@ public sealed class StreakViewTests
                     context.Break(new Gap("test.gap", 0, (long)ticks));
                     return;
                 }
-                context.StartStreak();
+                context.StartTrial();
                 context.WorkUnit();
             }
         }

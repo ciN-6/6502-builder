@@ -70,7 +70,7 @@ public sealed class VisualAndEveryCopyTests
 
         public bool ReadsEveryCopy => true;
 
-        public int StreakLength => 1;
+        public int TrialLength => 1;
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 

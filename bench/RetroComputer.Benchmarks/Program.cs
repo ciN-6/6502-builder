@@ -58,7 +58,7 @@ public class ReferenceBuildBenchmark
     {
         _rig = new ReferenceBuildRig();
         if (!_rig.Career.Records.ContainsKey(new RetroComputer.Game.RecordId("core.rotation", "work-units-per-second")))
-            throw new InvalidOperationException("The reference build did not complete a Rotation streak while warming up: it is not running its program.");
+            throw new InvalidOperationException("The reference build did not complete a Rotation trial while warming up: it is not running its program.");
     }
 
     [GlobalCleanup]

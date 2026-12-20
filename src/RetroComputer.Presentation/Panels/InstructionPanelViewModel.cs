@@ -242,7 +242,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     /// <summary>Whether the tech has anything to hint: validations a judge watches, or written pointers.</summary>
     private bool Offers(string techId) => _hints!.ValidationsOf(techId).Count > 0 || _hints.PointersOf(techId).Count > 0;
 
-    /// <summary>Whether every validation of the tech has a record: each completed a streak.</summary>
+    /// <summary>Whether every validation of the tech has a record: each completed a trial.</summary>
     private bool Succeeds(string techId)
     {
         var validations = _hints!.ValidationsOf(techId);

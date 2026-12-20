@@ -6,7 +6,7 @@ namespace RetroComputer.Game.Tests;
 
 /// <summary>
 /// <see cref="SetControl"/>: operating a control sets a value of the build, saved with it, which the part's chip
-/// hears at once; it is not changing the build, so the circuit is not recompiled and the streak runs on.
+/// hears at once; it is not changing the build, so the circuit is not recompiled and the trial runs on.
 /// </summary>
 public sealed class ControlCommandTests
 {
@@ -47,7 +47,7 @@ public sealed class ControlCommandTests
     }
 
     [Fact]
-    public void Operating_a_control_does_not_break_the_streak_and_changing_the_build_does()
+    public void Operating_a_control_does_not_break_the_trial_and_changing_the_build_does()
     {
         var driver = PoweredLever();
         for (var slice = 0; slice < 5; slice++)
@@ -58,13 +58,13 @@ public sealed class ControlCommandTests
         driver.Send(id => new SetControl(id, Lever, "level", 1));
         driver.Send(id => new SetControl(id, Lever, "push", 1));
         var operated = driver.Slice();
-        Assert.Equal(running.StreakStart, operated.StreakStart);
+        Assert.Equal(running.TrialStart, operated.TrialStart);
         Assert.Equal(NetValue.Strong1, Out(operated));
 
         driver.Send(id => new PlacePart(id, 6, TestParts.Low.Id, null, new WorkbenchPoint(500, 0)));
         var changed = driver.Slice();
-        Assert.True(changed.StreakStart > running.StreakStart);
-        Assert.Equal(operated.SimulatedTime, changed.StreakStart);
+        Assert.True(changed.TrialStart > running.TrialStart);
+        Assert.Equal(operated.SimulatedTime, changed.TrialStart);
     }
 
     [Fact]

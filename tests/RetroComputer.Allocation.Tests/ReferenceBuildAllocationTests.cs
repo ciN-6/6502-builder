@@ -12,7 +12,7 @@ public sealed class ReferenceBuildAllocationTests
     /// <summary>
     /// The reference build of <em>Assembly</em>, the benchmark's, run on the real logic loop at 1 MHz for 400,000 cycles,
     /// a snapshot taken each slice: nothing allocates. Its program rotates the LEDs, and the Rotation validation judged
-    /// it while warming up: a streak of eighteen steps of nine cycles, at 1 MHz.
+    /// it while warming up: a trial of eighteen steps of nine cycles, at 1 MHz.
     /// </summary>
     [Fact]
     public void The_reference_build_of_Assembly_run_for_400_000_cycles_does_not_allocate()

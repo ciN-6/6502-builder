@@ -9,7 +9,7 @@ What is placed on one workbench: parts, wires, where their controls are set, and
 _Avoid_: Circuit, project, save
 
 **Validation**:
-A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current streak growing or starting over.
+A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current trial growing or starting over.
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
@@ -17,16 +17,16 @@ A part a validation watches the build through, and drives it through if it has i
 _Avoid_: Probe, sensor, port
 
 **Judge**:
-The half of a validation that reads its interface part as the build runs and says what it sees: a streak may start, a work unit, or a gap that breaks the streak, which it keeps as what it expected and what it received, for the hints. It is silent: what it says goes to the rules, never to the player.
+The half of a validation that reads its interface part as the build runs and says what it sees: a trial may start, a work unit, or a gap that breaks the trial, which it keeps as what it expected and what it received, for the hints. It is silent: what it says goes to the rules, never to the player.
 _Avoid_: Checker, grader, oracle
 
 **Work unit**:
 One correct answer the build gives to a validation.
 _Avoid_: Point, task
 
-**Streak**:
-A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. A record only counts from a complete streak.
-_Avoid_: Window, batch, packet
+**Trial**:
+A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. A record only counts from a complete trial.
+_Avoid_: Window, batch, packet, streak
 
 **Metric**:
 A measure of how efficiently a part of the build handles a validation, taken over simulated time: work units per second, latency of a transaction, cycles per work unit, energy lost per work unit. It measures the circuit and the program, not the computer the game runs on.
@@ -97,7 +97,7 @@ The copies of parts the player owns but has not placed. Each tech adds a batch o
 _Avoid_: Stock
 
 **Career**:
-One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, and where the panels of its drawers sit. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current streak, is gone.
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, and where the panels of its drawers sit. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current trial, is gone.
 _Avoid_: Save, slot, profile, game
 
 **Desktop**:
@@ -125,7 +125,7 @@ Where the machine writes: the live stream of characters an instrument sends out,
 _Avoid_: Terminal, serial monitor, log
 
 **Control**:
-A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the streak runs on. A grade may open only some positions of a selector.
+A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector.
 _Avoid_: Setting, knob, input, widget
 
 **Equipment**:

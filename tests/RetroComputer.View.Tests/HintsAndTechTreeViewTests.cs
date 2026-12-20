@@ -73,7 +73,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Assert.Equal(4, hints.Blocks.Count);
         var texts = hints.Blocks.Select(block => Assert.IsType<ExplanationTextBlock>(block).PlainText).ToList();
         Assert.Equal(
-            "The judge of NOP has seen no streak start: it is watching the Arduino Mega, and nothing it read starts one yet.",
+            "The judge of NOP has seen no trial start: it is watching the Arduino Mega, and nothing it read starts one yet.",
             texts[0]);
         Assert.StartsWith("The Arduino only reports what is wired to it", texts[1], StringComparison.Ordinal);
         Assert.StartsWith("After a reset the processor reads its reset vector at $FFFC and $FFFD.", texts[2], StringComparison.Ordinal);
@@ -175,7 +175,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
         Drop(Arduino, new PaintPoint(3100, -1700));
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
-        Until(() => Career.IsPowered && Career.StreakLength == NopValidation.Length && Career.Instruction.TechId == "core.bus-monitor", seconds: 10);
+        Until(() => Career.IsPowered && Career.TrialLength == NopValidation.Length && Career.Instruction.TechId == "core.bus-monitor", seconds: 10);
     }
 
     private void Drop(string partId, PaintPoint at)

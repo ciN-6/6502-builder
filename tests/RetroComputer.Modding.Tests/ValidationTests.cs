@@ -25,7 +25,7 @@ public sealed class ValidationTests
 
         public string InterfacePart => "test.part";
 
-        public int StreakLength => 1;
+        public int TrialLength => 1;
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 

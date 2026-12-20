@@ -148,15 +148,15 @@ public sealed class CareerTests
     }
 
     [Fact]
-    public void The_streak_bar_is_empty_while_no_validation_runs_and_fills_as_the_streak_grows()
+    public void The_trial_bar_is_empty_while_no_validation_runs_and_fills_as_the_trial_grows()
     {
         var career = NewCareer();
-        Assert.Equal(0, career.StreakFraction);
+        Assert.Equal(0, career.TrialFraction);
 
-        career.StreakLength = 16;
-        career.StreakProgress = 4;
+        career.TrialLength = 16;
+        career.TrialProgress = 4;
 
-        Assert.Equal(0.25, career.StreakFraction);
+        Assert.Equal(0.25, career.TrialFraction);
     }
 
     /// <summary>Channels that tell the given events, and nothing else.</summary>

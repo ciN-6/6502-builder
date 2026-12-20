@@ -45,7 +45,7 @@ public sealed class RotationJudgeAllocationTests
         public NetValue ReadCopy(int copy, int pin) =>
             pin == Led.Anode ? ((_pattern >> copy & 1) == 1 ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
 
-        public void StartStreak() { }
+        public void StartTrial() { }
 
         public void WorkUnit() => WorkUnits++;
 

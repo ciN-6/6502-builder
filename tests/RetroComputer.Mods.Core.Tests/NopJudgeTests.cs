@@ -26,7 +26,7 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void A_reset_sequence_opens_a_streak_at_the_fetch_from_the_vector()
+    public void A_reset_sequence_opens_a_trial_at_the_fetch_from_the_vector()
     {
         _bus.Cycles(Reset);
         Assert.Empty(_bus.Said);
@@ -50,18 +50,18 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void Sixteen_NOPs_after_a_reset_complete_a_streak()
+    public void Sixteen_NOPs_after_a_reset_complete_a_trial()
     {
         _bus.Cycles(Reset);
-        // Seventeen fetches: the first opens the streak, each of the sixteen after it ends a NOP.
+        // Seventeen fetches: the first opens the trial, each of the sixteen after it ends a NOP.
         _bus.Nops(from: 0xEAEA, count: NopValidation.Length + 1);
 
         Assert.Equal(["start", .. Enumerable.Repeat("unit", NopValidation.Length)], _bus.Said);
-        Assert.Equal(NopValidation.Length, new NopValidation().StreakLength);
+        Assert.Equal(NopValidation.Length, new NopValidation().TrialLength);
     }
 
     [Fact]
-    public void A_wrong_byte_breaks_the_streak()
+    public void A_wrong_byte_breaks_the_trial()
     {
         _bus.Cycles(Reset);
         _bus.Nops(from: 0xEAEA, count: 3);
@@ -72,7 +72,7 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void A_write_breaks_the_streak()
+    public void A_write_breaks_the_trial()
     {
         _bus.Cycles(Reset);
         _bus.Nops(from: 0xEAEA, count: 2);
@@ -83,7 +83,7 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void A_jump_of_address_breaks_the_streak()
+    public void A_jump_of_address_breaks_the_trial()
     {
         _bus.Cycles(Reset);
         _bus.Nops(from: 0xEAEA, count: 2);
@@ -94,7 +94,7 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void After_a_break_nothing_counts_until_another_reset_which_opens_a_new_streak()
+    public void After_a_break_nothing_counts_until_another_reset_which_opens_a_new_trial()
     {
         _bus.Cycles(Reset);
         _bus.Nops(from: 0xEAEA, count: 2);
@@ -128,7 +128,7 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
-    public void Cycles_logged_faster_than_the_judge_reads_them_break_the_streak()
+    public void Cycles_logged_faster_than_the_judge_reads_them_break_the_trial()
     {
         _bus.Cycles(Reset);
         _bus.Nops(from: 0xEAEA, count: 1);
@@ -146,7 +146,7 @@ public sealed class NopJudgeTests
         Assert.Equal(("core.nop", "core.arduino-mega"), (validation.Id, validation.InterfacePart));
         Assert.Equal("core.validation.nop", validation.NameKey);
         Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
-        Assert.Equal(5, validation.Metrics[0].Measure(new StreakMeasure(16, 1_000_000_000, 4_200_000_000)), 9);
+        Assert.Equal(5, validation.Metrics[0].Measure(new TrialMeasure(16, 1_000_000_000, 4_200_000_000)), 9);
         Assert.Null(((IValidation)validation).CreateGenerator());
     }
 
@@ -166,7 +166,7 @@ public sealed class NopJudgeTests
 
         public NetValue Read(int pin) => NetValue.Z;
 
-        public void StartStreak() => Said.Add("start");
+        public void StartTrial() => Said.Add("start");
 
         public void WorkUnit() => Said.Add("unit");
 

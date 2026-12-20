@@ -7,14 +7,14 @@ namespace RetroComputer.Game.Tests;
 
 /// <summary>
 /// Validations on the main build: they run live once their interface part is on the running build; their judge's work
-/// units make a streak, which breaks on a gap or a change to the build; a complete streak takes the metrics, which may
+/// units make a trial, which breaks on a gap or a change to the build; a complete trial takes the metrics, which may
 /// raise a record, kept and saved with the career, and a record past a threshold unlocks a tech.
 /// </summary>
 public sealed class ValidationTests : IDisposable
 {
     private const int Meter = 7;
 
-    /// <summary>A work unit per microsecond the meter counts; a streak of 3000 lasts 3 ms.</summary>
+    /// <summary>A work unit per microsecond the meter counts; a trial of 3000 lasts 3 ms.</summary>
     private static readonly TestValidation Ticks = new("test.count", TestParts.Meter.Id, 3000);
 
     private static readonly TechData Validated = new(
@@ -58,7 +58,7 @@ public sealed class ValidationTests : IDisposable
         var running = driver.Slice(TimeSpan.FromMilliseconds(5));
 
         Assert.Empty(driver.Loop.Runs);
-        Assert.Equal((0, 0), Streak(running));
+        Assert.Equal((0, 0), Trial(running));
         Assert.Empty(running.Career.Records);
         Assert.Empty(driver.Career.Records);
     }
@@ -68,19 +68,19 @@ public sealed class ValidationTests : IDisposable
     {
         var driver = Driver(techs: Locked);
         PlaceMeterAndPowerOn(driver);
-        Assert.Equal((0, 0), Streak(driver.Slice(TimeSpan.FromMilliseconds(2))));
+        Assert.Equal((0, 0), Trial(driver.Slice(TimeSpan.FromMilliseconds(2))));
 
         driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
         var unlocked = driver.Slice(TimeSpan.FromMilliseconds(1));
         Assert.Contains(Locked.Id, unlocked.Career.UnlockedTechs);
         // The judge started with the unlock, 1 ms before this slice ended.
         Assert.Single(driver.Loop.Runs);
-        Assert.Equal(1000, Streak(unlocked).Progress);
-        Assert.Equal(2000, Streak(driver.Slice(TimeSpan.FromMilliseconds(1))).Progress);
+        Assert.Equal(1000, Trial(unlocked).Progress);
+        Assert.Equal(2000, Trial(driver.Slice(TimeSpan.FromMilliseconds(1))).Progress);
     }
 
     [Fact]
-    public void A_tech_unlocking_a_second_validation_leaves_the_streak_of_the_first_running()
+    public void A_tech_unlocking_a_second_validation_leaves_the_trial_of_the_first_running()
     {
         var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
         var later = new TechData(
@@ -91,14 +91,14 @@ public sealed class ValidationTests : IDisposable
         var driver = new LoopDriver(career, techs: new TechTree([Validated, later], TestParts.Registry(), [Ticks, other]));
         PlaceMeterAndPowerOn(driver);
 
-        // The first streak of 3000 completes at 3 ms and its record unlocks the tech.
+        // The first trial of 3000 completes at 3 ms and its record unlocks the tech.
         var unlocked = driver.Slice(TimeSpan.FromMilliseconds(4));
         Assert.Contains(later.Id, unlocked.Career.UnlockedTechs);
         driver.Slice(TimeSpan.FromMilliseconds(1));
 
         Assert.Equal(2, driver.Loop.Runs.Count);
         var ticks = driver.Loop.Runs.Single(run => run.Validation.Id == Ticks.Id);
-        Assert.Equal((1, 2000), (ticks.CompleteStreaks, ticks.Progress));
+        Assert.Equal((1, 2000), (ticks.CompleteTrials, ticks.Progress));
         Assert.Equal(1000, driver.Loop.Runs.Single(run => run.Validation.Id == other.Id).Progress);
     }
 
@@ -111,39 +111,39 @@ public sealed class ValidationTests : IDisposable
         var running = driver.Slice(TimeSpan.FromMilliseconds(1));
 
         Assert.Single(driver.Loop.Runs);
-        Assert.Equal(1000, Streak(running).Progress);
+        Assert.Equal(1000, Trial(running).Progress);
     }
 
     [Fact]
-    public void No_streak_shows_until_the_interface_part_is_on_the_running_build()
+    public void No_trial_shows_until_the_interface_part_is_on_the_running_build()
     {
         var driver = Driver();
         driver.Send(id => new SetPower(id, On: true));
-        Assert.Equal((0, 0), Streak(driver.Slice()));
+        Assert.Equal((0, 0), Trial(driver.Slice()));
 
         driver.Send(id => new PlacePart(id, Meter, TestParts.Meter.Id, null, default));
         var placed = driver.Slice();
 
-        Assert.Equal(3000, placed.StreakLength);
+        Assert.Equal(3000, placed.TrialLength);
     }
 
     [Fact]
-    public void Work_units_grow_the_streak_and_a_complete_one_starts_the_next()
+    public void Work_units_grow_the_trial_and_a_complete_one_starts_the_next()
     {
         var driver = Driver();
         PlaceMeterAndPowerOn(driver);
         var first = driver.Slice(TimeSpan.FromMilliseconds(2));
-        Assert.Equal((2000, 3000), Streak(first));
+        Assert.Equal((2000, 3000), Trial(first));
 
         var second = driver.Slice(TimeSpan.FromMilliseconds(2));
 
-        // 4000 work units: one streak completed at 3 ms, the next has 1000.
-        Assert.Equal((1000, 3000), Streak(second));
-        Assert.Equal(3_000_000, second.StreakStart);
+        // 4000 work units: one trial completed at 3 ms, the next has 1000.
+        Assert.Equal((1000, 3000), Trial(second));
+        Assert.Equal(3_000_000, second.TrialStart);
     }
 
     [Fact]
-    public void A_complete_streak_sets_the_record_of_its_metric_and_a_tech_waiting_for_it_unlocks()
+    public void A_complete_trial_sets_the_record_of_its_metric_and_a_tech_waiting_for_it_unlocks()
     {
         var driver = Driver(techs: [Validated, Recorded]);
         PlaceMeterAndPowerOn(driver);
@@ -153,7 +153,7 @@ public sealed class ValidationTests : IDisposable
         var after = driver.Slice(TimeSpan.FromMilliseconds(2));
 
         var record = new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id);
-        // 3000 work units, the first at 1 µs, the last at 3 ms, over a streak started at power-on.
+        // 3000 work units, the first at 1 µs, the last at 3 ms, over a trial started at power-on.
         Assert.Equal(1e6, after.Career.Records[record], 6);
         Assert.Equal(1e6, driver.Career.Records[record], 6);
         Assert.Contains(Recorded.Id, after.Career.UnlockedTechs);
@@ -161,28 +161,28 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
-    public void Nothing_counts_before_the_judge_starts_a_streak_and_a_gap_breaks_it()
+    public void Nothing_counts_before_the_judge_starts_a_trial_and_a_gap_breaks_it()
     {
-        // The judge starts a streak at 500 µs and breaks it at 1500 µs, then starts another at 1800 µs.
+        // The judge starts a trial at 500 µs and breaks it at 1500 µs, then starts another at 1800 µs.
         var judged = new TestValidation("test.count", TestParts.Meter.Id, 3000, startAt: [500, 1800], breakAt: 1500);
         var driver = Driver(judged);
         PlaceMeterAndPowerOn(driver);
 
-        Assert.Equal(0, Streak(driver.Slice(TimeSpan.FromMilliseconds(0.25))).Progress);
-        Assert.Equal(501, Streak(driver.Slice(TimeSpan.FromMilliseconds(0.75))).Progress);
+        Assert.Equal(0, Trial(driver.Slice(TimeSpan.FromMilliseconds(0.25))).Progress);
+        Assert.Equal(501, Trial(driver.Slice(TimeSpan.FromMilliseconds(0.75))).Progress);
         var broken = driver.Slice(TimeSpan.FromMilliseconds(0.75));
-        Assert.Equal(0, Streak(broken).Progress);
+        Assert.Equal(0, Trial(broken).Progress);
         var again = driver.Slice(TimeSpan.FromMilliseconds(0.25));
 
-        Assert.Equal(201, Streak(again).Progress);
-        Assert.Equal(1_800_000, again.StreakStart);
+        Assert.Equal(201, Trial(again).Progress);
+        Assert.Equal(1_800_000, again.TrialStart);
         var run = Assert.Single(driver.Loop.Runs);
         Assert.Equal(new Gap("test.gap.tick", 1499, 1500), run.LastGap);
         Assert.Equal(1_500_000, run.LastGapTime);
     }
 
     [Fact]
-    public void Changing_the_build_breaks_the_streak_and_operating_a_control_does_not()
+    public void Changing_the_build_breaks_the_trial_and_operating_a_control_does_not()
     {
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id);
@@ -191,22 +191,22 @@ public sealed class ValidationTests : IDisposable
         driver.Send(id => new PlacePart(id, 5, TestParts.Lever.Id, "pro", default));
         PlaceMeterAndPowerOn(driver);
         var running = driver.Slice(TimeSpan.FromMilliseconds(1));
-        Assert.Equal(1000, Streak(running).Progress);
+        Assert.Equal(1000, Trial(running).Progress);
 
         driver.Send(id => new SetControl(id, 5, "push", 1));
         var operated = driver.Slice(TimeSpan.FromMilliseconds(1));
-        Assert.Equal(2000, Streak(operated).Progress);
+        Assert.Equal(2000, Trial(operated).Progress);
 
         driver.Send(id => new PlacePart(id, 6, TestParts.Low.Id, null, new WorkbenchPoint(500, 0)));
         var changed = driver.Slice(TimeSpan.FromMilliseconds(1));
 
         // A new judge, started when the build changed at 2 ms: only the work units since count.
-        Assert.Equal(1000, Streak(changed).Progress);
-        Assert.Equal(2_000_000, changed.StreakStart);
+        Assert.Equal(1000, Trial(changed).Progress);
+        Assert.Equal(2_000_000, changed.TrialStart);
     }
 
     [Fact]
-    public void Each_copy_of_the_interface_part_has_its_own_judge_and_the_streak_furthest_along_is_shown()
+    public void Each_copy_of_the_interface_part_has_its_own_judge_and_the_trial_furthest_along_is_shown()
     {
         var driver = Driver();
         PlaceMeterAndPowerOn(driver);
@@ -217,7 +217,7 @@ public sealed class ValidationTests : IDisposable
 
         Assert.Equal(2, driver.Loop.Runs.Count);
         // Both judges started when the build changed.
-        Assert.Equal(1000, Streak(both).Progress);
+        Assert.Equal(1000, Trial(both).Progress);
     }
 
     [Fact]
@@ -290,26 +290,26 @@ public sealed class ValidationTests : IDisposable
 
         var seen = Assert.Single(Hint(driver).Seen);
 
-        Assert.Equal(new WhatTheJudgeSaw(Ticks.Id, TestParts.Meter.NameKey, IsWatching: false, IsStreakOpen: false, LastGap: null), seen);
+        Assert.Equal(new WhatTheJudgeSaw(Ticks.Id, TestParts.Meter.NameKey, IsWatching: false, IsTrialOpen: false, LastGap: null), seen);
     }
 
     [Fact]
-    public void A_hint_says_what_the_judge_expected_and_received_when_it_last_broke_the_streak_even_once_switched_off()
+    public void A_hint_says_what_the_judge_expected_and_received_when_it_last_broke_the_trial_even_once_switched_off()
     {
         var judged = new TestValidation("test.count", TestParts.Meter.Id, 3000, startAt: [500, 1800], breakAt: 1500);
         var driver = Driver(judged);
         PlaceMeterAndPowerOn(driver);
         var watching = Assert.Single(Hint(driver).Seen);
-        Assert.Equal((true, false, null), (watching.IsWatching, watching.IsStreakOpen, watching.LastGap));
+        Assert.Equal((true, false, null), (watching.IsWatching, watching.IsTrialOpen, watching.LastGap));
 
         driver.Slice(TimeSpan.FromMilliseconds(2));
         var broken = Assert.Single(Hint(driver).Seen);
-        Assert.Equal((true, true, new Gap("test.gap.tick", 1499, 1500)), (broken.IsWatching, broken.IsStreakOpen, broken.LastGap));
+        Assert.Equal((true, true, new Gap("test.gap.tick", 1499, 1500)), (broken.IsWatching, broken.IsTrialOpen, broken.LastGap));
 
         driver.Send(id => new SetPower(id, On: false));
         var off = Assert.Single(Hint(driver).Seen);
 
-        Assert.Equal((false, false, new Gap("test.gap.tick", 1499, 1500)), (off.IsWatching, off.IsStreakOpen, off.LastGap));
+        Assert.Equal((false, false, new Gap("test.gap.tick", 1499, 1500)), (off.IsWatching, off.IsTrialOpen, off.LastGap));
     }
 
     [Fact]
@@ -325,16 +325,16 @@ public sealed class ValidationTests : IDisposable
         driver.Slice(TimeSpan.Zero);
 
         Assert.Same(before.Career, after.Career);
-        Assert.Equal(2000, after.StreakProgress);
+        Assert.Equal(2000, after.TrialProgress);
         var rejected = Assert.Single(driver.Events().OfType<Rejected>());
         Assert.Equal((refused, RejectionKeys.NoSuchTech, "test.nothing"), (rejected.CommandId, rejected.MessageKey, rejected.Argument("tech")?.Text));
     }
 
-    private static (int Progress, int Length) Streak(Snapshot snapshot) => (snapshot.StreakProgress, snapshot.StreakLength);
+    private static (int Progress, int Length) Trial(Snapshot snapshot) => (snapshot.TrialProgress, snapshot.TrialLength);
 
     /// <summary>
-    /// Counts the microseconds of the meter's reading as work units, from those it starts a streak at, and breaks the
-    /// streak at <paramref name="breakAt"/>; with no start given, a streak starts when the judge begins.
+    /// Counts the microseconds of the meter's reading as work units, from those it starts a trial at, and breaks the
+    /// trial at <paramref name="breakAt"/>; with no start given, a trial starts when the judge begins.
     /// </summary>
     private sealed class TestValidation(string id, string part, int length, int[]? startAt = null, int breakAt = -1) : IValidation
     {
@@ -342,7 +342,7 @@ public sealed class ValidationTests : IDisposable
 
         public string InterfacePart => part;
 
-        public int StreakLength => length;
+        public int TrialLength => length;
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 
@@ -356,7 +356,7 @@ public sealed class ValidationTests : IDisposable
             {
                 _seen = context.Reading[1];
                 if (startAt is null)
-                    context.StartStreak();
+                    context.StartTrial();
             }
 
             public void Observe(IJudgeContext context)
@@ -370,7 +370,7 @@ public sealed class ValidationTests : IDisposable
                     return;
                 }
                 if (startAt is not null && Array.IndexOf(startAt, (int)ticks) >= 0)
-                    context.StartStreak();
+                    context.StartTrial();
                 context.WorkUnit();
             }
         }

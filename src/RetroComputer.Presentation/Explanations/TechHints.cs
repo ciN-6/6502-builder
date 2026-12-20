@@ -12,20 +12,20 @@ namespace RetroComputer.Presentation.Explanations;
 /// </summary>
 public sealed class TechHints
 {
-    /// <summary>What a judge saw when it broke a streak: <c>{validation}</c> (name key), <c>{seen}</c>, the gap's text.</summary>
+    /// <summary>What a judge saw when it broke a trial: <c>{validation}</c> (name key), <c>{seen}</c>, the gap's text.</summary>
     public const string SeenKey = "core.ui.hint.seen";
 
     /// <summary>A judge whose interface part is not on the running main build: <c>{validation}</c>, <c>{part}</c> (name keys).</summary>
     public const string NotWatchingKey = "core.ui.hint.not-watching";
 
-    /// <summary>A judge watching that has seen no streak start: <c>{validation}</c>, <c>{part}</c> (name keys).</summary>
-    public const string NoStreakKey = "core.ui.hint.no-streak";
+    /// <summary>A judge watching that has seen no trial start: <c>{validation}</c>, <c>{part}</c> (name keys).</summary>
+    public const string NoTrialKey = "core.ui.hint.no-trial";
 
-    /// <summary>A judge watching a streak under way, with no gap yet: <c>{validation}</c>, <c>{part}</c> (name keys).</summary>
+    /// <summary>A judge watching a trial under way, with no gap yet: <c>{validation}</c>, <c>{part}</c> (name keys).</summary>
     public const string UnderWayKey = "core.ui.hint.under-way";
 
     /// <summary>Every key of the hints' own texts.</summary>
-    public static IReadOnlyList<string> Keys { get; } = [SeenKey, NotWatchingKey, NoStreakKey, UnderWayKey];
+    public static IReadOnlyList<string> Keys { get; } = [SeenKey, NotWatchingKey, NoTrialKey, UnderWayKey];
 
     private readonly TechTree _techs;
 
@@ -70,7 +70,7 @@ public sealed class TechHints
             { LastGap: { } gap } => new Message(SeenKey, name, MessageArgument.Raw("seen", Localizer.Format(new Message(
                 gap.Key, MessageArgument.Number("expected", gap.Expected), MessageArgument.Number("received", gap.Received))))),
             { IsWatching: false } => new Message(NotWatchingKey, name, part),
-            { IsStreakOpen: false } => new Message(NoStreakKey, name, part),
+            { IsTrialOpen: false } => new Message(NoTrialKey, name, part),
             _ => new Message(UnderWayKey, name, part),
         };
 

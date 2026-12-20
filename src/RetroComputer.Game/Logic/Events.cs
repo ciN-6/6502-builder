@@ -69,12 +69,12 @@ public sealed record HintGiven(long CommandId, string TechId, IReadOnlyList<What
 /// <param name="ValidationId">The validation's id: <c>core.nop</c>.</param>
 /// <param name="InterfacePartNameKey">The key of the name of its interface part, the only part its judge reads.</param>
 /// <param name="IsWatching">Whether its interface part is on the running main build, so that a judge watches it now.</param>
-/// <param name="IsStreakOpen">Whether a judge watching now has a streak open: it saw what a streak starts from, and no gap since.</param>
+/// <param name="IsTrialOpen">Whether a judge watching now has a trial open: it saw what a trial starts from, and no gap since.</param>
 /// <param name="LastGap">
-/// What a judge expected and what it received when it last broke a streak, this session, on this career; none yet. Kept
+/// What a judge expected and what it received when it last broke a trial, this session, on this career; none yet. Kept
 /// when the build changes or the power is switched off.
 /// </param>
-public sealed record WhatTheJudgeSaw(string ValidationId, string InterfacePartNameKey, bool IsWatching, bool IsStreakOpen, Gap? LastGap);
+public sealed record WhatTheJudgeSaw(string ValidationId, string InterfacePartNameKey, bool IsWatching, bool IsTrialOpen, Gap? LastGap);
 
 /// <summary>
 /// The answer to an <see cref="AssembleEditorSource"/>: the source assembled into the Editor's image, or the errors that

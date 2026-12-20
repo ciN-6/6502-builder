@@ -61,11 +61,11 @@ public sealed class ClockTests : IDisposable
         var changes = Changes(samples);
         Assert.InRange(changes, 3, 7);
 
-        // Operating a control while it runs leaves the streak running.
+        // Operating a control while it runs leaves the trial running.
         var before = client.WaitForAllCommands();
         client.Send(id => new SetControl(id, Clock, "frequency", 2));
         var after = client.WaitForAllCommands();
-        Assert.Equal(before.StreakStart, after.StreakStart);
+        Assert.Equal(before.TrialStart, after.TrialStart);
 
         // The same run again in step mode: each press gives exactly the next bus cycle.
         client.Send(id => new SetPower(id, On: false));

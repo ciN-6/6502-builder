@@ -11,7 +11,7 @@ namespace RetroComputer.Integration.Tests;
 /// The NOP validation of <em>Bus monitor</em>, played through the three channels with the core mod, on the reference
 /// build of the tech (<c>ReferenceBuilds/bus-monitor</c>): the build of <see cref="BusMonitorTests"/>, the Arduino Mega
 /// wired to the bus, <c>$EA</c> hard-wired on the data bus, and the clock module set to 10 Hz. Its main build completes
-/// a streak, which proves the tech is not impossible.
+/// a trial, which proves the tech is not impossible.
 /// </summary>
 public sealed class NopValidationTests : IDisposable
 {
@@ -19,8 +19,8 @@ public sealed class NopValidationTests : IDisposable
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "bus-monitor";
 
-    /// <summary>How many NOPs make a streak, and how long the clock module's step pulse lasts.</summary>
-    private const int StreakLength = 16;
+    /// <summary>How many NOPs make a trial, and how long the clock module's step pulse lasts.</summary>
+    private const int TrialLength = 16;
     private const long Pulse = 20 * Millisecond;
 
     private static readonly RecordId NopRecord = new("core.nop", "work-units-per-second");
@@ -63,7 +63,7 @@ public sealed class NopValidationTests : IDisposable
     }
 
     [Fact]
-    public void At_10_Hz_after_a_reset_the_reference_build_completes_a_streak_whose_record_is_saved_and_unlocks_a_tech_waiting_for_it()
+    public void At_10_Hz_after_a_reset_the_reference_build_completes_a_trial_whose_record_is_saved_and_unlocks_a_tech_waiting_for_it()
     {
         var progress = new List<int>();
         using (var client = new FakeClient(WithNopPassed(), career: null, _data))
@@ -71,13 +71,13 @@ public sealed class NopValidationTests : IDisposable
             client.Send(id => new OpenCareer(id, ReferenceCareer));
             client.Send(id => new SetPower(id, On: true));
             var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
-            Assert.Equal(StreakLength, on.StreakLength);
+            Assert.Equal(TrialLength, on.TrialLength);
             Assert.Empty(on.Career.Records);
 
             PressReset(client);
             var recorded = client.WaitFor(snapshot =>
             {
-                progress.Add(snapshot.StreakProgress);
+                progress.Add(snapshot.TrialProgress);
                 return snapshot.Career.Records.ContainsKey(NopRecord);
             });
 
@@ -85,7 +85,7 @@ public sealed class NopValidationTests : IDisposable
             Assert.Equal(5, recorded.Career.Records[NopRecord], 6);
             Assert.Contains(NopPassed.Id, recorded.Career.UnlockedTechs);
             Assert.Contains(new TechUnlocked(NopPassed.Id, NopPassed.NameKey), client.Events);
-            Assert.Contains(progress, each => each > 1 && each < StreakLength);
+            Assert.Contains(progress, each => each > 1 && each < TrialLength);
             Assert.Empty(client.Events.OfType<Rejected>());
         }
 
@@ -95,7 +95,7 @@ public sealed class NopValidationTests : IDisposable
     }
 
     [Fact]
-    public void Stepped_by_hand_the_streak_grows_with_each_step_and_a_change_to_the_build_breaks_it_for_good()
+    public void Stepped_by_hand_the_trial_grows_with_each_step_and_a_change_to_the_build_breaks_it_for_good()
     {
         using var client = new FakeClient(CoreMod.Loaded, career: null, _data);
         client.Send(id => new OpenCareer(id, ReferenceCareer));
@@ -108,22 +108,22 @@ public sealed class NopValidationTests : IDisposable
         Step(client);
         client.Send(id => new SetControl(id, Button, "press", 0));
         var snapshot = Step(client);
-        for (var step = 0; step < 20 && snapshot.StreakProgress < 3; step++)
+        for (var step = 0; step < 20 && snapshot.TrialProgress < 3; step++)
             snapshot = Step(client);
 
-        // Each press of the step button is a SetControl: none broke the streak.
-        Assert.Equal(3, snapshot.StreakProgress);
-        var start = snapshot.StreakStart;
+        // Each press of the step button is a SetControl: none broke the trial.
+        Assert.Equal(3, snapshot.TrialProgress);
+        var start = snapshot.TrialStart;
         snapshot = Step(client);
         snapshot = Step(client);
-        Assert.Equal(4, snapshot.StreakProgress);
-        Assert.Equal(start, snapshot.StreakStart);
+        Assert.Equal(4, snapshot.TrialProgress);
+        Assert.Equal(start, snapshot.TrialStart);
 
         client.Send(id => new AddWire(id, 99, "core.wire", null, CircuitPoint.AtHole(Board, "j60"), CircuitPoint.AtHole(Board, "j62")));
         var changed = client.WaitForAllCommands();
-        Assert.Equal(0, changed.StreakProgress);
+        Assert.Equal(0, changed.TrialProgress);
         for (var step = 0; step < 6; step++)
-            Assert.Equal(0, Step(client).StreakProgress);
+            Assert.Equal(0, Step(client).TrialProgress);
         Assert.Empty(client.Events.OfType<Rejected>());
     }
 
@@ -135,18 +135,18 @@ public sealed class NopValidationTests : IDisposable
         var finer = Run(sliceMilliseconds: 2);
 
         Assert.Equal(first.Progress, again.Progress);
-        Assert.Equal(first.Streaks, again.Streaks);
-        Assert.Equal(first.Streaks, finer.Streaks);
+        Assert.Equal(first.Trials, again.Trials);
+        Assert.Equal(first.Trials, finer.Trials);
         Assert.Equal(first.Record, finer.Record);
-        // The first streak started after the reset; three completed since, each starting the next.
-        Assert.Equal(4, first.Streaks.Count);
+        // The first trial started after the reset; three completed since, each starting the next.
+        Assert.Equal(4, first.Trials.Count);
     }
 
     /// <summary>
     /// Runs the reference build on a logic loop driven by hand, with the seed 42: the reset pressed from 200 to 500 ms, then
-    /// 11 simulated seconds. Gives the streak's progress at each 100 ms, when each streak started, and the record.
+    /// 11 simulated seconds. Gives the trial's progress at each 100 ms, when each trial started, and the record.
     /// </summary>
-    private (List<int> Progress, List<long> Streaks, double Record) Run(int sliceMilliseconds)
+    private (List<int> Progress, List<long> Trials, double Record) Run(int sliceMilliseconds)
     {
         var clock = new HandClock();
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
@@ -155,7 +155,7 @@ public sealed class NopValidationTests : IDisposable
         var slice = TimeSpan.FromMilliseconds(sliceMilliseconds);
 
         var progress = new List<int>();
-        var streaks = new List<long>();
+        var trials = new List<long>();
         long simulated = 0;
         loop.RunSlice();
         while (simulated < 11_500 * Millisecond)
@@ -168,12 +168,12 @@ public sealed class NopValidationTests : IDisposable
             Assert.True(loop.TryTakeSnapshot(out var snapshot));
             simulated = snapshot.SimulatedTime;
             if (simulated % (100 * Millisecond) == 0)
-                progress.Add(snapshot.StreakProgress);
-            if (snapshot.StreakStart > 0 && !streaks.Contains(snapshot.StreakStart))
-                streaks.Add(snapshot.StreakStart);
+                progress.Add(snapshot.TrialProgress);
+            if (snapshot.TrialStart > 0 && !trials.Contains(snapshot.TrialStart))
+                trials.Add(snapshot.TrialStart);
         }
         Assert.True(career.Records.TryGetValue(NopRecord, out var record));
-        return (progress, streaks, record);
+        return (progress, trials, record);
     }
 
     private static void PressReset(FakeClient client)

@@ -55,7 +55,7 @@ public sealed class BlinkJudgeAllocationTests
 
         public void SetVisual(int channel, double value) { }
 
-        public void StartStreak() { }
+        public void StartTrial() { }
 
         public void WorkUnit() => WorkUnits++;
 
