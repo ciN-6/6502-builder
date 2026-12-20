@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
@@ -358,6 +359,56 @@ public sealed class WorkbenchViewTests
 
         var chip = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
         Assert.Equal(Hole("f20"), chip.Pins[0]);
+    }
+
+    [AvaloniaFact]
+    public void R_turns_the_part_taken_from_the_inventory_and_the_part_placed_once_selected()
+    {
+        PlaceBoard();
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+        Click(_window, InventoryLine(TestParts.Chip.Id));
+        MoveTo(at);
+
+        Press(Key.R, PhysicalKey.R);
+        Press(Key.R, PhysicalKey.R);
+        Assert.Equal(Orientation.Half, PreviewLayer.Preview?.Orientation);
+        Click(_window, at);
+        Settle();
+
+        var place = Assert.IsType<PlacePart>(_channels.Sent[^1]);
+        Assert.Equal(Orientation.Half, place.Orientation);
+        var chip = Workbench.Layout.Part(place.PlacedId)!;
+        Assert.Equal(Orientation.Half, chip.Orientation);
+        Assert.Equal(Hole("e36"), chip.Pins[0]);
+
+        // Selected, it turns to the next orientation it fits in: across the groove, back to none in the same holes.
+        Click(_window, OnScreen(chip.Bounds.Centre));
+        Assert.Equal(chip.Part.Part.Id, Workbench.Selected?.PlacedId);
+        Press(Key.R, PhysicalKey.R);
+        Settle();
+
+        var move = Assert.IsType<MovePart>(_channels.Sent[^1]);
+        Assert.Equal(Orientation.None, move.Orientation);
+        Assert.Equal(Hole("f30"), Workbench.Layout.Part(place.PlacedId)!.Pins[0]);
+    }
+
+    [AvaloniaFact]
+    public void A_DIP_and_a_module_at_their_four_orientations_for_the_author_to_review()
+    {
+        PlaceBoard();
+        Workbench.DropPart(TestParts.Chip.Id, Hole("f8") + ChipMiddle);
+        Workbench.DropPart(TestParts.Counter.Id, Hole("f30") + new PaintPoint(350, -150), Orientation.Half);
+        Workbench.DropPart(TestParts.Inverter.Id, new PaintPoint(1200, 3100), Orientation.Quarter);
+        Workbench.DropPart(TestParts.Inverter.Id, new PaintPoint(2200, 3100), Orientation.ThreeQuarters);
+        for (var turn = 0; turn < 4; turn++)
+            Workbench.DropPart(TestParts.Module.Id, new PaintPoint(3200 + 900 * turn, 3100), Orientations.All[turn]);
+        Settle();
+        Click(_window, Find<Button>(_window, "ZoomToFitButton"));
+        Frames(3);
+
+        Assert.Equal(9, Workbench.Layout.Parts.Count);
+        Assert.Equal(4, Workbench.Layout.Parts.Count(part => part.Part.Part.PartId == TestParts.Module.Id));
+        Screenshots.Save(_window, "turned-parts.png");
     }
 
     [AvaloniaFact]

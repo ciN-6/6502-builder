@@ -36,8 +36,10 @@ public sealed record SetDrawerLayout(long Id, DrawerLayout Layout) : Command(Id)
 /// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
 /// <param name="Position">Where it lies on the workbench.</param>
 /// <param name="PlantedPins">Its pins planted in free holes of parts of the build; none for a part reached by wires only.</param>
+/// <param name="Orientation">Which way it is turned around its position; a part with two leads takes none.</param>
 public sealed record PlacePart(
-    long Id, int PlacedId, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null)
+    long Id, int PlacedId, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null,
+    Orientation Orientation = Orientation.None)
     : Command(Id);
 
 /// <summary>
@@ -46,12 +48,14 @@ public sealed record PlacePart(
 /// It keeps its id, grade, controls and content, and its wires keep their ends: a wire whose two ends move goes with it,
 /// its bends shifted. A part with holes or a socket carries what it holds; a part with two leads held by it and by
 /// another part stretches within its reach, any other part held so refuses the move. A chip in the programmer's socket
-/// comes out of it.
+/// comes out of it. A part turned to another Orientation that has holes or a socket is refused while anything is in them.
 /// </summary>
 /// <param name="PlacedId">Its id in the build.</param>
 /// <param name="Position">Where it lies on the workbench now.</param>
 /// <param name="PlantedPins">Its pins planted in holes of other parts of the build; none for a part lying loose.</param>
-public sealed record MovePart(long Id, int PlacedId, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null)
+/// <param name="Orientation">Which way it is turned now; a part with two leads takes none.</param>
+public sealed record MovePart(
+    long Id, int PlacedId, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null, Orientation Orientation = Orientation.None)
     : Command(Id);
 
 /// <summary>Removes a part on which nothing hangs, putting it back in the inventory.</summary>

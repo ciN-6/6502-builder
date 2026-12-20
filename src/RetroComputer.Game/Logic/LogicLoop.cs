@@ -359,7 +359,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         }
 
         PlayedCareer.Inventory.TryTake(command.PartId);
-        Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins]));
+        var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
+        Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
@@ -487,8 +488,10 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         }
 
         Build.TryGetPart(command.ProgrammerId, out var programmer);
-        var position = new WorkbenchPoint(programmer!.Position.XMils + socket.XMils, programmer.Position.YMils + socket.YMils);
-        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId });
+        // The chip takes the programmer's Orientation, its socket turned with it.
+        var offset = programmer!.Orientation.Rotate(new WorkbenchPoint(socket.XMils, socket.YMils));
+        var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
+        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId, Orientation = programmer.Orientation });
         _buildChanged = true;
     }
 
@@ -514,9 +517,17 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             return;
         }
 
+        var orientation = data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
+        if (orientation != part.Orientation && (data.Holes.Count > 0 || data.Socket is not null) && !IsEmptyCarrier(part.Id))
+        {
+            Reject(command, RejectionKeys.PartNotFree, EventArgument.Key("part", data.NameKey));
+            return;
+        }
+
         var (dx, dy) = (command.Position.XMils - part.Position.XMils, command.Position.YMils - part.Position.YMils);
-        var moved = part with { Position = command.Position, PlantedPins = [.. pins], Socket = null };
-        if (moved.Position == part.Position && moved.PlantedPins.SequenceEqual(part.PlantedPins) && part.Socket is null)
+        var moved = part with { Position = command.Position, PlantedPins = [.. pins], Socket = null, Orientation = orientation };
+        if (moved.Position == part.Position && moved.PlantedPins.SequenceEqual(part.PlantedPins) && part.Socket is null
+            && moved.Orientation == part.Orientation)
             return;
 
         // What the part carries: a chip in its socket, parts planted in its holes alone, which move with it, and parts
@@ -575,6 +586,17 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         _buildChanged = _careerChanged = true;
 
         bool EndMoves(CircuitPoint end) => end.Hole is not null ? end.PartId == part.Id : moving.Contains(end.PartId);
+    }
+
+    /// <summary>Whether nothing is in a part's holes or socket: no pin planted, no wire's end, no chip.</summary>
+    private bool IsEmptyCarrier(int partId)
+    {
+        if (Build.TryGetSocketed(partId, out _)) return false;
+        foreach (var hole in Data(Build.TryGetPart(partId, out var part) ? part.PartId : "").Holes)
+        {
+            if (!Build.IsFree(partId, hole.Name)) return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -943,7 +965,8 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     {
         Build.TryGetPart(pin.HolderId, out var holder);
         var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
-        return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
+        var (x, y) = holder.Orientation.Rotate(hole.XMils, hole.YMils);
+        return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
 
     /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>

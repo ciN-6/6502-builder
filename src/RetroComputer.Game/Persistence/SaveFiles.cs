@@ -95,6 +95,9 @@ internal sealed class PlacedPartFile
 
     public List<PlantedPinFile>? Pins { get; init; }
 
+    /// <summary>Its Orientation, in degrees clockwise: 90, 180 or 270; none for 0.</summary>
+    public int? Orientation { get; init; }
+
     /// <summary>The id of the part whose socket holds it, apart from the circuit, such as the programmer's; none in the circuit.</summary>
     public int? Socket { get; init; }
 

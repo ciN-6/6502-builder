@@ -50,6 +50,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>Where the hand is over the workbench, or <see langword="null"/> while the pointer is elsewhere.</summary>
     private PaintPoint? _handAt;
 
+    /// <summary>The message shown when <c>R</c> finds no orientation the part selected fits in.</summary>
+    public const string CannotTurnKey = "core.ui.workbench.cannot-turn";
+
     /// <summary>The part placed being moved, while it is.</summary>
     private MoveGesture? _move;
     private long _topologyVersion = -1;
@@ -77,6 +80,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             if (e.PropertyName != nameof(InventoryViewModel.InHand))
                 return;
             _firstEnd = null;
+            // An empty hand forgets which way the part was turned.
+            if (Inventory.InHand is null)
+                HandOrientation = Orientation.None;
             RefreshPreview();
         };
     }
@@ -98,6 +104,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>The part in hand where it would land, while the pointer is over the workbench.</summary>
     [ObservableProperty]
     public partial PlacementPreview? Preview { get; private set; }
+
+    /// <summary>Which way the part in hand is turned; back to none when the hand empties.</summary>
+    [ObservableProperty]
+    public partial Orientation HandOrientation { get; private set; }
 
     /// <summary>How close the player looks: 1 at the start.</summary>
     [ObservableProperty]
@@ -240,7 +250,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         if (item.Gesture == PartGesture.Whole)
         {
-            DropPart(data.Id, at);
+            DropPart(data.Id, at, HandOrientation);
         }
         else
         {
@@ -285,13 +295,17 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private PlacementPreview PreviewWhole(PartData data, PaintPoint at)
     {
-        var (position, planted) = PlaceOf(data, at);
+        var orientation = HandOrientation;
+        var (position, planted) = PlaceOf(data, at, orientation);
         var origin = new PaintPoint(position.XMils, position.YMils);
         var pins = PackageGeometry.PinOffsets(data);
         for (var i = 0; i < pins.Length; i++)
-            pins[i] += origin;
+            pins[i] = origin + orientation.Rotate(pins[i]);
         var taken = (planted ?? []).Where(pin => Layout.IsTaken(pin.HolderId, pin.Hole)).Select(pin => pins[pin.Pin - 1]).ToList();
-        return NewPreview(data, origin, pins, [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, taken.Count > 0);
+        return NewPreview(data, origin, pins, [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, taken.Count > 0) with
+        {
+            Orientation = orientation,
+        };
     }
 
     private PlacementPreview PreviewEnds(PartData data, PaintPoint at)
@@ -347,21 +361,27 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// part, or one dropped away from holes, lies on the workbench, on the pin pitch's grid. Equipment is
     /// placed at the grade the career owns.
     /// </summary>
-    public void DropPart(string partId, PaintPoint at)
+    /// <param name="partId">The part's id.</param>
+    /// <param name="at">Where the pointer holds it.</param>
+    /// <param name="orientation">Which way it is turned, around the middle of its body.</param>
+    public void DropPart(string partId, PaintPoint at, Orientation orientation = Orientation.None)
     {
         if (!_parts.TryGet(partId, out var part))
             return;
 
-        var (position, planted) = PlaceOf(part.Data, at);
-        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(part.Data), position, planted));
+        var (position, planted) = PlaceOf(part.Data, at, orientation);
+        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(part.Data), position, planted, orientation));
     }
 
-    /// <summary>Where a part held by the middle of its body goes: its position, and the holes its pins are planted in if any.</summary>
-    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins) PlaceOf(PartData data, PaintPoint at)
+    /// <summary>
+    /// Where a part held by the middle of its body, turned to <paramref name="orientation"/>, goes: its position, and the
+    /// holes its pins are planted in if any.
+    /// </summary>
+    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins) PlaceOf(PartData data, PaintPoint at, Orientation orientation)
     {
         var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
-        var origin = at - body.Centre;
-        if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin) is { } placement)
+        var origin = at - orientation.Rotate(body.Centre);
+        if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin, orientation) is { } placement)
             return (placement.Position, placement.PlantedPins);
         return (new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y)), null);
     }
@@ -436,8 +456,104 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         if (target is not { CanGo: true } || target.IsWherePartIs(placed))
             return;
-        Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins));
+        Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins, target.Orientation));
     }
+
+    // ---- Turning. ----
+
+    /// <summary>
+    /// <c>R</c>, or Shift+<c>R</c> the other way: turns, in this order, the part in hand a quarter turn (not a part with two
+    /// leads nor a wire), the part placed being moved a quarter turn, or the part selected to the next Orientation it fits
+    /// in. A part selected that fits in none stays as it is, and a message says so.
+    /// </summary>
+    /// <param name="clockwise">Clockwise, or the other way.</param>
+    public void Turn(bool clockwise = true)
+    {
+        var step = clockwise ? 1 : -1;
+        if (Inventory.InHand is { } item)
+        {
+            if (item.Gesture == PartGesture.Whole)
+            {
+                HandOrientation = HandOrientation.Turned(step);
+                RefreshPreview();
+            }
+            return;
+        }
+
+        if (_move is { } move)
+        {
+            _move = move with { Turns = move.Turns + step };
+            RefreshPreview();
+            return;
+        }
+
+        if (Selected is { IsWire: false } selected && Layout.Part(selected.PlacedId) is { } part)
+            TurnPlaced(part, step);
+    }
+
+    /// <summary>
+    /// Turns a part placed to the next Orientation it fits in, the way <paramref name="step"/> goes. A part planted turns around
+    /// the middle of its pins and is planted where they fall, never loose; a part lying loose turns around the middle of its
+    /// body. The pivot is a whole number of mils of the part, so that four quarter turns bring it back exactly.
+    /// </summary>
+    private void TurnPlaced(LaidPart part, int step)
+    {
+        var placed = part.Part.Part;
+        var data = part.Part.Data;
+        // A chip in a socket takes the socket's Orientation.
+        if (placed.IsInSocket)
+            return;
+
+        for (var turns = 1; turns < 4; turns++)
+        {
+            if (TurnedBy(part, step * turns) is not { } turned)
+                continue;
+            Send(id => new MovePart(id, placed.Id, turned.Position, turned.PlantedPins, turned.Orientation));
+            return;
+        }
+
+        _refused(new Message(CannotTurnKey, MessageArgument.Key("part", data.NameKey)));
+    }
+
+    /// <summary>Where a part placed lands turned by <paramref name="quarterTurns"/>, or <see langword="null"/> when it does not fit there.</summary>
+    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins, Orientation Orientation)? TurnedBy(LaidPart part, int quarterTurns)
+    {
+        var placed = part.Part.Part;
+        var data = part.Part.Data;
+        var turn = Orientation.None.Turned(quarterTurns);
+
+        if (data.Package is TwoLeadPackage)
+        {
+            // Its leads turn around their middle: the holes they fall in turn it.
+            var pivot = Whole(new PaintPoint((part.Pins[0].X + part.Pins[1].X) / 2, (part.Pins[0].Y + part.Pins[1].Y) / 2));
+            var holes = new LaidHole[2];
+            for (var lead = 0; lead < 2; lead++)
+            {
+                if (Layout.HoleExactlyAt(pivot + turn.Rotate(part.Pins[lead] - pivot)) is not { } hole
+                    || Layout.IsTakenByOther(hole.HolderId, hole.Name, placed.Id))
+                    return null;
+                holes[lead] = hole;
+            }
+            var position = new WorkbenchPoint((int)Math.Round(holes[0].At.X), (int)Math.Round(holes[0].At.Y));
+            return (position, [new PlantedPin(1, holes[0].HolderId, holes[0].Name), new PlantedPin(2, holes[1].HolderId, holes[1].Name)], Orientation.None);
+        }
+
+        var orientation = part.Orientation.Turned(quarterTurns);
+        var offsets = PackageGeometry.PinOffsets(data);
+        var planted = placed.PlantedPins.Count > 0;
+        var local = planted
+            ? new PaintPoint(offsets.Average(pin => pin.X), offsets.Average(pin => pin.Y))
+            : PackageGeometry.Body(data, offsets).Centre;
+        local = Whole(local);
+        var origin = part.Origin + part.Orientation.Rotate(local) - orientation.Rotate(local);
+        var at = new WorkbenchPoint((int)Math.Round(origin.X), (int)Math.Round(origin.Y));
+        if (!planted)
+            return (at, null, orientation);
+
+        return Layout.PlantExactly(data, new PaintPoint(at.XMils, at.YMils), orientation, placed.Id) is { } pins ? (at, pins, orientation) : null;
+    }
+
+    private static PaintPoint Whole(PaintPoint point) => new(Math.Round(point.X), Math.Round(point.Y));
 
     /// <summary>Escape or a right click while a part is moved: it stays where it was, and nothing is sent.</summary>
     public void CancelMove()
@@ -450,13 +566,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private PlacementPreview? PreviewOfMove() => _move is { Dragged: true } move ? MoveTargetOf(move)?.Preview : null;
 
-    /// <summary>Where the part grabbed would land, with what it carries, and whether it can go there.</summary>
+    /// <summary>Where the part grabbed would land, turned as the gesture turned it, with what it carries, and whether it can go there.</summary>
     private MoveTarget? MoveTargetOf(MoveGesture move)
     {
         var laid = move.Part;
         var data = laid.Part.Data;
         var placed = laid.Part.Part;
         var delta = move.At - move.From;
+        var orientation = data.Package is TwoLeadPackage ? Orientation.None : laid.Orientation.Turned(move.Turns);
         WorkbenchPoint position;
         IReadOnlyList<PlantedPin>? planted = null;
         PaintPoint[] pins;
@@ -464,44 +581,49 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         if (data.Package is TwoLeadPackage)
         {
-            // It keeps the span and the direction of its leads, its first lead in the hole nearest where it is taken.
-            var span = laid.Pins[1] - laid.Pins[0];
-            var first = Layout.HoleAt(laid.Pins[0] + delta);
-            var second = first is null ? null : Layout.HoleAt(first.At + span);
-            if (first is not null && second is not null && SquaredLength(second.At - (first.At + span)) < 1)
+            // It keeps the span of its leads, turned around their middle as the gesture turned it, its first lead in the
+            // hole nearest where it is taken.
+            var span = Orientation.None.Turned(move.Turns).Rotate(laid.Pins[1] - laid.Pins[0]);
+            var middle = new PaintPoint((laid.Pins[0].X + laid.Pins[1].X) / 2, (laid.Pins[0].Y + laid.Pins[1].Y) / 2);
+            var wanted = middle + delta - new PaintPoint(span.X / 2, span.Y / 2);
+            var first = Layout.HoleAt(wanted);
+            var second = first is null ? null : Layout.HoleExactlyAt(first.At + span);
+            if (first is not null && second is not null)
             {
                 pins = [first.At, second.At];
                 planted = [new PlantedPin(1, first.HolderId, first.Name), new PlantedPin(2, second.HolderId, second.Name)];
             }
             else
             {
-                pins = [laid.Pins[0] + delta, laid.Pins[1] + delta];
+                pins = [wanted, wanted + span];
                 canGo = false;
             }
             position = new WorkbenchPoint((int)Math.Round(pins[0].X), (int)Math.Round(pins[0].Y));
         }
         else
         {
-            var origin = laid.Origin + delta;
-            if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin) is { } placement)
+            // The middle of its body follows the pointer, and it turns around it.
+            var centre = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data)).Centre;
+            var origin = laid.Origin + laid.Orientation.Rotate(centre) + delta - orientation.Rotate(centre);
+            if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin, orientation) is { } placement)
                 (position, planted) = (placement.Position, placement.PlantedPins);
             else
                 position = new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y));
             pins = PackageGeometry.PinOffsets(data);
             for (var i = 0; i < pins.Length; i++)
-                pins[i] += new PaintPoint(position.XMils, position.YMils);
+                pins[i] = new PaintPoint(position.XMils, position.YMils) + orientation.Rotate(pins[i]);
             foreach (var pin in planted ?? [])
                 pins[pin.Pin - 1] = Layout.PointOf(CircuitPoint.AtHole(pin.HolderId, pin.Hole)) ?? pins[pin.Pin - 1];
         }
 
         var taken = (planted ?? []).Where(pin => Layout.IsTakenByOther(pin.HolderId, pin.Hole, placed.Id)).Select(pin => pins[pin.Pin - 1]).ToList();
-        var shift = new PaintPoint(position.XMils, position.YMils) - laid.Origin;
-        var carried = CarriedBy(laid, shift, ref canGo);
-        canGo &= taken.Count == 0;
         var landed = new PaintPoint(position.XMils, position.YMils);
+        var carried = CarriedBy(laid, landed - laid.Origin, ref canGo);
+        // A part with holes or a socket turns only empty.
+        canGo &= taken.Count == 0 && (orientation == laid.Orientation || carried.Count == 0);
         var preview = new PlacementPreview(data, data.Grade(placed.Grade), placed.Id, landed, pins,
-            [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, !canGo, carried);
-        return new MoveTarget(position, planted, canGo, preview);
+            [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, !canGo, carried, orientation);
+        return new MoveTarget(position, planted, orientation, canGo, preview);
     }
 
     /// <summary>
@@ -559,14 +681,15 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private static double SquaredLength(PaintPoint vector) => vector.X * vector.X + vector.Y * vector.Y;
 
     /// <summary>A part placed grabbed by its body: where the pointer took it, where it is now, and whether it moved yet.</summary>
-    private sealed record MoveGesture(LaidPart Part, PaintPoint From, PaintPoint At, bool Dragged = false);
+    private sealed record MoveGesture(LaidPart Part, PaintPoint From, PaintPoint At, bool Dragged = false, int Turns = 0);
 
     /// <summary>Where a part moved would land, whether it can go there, and its preview.</summary>
-    private sealed record MoveTarget(WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins, bool CanGo, PlacementPreview Preview)
+    private sealed record MoveTarget(
+        WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins, Orientation Orientation, bool CanGo, PlacementPreview Preview)
     {
-        /// <summary>Whether it would land exactly where the part is: same position, same pins planted, out of any socket.</summary>
+        /// <summary>Whether it would land exactly where the part is: same position, same pins planted, same Orientation, out of any socket.</summary>
         public bool IsWherePartIs(PlacedPart part) =>
-            part.Socket is null && part.Position == Position && part.PlantedPins.SequenceEqual(PlantedPins ?? []);
+            part.Socket is null && part.Position == Position && part.Orientation == Orientation && part.PlantedPins.SequenceEqual(PlantedPins ?? []);
     }
 
     /// <summary>

@@ -24,6 +24,7 @@
   "core.ui.career.zoom-out": "Zoom out",
   "core.ui.career.zoom-to-fit": "Show the whole workbench",
   "core.ui.workbench.main-build": "Main build",
+  "core.ui.workbench.cannot-turn": "{part} cannot turn where it is.",
   "core.ui.panel.inventory": "Inventory",
   "core.ui.panel.shop": "Shop",
   "core.ui.shop.buy": "Buy",

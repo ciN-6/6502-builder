@@ -97,7 +97,7 @@ internal static class TestParts
         career.Inventory.Add(Wire.Id, 40);
         career.Inventory.Add(Resistor.Id, 4);
         career.Inventory.Add(Throwing.Id);
-        career.Inventory.Add(Module.Id);
+        career.Inventory.Add(Module.Id, 4);
         return career;
     }
 

@@ -204,8 +204,13 @@ public sealed record ChipSource(string Text, bool IsOutOfDate);
 /// The id of the part whose socket holds it, such as the programmer's, apart from the circuit: its pins are then planted
 /// nowhere and on no net, and it does not run; <see langword="null"/> for a part in the circuit.
 /// </param>
+/// <param name="Orientation">
+/// Which way it is turned around its <paramref name="Position"/>, its origin; always <see cref="Orientation.None"/> for a part
+/// with two leads, which the holes of its leads turn.
+/// </param>
 public sealed record PlacedPart(
-    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null)
+    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null,
+    Orientation Orientation = Orientation.None)
 {
     /// <summary>Whether a socket holds it, apart from the circuit.</summary>
     public bool IsInSocket => Socket is not null;
