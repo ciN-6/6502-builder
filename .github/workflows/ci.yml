@@ -6,6 +6,13 @@ run-name: CI - ${{ github.event.pull_request.merged && 'Merged' || 'Tests' }} - 
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+    # Nothing runs when every file changed is Markdown, except the Markdown that is part of the game or of its build:
+    # the explanations of the techs and the analyzers' release files. The last pattern that matches a file wins.
+    paths:
+      - '**'
+      - '!**.md'
+      - 'mods/**'
+      - 'modding/**'
 
 permissions:
   contents: read

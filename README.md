@@ -36,7 +36,7 @@ dotnet test
 dotnet run --project src/RetroComputer.View
 ```
 
-The packages above are made with plain `dotnet publish`, one per platform, self-contained and untrimmed (ADR-0010); published for macOS, the view is also packaged as `6502 Builder.app` beside the publish folder (signed ad hoc only when published on a Mac). Started with `--smoke-test`, the game loads its mods, opens its window and quits: exit code 0 only if the core mod loaded. CI assembles the three packages and runs it on each, for every pull request and again after its merge, but keeps none of them.
+The packages above are made with plain `dotnet publish`, one per platform, self-contained and untrimmed (ADR-0010); published for macOS, the view is also packaged as `6502 Builder.app` beside the publish folder (signed ad hoc only when published on a Mac). Started with `--smoke-test`, the game loads its mods, opens its window and quits: exit code 0 only if the core mod loaded. CI assembles the three packages and runs it on each, for every pull request and again after its merge, unless only documentation changed, but keeps none of them.
 
 ```powershell
 dotnet publish src/RetroComputer.View -c Release -r win-x64 --self-contained -p:PublishTrimmed=false -o publish/win-x64
