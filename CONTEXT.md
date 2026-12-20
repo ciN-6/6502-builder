@@ -9,7 +9,7 @@ What is placed on one workbench: parts, wires, where their controls are set, and
 _Avoid_: Circuit, project, save
 
 **Undo step**:
-One change the player made to the build, which an undo takes back and a redo makes again: a part placed, removed, moved or turned, a wire drawn, bent or removed, a chip moved to the programmer or written from the editor. What was refused or changed nothing is not one. Taking a step back restores only what that step changed: a part removed comes back as it was, with its program and where its controls were set. Operating a control is not an undo step, and an undo never sets one back on a part that stays in place.
+One change the player made to the build, which an undo takes back and a redo makes again: a part placed, removed, moved or turned, a wire drawn, bent or removed, a chip moved to the programmer or written from the editor. What was refused or changed nothing is not one. Taking a step back restores only what that step changed: a part removed comes back as it was, at its grade, with its program and where its controls were set. An undo or a redo moves copies between the build and the inventory as the change it takes back did, and touches nothing else of the career: money, unlocked techs and records stay as they are. When the copy it needs is no longer in the inventory, the player may buy one at the step's grade; otherwise nothing happens and the step stays. Like any change to the build, it breaks the trial. Operating a control is not an undo step, and an undo never sets one back on a part that stays in place.
 _Avoid_: Action, history entry, edit
 
 **Validation**:
@@ -105,7 +105,7 @@ Which way a part is turned on the workbench, in quarter turns. It is part of the
 _Avoid_: Rotation, direction, angle
 
 **Inventory**:
-The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
+The copies of parts the player owns but has not placed, each at its grade. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock
 
 **Career**:
@@ -141,7 +141,7 @@ A knob, switch or button on a part that the player operates by hand while the bu
 _Avoid_: Setting, knob, input, widget
 
 **Equipment**:
-A part bought once at a grade and kept, such as an instrument, the programmer or the clock module, as opposed to a part used up in a build and paid for each time. The career remembers the grade it owns, and the part is placed at that grade.
+A part that serves on the workbench and is never put into a product, such as an instrument, the programmer or the clock module. Like any part, each copy is bought at a grade and keeps it: buying a better grade buys one more copy at that grade and leaves the copies already owned or placed as they were.
 _Avoid_: Tool, device, gear
 
 **Face**:
@@ -149,7 +149,7 @@ The enlarged front of an instrument or of the programmer, shown as a panel in a 
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
-A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; equipment such as instruments and the programmer is bought once at a grade and kept, while parts used up in a build are paid for at their grade each time. A worse grade never fails at random; it only behaves worse.
+A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
 _Avoid_: Quality, tier, level, rarity
 
 **Instrument**:
@@ -225,11 +225,11 @@ A customer's request for one or more products, such as a display that shows a gi
 _Avoid_: Mission, quest, contract
 
 **Money**:
-What parts cost: those put into a product, those that replace a burnt-out part, and the better grades of equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
+What parts cost: those put into a product, those that replace a burnt-out part, and equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
 
 **Shop**:
-Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its first grade, and the better grades the unlocked techs make available. Parts are paid for each time and may be bought into debt; a better grade of equipment is bought once, out of a positive balance, and kept.
+Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its first grade, and the better grades the unlocked techs make available. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
 
 **Sandbox**:
