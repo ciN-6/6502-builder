@@ -16,6 +16,7 @@ internal sealed class FakeClient : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private readonly LogicThread _logic;
+    private readonly LookClock? _clock;
     private long _nextCommand = 1;
 
     public FakeClient(PartRegistry registry, Career career)
@@ -27,9 +28,14 @@ internal sealed class FakeClient : IDisposable
     /// <param name="mods">The mods loaded.</param>
     /// <param name="career">The career played from the start; none until a command gives one.</param>
     /// <param name="data">Where careers are saved and opened from; none unless given.</param>
-    public FakeClient(LoadedMods mods, Career? career, DataFolder? data = null)
+    /// <param name="timePerLook">
+    /// How much time passes each time the client looks at a snapshot it waits on, and only then, so that however slow the
+    /// machine is, no more simulated time goes by between two looks; the system's time unless given.
+    /// </param>
+    public FakeClient(LoadedMods mods, Career? career, DataFolder? data = null, TimeSpan? timePerLook = null)
     {
-        _logic = new LogicThread(mods.Parts, career, techs: mods.Techs, data: data);
+        _clock = timePerLook is { } step ? new LookClock(step) : null;
+        _logic = new LogicThread(mods.Parts, career, time: _clock, techs: mods.Techs, data: data);
     }
 
     /// <summary>Every event taken so far, in order.</summary>
@@ -55,8 +61,11 @@ internal sealed class FakeClient : IDisposable
             _logic.RequestSnapshot();
             Thread.Sleep(1);
             TakeEvents();
-            if (_logic.TryTakeSnapshot(out var snapshot) && condition(snapshot))
+            if (!_logic.TryTakeSnapshot(out var snapshot))
+                continue;
+            if (condition(snapshot))
                 return snapshot;
+            _clock?.Advance();
         }
         throw new TimeoutException("The logic thread did not publish the snapshot waited for.");
     }
@@ -87,5 +96,17 @@ internal sealed class FakeClient : IDisposable
             return net < 0 ? NetValue.Z : snapshot.NetValues[net];
         }
         throw new ArgumentException($"No part {placedId} in the topology.", nameof(placedId));
+    }
+
+    /// <summary>A clock the client moves on by one step per look, read by the logic thread.</summary>
+    private sealed class LookClock(TimeSpan step) : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
+
+        public void Advance() => Interlocked.Add(ref _ticks, step.Ticks);
     }
 }

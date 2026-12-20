@@ -46,7 +46,8 @@ public sealed class ClockTests : IDisposable
     [Fact]
     public void Wired_to_PHI2_the_clock_moves_the_address_bus_at_its_rhythm_and_a_press_in_step_mode_advances_one_cycle()
     {
-        using var client = new FakeClient(CoreMod.Loaded, new Career());
+        // Ten looks per bus cycle, however busy the machine: none goes by unseen.
+        using var client = new FakeClient(CoreMod.Loaded, new Career(), timePerLook: TimeSpan.FromMilliseconds(10));
         client.WaitFor(_ => true);
         TheBareProcessorTests.PlaceMainBuild(client);
         PlaceClock(client);
