@@ -233,6 +233,8 @@ internal sealed class TechFile
     public List<string>? Hints { get; init; }
 
     public List<AvailableGradeFile>? Grades { get; init; }
+
+    public List<PartToPlaceFile>? PartsToPlace { get; init; }
 }
 
 /// <summary>An unlock condition: exactly one of its members.</summary>
@@ -257,6 +259,13 @@ internal sealed class AvailableGradeFile
     public required string Part { get; init; }
 
     public required string Grade { get; init; }
+}
+
+internal sealed class PartToPlaceFile
+{
+    public required string Part { get; init; }
+
+    public required int Count { get; init; }
 }
 
 internal sealed class BatchPartFile

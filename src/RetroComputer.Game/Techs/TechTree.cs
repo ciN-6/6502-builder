@@ -81,6 +81,13 @@ public sealed class TechTree
             if (!part.HasGrade(grade.Grade))
                 throw new ModLoadException(tech.Source, $"'{tech.Id}' makes the unknown grade '{grade.Grade}' of '{grade.PartId}' available.");
         }
+        foreach (var toPlace in tech.PartsToPlace)
+        {
+            if (!parts.TryGet(toPlace.PartId, out var part))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' has the unknown part '{toPlace.PartId}' placed.");
+            if (part.Data.Package is WirePackage)
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' lists the wire '{toPlace.PartId}' in its parts to place, which leave wires out.");
+        }
 
         var prerequisites = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var condition in tech.UnlockConditions)

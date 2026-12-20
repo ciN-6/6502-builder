@@ -9,5 +9,9 @@
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
   "validations": [ "core.nop" ],
-  "hints": [ "core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3" ]
+  "hints": [ "core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3" ],
+  "partsToPlace": [
+    { "part": "core.arduino-mega", "count": 1 },
+    { "part": "core.resistor-1k", "count": 9 }
+  ]
 }

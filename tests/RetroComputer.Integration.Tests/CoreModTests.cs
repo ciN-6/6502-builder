@@ -174,6 +174,23 @@ public sealed class CoreModTests
         Assert.Empty(tech.Validations);
     }
 
+    /// <summary>The provisional lists, until the review of the techs: what each explanation has the player place, wires aside.</summary>
+    [Fact]
+    public void Each_tech_of_core_lists_its_parts_to_place()
+    {
+        PartToPlace[] PartsOf(string techId) => [.. Loaded.Techs.Techs.Single(tech => tech.Id == techId).PartsToPlace];
+
+        Assert.Equal([new("core.w65c02s", 1), new("core.breadboard", 1), new("core.power-module", 1)], PartsOf("core.the-bare-processor"));
+        Assert.Equal([new("core.clock-module", 1)], PartsOf("core.clock"));
+        Assert.Equal([new("core.resistor-1k", 1), new("core.push-button", 1)], PartsOf("core.reset"));
+        Assert.Equal([new("core.arduino-mega", 1), new("core.resistor-1k", 9)], PartsOf("core.bus-monitor"));
+        Assert.Equal(
+            [new("core.breadboard", 2), new("core.at28c256", 1), new("core.74hc00", 1), new("core.w65c22", 1), new("core.led", 8),
+             new("core.resistor-220", 8), new("core.programmer", 1)],
+            PartsOf("core.rom-full-of-instructions"));
+        Assert.Empty(PartsOf("core.assembly"));
+    }
+
     [Fact]
     public void Every_part_and_tech_of_core_has_an_English_name()
     {

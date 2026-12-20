@@ -383,6 +383,7 @@ public static class ModLoader
                 read.Validations,
                 read.Hints,
                 read.Grades?.Select(grade => new AvailableGrade(grade.Part, grade.Grade)).ToList(),
+                read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
                 file);
         }
         catch (ArgumentException exception)
