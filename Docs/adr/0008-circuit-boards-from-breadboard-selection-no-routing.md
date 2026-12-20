@@ -6,7 +6,7 @@ The board's nets are exactly those of the selection; only their conductors chang
 
 A **circuit board** is one part in the build: a module with a connector, simulated in full inside. Programmable chips sit in sockets and can still go to the programmer; the other parts are soldered, and one that burns out is repaired for the price of the part. The board design is kept in the career, with the contents of its programmable chips. Making a design costs a fixed fee. Each board then costs its own price, parts included, and a change to the circuit is a new design. Fabrication takes a short wait, under a minute, that runs in the background and resumes when the career is loaded, since nothing moves while the game is closed (ADR-0003). It is not an edit of the build and is not undone.
 
-A product whose build is a single circuit board can be delivered in N copies once one copy has completed its streak, each extra copy paid at the board's price. The simulation is deterministic, so identical designs behave identically. This is how the board makes a design duplicable, as ADR-0003 promised. A build with loose wiring around the board is still rebuilt by hand.
+A product whose build is a single circuit board can be delivered in N copies once one copy has completed its trial, each extra copy paid at the board's price. The simulation is deterministic, so identical designs behave identically. This is how the board makes a design duplicable, as ADR-0003 promised. A build with loose wiring around the board is still rebuilt by hand.
 
 ## Considered options
 
@@ -14,7 +14,7 @@ A product whose build is a single circuit board can be delivered in N copies onc
 - **Drawing traces directly on the workbench**: no separate tool, but still a full layout editor, and design-rule checks the game would have to explain.
 - **An auto-router with real geometry**: costly to write, for trace shapes the player would never look at and that barely change the electrical result at these speeds.
 - **Copying the breadboard's wires as traces of the same length**: no electrical gain, so the board would only duplicate and never improve a circuit.
-- **Every copy runs its own streak**: it saves the wiring but not the checking, and gives up the duplication ADR-0003 promised.
+- **Every copy runs its own trial**: it saves the wiring but not the checking, and gives up the duplication ADR-0003 promised.
 
 ## Consequences
 

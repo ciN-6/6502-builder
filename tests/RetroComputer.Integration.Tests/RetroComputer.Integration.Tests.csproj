@@ -7,7 +7,7 @@
     <ProjectReference Include="..\..\src\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>
 
-  <!-- A saved career per tech of core whose main build completes a streak on each of its validations. -->
+  <!-- A saved career per tech of core whose main build completes a trial on each of its validations. -->
   <ItemGroup>
     <None Include="ReferenceBuilds\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -66,7 +66,7 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 | [Tranche : résistance et bouton poussoir (Tech *Reset*)](https://github.com/ciN-6/6502-builder/issues/78) | slice | clock module |
 | [Bus monitor : Arduino Mega et son sketch](https://github.com/ciN-6/6502-builder/issues/79) | slice | reset |
 | [Bus monitor : Console et façade de l'Arduino](https://github.com/ciN-6/6502-builder/issues/80) | slice | Arduino |
-| [Bus monitor : Validation NOP, Streak, Metric et Record](https://github.com/ciN-6/6502-builder/issues/81) | slice | Arduino |
+| [Bus monitor : Validation NOP, Trial, Metric et Record](https://github.com/ciN-6/6502-builder/issues/81) | slice | Arduino |
 | [Bus monitor : Hints et panneau Tech tree](https://github.com/ciN-6/6502-builder/issues/82) | slice | console, NOP, Tech panel |
 | [Tranche : boutique et dette](https://github.com/ciN-6/6502-builder/issues/83) | slice | hints |
 | [A ROM full of instructions : 28C256 et Tech](https://github.com/ciN-6/6502-builder/issues/84) | slice | shop |
@@ -82,10 +82,10 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 
 **Settled while writing the issues** (each stated in its issue, open to the author's review there):
 
-- Operating a control (`SetControl`: the step button, the frequency selector) is not a change to the build for the streak, or single-stepping would break every streak.
+- Operating a control (`SetControl`: the step button, the frequency selector) is not a change to the build for the trial, or single-stepping would break every trial.
 - The snapshot also carries an immutable, versioned career summary (money, inventory, unlocked techs, records), shared by reference like the `Topology`.
 - In M1 a resistor drives the far side weakly to a strong level it sees; an LED is lit when its anode is at 1 and its cathode at 0. Current, heat and burn-out come with M2.
-- The Blink and Rotation judges read the eight LEDs of the main build ordered by their position along the breadboard, in either direction. Streaks: NOP 16, Blink 8, Rotation 18 work units.
+- The Blink and Rotation judges read the eight LEDs of the main build ordered by their position along the breadboard, in either direction. Trials: NOP 16, Blink 8, Rotation 18 work units.
 - Provisional prices for every M1 part, listed in the shop issue.
 - A part id is spelt `core.w65c02s` everywhere, saves included.
 

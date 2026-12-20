@@ -6,7 +6,7 @@ namespace RetroComputer.Allocation.Tests;
 public sealed class NopJudgeAllocationTests
 {
     /// <summary>
-    /// The NOP validation's judge reading resets, streaks of NOPs and the bytes, writes and jumps that break them, from
+    /// The NOP validation's judge reading resets, trials of NOPs and the bytes, writes and jumps that break them, from
     /// the Arduino Mega's reading past the end of its ring: it allocates nothing.
     /// </summary>
     [Fact]
@@ -22,7 +22,7 @@ public sealed class NopJudgeAllocationTests
 
         Assert.Equal(0, after - before);
         Assert.Equal(51 * NopValidation.Length, bus.WorkUnits);
-        // Each reset after a NOP breaks the streak running, as do the byte, the write and the jump.
+        // Each reset after a NOP breaks the trial running, as do the byte, the write and the jump.
         Assert.Equal(51 * 4, bus.Breaks);
     }
 
@@ -43,13 +43,13 @@ public sealed class NopJudgeAllocationTests
 
         public NetValue Read(int pin) => NetValue.Z;
 
-        public void StartStreak() { }
+        public void StartTrial() { }
 
         public void WorkUnit() => WorkUnits++;
 
         public void Break(in Gap gap) => Breaks++;
 
-        /// <summary>A reset and a streak of NOPs, then a wrong byte, a write and a jump, each after another reset.</summary>
+        /// <summary>A reset and a trial of NOPs, then a wrong byte, a write and a jump, each after another reset.</summary>
         public void Round()
         {
             Reset();

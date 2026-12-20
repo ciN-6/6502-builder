@@ -5,27 +5,27 @@ namespace RetroComputer.Game.Validations;
 
 /// <summary>
 /// One validation running on one interface part of the running main build, or on every copy of it for a validation that
-/// reads them all (<see cref="IValidation.ReadsEveryCopy"/>): its judge, its generator if any, and the streak the judge's
-/// answers make. Made at power-on and each time the build changes, which breaks the streak; the engine calls it after
+/// reads them all (<see cref="IValidation.ReadsEveryCopy"/>): its judge, its generator if any, and the trial the judge's
+/// answers make. Made at power-on and each time the build changes, which breaks the trial; the engine calls it after
 /// each call to one of its parts' chips. Allocates nothing once made.
 /// </summary>
 internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorContext
 {
     private readonly IJudge _judge;
     private readonly IGenerator? _generator;
-    private readonly IStreakListener _listener;
+    private readonly ITrialListener _listener;
     private readonly IObservedPart?[] _copies;
     private IObservedPart? _part;
 
     /// <param name="validation">The validation.</param>
     /// <param name="partIds">The ids of the copies of its interface part it reads, in the order its judge sees them: one unless it reads every copy.</param>
-    /// <param name="listener">Told of each complete streak.</param>
-    public ValidationRun(IValidation validation, IReadOnlyList<int> partIds, IStreakListener listener)
+    /// <param name="listener">Told of each complete trial.</param>
+    public ValidationRun(IValidation validation, IReadOnlyList<int> partIds, ITrialListener listener)
     {
         Validation = validation;
         PartIds = [.. partIds];
         _copies = new IObservedPart?[PartIds.Length];
-        StreakLength = Math.Max(1, validation.StreakLength);
+        TrialLength = Math.Max(1, validation.TrialLength);
         _listener = listener;
         _judge = validation.CreateJudge();
         _generator = validation.CreateGenerator();
@@ -36,25 +36,25 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
     /// <summary>The ids of the copies of its interface part it reads, in the build.</summary>
     public int[] PartIds { get; }
 
-    /// <summary>How many work units make a complete streak.</summary>
-    public int StreakLength { get; }
+    /// <summary>How many work units make a complete trial.</summary>
+    public int TrialLength { get; }
 
-    /// <summary>Whether a streak is open: the judge started one and nothing broke it since.</summary>
-    public bool IsStreakOpen { get; private set; }
+    /// <summary>Whether a trial is open: the judge started one and nothing broke it since.</summary>
+    public bool IsTrialOpen { get; private set; }
 
-    /// <summary>The open streak's work units so far; 0 when none is open.</summary>
+    /// <summary>The open trial's work units so far; 0 when none is open.</summary>
     public int Progress { get; private set; }
 
-    /// <summary>When the open streak started, in simulated nanoseconds since power-on.</summary>
-    public long StreakStart { get; private set; }
+    /// <summary>When the open trial started, in simulated nanoseconds since power-on.</summary>
+    public long TrialStart { get; private set; }
 
-    /// <summary>How many streaks completed since the run was made.</summary>
-    public int CompleteStreaks { get; private set; }
+    /// <summary>How many trials completed since the run was made.</summary>
+    public int CompleteTrials { get; private set; }
 
-    /// <summary>What the judge expected and received when it last broke a streak, for the hints; none yet.</summary>
+    /// <summary>What the judge expected and received when it last broke a trial, for the hints; none yet.</summary>
     public Gap? LastGap { get; private set; }
 
-    /// <summary>When the judge last broke a streak.</summary>
+    /// <summary>When the judge last broke a trial.</summary>
     public long LastGapTime { get; private set; }
 
     /// <summary>What the engine handed over for one of its copies, by its place in <see cref="PartIds"/>.</summary>
@@ -103,32 +103,32 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
 
     // ---- What the judge says. ----
 
-    public void StartStreak()
+    public void StartTrial()
     {
-        if (IsStreakOpen) return;
-        IsStreakOpen = true;
+        if (IsTrialOpen) return;
+        IsTrialOpen = true;
         Progress = 0;
-        StreakStart = Now;
+        TrialStart = Now;
     }
 
     public void WorkUnit()
     {
-        if (!IsStreakOpen) return;
-        if (++Progress < StreakLength) return;
+        if (!IsTrialOpen) return;
+        if (++Progress < TrialLength) return;
 
         var now = Now;
-        var streak = new StreakMeasure(Progress, StreakStart, now);
-        CompleteStreaks++;
+        var trial = new TrialMeasure(Progress, TrialStart, now);
+        CompleteTrials++;
         Progress = 0;
-        StreakStart = now;
-        _listener.StreakCompleted(this, streak);
+        TrialStart = now;
+        _listener.TrialCompleted(this, trial);
     }
 
     public void Break(in Gap gap)
     {
         LastGap = gap;
         LastGapTime = Now;
-        IsStreakOpen = false;
+        IsTrialOpen = false;
         Progress = 0;
     }
 }
@@ -143,9 +143,9 @@ internal sealed class PartObservers(IPartObserver[] observers) : IPartObserver
     }
 }
 
-/// <summary>Hears of each complete streak, to take its metrics.</summary>
-internal interface IStreakListener
+/// <summary>Hears of each complete trial, to take its metrics.</summary>
+internal interface ITrialListener
 {
-    /// <summary>A streak completed; the next one has started.</summary>
-    void StreakCompleted(ValidationRun run, StreakMeasure streak);
+    /// <summary>A trial completed; the next one has started.</summary>
+    void TrialCompleted(ValidationRun run, TrialMeasure trial);
 }

@@ -8,7 +8,7 @@ namespace RetroComputer.Modding;
 /// </summary>
 /// <remarks>
 /// It runs live as soon as its interface part is on the running main build, with nothing to start: a judge is made at
-/// power-on and each time the build changes, which also breaks the streak. Operating a control makes no new judge.
+/// power-on and each time the build changes, which also breaks the trial. Operating a control makes no new judge.
 /// </remarks>
 public interface IValidation
 {
@@ -32,10 +32,10 @@ public interface IValidation
     /// </summary>
     bool ReadsEveryCopy => false;
 
-    /// <summary>How many work units in a row make a complete streak, at least one.</summary>
-    int StreakLength { get; }
+    /// <summary>How many work units in a row make a complete trial, at least one.</summary>
+    int TrialLength { get; }
 
-    /// <summary>The metrics taken over each complete streak, ids unique; a record is kept for each.</summary>
+    /// <summary>The metrics taken over each complete trial, ids unique; a record is kept for each.</summary>
     IReadOnlyList<Metric> Metrics { get; }
 
     /// <summary>A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation loop.</summary>
@@ -88,7 +88,7 @@ public interface IInterfacePart
 public interface IJudge
 {
     /// <summary>
-    /// The judge starts watching: at power-on, or after the build changed. No streak is open; whatever the part read
+    /// The judge starts watching: at power-on, or after the build changed. No trial is open; whatever the part read
     /// before counts for nothing. Does nothing by default.
     /// </summary>
     void Begin(IJudgeContext context) { }
@@ -104,22 +104,22 @@ public interface IJudge
 public interface IJudgeContext : IInterfacePart
 {
     /// <summary>
-    /// A streak may start now: the judge saw what a streak starts from, such as a reset. A streak already open goes on.
-    /// Until a streak is open, work units count for nothing.
+    /// A trial may start now: the judge saw what a trial starts from, such as a reset. A trial already open goes on.
+    /// Until a trial is open, work units count for nothing.
     /// </summary>
-    void StartStreak();
+    void StartTrial();
 
-    /// <summary>One correct answer, now. It counts only while a streak is open.</summary>
+    /// <summary>One correct answer, now. It counts only while a trial is open.</summary>
     void WorkUnit();
 
     /// <summary>
-    /// A wrong or missing answer, now: the streak open, if any, breaks, and nothing counts until the judge starts one
+    /// A wrong or missing answer, now: the trial open, if any, breaks, and nothing counts until the judge starts one
     /// again. The gap is kept for the hints, never shown on its own.
     /// </summary>
     void Break(in Gap gap);
 }
 
-/// <summary>What a judge expected and what it received when it broke a streak: what a hint shows first.</summary>
+/// <summary>What a judge expected and what it received when it broke a trial: what a hint shows first.</summary>
 /// <param name="Key">The message key that says what was compared, prefixed with the mod's id: <c>core.nop.gap.opcode</c>.</param>
 /// <param name="Expected">What the judge expected, such as an address or a byte.</param>
 /// <param name="Received">What it received instead.</param>
@@ -147,20 +147,20 @@ public interface IGeneratorContext : IInterfacePart
 }
 
 /// <summary>
-/// A metric: a measure taken over a complete streak, in simulated time, whose record is the best value it reached.
+/// A metric: a measure taken over a complete trial, in simulated time, whose record is the best value it reached.
 /// Higher is better.
 /// </summary>
 public sealed class Metric
 {
-    private readonly Func<StreakMeasure, double> _measure;
+    private readonly Func<TrialMeasure, double> _measure;
 
     /// <param name="id">Its id, with no space: <c>work-units-per-second</c>.</param>
-    /// <param name="measure">Its value over a complete streak; it must not allocate.</param>
+    /// <param name="measure">Its value over a complete trial; it must not allocate.</param>
     /// <param name="valueKey">
     /// The key of how one of its values is written, its <c>{value}</c> a number: <c>{value} work units per second</c>.
     /// Its id unless given.
     /// </param>
-    public Metric(string id, Func<StreakMeasure, double> measure, string? valueKey = null)
+    public Metric(string id, Func<TrialMeasure, double> measure, string? valueKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(measure);
@@ -172,11 +172,11 @@ public sealed class Metric
     }
 
     /// <summary>
-    /// Work units per simulated second: the work units of the streak over the time from its start to its last work unit.
+    /// Work units per simulated second: the work units of the trial over the time from its start to its last work unit.
     /// Its values are written as <c>core.metric.work-units-per-second</c> says, a text of the core mod.
     /// </summary>
     public static Metric WorkUnitsPerSecond { get; } = new("work-units-per-second",
-        streak => streak.Duration > 0 ? streak.WorkUnits * 1e9 / streak.Duration : 0, "core.metric.work-units-per-second");
+        trial => trial.Duration > 0 ? trial.WorkUnits * 1e9 / trial.Duration : 0, "core.metric.work-units-per-second");
 
     /// <summary>Its id: <c>work-units-per-second</c>.</summary>
     public string Id { get; }
@@ -187,18 +187,18 @@ public sealed class Metric
     /// </summary>
     public string ValueKey { get; }
 
-    /// <summary>Its value over a complete streak.</summary>
-    public double Measure(StreakMeasure streak) => _measure(streak);
+    /// <summary>Its value over a complete trial.</summary>
+    public double Measure(TrialMeasure trial) => _measure(trial);
 
     /// <inheritdoc/>
     public override string ToString() => Id;
 }
 
-/// <summary>A complete streak, as metrics measure it.</summary>
-/// <param name="WorkUnits">Its work units: the validation's streak length.</param>
+/// <summary>A complete trial, as metrics measure it.</summary>
+/// <param name="WorkUnits">Its work units: the validation's trial length.</param>
 /// <param name="Start">When it started, in simulated nanoseconds since power-on.</param>
 /// <param name="End">When its last work unit came.</param>
-public readonly record struct StreakMeasure(int WorkUnits, long Start, long End)
+public readonly record struct TrialMeasure(int WorkUnits, long Start, long End)
 {
     /// <summary>How long it lasted, in simulated nanoseconds.</summary>
     public long Duration => End - Start;

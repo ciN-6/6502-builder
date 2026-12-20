@@ -12,7 +12,7 @@ namespace RetroComputer.Integration.Tests;
 /// 65C22 at <c>$6000</c>, eight LEDs on its port B, each through a wire from its line to the LED's anode in a strip of
 /// its own, its cathode to the − rail through a 220 Ω resistor; and the EEPROM holding the program of steps 2.12 to 2.14,
 /// <c>A9 FF 8D 02 60</c> then the loop writing <c>$55</c> and <c>$AA</c> to <c>$6000</c>, closed by <c>4C 05 80</c>. Its
-/// main build completes a streak, which proves the tech is not impossible.
+/// main build completes a trial, which proves the tech is not impossible.
 /// </summary>
 public sealed class BlinkValidationTests : IDisposable
 {
@@ -41,7 +41,7 @@ public sealed class BlinkValidationTests : IDisposable
     }
 
     [Fact]
-    public void At_10_Hz_after_a_reset_the_reference_build_blinks_its_LEDs_and_completes_a_streak_whose_record_is_kept()
+    public void At_10_Hz_after_a_reset_the_reference_build_blinks_its_LEDs_and_completes_a_trial_whose_record_is_kept()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var patterns = new List<int>();
@@ -49,7 +49,7 @@ public sealed class BlinkValidationTests : IDisposable
 
         var events = Run(career, snapshot =>
         {
-            progress.Add(snapshot.StreakProgress);
+            progress.Add(snapshot.TrialProgress);
             var pattern = Pattern(snapshot);
             if (pattern >= 0 && (patterns.Count == 0 || patterns[^1] != pattern))
                 patterns.Add(pattern);

@@ -90,7 +90,7 @@ public sealed class LogicLoopAllocationTests
         Assert.Equal(0, after - before);
         Assert.True(last.Readings[last.Topology.Parts.Single(part => part.Part.Id == arduino).ReadingOffset] > 0);
         Assert.False(Directory.Exists(data.Path));
-        Assert.Equal(NopValidation.Length, last.StreakLength);
+        Assert.Equal(NopValidation.Length, last.TrialLength);
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>

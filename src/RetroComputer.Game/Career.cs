@@ -91,8 +91,8 @@ public sealed class Career
     public IReadOnlyDictionary<string, string> EquipmentGrades => _equipmentGrades;
 
     /// <summary>
-    /// Its records: the best value each metric of each validation reached over a complete streak on the main build.
-    /// A metric with no complete streak yet has none.
+    /// Its records: the best value each metric of each validation reached over a complete trial on the main build.
+    /// A metric with no complete trial yet has none.
     /// </summary>
     public IReadOnlyDictionary<RecordId, double> Records => _records;
 
@@ -165,11 +165,11 @@ public sealed class Career
     }
 
     /// <summary>
-    /// A complete streak on the main build measured a metric: its record rises if the value beats it, or is set if there
+    /// A complete trial on the main build measured a metric: its record rises if the value beats it, or is set if there
     /// was none. Record thresholds are not checked here: <see cref="UnlockReadyTechs"/> does.
     /// </summary>
     /// <param name="record">The validation and the metric.</param>
-    /// <param name="value">What the metric measured over the streak.</param>
+    /// <param name="value">What the metric measured over the trial.</param>
     /// <returns>Whether the record changed.</returns>
     public bool Measured(RecordId record, double value)
     {

@@ -5,7 +5,7 @@ namespace RetroComputer.Mods.Core.Tests;
 /// <summary>
 /// The judge of the Blink validation, reading LEDs the test lights by hand: alternations between <c>$55</c> and
 /// <c>$AA</c> count, whichever way along the LEDs are read; an LED that does not turn over, a wrong pattern or another
-/// count of LEDs breaks the streak or never opens it.
+/// count of LEDs breaks the trial or never opens it.
 /// </summary>
 public sealed class BlinkJudgeTests
 {
@@ -39,7 +39,7 @@ public sealed class BlinkJudgeTests
     }
 
     [Fact]
-    public void An_LED_that_does_not_turn_over_breaks_the_streak_and_a_new_one_starts_at_the_next_good_pattern()
+    public void An_LED_that_does_not_turn_over_breaks_the_trial_and_a_new_one_starts_at_the_next_good_pattern()
     {
         var leds = new Leds(8);
         leds.Show(0x55);
@@ -53,7 +53,7 @@ public sealed class BlinkJudgeTests
     }
 
     [Fact]
-    public void A_wrong_pattern_after_55_breaks_the_streak()
+    public void A_wrong_pattern_after_55_breaks_the_trial()
     {
         var leds = new Leds(8);
         leds.Show(0x55);
@@ -64,7 +64,7 @@ public sealed class BlinkJudgeTests
     }
 
     [Fact]
-    public void A_wrong_alternation_never_opens_a_streak()
+    public void A_wrong_alternation_never_opens_a_trial()
     {
         var leds = new Leds(8);
 
@@ -94,7 +94,7 @@ public sealed class BlinkJudgeTests
     [InlineData(7)]
     [InlineData(9)]
     [InlineData(1)]
-    public void Another_count_of_LEDs_keeps_a_gap_and_never_opens_a_streak(int count)
+    public void Another_count_of_LEDs_keeps_a_gap_and_never_opens_a_trial(int count)
     {
         var leds = new Leds(count);
 
@@ -138,7 +138,7 @@ public sealed class BlinkJudgeTests
             return pin == Led.Anode ? (lit ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
         }
 
-        public void StartStreak() => Said.Add("start");
+        public void StartTrial() => Said.Add("start");
 
         public void WorkUnit() => Said.Add("unit");
 

@@ -20,7 +20,7 @@ namespace RetroComputer.Game.Logic;
 /// allocates nothing: allocation happens only when the build changes, when the power is switched, when an event is
 /// told, when a record rises, and when the career is saved, every few minutes.
 /// </remarks>
-public sealed class LogicLoop : ILogicChannels, IStreakListener
+public sealed class LogicLoop : ILogicChannels, ITrialListener
 {
     /// <summary>The most simulated time one slice runs: 4 ms.</summary>
     public const long SliceNanoseconds = 4_000_000;
@@ -70,7 +70,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     private bool _validationsStale;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
-    private long _streakStart;
+    private long _trialStart;
 
     /// <summary>The validations running on the main build, one per validation and interface part; empty while switched off.</summary>
     private readonly List<ValidationRun> _runs = [];
@@ -293,7 +293,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (_buildChanged)
         {
             _buildChanged = false;
-            BreakStreak();
+            BreakTrial();
             Recompile();
         }
         RefreshValidations();
@@ -388,7 +388,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         }
     }
 
-    /// <summary>Writes bytes into the Editor's image; the build is untouched, so the streak runs on.</summary>
+    /// <summary>Writes bytes into the Editor's image; the build is untouched, so the trial runs on.</summary>
     private void Write(WriteEditorBytes command)
     {
         if (!EditorImage.Holds(command.Offset, command.Bytes.Length))
@@ -656,7 +656,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     /// <summary>
     /// "Write from Editor": the Editor's image from <c>$0000</c> into the chip, as many bytes as it holds, an image shorter
-    /// than the chip leaving the rest erased. The chip is out of the circuit, so the streak runs on.
+    /// than the chip leaving the rest erased. The chip is out of the circuit, so the trial runs on.
     /// </summary>
     private void Write(WriteChipFromEditor command)
     {
@@ -905,7 +905,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         if (Build.ControlValue(part.Id, control.Id) == command.Value) return;
 
         // Operating a control is not changing the build: it is saved with it, but the circuit stays as it is and
-        // the streak runs on. The chip hears of it at once, and the view gets the new value to draw.
+        // the trial runs on. The chip hears of it at once, and the view gets the new value to draw.
         Build.SetControl(part.Id, control.Id, command.Value);
         _unsaved = true;
         SetTopologyControl(part.Id, index, command.Value);
@@ -1040,13 +1040,13 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     // ---- The build, the engine and the power. ----
 
     /// <summary>
-    /// A change to the build, or the power switched, breaks the streak: the validations start judging again from now,
+    /// A change to the build, or the power switched, breaks the trial: the validations start judging again from now,
     /// with new judges once the circuit is loaded.
     /// </summary>
-    private void BreakStreak()
+    private void BreakTrial()
     {
         ClearRuns();
-        _streakStart = _engine?.Now ?? 0;
+        _trialStart = _engine?.Now ?? 0;
     }
 
     /// <summary>
@@ -1054,7 +1054,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
     /// copy of the part, or one for every copy of it, ordered along the workbench, for a validation that reads them all;
     /// watching from now on.
     /// </summary>
-    /// <param name="keepRunning">Whether the validations already judging go on with their judges and streaks, as when a tech unlocks.</param>
+    /// <param name="keepRunning">Whether the validations already judging go on with their judges and trials, as when a tech unlocks.</param>
     private void StartValidations(bool keepRunning = false)
     {
         var engine = _engine!;
@@ -1159,7 +1159,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     /// <summary>
     /// Once a tech that names validations unlocked, its validations start judging: new judges, started now; the
-    /// validations already judging go on, their streaks unbroken. Done between two slices, never inside a judge's call.
+    /// validations already judging go on, their trials unbroken. Done between two slices, never inside a judge's call.
     /// </summary>
     private void RefreshValidations()
     {
@@ -1209,29 +1209,29 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             if (!_techs.TryGetValidation(validationId, out var validation))
                 continue;
             var watching = false;
-            var streakOpen = false;
+            var trialOpen = false;
             foreach (var run in _runs)
             {
                 if (run.Validation.Id != validationId) continue;
                 watching = true;
-                streakOpen |= run.IsStreakOpen;
+                trialOpen |= run.IsTrialOpen;
             }
             var gap = LastGapOf(validationId) ?? (_lastGaps.TryGetValue(validationId, out var kept) ? kept : null);
             var part = _registry.TryGet(validation.InterfacePart, out var registered) ? registered.Data.NameKey : validation.InterfacePart;
-            seen.Add(new WhatTheJudgeSaw(validationId, part, watching, streakOpen, gap));
+            seen.Add(new WhatTheJudgeSaw(validationId, part, watching, trialOpen, gap));
         }
         _events.Enqueue(new HintGiven(command.Id, tech.Id, seen));
     }
 
-    /// <summary>A streak completed: its metrics are taken, and a record that rises may unlock techs.</summary>
-    void IStreakListener.StreakCompleted(ValidationRun run, StreakMeasure streak)
+    /// <summary>A trial completed: its metrics are taken, and a record that rises may unlock techs.</summary>
+    void ITrialListener.TrialCompleted(ValidationRun run, TrialMeasure trial)
     {
         var career = PlayedCareer;
         var raised = false;
-        // Indexed: a foreach over the interface boxes its enumerator, and a streak may complete every few hundred cycles.
+        // Indexed: a foreach over the interface boxes its enumerator, and a trial may complete every few hundred cycles.
         var metrics = run.Validation.Metrics;
         for (var m = 0; m < metrics.Count; m++)
-            raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(streak));
+            raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(trial));
         if (!raised) return;
 
         _careerChanged = _unsaved = true;
@@ -1323,7 +1323,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
         var seed = PlayedCareer.MainWorkbench.LastSeed!.Value;
         _engine = new SimulationEngine(seed);
-        BreakStreak();
+        BreakTrial();
         _events.Enqueue(new PoweredOn(seed, replayed));
 
         _paceStart = _speedWindowStart = _time.GetTimestamp();
@@ -1339,7 +1339,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         _engine = null;
         _chips.Clear();
         _achievedSpeed = 0;
-        BreakStreak();
+        BreakTrial();
     }
 
     // ---- Saving. ----
@@ -1398,20 +1398,20 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
 
     // ---- The snapshot. ----
 
-    /// <summary>The streak the top bar shows: the open one furthest along, or the first validation's while none is open.</summary>
-    private void PublishStreak(Snapshot snapshot)
+    /// <summary>The trial the top bar shows: the open one furthest along, or the first validation's while none is open.</summary>
+    private void PublishTrial(Snapshot snapshot)
     {
         ValidationRun? shown = null;
         foreach (var run in _runs)
         {
             if (shown is null
-                || (run.IsStreakOpen && !shown.IsStreakOpen)
-                || (run.IsStreakOpen && (long)run.Progress * shown.StreakLength > (long)shown.Progress * run.StreakLength))
+                || (run.IsTrialOpen && !shown.IsTrialOpen)
+                || (run.IsTrialOpen && (long)run.Progress * shown.TrialLength > (long)shown.Progress * run.TrialLength))
                 shown = run;
         }
-        snapshot.StreakProgress = shown?.Progress ?? 0;
-        snapshot.StreakLength = shown?.StreakLength ?? 0;
-        snapshot.StreakStart = shown is { IsStreakOpen: true } ? shown.StreakStart : _streakStart;
+        snapshot.TrialProgress = shown?.Progress ?? 0;
+        snapshot.TrialLength = shown?.TrialLength ?? 0;
+        snapshot.TrialStart = shown is { IsTrialOpen: true } ? shown.TrialStart : _trialStart;
     }
 
     private void Publish()
@@ -1428,7 +1428,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         snapshot.AchievedSpeed = _achievedSpeed;
         snapshot.Topology = _topology;
         snapshot.Career = _careerSummary;
-        PublishStreak(snapshot);
+        PublishTrial(snapshot);
         snapshot.Size(_topology);
 
         var values = snapshot.WritableNetValues;

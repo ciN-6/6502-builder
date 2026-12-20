@@ -5,7 +5,7 @@ namespace RetroComputer.Mods.Core;
 /// <summary>
 /// The Blink validation, <c>core.blink</c>, carried by <em>A ROM full of instructions</em>: it sends nothing and watches
 /// the eight LEDs of port B alternate between <c>$55</c> and <c>$AA</c>. Its judge reads every LED of the main build at
-/// once (<see cref="IValidation.ReadsEveryCopy"/>). A streak is <see cref="Length"/> alternations; its metric is work
+/// once (<see cref="IValidation.ReadsEveryCopy"/>). A trial is <see cref="Length"/> alternations; its metric is work
 /// units per simulated second.
 /// </summary>
 public sealed class BlinkValidation : IValidation
@@ -13,7 +13,7 @@ public sealed class BlinkValidation : IValidation
     /// <summary>The id of the validation.</summary>
     public const string ValidationId = "core.blink";
 
-    /// <summary>How many alternations make a streak.</summary>
+    /// <summary>How many alternations make a trial.</summary>
     public const int Length = 8;
 
     /// <inheritdoc/>
@@ -29,7 +29,7 @@ public sealed class BlinkValidation : IValidation
     public bool ReadsEveryCopy => true;
 
     /// <inheritdoc/>
-    public int StreakLength => Length;
+    public int TrialLength => Length;
 
     /// <inheritdoc/>
     public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
@@ -45,9 +45,9 @@ public sealed class BlinkValidation : IValidation
 /// </summary>
 /// <remarks>
 /// <para>
-/// It needs exactly <see cref="Leds"/> LEDs; with any other count it keeps a gap and never opens a streak. A pattern of
+/// It needs exactly <see cref="Leds"/> LEDs; with any other count it keeps a gap and never opens a trial. A pattern of
 /// <c>$55</c> or <c>$AA</c> opens one; a work unit is a correct change from one to the other, every LED turning over.
-/// Any other pattern after one of them, such as an LED that did not turn over, breaks the streak; patterns before it,
+/// Any other pattern after one of them, such as an LED that did not turn over, breaks the trial; patterns before it,
 /// such as the first program's <c>$42</c>, count for nothing.
 /// </para>
 /// <para>
@@ -101,7 +101,7 @@ public sealed class BlinkJudge : IJudge
             if (last == (pattern ^ 0xFF))
                 context.WorkUnit();
             else
-                context.StartStreak();
+                context.StartTrial();
         }
         else if (IsAlternating(last))
         {

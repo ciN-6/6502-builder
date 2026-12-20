@@ -13,14 +13,14 @@ namespace RetroComputer.Game.Logic;
 /// <param name="Inventory">The copies of each part in the inventory, by part id; a part with none is absent.</param>
 /// <param name="UnlockedTechs">The ids of the unlocked techs.</param>
 /// <param name="EquipmentGrades">The grade of each piece of equipment owned, by part id, which it is placed at.</param>
-/// <param name="Records">The best value each metric of each validation reached over a complete streak; none unless given.</param>
+/// <param name="Records">The best value each metric of each validation reached over a complete trial; none unless given.</param>
 public sealed record CareerSummary(
     long Version, Money Money, ImmutableSortedDictionary<string, int> Inventory, ImmutableSortedSet<string> UnlockedTechs,
     ImmutableSortedDictionary<string, string> EquipmentGrades, ImmutableSortedDictionary<RecordId, double>? Records = null)
 {
     private static readonly ImmutableSortedDictionary<RecordId, double> NoRecords = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
 
-    /// <summary>The best value each metric of each validation reached over a complete streak.</summary>
+    /// <summary>The best value each metric of each validation reached over a complete trial.</summary>
     public ImmutableSortedDictionary<RecordId, double> Records { get; init; } = Records ?? NoRecords;
 
     /// <summary>

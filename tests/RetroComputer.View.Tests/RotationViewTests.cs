@@ -15,7 +15,7 @@ namespace RetroComputer.View.Tests;
 /// <summary>
 /// Rotation and the 500 Hz grade in the real window, with the core mod and the real logic thread, on the reference
 /// build of <em>Assembly</em>: the grade bought in the Shop opens the clock module's knob up to 500 Hz, the three hints
-/// of <em>Assembly</em> show, and the build completes a streak of Rotation at 500 Hz.
+/// of <em>Assembly</em> show, and the build completes a trial of Rotation at 500 Hz.
 /// </summary>
 public sealed class RotationViewTests : IDisposable
 {
@@ -98,7 +98,7 @@ public sealed class RotationViewTests : IDisposable
         Assert.StartsWith("Load $50 into A once", texts[3], StringComparison.Ordinal);
         Assert.Equal("3 / 3", Find<TextBlock>(panel, "PointerCount").Text);
 
-        // Switched on and reset, at 500 Hz: two turns of the LEDs complete a streak and set the record.
+        // Switched on and reset, at 500 Hz: two turns of the LEDs complete a trial and set the record.
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
         Until(() => _received.SimulatedTime > 0);
         var button = workbench.Layout.Part(Button)!;

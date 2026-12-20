@@ -5,14 +5,14 @@ namespace RetroComputer.Mods.Core;
 /// <summary>
 /// The NOP validation, <c>core.nop</c>, carried by <em>Bus monitor</em>: it sends nothing and watches the processor run
 /// NOPs from a data bus hard-wired to <c>$EA</c>, through the Arduino Mega's bus monitor (<see cref="ArduinoMega"/>). A
-/// streak is <see cref="Length"/> NOPs after a reset; its metric is work units per simulated second.
+/// trial is <see cref="Length"/> NOPs after a reset; its metric is work units per simulated second.
 /// </summary>
 public sealed class NopValidation : IValidation
 {
     /// <summary>The id of the validation.</summary>
     public const string ValidationId = "core.nop";
 
-    /// <summary>How many NOPs make a streak.</summary>
+    /// <summary>How many NOPs make a trial.</summary>
     public const int Length = 16;
 
     /// <inheritdoc/>
@@ -25,7 +25,7 @@ public sealed class NopValidation : IValidation
     public string InterfacePart => ArduinoMega.Data.Id;
 
     /// <inheritdoc/>
-    public int StreakLength => Length;
+    public int TrialLength => Length;
 
     /// <inheritdoc/>
     public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
@@ -40,13 +40,13 @@ public sealed class NopValidation : IValidation
 /// </summary>
 /// <remarks>
 /// <para>
-/// A streak starts with a reset sequence: a read of <c>$FFFC</c>, then of <c>$FFFD</c>, then a read at the address
+/// A trial starts with a reset sequence: a read of <c>$FFFC</c>, then of <c>$FFFD</c>, then a read at the address
 /// those two bytes make, which is the first fetch. A work unit is one correct NOP: a fetch of <c>$EA</c> at cycle n,
 /// any read at n + 1, and the next fetch at n + 2, one address further, also of <c>$EA</c>; every cycle a read.
 /// </para>
 /// <para>
 /// A write, another byte where a NOP was expected, a fetch at another address, or cycles the Arduino logged faster
-/// than they could be read, break the streak; it starts again only from another reset. Nothing counts before a reset.
+/// than they could be read, break the trial; it starts again only from another reset. Nothing counts before a reset.
 /// </para>
 /// </remarks>
 public sealed class NopJudge : IJudge
@@ -62,7 +62,7 @@ public sealed class NopJudge : IJudge
 
     private enum State
     {
-        /// <summary>No streak: waiting for a read of $FFFC.</summary>
+        /// <summary>No trial: waiting for a read of $FFFC.</summary>
         WaitingForReset,
 
         /// <summary>The low byte of the vector was read.</summary>
@@ -153,7 +153,7 @@ public sealed class NopJudge : IJudge
             case State.ReadVectorHigh:
                 if (read && address == _vector)
                 {
-                    context.StartStreak();
+                    context.StartTrial();
                     if (data != Nop)
                     {
                         Break(context, new Gap(OpcodeGap, Nop, data), address, data, read);
@@ -178,7 +178,7 @@ public sealed class NopJudge : IJudge
         WaitForReset(address, data, read);
     }
 
-    /// <summary>The streak breaks; the cycle that broke it may itself start a reset sequence.</summary>
+    /// <summary>The trial breaks; the cycle that broke it may itself start a reset sequence.</summary>
     private void Break(IJudgeContext context, in Gap gap, int address, int data, bool read)
     {
         context.Break(gap);

@@ -59,20 +59,20 @@ public sealed class Snapshot
     public CareerSummary Career { get; internal set; } = null!;
 
     /// <summary>
-    /// The current streak's work units so far: it grows with each work unit, and starts over from 0 when the streak breaks
-    /// or completes. 0 while no streak is open. When several validations run, the streak shown is the one furthest along.
+    /// The current trial's work units so far: it grows with each work unit, and starts over from 0 when the trial breaks
+    /// or completes. 0 while no trial is open. When several validations run, the trial shown is the one furthest along.
     /// </summary>
-    public int StreakProgress { get; internal set; }
+    public int TrialProgress { get; internal set; }
 
-    /// <summary>How many work units the shown validation's streak needs; 0 while no validation runs.</summary>
-    public int StreakLength { get; internal set; }
+    /// <summary>How many work units the shown validation's trial needs; 0 while no validation runs.</summary>
+    public int TrialLength { get; internal set; }
 
     /// <summary>
-    /// When the current streak started, in simulated nanoseconds since power-on: when its judge started it, or when it
-    /// last completed; with no streak open, at power-on or when the build last changed while it ran. Operating a control
+    /// When the current trial started, in simulated nanoseconds since power-on: when its judge started it, or when it
+    /// last completed; with no trial open, at power-on or when the build last changed while it ran. Operating a control
     /// does not start a new one.
     /// </summary>
-    public long StreakStart { get; internal set; }
+    public long TrialStart { get; internal set; }
 
     /// <summary>Each net's value at the end of the slice, by net number; <see cref="NetValue.Z"/> while switched off.</summary>
     public ReadOnlySpan<NetValue> NetValues => _netValues.AsSpan(0, _netCount);

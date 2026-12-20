@@ -283,23 +283,23 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void The_core_mod_s_class_gives_the_NOP_validation_watching_the_Arduino_Mega_over_streaks_of_16()
+    public void The_core_mod_s_class_gives_the_NOP_validation_watching_the_Arduino_Mega_over_trials_of_16()
     {
         Assert.True(Loaded.Techs.TryGetValidation("core.nop", out var validation));
 
         Assert.Equal("core.arduino-mega", validation.InterfacePart);
-        Assert.Equal(16, validation.StreakLength);
+        Assert.Equal(16, validation.TrialLength);
         Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
     }
 
     [Fact]
-    public void The_core_mod_s_class_gives_the_Blink_validation_reading_every_LED_over_streaks_of_8()
+    public void The_core_mod_s_class_gives_the_Blink_validation_reading_every_LED_over_trials_of_8()
     {
         Assert.True(Loaded.Techs.TryGetValidation("core.blink", out var validation));
 
         Assert.Equal("core.led", validation.InterfacePart);
         Assert.True(validation.ReadsEveryCopy);
-        Assert.Equal(8, validation.StreakLength);
+        Assert.Equal(8, validation.TrialLength);
         Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
         Assert.Equal("core.validation.blink", validation.NameKey);
     }

@@ -32,8 +32,8 @@ public sealed class HintTests : IDisposable
             {
               "core.ui.hint.seen": "**What the judge of {validation} saw:** {seen}",
               "core.ui.hint.not-watching": "The judge of {validation} watches only the {part}, which is not on the running main build.",
-              "core.ui.hint.no-streak": "The judge of {validation} watches the {part} and has seen no streak start.",
-              "core.ui.hint.under-way": "The judge of {validation} has seen no wrong answer: a streak is under way.",
+              "core.ui.hint.no-trial": "The judge of {validation} watches the {part} and has seen no trial start.",
+              "core.ui.hint.under-way": "The judge of {validation} has seen no wrong answer: a trial is under way.",
               "test.validation.count": "Count",
               "test.part.meter": "meter",
               "test.gap.opcode": "Expected `${expected, hex, 2}`, saw `${received, hex, 2}`.",
@@ -77,13 +77,13 @@ public sealed class HintTests : IDisposable
         _panel.Hints is { } hints ? [.. hints.Blocks.Select(block => Text(Assert.IsType<Paragraph>(block).Inlines))] : [];
 
     /// <summary>Asks for a hint, and the game answers with what the judge saw.</summary>
-    private void Ask(Gap? gap = null, bool watching = true, bool streakOpen = false)
+    private void Ask(Gap? gap = null, bool watching = true, bool trialOpen = false)
     {
         Assert.True(_panel.AskHintCommand.CanExecute(null));
         _panel.AskHintCommand.Execute(null);
         var asked = Assert.IsType<AskHint>(_channels.Sent[^1]);
         Assert.Equal(Validated, asked.TechId);
-        _panel.OnHintGiven(new HintGiven(asked.Id, Validated, [new WhatTheJudgeSaw(Count, "test.part.meter", watching, streakOpen, gap)]));
+        _panel.OnHintGiven(new HintGiven(asked.Id, Validated, [new WhatTheJudgeSaw(Count, "test.part.meter", watching, trialOpen, gap)]));
     }
 
     private static CareerSummary Summary(params RecordId[] records) => new(
@@ -136,10 +136,10 @@ public sealed class HintTests : IDisposable
         Assert.Equal(["The judge of Count watches only the meter, which is not on the running main build."], Shown());
 
         Ask(watching: true);
-        Assert.Equal("The judge of Count watches the meter and has seen no streak start.", Shown()[0]);
+        Assert.Equal("The judge of Count watches the meter and has seen no trial start.", Shown()[0]);
 
-        Ask(watching: true, streakOpen: true);
-        Assert.Equal("The judge of Count has seen no wrong answer: a streak is under way.", Shown()[0]);
+        Ask(watching: true, trialOpen: true);
+        Assert.Equal("The judge of Count has seen no wrong answer: a trial is under way.", Shown()[0]);
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed class HintTests : IDisposable
 
         public string InterfacePart => "core.w65c02s";
 
-        public int StreakLength => 1;
+        public int TrialLength => 1;
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 

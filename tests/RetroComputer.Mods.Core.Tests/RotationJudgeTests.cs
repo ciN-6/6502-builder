@@ -5,7 +5,7 @@ namespace RetroComputer.Mods.Core.Tests;
 /// <summary>
 /// The judge of the Rotation validation, reading LEDs the test lights by hand: from <c>$50</c>, each step of a
 /// <c>ror</c> through the carry is a work unit, the carry a hidden ninth position fixed at the first step, whichever way
-/// along the LEDs are read; a step skipped, a step the other way or a wrong pattern breaks the streak.
+/// along the LEDs are read; a step skipped, a step the other way or a wrong pattern breaks the trial.
 /// </summary>
 public sealed class RotationJudgeTests
 {
@@ -48,7 +48,7 @@ public sealed class RotationJudgeTests
     }
 
     [Fact]
-    public void A_step_skipped_breaks_the_streak()
+    public void A_step_skipped_breaks_the_trial()
     {
         var leds = new Leds(8);
         leds.Show(0x50);
@@ -61,7 +61,7 @@ public sealed class RotationJudgeTests
     }
 
     [Fact]
-    public void A_step_the_other_way_breaks_the_streak()
+    public void A_step_the_other_way_breaks_the_trial()
     {
         var leds = new Leds(8);
         leds.Show(0x50);
@@ -87,7 +87,7 @@ public sealed class RotationJudgeTests
     }
 
     [Fact]
-    public void A_wrong_pattern_breaks_the_streak_and_a_new_one_starts_at_the_next_50()
+    public void A_wrong_pattern_breaks_the_trial_and_a_new_one_starts_at_the_next_50()
     {
         var leds = new Leds(8);
         leds.Show(0x50);
@@ -128,7 +128,7 @@ public sealed class RotationJudgeTests
     [Theory]
     [InlineData(7)]
     [InlineData(9)]
-    public void Another_count_of_LEDs_keeps_a_gap_and_never_opens_a_streak(int count)
+    public void Another_count_of_LEDs_keeps_a_gap_and_never_opens_a_trial(int count)
     {
         var leds = new Leds(count);
 
@@ -170,7 +170,7 @@ public sealed class RotationJudgeTests
             return pin == Led.Anode ? (lit ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
         }
 
-        public void StartStreak() => Said.Add("start");
+        public void StartTrial() => Said.Add("start");
 
         public void WorkUnit() => Said.Add("unit");
 
