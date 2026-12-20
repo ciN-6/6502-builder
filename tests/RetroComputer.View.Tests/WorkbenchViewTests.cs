@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
@@ -71,6 +72,8 @@ public sealed class WorkbenchViewTests
     {
         PlacePart place => Workbench.Layout.Part(place.PlacedId) is not null,
         AddWire wire => Workbench.Layout.Wires.Any(each => each.Wire.Wire.Id == wire.PlacedId),
+        BendWire bend => Workbench.Layout.Wires.Any(each => each.Wire.Wire.Id == bend.PlacedId && each.Wire.Wire.Bends.SequenceEqual(bend.Bends)),
+        MovePart move => Workbench.Layout.Part(move.PlacedId)?.Part.Part.Position == move.Position,
         _ => true,
     };
 
@@ -330,6 +333,144 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
+    public void A_part_placed_and_wired_dragged_by_its_body_moves_and_its_wire_follows()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        Workbench.DropPart(TestParts.Module.Id, new PaintPoint(1000, 4000));
+        Settle();
+        var module = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Module.Id);
+        Drag(_window, OnScreen(module.Pins[0]), OnScreen(Hole("a5")));
+        Settle();
+        Assert.Single(Workbench.Layout.Wires);
+
+        Drag(_window, OnScreen(module.Bounds.Centre), OnScreen(module.Bounds.Centre + new PaintPoint(1000, 500)));
+        Until(() => PreviewLayer.Preview is null);
+        Settle();
+
+        var move = Assert.IsType<MovePart>(_channels.Sent[^1]);
+        Assert.Equal(module.Part.Part.Id, move.PlacedId);
+        var moved = Workbench.Layout.Part(module.Part.Part.Id)!;
+        Assert.Equal(module.Pins[0] + new PaintPoint(1000, 500), moved.Pins[0]);
+        Assert.Equal(moved.Pins[0], Workbench.Layout.Wires[0].Path[0]);
+        Assert.Equal(Hole("a5"), Workbench.Layout.Wires[0].Path[^1]);
+
+        // A chip on the breadboard, grabbed by its body, goes to other holes.
+        Drag(_window, OnScreen(Hole("f10") + ChipMiddle), OnScreen(Hole("f20") + ChipMiddle + new PaintPoint(20, 10)));
+        Settle();
+
+        var chip = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
+        Assert.Equal(Hole("f20"), chip.Pins[0]);
+    }
+
+    [AvaloniaFact]
+    public void R_turns_the_part_taken_from_the_inventory_and_the_part_placed_once_selected()
+    {
+        PlaceBoard();
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+        Click(_window, InventoryLine(TestParts.Chip.Id));
+        MoveTo(at);
+
+        Press(Key.R, PhysicalKey.R);
+        Press(Key.R, PhysicalKey.R);
+        Assert.Equal(Orientation.Half, PreviewLayer.Preview?.Orientation);
+        Click(_window, at);
+        Settle();
+
+        var place = Assert.IsType<PlacePart>(_channels.Sent[^1]);
+        Assert.Equal(Orientation.Half, place.Orientation);
+        var chip = Workbench.Layout.Part(place.PlacedId)!;
+        Assert.Equal(Orientation.Half, chip.Orientation);
+        Assert.Equal(Hole("e36"), chip.Pins[0]);
+
+        // Selected, it turns to the next orientation it fits in: across the groove, back to none in the same holes.
+        Click(_window, OnScreen(chip.Bounds.Centre));
+        Assert.Equal(chip.Part.Part.Id, Workbench.Selected?.PlacedId);
+        Press(Key.R, PhysicalKey.R);
+        Settle();
+
+        var move = Assert.IsType<MovePart>(_channels.Sent[^1]);
+        Assert.Equal(Orientation.None, move.Orientation);
+        Assert.Equal(Hole("f30"), Workbench.Layout.Part(place.PlacedId)!.Pins[0]);
+    }
+
+    [AvaloniaFact]
+    public void A_DIP_and_a_module_at_their_four_orientations_for_the_author_to_review()
+    {
+        PlaceBoard();
+        Workbench.DropPart(TestParts.Chip.Id, Hole("f8") + ChipMiddle);
+        Workbench.DropPart(TestParts.Counter.Id, Hole("f30") + new PaintPoint(350, -150), Orientation.Half);
+        Workbench.DropPart(TestParts.Inverter.Id, new PaintPoint(1200, 3100), Orientation.Quarter);
+        Workbench.DropPart(TestParts.Inverter.Id, new PaintPoint(2200, 3100), Orientation.ThreeQuarters);
+        for (var turn = 0; turn < 4; turn++)
+            Workbench.DropPart(TestParts.Module.Id, new PaintPoint(3200 + 900 * turn, 3100), Orientations.All[turn]);
+        Settle();
+        Click(_window, Find<Button>(_window, "ZoomToFitButton"));
+        Frames(3);
+
+        Assert.Equal(9, Workbench.Layout.Parts.Count);
+        Assert.Equal(4, Workbench.Layout.Parts.Count(part => part.Part.Part.PartId == TestParts.Module.Id));
+        Screenshots.Save(_window, "turned-parts.png");
+    }
+
+    [AvaloniaFact]
+    public void A_wire_drawn_selected_bent_and_its_bend_taken_off_with_the_mouse()
+    {
+        PlaceBoard();
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a20")));
+        Settle();
+        var wire = Assert.Single(Workbench.Layout.Wires);
+        var onCurve = wire.Curve.Samples[8].At;
+
+        // Not selected, a drag from under it draws another wire, as before.
+        Click(_window, OnScreen(onCurve));
+        Assert.Equal(new WorkbenchItem(wire.Wire.Wire.Id, IsWire: true), Workbench.Selected);
+
+        // Bent over the breadboard's holes: the wire selected comes first.
+        Drag(_window, OnScreen(onCurve), OnScreen(new PaintPoint(1250, 1250)));
+        Settle();
+
+        var bend = Assert.IsType<BendWire>(_channels.Sent[^1]);
+        Assert.Equal(wire.Wire.Wire.Id, bend.PlacedId);
+        var bent = Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.InRange(bent.XMils, 1240, 1260);
+        Assert.InRange(bent.YMils, 1240, 1260);
+        Assert.Single(Workbench.SelectedBends);
+        Frames(2);
+        Screenshots.Save(_window, "bent-wire-selected.png");
+
+        RightClick(OnScreen(new PaintPoint(bent.XMils, bent.YMils)));
+        Settle();
+
+        Assert.Empty(Assert.IsType<BendWire>(_channels.Sent[^1]).Bends);
+        Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+    }
+
+    [AvaloniaFact]
+    public void A_breadboard_with_a_DIP_a_bus_of_parallel_wires_and_a_bent_wire_for_the_author_to_review()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        // A bus: five wires of the same length, one per row, parallel.
+        foreach (var row in "abcde")
+            Workbench.ConnectHoles(Hole($"{row}{20 + "abcde".IndexOf(row)}"), Hole($"{row}{40 + "abcde".IndexOf(row)}"));
+        Settle();
+        Workbench.ConnectHoles(Hole("j12"), Hole("j40"));
+        Settle();
+        var last = Workbench.Layout.Wires[^1];
+        Workbench.Select(last.Curve.Samples[8].At);
+        Assert.True(Workbench.GrabWire(last.Curve.Samples[8].At));
+        Workbench.DragBendTo(Hole("j25") + new PaintPoint(0, 600));
+        Workbench.DropBend();
+        Settle();
+        Click(_window, Find<Button>(_window, "ZoomToFitButton"));
+        Frames(3);
+
+        Assert.Single(Workbench.Layout.Wires[^1].Wire.Wire.Bends);
+        Screenshots.Save(_window, "wires.png");
+    }
+
+    [AvaloniaFact]
     public void A_click_on_a_part_then_Delete_sends_RemovePart_and_a_right_click_on_a_wire_RemoveWire()
     {
         PlaceBoard();
@@ -345,7 +486,8 @@ public sealed class WorkbenchViewTests
 
         Assert.Equal(new RemovePart(Workbench.LastCommandId, chip), _channels.Sent[^1]);
 
-        var onWire = OnScreen(Hole("a45"));
+        // On the wire as it is drawn, sagging a little below the straight line from a40 to a50.
+        var onWire = OnScreen(Workbench.Layout.Wires[0].Curve.Samples[8].At);
         _window.MouseDown(onWire, MouseButton.Right);
         _window.MouseUp(onWire, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();

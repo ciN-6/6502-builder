@@ -43,7 +43,7 @@ public sealed class VisualsPainter(ViewLog log)
             var values = new double[count];
             for (var c = 0; c < count; c++)
                 values[c] = _visuals[part.Part.VisualOffset + c];
-            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade), values);
+            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade), values, part.Orientation);
             try
             {
                 drawing.DrawVisuals(painter);

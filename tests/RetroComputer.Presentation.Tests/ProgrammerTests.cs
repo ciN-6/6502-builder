@@ -54,10 +54,7 @@ public sealed class ProgrammerTests
     public void The_EEPROM_dragged_onto_the_programmer_goes_in_its_socket_and_the_face_names_it()
     {
         Assert.False(_face.HasChip);
-        Assert.True(_workbench.IsChipAt(Rom.Bounds.Centre));
-        Assert.False(_workbench.IsChipAt(ProgrammerPart.Bounds.Centre));
-
-        _workbench.DragChip(Rom.Bounds.Centre, ProgrammerPart.Bounds.Centre);
+        Drag(Rom.Bounds.Centre, ProgrammerPart.Bounds.Centre);
         Frame();
 
         var sent = Assert.IsType<MoveChipToProgrammer>(_channels.Sent[^1]);
@@ -76,7 +73,7 @@ public sealed class ProgrammerTests
     [Fact]
     public void The_face_s_buttons_send_their_commands_and_the_chip_dragged_back_is_planted_where_it_is_dropped()
     {
-        _workbench.DragChip(Rom.Bounds.Centre, ProgrammerPart.Bounds.Centre);
+        Drag(Rom.Bounds.Centre, ProgrammerPart.Bounds.Centre);
         Frame();
 
         _face.WriteChipCommand.Execute(null);
@@ -86,11 +83,11 @@ public sealed class ProgrammerTests
         Assert.IsType<ReadChipToEditor>(_channels.Sent[^1]);
 
         var socketed = Rom;
-        _workbench.DragChip(socketed.Bounds.Centre, socketed.Bounds.Centre + (Hole("f20") - socketed.Origin));
+        Drag(socketed.Bounds.Centre, socketed.Bounds.Centre + (Hole("f20") - socketed.Origin));
         Frame();
 
-        var sent = Assert.IsType<MoveChipFromProgrammer>(_channels.Sent[^1]);
-        Assert.Equal(ProgrammerPart.Part.Part.Id, sent.ProgrammerId);
+        var sent = Assert.IsType<MovePart>(_channels.Sent[^1]);
+        Assert.Equal(socketed.Part.Part.Id, sent.PlacedId);
         Assert.Null(Rom.Part.Part.Socket);
         Assert.Equal(Hole("f20"), Rom.Pins[0]);
         Assert.False(_face.HasChip);
@@ -98,13 +95,23 @@ public sealed class ProgrammerTests
     }
 
     [Fact]
-    public void A_chip_on_the_breadboard_dropped_away_from_the_programmer_sends_nothing()
+    public void A_chip_grabbed_by_a_hole_it_covers_still_moves_and_let_go_where_it_was_sends_nothing()
     {
         var sent = _channels.Sent.Count;
+        var covered = _workbench.Layout.Holes.First(hole => Rom.Bounds.Contains(hole.At)).At;
 
-        _workbench.DragChip(Rom.Bounds.Centre, Rom.Bounds.Centre + new PaintPoint(0, 1000));
+        Assert.True(_workbench.GrabPart(covered));
+        _workbench.MoveGrabbedTo(covered + new PaintPoint(30, 20));
+        _workbench.DropGrabbed(covered + new PaintPoint(30, 20));
 
         Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    private void Drag(PaintPoint from, PaintPoint to)
+    {
+        Assert.True(_workbench.GrabPart(from));
+        _workbench.MoveGrabbedTo(to);
+        _workbench.DropGrabbed(to);
     }
 
     /// <summary>One frame: events, then a snapshot for the workbench and the face.</summary>

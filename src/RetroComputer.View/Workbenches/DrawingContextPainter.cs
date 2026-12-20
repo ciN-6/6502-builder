@@ -2,8 +2,10 @@ using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using RetroComputer.Game;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 using TextAlignment = RetroComputer.Modding.TextAlignment;
 
 namespace RetroComputer.View.Workbenches;
@@ -13,7 +15,7 @@ namespace RetroComputer.View.Workbenches;
 /// <c>Render</c>: no draw list of its own, since the compositor keeps each control's drawing until it is
 /// invalidated. Brushes and pens are immutable and cached for the whole application.
 /// </summary>
-internal sealed class DrawingContextPainter(DrawingContext context, Localizer localizer) : IPainter
+internal sealed class DrawingContextPainter(DrawingContext context, Localizer localizer) : IOrientedTextPainter
 {
     private static readonly ConcurrentDictionary<PaintColor, ImmutableSolidColorBrush> Brushes = new();
     private static readonly ConcurrentDictionary<PaintStroke, ImmutablePen> Pens = new();
@@ -83,6 +85,15 @@ internal sealed class DrawingContextPainter(DrawingContext context, Localizer lo
             _ => at.X,
         };
         context.DrawText(formatted, new Point(x, at.Y - formatted.Height / 2));
+    }
+
+    /// <summary>A text turned with its part, around its anchor: upside down at a half turn, as a silkscreen is.</summary>
+    public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment, Orientation orientation)
+    {
+        var turn = Matrix.CreateTranslation(-at.X, -at.Y) * Matrix.CreateRotation(Math.PI / 180 * (int)orientation)
+            * Matrix.CreateTranslation(at.X, at.Y);
+        using (context.PushTransform(turn))
+            Text(text, at, size, colour, alignment);
     }
 
     private static Point At(PaintPoint point) => new(point.X, point.Y);

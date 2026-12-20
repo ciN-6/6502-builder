@@ -60,7 +60,7 @@ public sealed class ProgrammerTests : IDisposable
         Assert.Equal([0x00, 0x80, 0xEA, 0xEA, 0x11], read.Career.Editor[..5]);
         Assert.Equal([0x00, 0x80, 0xEA, 0xEA], driver.Career.MainWorkbench.Build.Content(Chip).ToArray());
 
-        driver.Send(id => new MoveChipFromProgrammer(id, Programmer, default, [new(1, Board, "a1"), new(2, Board, "c1")]));
+        driver.Send(id => new MovePart(id, Chip, default, [new(1, Board, "a1"), new(2, Board, "c1")]));
         driver.Send(id => new SetPower(id, On: true));
         driver.Slice();
         var running = driver.Slice();
@@ -85,7 +85,7 @@ public sealed class ProgrammerTests : IDisposable
     }
 
     [Fact]
-    public void Reading_writing_or_taking_back_from_an_empty_socket_is_refused()
+    public void Reading_or_writing_an_empty_socket_is_refused()
     {
         var driver = Driver();
 
@@ -93,7 +93,6 @@ public sealed class ProgrammerTests : IDisposable
         {
             driver.Send(id => new ReadChipToEditor(id, Programmer)),
             driver.Send(id => new WriteChipFromEditor(id, Programmer)),
-            driver.Send(id => new MoveChipFromProgrammer(id, Programmer, default, [new(1, Board, "a3"), new(2, Board, "b3")])),
         };
         driver.Slice();
 
@@ -154,7 +153,7 @@ public sealed class ProgrammerTests : IDisposable
         var driver = Driver();
         driver.Send(id => new MoveChipToProgrammer(id, Chip, Programmer));
         driver.Send(id => new PlacePart(id, Other, TestParts.Memory.Id, null, default, [new(1, Board, "a1"), new(2, Board, "c1")]));
-        var command = driver.Send(id => new MoveChipFromProgrammer(id, Programmer, default, [new(1, Board, "a1"), new(2, Board, "b1")]));
+        var command = driver.Send(id => new MovePart(id, Chip, default, [new(1, Board, "a1"), new(2, Board, "b1")]));
         driver.Slice();
 
         var rejected = Assert.Single(driver.Events().OfType<Rejected>());

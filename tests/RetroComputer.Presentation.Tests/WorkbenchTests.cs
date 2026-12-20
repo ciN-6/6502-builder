@@ -126,7 +126,9 @@ public sealed class WorkbenchTests
         Frame();
         var (chip, wire) = (_workbench.Layout.Parts[1].Part.Part.Id, _workbench.Layout.Wires[0].Wire.Wire.Id);
 
-        _workbench.RemoveAt(Hole("a45"));
+        // On the wire as it is drawn, sagging a little below the straight line from a40 to a50.
+        var onWire = _workbench.Layout.Wires[0].Curve.Samples[8].At;
+        _workbench.RemoveAt(onWire);
         Assert.Equal(new RemoveWire(_workbench.LastCommandId, wire), _channels.Sent[^1]);
 
         _workbench.Select(Hole("f10") + new PaintPoint(300, -150));

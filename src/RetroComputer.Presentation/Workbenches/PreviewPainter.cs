@@ -1,3 +1,4 @@
+using RetroComputer.Game;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Presentation.Workbenches;
@@ -17,6 +18,15 @@ public sealed class PreviewPainter(ViewLog log)
     /// <summary>Draws the preview on a painter in the workbench's coordinates.</summary>
     /// <returns>Whether the part's drawing threw this time, so the caller draws again.</returns>
     public bool Draw(IPainter workbench, PlacementPreview preview)
+    {
+        var threw = DrawOne(workbench, preview);
+        // What a part moved carries is drawn over it, as it lies over it in the build.
+        foreach (var carried in preview.CarriedParts)
+            threw |= DrawOne(workbench, carried);
+        return threw;
+    }
+
+    private bool DrawOne(IPainter workbench, PlacementPreview preview)
     {
         var threw = false;
         if (preview.Data.Package is WirePackage)
@@ -39,7 +49,7 @@ public sealed class PreviewPainter(ViewLog log)
     private bool DrawPart(IPainter workbench, PlacementPreview preview)
     {
         var data = preview.Data;
-        var painter = new PartPainter(workbench, preview.Origin, preview.Pins, new int[data.Controls.Count], preview.Grade);
+        var painter = new PartPainter(workbench, preview.Origin, preview.Pins, new int[data.Controls.Count], preview.Grade, orientation: preview.Orientation);
         var drawsItself = data.Drawing is not null && !_failed.Contains(data.Id);
         PackagePainter.Draw(painter, data, marked: !drawsItself);
         if (!drawsItself)
@@ -66,8 +76,8 @@ public sealed class PreviewPainter(ViewLog log)
             return;
         }
 
-        var pins = preview.Pins.Select(pin => pin - preview.Origin).ToList();
-        var body = PackageGeometry.Body(preview.Data, pins);
+        var pins = preview.Pins.Select(pin => preview.Orientation.Unrotate(pin - preview.Origin)).ToList();
+        var body = preview.Orientation.Rotate(PackageGeometry.Body(preview.Data, pins));
         workbench.Rectangle(
             body with { X = body.X + preview.Origin.X, Y = body.Y + preview.Origin.Y },
             Blocked.WithAlpha(0x90), new PaintStroke(Blocked, 14), cornerRadius: 12);

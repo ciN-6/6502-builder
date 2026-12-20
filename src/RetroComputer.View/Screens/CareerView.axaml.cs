@@ -56,7 +56,18 @@ public sealed partial class CareerView : UserControl
     {
         if (e.Key == Key.Escape && CancelHand())
             e.Handled = true;
+        // R turns the part in hand, moved or selected wherever the keyboard is, but never while the player types.
+        else if (e.Key == Key.R && !IsTyping() && DataContext is CareerViewModel career)
+        {
+            career.Workbench.Turn(clockwise: !e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+        }
     }
+
+    /// <summary>Whether the keyboard is in a text box, the Editor's hex view or a source editor, where an R is a letter typed.</summary>
+    private bool IsTyping() =>
+        _topLevel?.FocusManager?.GetFocusedElement() is TextBox or HexView
+        || _topLevel?.FocusManager?.GetFocusedElement() is Visual visual && visual.FindAncestorOfType<AvaloniaEdit.TextEditor>(includeSelf: true) is not null;
 
     /// <summary>Empties the hand, the drag from the Inventory under way included.</summary>
     /// <returns>Whether there was a part in it.</returns>

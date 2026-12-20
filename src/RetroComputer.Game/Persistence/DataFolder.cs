@@ -266,6 +266,7 @@ public sealed class DataFolder
                 Pins = part.PlantedPins.Count > 0
                     ? [.. part.PlantedPins.Select(pin => new PlantedPinFile { Pin = pin.Pin, Holder = pin.HolderId, Hole = pin.Hole })]
                     : null,
+                Orientation = part.Orientation == Orientation.None ? null : (int)part.Orientation,
                 Socket = part.Socket,
                 Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
                 Source = build.Source(part.Id)?.Text,
@@ -315,7 +316,10 @@ public sealed class DataFolder
                 }
                 if (part.Socket is not null && (pins.Count > 0 || data.Content is null))
                     throw Unreadable(path);
-                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket));
+                if (part.Orientation is { } degrees && !Orientations.IsDefined(degrees))
+                    throw Unreadable(path);
+                build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket,
+                    (Orientation)(part.Orientation ?? 0)));
                 if (part.Content is not null)
                     build.SetContent(part.Id, ContentOf(part.Content, data, path));
                 if (part.Source is not null)

@@ -1,10 +1,13 @@
+using RetroComputer.Game;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Presentation.Workbenches;
 
 /// <summary>
-/// Hands a part's drawing a painter in the part's own coordinates: every point it draws is moved by the
-/// part's origin on the workbench before it reaches the painter underneath.
+/// Hands a part's drawing a painter in the part's own coordinates: every point it draws is turned by the part's
+/// Orientation, then moved by the part's origin on the workbench, before it reaches the painter underneath. The drawing
+/// never sees the Orientation: radii of ellipses and arcs swap with a quarter turn, and texts turn with the part when the
+/// painter underneath can turn them (<see cref="IOrientedTextPainter"/>), upside down at a half turn like a silkscreen.
 /// </summary>
 /// <param name="workbench">The painter in the workbench's coordinates.</param>
 /// <param name="origin">The part's origin on the workbench.</param>
@@ -12,12 +15,13 @@ namespace RetroComputer.Presentation.Workbenches;
 /// <param name="controls">The values of its controls, as the build holds them; none by default.</param>
 /// <param name="grade">The grade it is placed at; none by default.</param>
 /// <param name="visuals">The values of its visual channels, for its visuals' drawing; none by default.</param>
+/// <param name="orientation">Which way the part is turned around its origin; none by default.</param>
 public sealed class PartPainter(
     IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<int>? controls = null, GradeData? grade = null,
-    IReadOnlyList<double>? visuals = null) : IPainter
+    IReadOnlyList<double>? visuals = null, Orientation orientation = Orientation.None) : IPainter
 {
-    /// <summary>The pins, from the part's origin.</summary>
-    public IReadOnlyList<PaintPoint> Pins { get; } = [.. pins.Select(pin => pin - origin)];
+    /// <summary>The pins, from the part's origin, in the part's own coordinates, as if it were not turned.</summary>
+    public IReadOnlyList<PaintPoint> Pins { get; } = [.. pins.Select(pin => orientation.Unrotate(pin - origin))];
 
     /// <inheritdoc/>
     public IReadOnlyList<int> Controls { get; } = controls ?? [];
@@ -28,39 +32,66 @@ public sealed class PartPainter(
     /// <inheritdoc/>
     public IReadOnlyList<double> Visuals { get; } = visuals ?? [];
 
-    public void Line(PaintPoint from, PaintPoint to, PaintStroke stroke) => workbench.Line(from + origin, to + origin, stroke);
+    public void Line(PaintPoint from, PaintPoint to, PaintStroke stroke) => workbench.Line(At(from), At(to), stroke);
 
-    public void Rectangle(PaintRectangle rectangle, PaintColor? fill, PaintStroke? stroke = null, double cornerRadius = 0) =>
-        workbench.Rectangle(rectangle with { X = rectangle.X + origin.X, Y = rectangle.Y + origin.Y }, fill, stroke, cornerRadius);
+    public void Rectangle(PaintRectangle rectangle, PaintColor? fill, PaintStroke? stroke = null, double cornerRadius = 0)
+    {
+        var turned = orientation.Rotate(rectangle);
+        workbench.Rectangle(turned with { X = turned.X + origin.X, Y = turned.Y + origin.Y }, fill, stroke, cornerRadius);
+    }
 
-    public void Ellipse(PaintPoint centre, double radiusX, double radiusY, PaintColor? fill, PaintStroke? stroke = null) =>
-        workbench.Ellipse(centre + origin, radiusX, radiusY, fill, stroke);
+    public void Ellipse(PaintPoint centre, double radiusX, double radiusY, PaintColor? fill, PaintStroke? stroke = null)
+    {
+        var (rx, ry) = orientation.SwapsAxes() ? (radiusY, radiusX) : (radiusX, radiusY);
+        workbench.Ellipse(At(centre), rx, ry, fill, stroke);
+    }
 
     public void Path(PaintPath path, PaintColor? fill, PaintStroke? stroke = null) => workbench.Path(Moved(path), fill, stroke);
 
-    public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment = TextAlignment.Left) =>
-        workbench.Text(text, at + origin, size, colour, alignment);
+    public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment = TextAlignment.Left)
+    {
+        if (orientation != Orientation.None && workbench is IOrientedTextPainter oriented)
+            oriented.Text(text, At(at), size, colour, alignment, orientation);
+        else
+            workbench.Text(text, At(at), size, colour, alignment);
+    }
+
+    /// <summary>A point of the part, turned and moved onto the workbench.</summary>
+    private PaintPoint At(PaintPoint point) => orientation.Rotate(point) + origin;
 
     private PaintPath Moved(PaintPath path)
     {
-        if (origin == default)
+        if (origin == default && orientation == Orientation.None)
             return path;
 
+        var swap = orientation.SwapsAxes();
         PaintPathBuilder? builder = null;
         foreach (var segment in path.Segments)
         {
             switch (segment)
             {
-                case MoveTo move when builder is null: builder = new PaintPathBuilder(move.To + origin); break;
-                case MoveTo move: builder.MoveTo(move.To + origin); break;
-                case LineTo line: builder!.LineTo(line.To + origin); break;
-                case ArcTo arc: builder!.ArcTo(arc.To + origin, arc.RadiusX, arc.RadiusY, arc.Clockwise, arc.IsLargeArc); break;
-                case QuadraticTo curve: builder!.QuadraticTo(curve.Control + origin, curve.To + origin); break;
-                case CubicTo curve: builder!.CubicTo(curve.Control1 + origin, curve.Control2 + origin, curve.To + origin); break;
+                case MoveTo move when builder is null: builder = new PaintPathBuilder(At(move.To)); break;
+                case MoveTo move: builder.MoveTo(At(move.To)); break;
+                case LineTo line: builder!.LineTo(At(line.To)); break;
+                case ArcTo arc:
+                    builder!.ArcTo(At(arc.To), swap ? arc.RadiusY : arc.RadiusX, swap ? arc.RadiusX : arc.RadiusY, arc.Clockwise, arc.IsLargeArc);
+                    break;
+                case QuadraticTo curve: builder!.QuadraticTo(At(curve.Control), At(curve.To)); break;
+                case CubicTo curve: builder!.CubicTo(At(curve.Control1), At(curve.Control2), At(curve.To)); break;
                 case ClosePath: builder!.Close(); break;
             }
         }
 
         return builder?.Build() ?? path;
     }
+}
+
+/// <summary>
+/// A painter in the workbench's coordinates that can turn a text by quarter turns, for a part turned on the workbench. It
+/// belongs to the view: a mod's drawing never sees it, and its <see cref="IPainter"/> stays as it is.
+/// </summary>
+public interface IOrientedTextPainter : IPainter
+{
+    /// <summary>Draws a text turned by <paramref name="orientation"/> around <paramref name="at"/>, laid out as <see cref="IPainter.Text"/> lays it out.</summary>
+    void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment, Orientation orientation);
 }

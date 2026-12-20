@@ -51,21 +51,62 @@ public static class PackagePainter
         }
     }
 
-    /// <summary>Draws a wire along its path on the workbench, in the colour its id gives it.</summary>
+    /// <summary>How far each end of a wire is stripped, bare metal going into its hole.</summary>
+    public const double StrippedMils = 45;
+
+    /// <summary>
+    /// Draws a wire through its points on the workbench, its ends and Bends, along its <see cref="WireCurve"/>, in the colour
+    /// its id gives it. For a preview or a wire being drawn; a wire of the build has its curve from the layout.
+    /// </summary>
     public static void Wire(IPainter painter, IReadOnlyList<PaintPoint> path, int placedId)
     {
         if (path.Count < 2)
             return;
+        Wire(painter, WireCurve.Through(path), placedId);
+    }
+
+    /// <summary>
+    /// Draws a wire along its curve, in the colour its id gives it: a shadow, a coloured sheath with its sheen, and both
+    /// ends stripped into their holes.
+    /// </summary>
+    public static void Wire(IPainter painter, WireCurve curve, int placedId)
+    {
+        if (curve.Segments.Count == 0)
+            return;
 
         var colour = WireColours[placedId % WireColours.Count];
-        var builder = new PaintPathBuilder(path[0]);
-        for (var i = 1; i < path.Count; i++)
-            builder.LineTo(path[i]);
-        painter.Path(builder.Build(), null, new PaintStroke(Darker(colour), 34, RoundCaps: true));
-        painter.Path(builder.Build(), null, new PaintStroke(colour, 24, RoundCaps: true));
-        painter.Ellipse(path[0], 16, 16, Metal);
-        painter.Ellipse(path[^1], 16, 16, Metal);
+        var sheath = curve.Trimmed(StrippedMils);
+        var path = sheath.ToPath();
+
+        // The bare ends, under the sheath.
+        painter.Line(curve.Start, sheath.Start, new PaintStroke(Metal, 12, RoundCaps: true));
+        painter.Line(curve.End, sheath.End, new PaintStroke(Metal, 12, RoundCaps: true));
+        painter.Ellipse(curve.Start, 12, 12, Metal);
+        painter.Ellipse(curve.End, 12, 12, Metal);
+
+        painter.Path(Shifted(path, new PaintPoint(6, 10)), null, new PaintStroke(new PaintColor(0, 0, 0, 0x50), 30, RoundCaps: true));
+        painter.Path(path, null, new PaintStroke(Darker(colour), 30, RoundCaps: true));
+        painter.Path(path, null, new PaintStroke(colour, 20, RoundCaps: true));
+        painter.Path(Shifted(path, new PaintPoint(-3, -4)), null, new PaintStroke(Lighter(colour).WithAlpha(0xA0), 5, RoundCaps: true));
     }
+
+    private static PaintPath Shifted(PaintPath path, PaintPoint by)
+    {
+        PaintPathBuilder? builder = null;
+        foreach (var segment in path.Segments)
+        {
+            switch (segment)
+            {
+                case MoveTo move when builder is null: builder = new PaintPathBuilder(move.To + by); break;
+                case CubicTo curve: builder!.CubicTo(curve.Control1 + by, curve.Control2 + by, curve.To + by); break;
+                case LineTo line: builder!.LineTo(line.To + by); break;
+            }
+        }
+        return builder?.Build() ?? path;
+    }
+
+    private static PaintColor Lighter(PaintColor colour) =>
+        new((byte)(colour.R + (255 - colour.R) * 0.55), (byte)(colour.G + (255 - colour.G) * 0.55), (byte)(colour.B + (255 - colour.B) * 0.55), colour.A);
 
     private static void Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body, bool marked)
     {

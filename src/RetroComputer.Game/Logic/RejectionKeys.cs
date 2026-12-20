@@ -48,6 +48,9 @@ public static class RejectionKeys
     /// <summary>The leads of a part with two leads are planted further apart than they reach: <c>{part}</c> (name key), <c>{span}</c>, in holes.</summary>
     public const string LeadsTooFar = "core.rejected.leads-too-far";
 
+    /// <summary>A part held both by the part moved and by another part cannot follow the move: <c>{part}</c> (name key).</summary>
+    public const string PartStraddles = "core.rejected.part-straddles";
+
     /// <summary>"Replay the same seed" before any power-on.</summary>
     public const string NoSeedToReplay = "core.rejected.no-seed-to-replay";
 
@@ -121,7 +124,7 @@ public static class RejectionKeys
     public static IReadOnlyList<string> All { get; } =
     [
         IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
-        PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, NoSeedToReplay, NoSuchControl,
+        PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, PartStraddles, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned, OutsideEditorImage,
         NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit, NoAssembler,
