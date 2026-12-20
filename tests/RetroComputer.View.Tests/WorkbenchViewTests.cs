@@ -330,6 +330,37 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
+    public void A_part_placed_and_wired_dragged_by_its_body_moves_and_its_wire_follows()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        Workbench.DropPart(TestParts.Module.Id, new PaintPoint(1000, 4000));
+        Settle();
+        var module = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Module.Id);
+        Drag(_window, OnScreen(module.Pins[0]), OnScreen(Hole("a5")));
+        Settle();
+        Assert.Single(Workbench.Layout.Wires);
+
+        Drag(_window, OnScreen(module.Bounds.Centre), OnScreen(module.Bounds.Centre + new PaintPoint(1000, 500)));
+        Until(() => PreviewLayer.Preview is null);
+        Settle();
+
+        var move = Assert.IsType<MovePart>(_channels.Sent[^1]);
+        Assert.Equal(module.Part.Part.Id, move.PlacedId);
+        var moved = Workbench.Layout.Part(module.Part.Part.Id)!;
+        Assert.Equal(module.Pins[0] + new PaintPoint(1000, 500), moved.Pins[0]);
+        Assert.Equal(moved.Pins[0], Workbench.Layout.Wires[0].Path[0]);
+        Assert.Equal(Hole("a5"), Workbench.Layout.Wires[0].Path[^1]);
+
+        // A chip on the breadboard, grabbed by its body, goes to other holes.
+        Drag(_window, OnScreen(Hole("f10") + ChipMiddle), OnScreen(Hole("f20") + ChipMiddle + new PaintPoint(20, 10)));
+        Settle();
+
+        var chip = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
+        Assert.Equal(Hole("f20"), chip.Pins[0]);
+    }
+
+    [AvaloniaFact]
     public void A_click_on_a_part_then_Delete_sends_RemovePart_and_a_right_click_on_a_wire_RemoveWire()
     {
         PlaceBoard();

@@ -22,7 +22,7 @@ public sealed class WorkbenchLayout
 
     private readonly Dictionary<(long X, long Y), List<LaidHole>> _holesAt = [];
     private readonly Dictionary<int, LaidPart> _partsById = [];
-    private readonly HashSet<(int HolderId, string Hole)> _taken = [];
+    private readonly Dictionary<(int HolderId, string Hole), int> _taken = [];
 
     private WorkbenchLayout(Topology? topology)
     {
@@ -63,7 +63,7 @@ public sealed class WorkbenchLayout
         foreach (var part in topology?.Parts ?? [])
         {
             foreach (var pin in part.Part.PlantedPins)
-                _taken.Add((pin.HolderId, pin.Hole));
+                _taken[(pin.HolderId, pin.Hole)] = part.Part.Id;
         }
 
         foreach (var wire in wires)
@@ -71,7 +71,7 @@ public sealed class WorkbenchLayout
             foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.Wire.Wire.From, wire.Wire.Wire.To])
             {
                 if (end.Hole is { } hole)
-                    _taken.Add((end.PartId, hole));
+                    _taken[(end.PartId, hole)] = wire.Wire.Wire.Id;
             }
         }
     }
@@ -97,7 +97,11 @@ public sealed class WorkbenchLayout
     public LaidPart? Part(int placedId) => _partsById.GetValueOrDefault(placedId);
 
     /// <summary>Whether a pin or the end of a wire is already in this hole.</summary>
-    public bool IsTaken(int holderId, string hole) => _taken.Contains((holderId, hole));
+    public bool IsTaken(int holderId, string hole) => _taken.ContainsKey((holderId, hole));
+
+    /// <summary>Whether a pin or the end of a wire of anything but the part <paramref name="placedId"/> is already in this hole.</summary>
+    public bool IsTakenByOther(int holderId, string hole, int placedId) =>
+        _taken.TryGetValue((holderId, hole), out var occupant) && occupant != placedId;
 
     /// <summary>The hole nearest <paramref name="point"/> within <see cref="ReachMils"/>, if any.</summary>
     public LaidHole? HoleAt(PaintPoint point)

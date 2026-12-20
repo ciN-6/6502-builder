@@ -46,6 +46,9 @@ public sealed class Build
     /// <summary>Whether nothing is plugged into a hole.</summary>
     public bool IsFree(int holderId, string hole) => !_occupants.ContainsKey((holderId, hole));
 
+    /// <summary>The id of the part or wire plugged into a hole, if any.</summary>
+    public int? Occupant(int holderId, string hole) => _occupants.TryGetValue((holderId, hole), out var id) ? id : null;
+
     /// <summary>Every control the player set, by part and control id, with its value.</summary>
     public IEnumerable<KeyValuePair<(int PartId, string ControlId), int>> Controls => _controls;
 
@@ -154,6 +157,9 @@ public sealed class Build
         foreach (var pin in moved.PlantedPins)
             _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
     }
+
+    /// <summary>Gives a wire other bends, keeping its id, its grade and its ends.</summary>
+    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends) => _wires[wireId] = _wires[wireId] with { Bends = [.. bends] };
 
     /// <summary>Places a part at another grade, keeping everything else: a piece of equipment whose better grade was bought.</summary>
     internal void SetGrade(int partId, string grade) => _parts[partId] = _parts[partId] with { Grade = grade };

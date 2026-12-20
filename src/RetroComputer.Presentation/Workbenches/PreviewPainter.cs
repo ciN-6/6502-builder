@@ -18,6 +18,15 @@ public sealed class PreviewPainter(ViewLog log)
     /// <returns>Whether the part's drawing threw this time, so the caller draws again.</returns>
     public bool Draw(IPainter workbench, PlacementPreview preview)
     {
+        var threw = DrawOne(workbench, preview);
+        // What a part moved carries is drawn over it, as it lies over it in the build.
+        foreach (var carried in preview.CarriedParts)
+            threw |= DrawOne(workbench, carried);
+        return threw;
+    }
+
+    private bool DrawOne(IPainter workbench, PlacementPreview preview)
+    {
         var threw = false;
         if (preview.Data.Package is WirePackage)
             PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId);

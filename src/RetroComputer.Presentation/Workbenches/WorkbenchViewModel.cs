@@ -49,6 +49,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>Where the hand is over the workbench, or <see langword="null"/> while the pointer is elsewhere.</summary>
     private PaintPoint? _handAt;
+
+    /// <summary>The part placed being moved, while it is.</summary>
+    private MoveGesture? _move;
     private long _topologyVersion = -1;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -160,6 +163,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Selected = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
             _firstEnd = null;
+        if (_move is { } move)
+            _move = Layout.Part(move.Part.Part.Part.Id) is { } part ? move with { Part = part } : null;
         RefreshPreview();
     }
 
@@ -266,7 +271,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private void RefreshPreview()
     {
-        var preview = PreviewInHand();
+        var preview = PreviewOfMove() ?? PreviewInHand();
         if (preview is null || !preview.LooksLike(Preview))
             Preview = preview;
     }
@@ -374,31 +379,194 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             SendFromEndToEnd(wire, start, end);
     }
 
-    /// <summary>Whether a programmable chip, such as an EEPROM, lies under the pointer, which a drag then moves.</summary>
-    public bool IsChipAt(PaintPoint at) => Layout.PartAt(at) is { Part.Data.Content: not null };
+    // ---- Moving a part placed. ----
+
+    /// <summary>Whether a part placed is being moved: grabbed by its body, its preview following the pointer.</summary>
+    public bool IsMoving => _move is not null;
 
     /// <summary>
-    /// A programmable chip dragged from <paramref name="from"/> and dropped at <paramref name="to"/>: dropped on the
-    /// programmer, it goes into its socket; taken from the socket and dropped near holes, it is planted there as a DIP
-    /// dropped from the Inventory is. Anything else does nothing: moving a part across the breadboard is not a gesture yet.
+    /// The pointer pressed on the workbench with the hand empty: grabs the part whose body is under it, to move it. The
+    /// body is whatever is neither a hole nor a pin planted nowhere: a breadboard is held by its edges and its groove. A
+    /// programmable chip is held by its whole body, the holes it covers included, so that it can go to the programmer.
+    /// Controls come first: the caller asks <see cref="PressControl"/> before.
     /// </summary>
-    public void DragChip(PaintPoint from, PaintPoint to)
+    /// <returns>Whether a part was grabbed; otherwise the press may draw a wire.</returns>
+    public bool GrabPart(PaintPoint at)
     {
-        if (Layout.PartAt(from) is not { Part.Data.Content: not null } chip)
-            return;
+        _move = null;
+        if (Layout.PartAt(at) is not { } part)
+            return false;
+        if (part.Part.Data.Content is null && Layout.ConnectionAt(at) is not null)
+            return false;
+        _move = new MoveGesture(part, at, at);
+        return true;
+    }
 
-        var placed = chip.Part.Part;
-        if (Layout.SocketAt(to) is { } programmer)
+    /// <summary>The part grabbed follows the pointer to <paramref name="at"/>: the placement preview shows where it would land.</summary>
+    public void MoveGrabbedTo(PaintPoint at)
+    {
+        if (_move is not { } move)
+            return;
+        _move = move with { At = at, Dragged = true };
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// The part grabbed let go at <paramref name="at"/>: one <see cref="MovePart"/> places it where its preview shows it, or,
+    /// for a programmable chip let go over the programmer, <see cref="MoveChipToProgrammer"/>. Nothing is sent when it is let
+    /// go where it was, or when a part with two leads is let go away from holes. The logic thread refuses a move onto a red
+    /// preview, and the part stays where it was.
+    /// </summary>
+    public void DropGrabbed(PaintPoint at)
+    {
+        if (_move is not { } move)
+            return;
+        _move = move with { At = at };
+        var target = MoveTargetOf(_move);
+        _move = null;
+        RefreshPreview();
+
+        var placed = move.Part.Part.Part;
+        if (move.Part.Part.Data.Content is not null && Layout.SocketAt(at) is { } programmer && programmer.Part.Part.Id != placed.Id)
         {
             if (placed.Socket != programmer.Part.Part.Id)
                 Send(id => new MoveChipToProgrammer(id, placed.Id, programmer.Part.Part.Id));
             return;
         }
 
-        if (placed.Socket is not { } socket)
+        if (target is not { CanGo: true } || target.IsWherePartIs(placed))
             return;
-        if (Layout.SnapPins(chip.Part.Data, chip.Origin + (to - from)) is { } placement)
-            Send(id => new MoveChipFromProgrammer(id, socket, placement.Position, placement.PlantedPins));
+        Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins));
+    }
+
+    /// <summary>Escape or a right click while a part is moved: it stays where it was, and nothing is sent.</summary>
+    public void CancelMove()
+    {
+        if (_move is null)
+            return;
+        _move = null;
+        RefreshPreview();
+    }
+
+    private PlacementPreview? PreviewOfMove() => _move is { Dragged: true } move ? MoveTargetOf(move)?.Preview : null;
+
+    /// <summary>Where the part grabbed would land, with what it carries, and whether it can go there.</summary>
+    private MoveTarget? MoveTargetOf(MoveGesture move)
+    {
+        var laid = move.Part;
+        var data = laid.Part.Data;
+        var placed = laid.Part.Part;
+        var delta = move.At - move.From;
+        WorkbenchPoint position;
+        IReadOnlyList<PlantedPin>? planted = null;
+        PaintPoint[] pins;
+        var canGo = true;
+
+        if (data.Package is TwoLeadPackage)
+        {
+            // It keeps the span and the direction of its leads, its first lead in the hole nearest where it is taken.
+            var span = laid.Pins[1] - laid.Pins[0];
+            var first = Layout.HoleAt(laid.Pins[0] + delta);
+            var second = first is null ? null : Layout.HoleAt(first.At + span);
+            if (first is not null && second is not null && SquaredLength(second.At - (first.At + span)) < 1)
+            {
+                pins = [first.At, second.At];
+                planted = [new PlantedPin(1, first.HolderId, first.Name), new PlantedPin(2, second.HolderId, second.Name)];
+            }
+            else
+            {
+                pins = [laid.Pins[0] + delta, laid.Pins[1] + delta];
+                canGo = false;
+            }
+            position = new WorkbenchPoint((int)Math.Round(pins[0].X), (int)Math.Round(pins[0].Y));
+        }
+        else
+        {
+            var origin = laid.Origin + delta;
+            if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin) is { } placement)
+                (position, planted) = (placement.Position, placement.PlantedPins);
+            else
+                position = new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y));
+            pins = PackageGeometry.PinOffsets(data);
+            for (var i = 0; i < pins.Length; i++)
+                pins[i] += new PaintPoint(position.XMils, position.YMils);
+            foreach (var pin in planted ?? [])
+                pins[pin.Pin - 1] = Layout.PointOf(CircuitPoint.AtHole(pin.HolderId, pin.Hole)) ?? pins[pin.Pin - 1];
+        }
+
+        var taken = (planted ?? []).Where(pin => Layout.IsTakenByOther(pin.HolderId, pin.Hole, placed.Id)).Select(pin => pins[pin.Pin - 1]).ToList();
+        var shift = new PaintPoint(position.XMils, position.YMils) - laid.Origin;
+        var carried = CarriedBy(laid, shift, ref canGo);
+        canGo &= taken.Count == 0;
+        var landed = new PaintPoint(position.XMils, position.YMils);
+        var preview = new PlacementPreview(data, data.Grade(placed.Grade), placed.Id, landed, pins,
+            [.. (planted ?? []).Select(pin => pins[pin.Pin - 1])], taken, !canGo, carried);
+        return new MoveTarget(position, planted, canGo, preview);
+    }
+
+    /// <summary>
+    /// What a part moved by <paramref name="shift"/> carries, each where it would land: a chip in its socket and the parts
+    /// planted in its holes alone move with it; a part with two leads held by it and by another part stretches, red beyond
+    /// its reach; any other part held so is red, and the part cannot go.
+    /// </summary>
+    private List<PlacementPreview> CarriedBy(LaidPart carrier, PaintPoint shift, ref bool canGo)
+    {
+        var carried = new List<PlacementPreview>();
+        var carrierId = carrier.Part.Part.Id;
+        if (carrier.Part.Data.Holes.Count == 0 && carrier.Part.Data.Socket is null)
+            return carried;
+
+        foreach (var part in Layout.Parts)
+        {
+            var placed = part.Part.Part;
+            if (placed.Id == carrierId)
+                continue;
+            var held = placed.PlantedPins.Count(pin => pin.HolderId == carrierId);
+            if (placed.Socket != carrierId && held == 0)
+                continue;
+
+            var data = part.Part.Data;
+            var pins = new PaintPoint[part.Pins.Count];
+            for (var i = 0; i < pins.Length; i++)
+                pins[i] = part.Pins[i];
+            foreach (var pin in placed.PlantedPins)
+            {
+                if (pin.HolderId == carrierId)
+                    pins[pin.Pin - 1] += shift;
+            }
+
+            var whole = placed.Socket == carrierId || held == placed.PlantedPins.Count;
+            if (whole)
+            {
+                for (var i = 0; i < pins.Length; i++)
+                    pins[i] = part.Pins[i] + shift;
+            }
+
+            var blocked = false;
+            if (!whole)
+            {
+                blocked = data.Package is not TwoLeadPackage twoLeads
+                    || (twoLeads.MaxSpan is { } span && Math.Sqrt(SquaredLength(pins[1] - pins[0])) > span * Package.PinPitchMils);
+            }
+            canGo &= !blocked;
+            var origin = whole ? part.Origin + shift : data.Package is TwoLeadPackage ? pins[0] : part.Origin;
+            carried.Add(new PlacementPreview(data, data.Grade(placed.Grade), placed.Id, origin, pins, [], [], blocked));
+        }
+
+        return carried;
+    }
+
+    private static double SquaredLength(PaintPoint vector) => vector.X * vector.X + vector.Y * vector.Y;
+
+    /// <summary>A part placed grabbed by its body: where the pointer took it, where it is now, and whether it moved yet.</summary>
+    private sealed record MoveGesture(LaidPart Part, PaintPoint From, PaintPoint At, bool Dragged = false);
+
+    /// <summary>Where a part moved would land, whether it can go there, and its preview.</summary>
+    private sealed record MoveTarget(WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins, bool CanGo, PlacementPreview Preview)
+    {
+        /// <summary>Whether it would land exactly where the part is: same position, same pins planted, out of any socket.</summary>
+        public bool IsWherePartIs(PlacedPart part) =>
+            part.Socket is null && part.Position == Position && part.PlantedPins.SequenceEqual(PlantedPins ?? []);
     }
 
     /// <summary>
@@ -458,9 +626,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Remove(item);
     }
 
-    /// <summary>Escape: empties the hand and drops the selection.</summary>
+    /// <summary>Escape: a part being moved stays where it was; otherwise empties the hand and drops the selection.</summary>
     public void Cancel()
     {
+        if (_move is not null)
+        {
+            CancelMove();
+            return;
+        }
         Inventory.EmptyHand();
         Selected = null;
     }

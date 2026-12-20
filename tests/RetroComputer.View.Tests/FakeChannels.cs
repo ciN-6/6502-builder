@@ -58,6 +58,9 @@ internal static class TestParts
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", Pins(2), new TwoLeadPackage(), new Money(2));
 
+    public static readonly PartData Module = new(
+        "test.module", "test.part.module", Pins(4), new ModulePackage(4), new Money(300));
+
     /// <summary>A DIP whose drawing covers it in red, then throws.</summary>
     public static readonly PartData Throwing = new(
         "test.throwing", "test.part.throwing", Pins(8), new DipPackage(8, DipWidth.Narrow), new Money(1), drawing: new ThrowingDrawing());
@@ -71,14 +74,15 @@ internal static class TestParts
           "test.part.counter": "74HC161",
           "test.part.wire": "Jumper wire",
           "test.part.resistor": "Resistor",
-          "test.part.throwing": "Broken"
+          "test.part.throwing": "Broken",
+          "test.part.module": "Clock module"
         }
         """;
 
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
-        foreach (var part in (PartData[])[Breadboard.Data, Chip, Inverter, Counter, Wire, Resistor, Throwing])
+        foreach (var part in (PartData[])[Breadboard.Data, Chip, Inverter, Counter, Wire, Resistor, Throwing, Module])
             registry.Register(part);
         return registry;
     }
@@ -93,6 +97,7 @@ internal static class TestParts
         career.Inventory.Add(Wire.Id, 40);
         career.Inventory.Add(Resistor.Id, 4);
         career.Inventory.Add(Throwing.Id);
+        career.Inventory.Add(Module.Id);
         return career;
     }
 

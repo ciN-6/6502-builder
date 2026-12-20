@@ -13,8 +13,8 @@ namespace RetroComputer.View.Workbenches;
 /// <summary>
 /// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
 /// it turns the pointer and the keyboard into the view model's gestures: click to place the part in hand, drag
-/// from hole to hole, drag a programmable chip to the programmer and back, click to select, right click or Delete to
-/// remove, wheel to zoom, middle button or space and drag to pan.
+/// from hole to hole, drag a part placed by its body to move it (a programmable chip to the programmer and back), click to
+/// select, right click or Delete to remove, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
 public sealed partial class WorkbenchView : UserControl, IFrameTarget
 {
@@ -30,7 +30,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _pressed;
     private bool _controlHeld;
     private PaintPoint? _wireFrom;
-    private bool _chipHeld;
+    private bool _partHeld;
     private bool _dragged;
 
     /// <summary>Whether the left button went down with a part in hand: the press only places it.</summary>
@@ -158,6 +158,14 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             _panningFrom = at;
         }
+        else if (point.Properties.IsRightButtonPressed && workbench.IsMoving)
+        {
+            // A part being moved stays where it was.
+            workbench.CancelMove();
+            EndGesture();
+            e.Handled = true;
+            return;
+        }
         else if (point.Properties.IsRightButtonPressed)
         {
             // With a part in hand, the career screen empties it, and nothing is removed.
@@ -187,9 +195,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _pressedAt = at;
             _dragged = false;
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-            // A press on a programmable chip's body drags the chip: the holes under it are out of reach.
-            _chipHeld = workbench.IsChipAt(onWorkbench);
-            _wireFrom = _chipHeld ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
+            // A press on a part's body grabs it to move it; on a hole or a free pin, it draws a wire.
+            _partHeld = workbench.GrabPart(onWorkbench);
+            _wireFrom = _partHeld ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
         }
         else
         {
@@ -225,6 +233,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _dragged = true;
         if (_dragged && _wireFrom is { } start)
             Effects.WireInProgress = (start, Effects.Hovered ?? onWorkbench);
+        if (_dragged && _partHeld)
+            workbench.MoveGrabbedTo(onWorkbench);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -244,10 +254,13 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             var at = e.GetPosition(Viewport);
             if (_dragged && _wireFrom is not null)
                 workbench.ConnectHoles(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
-            else if (_dragged && _chipHeld)
-                workbench.DragChip(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
+            else if (_dragged && _partHeld)
+                workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
             else if (!_dragged)
+            {
+                workbench.CancelMove();
                 workbench.Select(workbench.ToWorkbench(at.X, at.Y));
+            }
         }
 
         e.Pointer.Capture(null);
@@ -304,7 +317,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _placing = false;
         _dragged = false;
         _wireFrom = null;
-        _chipHeld = false;
+        if (_partHeld)
+            _workbench?.CancelMove();
+        _partHeld = false;
         Effects.WireInProgress = null;
     }
 

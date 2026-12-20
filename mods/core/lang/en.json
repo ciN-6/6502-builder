@@ -146,6 +146,7 @@
   "core.rejected.part-not-free": "Take off what is plugged into {part} first.",
   "core.rejected.wire-ends-together": "Both ends of a wire cannot go to the same place.",
   "core.rejected.leads-too-far": "The leads of {part} reach {span, plural, one {# hole} other {# holes}} apart at most.",
+  "core.rejected.part-straddles": "{part} is also plugged into another part: take it off first.",
   "core.rejected.no-seed-to-replay": "There is no seed to replay yet: switch on once first.",
   "core.rejected.no-such-control": "This part has no control {control}.",
   "core.rejected.no-such-control-value": "This control cannot be set to {value}.",
