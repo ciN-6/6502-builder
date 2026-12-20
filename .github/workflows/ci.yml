@@ -1,18 +1,25 @@
 name: CI
+run-name: CI - ${{ github.event.pull_request.merged && 'Merged' || 'Tests' }} - ${{ github.event.pull_request.title }}
 
+# A merge is checked through the pull request's "closed" event, since a push event does not know the pull request's
+# title. Nothing escapes it: the ruleset on main refuses direct pushes.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
 
 jobs:
   test:
+    # A pull request closed without merging has nothing to check.
+    if: github.event.action != 'closed' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # After a merge, the merge commit itself, even if main has moved on since.
+          ref: ${{ github.event.action == 'closed' && github.event.pull_request.merge_commit_sha || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -33,58 +40,8 @@ jobs:
           path: tests/RetroComputer.View.Tests/bin/*/*/screenshots/*.png
           if-no-files-found: warn
 
-  # The game packaged for each platform (Docs/architecture.md, "Toolchain and delivery"): self-contained and untrimmed,
-  # since mods may call any runtime API (ADR-0010), with mods/core/ beside the executable. Each package is published on
-  # its own system, so the macOS one is signed ad hoc, then started once with --smoke-test: it loads its mods, opens its
-  # window and quits, failing if the core mod did not load. No release, no tag: those come with the first v* tag.
-  publish:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: win-x64
-            os: windows-latest
-          - rid: linux-x64
-            os: ubuntu-latest
-          - rid: osx-arm64
-            os: macos-latest
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - run: dotnet publish src/RetroComputer.View -c Release -r ${{ matrix.rid }} --self-contained -p:PublishTrimmed=false -o publish/${{ matrix.rid }}
-
-      - name: Smoke test (Linux)
-        if: matrix.rid == 'linux-x64'
-        timeout-minutes: 5
-        run: |
-          sudo apt-get install -y -qq xvfb
-          xvfb-run -a publish/linux-x64/RetroComputer.View --smoke-test
-      - name: Smoke test (macOS)
-        if: matrix.rid == 'osx-arm64'
-        timeout-minutes: 5
-        run: '"publish/6502 Builder.app/Contents/MacOS/RetroComputer.View" --smoke-test'
-      - name: Smoke test (Windows)
-        if: matrix.rid == 'win-x64'
-        timeout-minutes: 5
-        shell: pwsh
-        run: |
-          $game = Start-Process publish/win-x64/RetroComputer.View.exe -ArgumentList '--smoke-test' -Wait -PassThru
-          exit $game.ExitCode
-
-      # Archived first where executable bits matter: an artifact's zip drops them.
-      - name: Package (Linux)
-        if: matrix.rid == 'linux-x64'
-        run: |
-          mv publish/linux-x64 publish/6502-builder
-          tar -czf 6502-builder-linux-x64.tar.gz -C publish 6502-builder
-      - name: Package (macOS)
-        if: matrix.rid == 'osx-arm64'
-        run: tar -czf 6502-builder-osx-arm64.tar.gz -C publish "6502 Builder.app"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: 6502-builder-${{ matrix.rid }}
-          path: ${{ matrix.rid == 'win-x64' && 'publish/win-x64' || format('6502-builder-{0}.tar.gz', matrix.rid) }}
-          if-no-files-found: error
+  smoke-test:
+    if: github.event.action != 'closed' || github.event.pull_request.merged
+    uses: ./.github/workflows/assemble.yml
+    with:
+      ref: ${{ github.event.action == 'closed' && github.event.pull_request.merge_commit_sha || github.sha }}

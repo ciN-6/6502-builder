@@ -1,0 +1,77 @@
+name: Assemble and smoke test
+
+# The game assembled for each platform (Docs/architecture.md, "Toolchain and delivery"): self-contained and untrimmed,
+# since mods may call any runtime API (ADR-0010), with mods/core/ beside the executable. Each package is assembled on
+# its own system, so the macOS one is signed ad hoc, then started once with --smoke-test: it loads its mods, opens its
+# window and quits, failing if the core mod did not load. `dotnet publish` only fills a folder of the runner: nothing
+# goes online. The CI stops there; "Release candidate" also asks for the packages as artifacts.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to assemble.
+        type: string
+        required: true
+      artifacts:
+        description: Whether to archive the packages and leave them as artifacts.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: osx-arm64
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet publish src/RetroComputer.View -c Release -r ${{ matrix.rid }} --self-contained -p:PublishTrimmed=false -o publish/${{ matrix.rid }}
+
+      - name: Smoke test (Linux)
+        if: matrix.rid == 'linux-x64'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y -qq xvfb
+          xvfb-run -a publish/linux-x64/RetroComputer.View --smoke-test
+      - name: Smoke test (macOS)
+        if: matrix.rid == 'osx-arm64'
+        timeout-minutes: 5
+        run: '"publish/6502 Builder.app/Contents/MacOS/RetroComputer.View" --smoke-test'
+      - name: Smoke test (Windows)
+        if: matrix.rid == 'win-x64'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $game = Start-Process publish/win-x64/RetroComputer.View.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          exit $game.ExitCode
+
+      # Archived first where executable bits matter: an artifact's zip drops them.
+      - name: Package (Linux)
+        if: inputs.artifacts && matrix.rid == 'linux-x64'
+        run: |
+          mv publish/linux-x64 publish/6502-builder
+          tar -czf 6502-builder-linux-x64.tar.gz -C publish 6502-builder
+      - name: Package (macOS)
+        if: inputs.artifacts && matrix.rid == 'osx-arm64'
+        run: tar -czf 6502-builder-osx-arm64.tar.gz -C publish "6502 Builder.app"
+      - uses: actions/upload-artifact@v4
+        if: inputs.artifacts
+        with:
+          name: 6502-builder-${{ matrix.rid }}
+          path: ${{ matrix.rid == 'win-x64' && 'publish/win-x64' || format('6502-builder-{0}.tar.gz', matrix.rid) }}
+          if-no-files-found: error

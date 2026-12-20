@@ -4,7 +4,7 @@ A desktop game about building a 6502 computer on a breadboard, one stage at a ti
 
 ## Play
 
-No release yet: the first one comes with the first `v*` tag. Until then, every push to `main` builds the game for Windows, Linux and macOS (Apple Silicon). Open the latest successful [CI run on `main`](https://github.com/ciN-6/6502-builder/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) and download, under *Artifacts* at the bottom of its page (signed in to GitHub):
+No release yet: the first one comes with the first `v*` tag. Until then, the [Release candidate](https://github.com/ciN-6/6502-builder/actions/workflows/release-candidate.yml) workflow (`.github/workflows/release-candidate.yml`) packages the game for Windows, Linux and macOS (Apple Silicon) on demand. To start it, with write access to the repository, click *Run workflow* on its page and keep the `main` branch, or run `gh workflow run release-candidate.yml`. Open its latest successful run and download, under *Artifacts* at the bottom of its page (signed in to GitHub):
 
 - **Windows** (`6502-builder-win-x64`): unzip it anywhere and run `RetroComputer.View.exe`. SmartScreen may warn about an unknown publisher: *More info*, then *Run anyway*.
 - **Linux** (`6502-builder-linux-x64`): unzip it, then `tar -xzf 6502-builder-linux-x64.tar.gz` and run `6502-builder/RetroComputer.View`.
@@ -36,7 +36,7 @@ dotnet test
 dotnet run --project src/RetroComputer.View
 ```
 
-The packages above are made with plain `dotnet publish`, one per platform, self-contained and untrimmed (ADR-0010); published for macOS, the view is also packaged as `6502 Builder.app` beside the publish folder (signed ad hoc only when published on a Mac). Started with `--smoke-test`, the game loads its mods, opens its window and quits: exit code 0 only if the core mod loaded. CI runs it on each package.
+The packages above are made with plain `dotnet publish`, one per platform, self-contained and untrimmed (ADR-0010); published for macOS, the view is also packaged as `6502 Builder.app` beside the publish folder (signed ad hoc only when published on a Mac). Started with `--smoke-test`, the game loads its mods, opens its window and quits: exit code 0 only if the core mod loaded. CI assembles the three packages and runs it on each, for every pull request and again after its merge, but keeps none of them.
 
 ```powershell
 dotnet publish src/RetroComputer.View -c Release -r win-x64 --self-contained -p:PublishTrimmed=false -o publish/win-x64

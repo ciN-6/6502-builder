@@ -1,0 +1,16 @@
+name: Release candidate
+
+# The three packages to download and try, made by hand from the Actions tab. No release, no tag: those come with the
+# first v* tag.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    uses: ./.github/workflows/assemble.yml
+    with:
+      ref: ${{ github.sha }}
+      artifacts: true
