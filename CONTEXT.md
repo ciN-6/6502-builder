@@ -5,8 +5,12 @@ An educational game where the player builds a 6502 computer on a breadboard and 
 ## Language
 
 **Build**:
-What is placed on one workbench: parts, wires, where their controls are set, and the contents of programmable chips. It is what is saved, and what an undo takes back; whatever only exists while the power is on (levels, registers, memory) is not part of it. The **main build** is the player's computer, one continuous build that grows as the game advances; each product in progress has a build of its own.
+What is placed on one workbench: parts, wires, where their controls are set, and the contents of programmable chips. It is what is saved, and what an **undo step** takes back, controls aside; whatever only exists while the power is on (levels, registers, memory) is not part of it. The **main build** is the player's computer, one continuous build that grows as the game advances; each product in progress has a build of its own.
 _Avoid_: Circuit, project, save
+
+**Undo step**:
+One change the player made to the build, which an undo takes back and a redo makes again: a part placed, removed, moved or turned, a wire drawn, bent or removed, a chip moved to the programmer or written from the editor. What was refused or changed nothing is not one. Taking a step back restores only what that step changed: a part removed comes back as it was, with its program and where its controls were set. Operating a control is not an undo step, and an undo never sets one back on a part that stays in place.
+_Avoid_: Action, history entry, edit
 
 **Validation**:
 A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current trial growing or starting over.
