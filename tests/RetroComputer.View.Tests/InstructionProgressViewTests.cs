@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using RetroComputer.Game;
@@ -113,6 +114,8 @@ public sealed class InstructionProgressViewTests : IDisposable
         var window = new Window { Width = 160, Height = 40, Background = Brushes.Black, Content = cells };
         window.Show();
         Render();
+        Assert.Same(CurrentApp.FindResource("AccentBrush"), cells.Full);
+        Assert.Same(CurrentApp.FindResource("EdgeBrush"), cells.Empty);
 
         Assert.Equal([true, true, true, true, true, false, false, false], Enumerable.Range(0, 8).Select(i => IsFull(window, cells, cells.Cell(i).Center)));
 
@@ -157,6 +160,17 @@ public sealed class InstructionProgressViewTests : IDisposable
         Render();
         Assert.Contains("complete", line.Classes);
         Assert.Contains(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "2/2");
+
+        // Clicked on the workbench and deleted, it goes back to the inventory and the count goes down.
+        var dropped = Career.Workbench.Layout.Parts.MaxBy(part => part.Part.Part.Id)!;
+        var (x, y) = Career.Workbench.ToViewport(dropped.Bounds.Centre);
+        Click(Window, Find<Panel>(Window, "Viewport").TranslatePoint(new Point(x, y), Window)!.Value);
+        Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        Until(() => ticker.Placed == 1);
+        Render();
+        Assert.Single(Career.Workbench.Layout.Parts);
+        Assert.DoesNotContain("complete", line.Classes);
+        Assert.Contains(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "1/2");
 
         Assert.True(Find<Border>(Window, "Progress").IsVisible);
         Career.Instruction.Choose("test.reading");

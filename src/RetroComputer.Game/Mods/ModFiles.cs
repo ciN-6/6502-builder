@@ -220,7 +220,7 @@ internal sealed class TechFile
 
     public List<UnlockConditionFile>? UnlockConditions { get; init; }
 
-    public List<BatchPartFile>? Batch { get; init; }
+    public List<PartCountFile>? Batch { get; init; }
 
     public decimal Money { get; init; }
 
@@ -234,7 +234,7 @@ internal sealed class TechFile
 
     public List<AvailableGradeFile>? Grades { get; init; }
 
-    public List<PartToPlaceFile>? PartsToPlace { get; init; }
+    public List<PartCountFile>? PartsToPlace { get; init; }
 }
 
 /// <summary>An unlock condition: exactly one of its members.</summary>
@@ -261,14 +261,8 @@ internal sealed class AvailableGradeFile
     public required string Grade { get; init; }
 }
 
-internal sealed class PartToPlaceFile
-{
-    public required string Part { get; init; }
-
-    public required int Count { get; init; }
-}
-
-internal sealed class BatchPartFile
+/// <summary>A part and how many of it, in a tech's batch or among its parts to place.</summary>
+internal sealed class PartCountFile
 {
     public required string Part { get; init; }
 

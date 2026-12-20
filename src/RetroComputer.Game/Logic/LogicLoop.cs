@@ -293,7 +293,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (_buildChanged)
         {
             _buildChanged = false;
-            BreakTrial();
+            BreakTrials();
             Recompile();
         }
         RefreshValidations();
@@ -1049,10 +1049,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     // ---- The build, the engine and the power. ----
 
     /// <summary>
-    /// A change to the build, or the power switched, breaks the trial: the validations start judging again from now,
+    /// A change to the build, or the power switched, breaks every open trial: the validations start judging again from now,
     /// with new judges once the circuit is loaded.
     /// </summary>
-    private void BreakTrial()
+    private void BreakTrials()
     {
         ClearRuns();
         _trialsBrokenAt = _engine?.Now ?? 0;
@@ -1332,7 +1332,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var seed = PlayedCareer.MainWorkbench.LastSeed!.Value;
         _engine = new SimulationEngine(seed);
-        BreakTrial();
+        BreakTrials();
         _events.Enqueue(new PoweredOn(seed, replayed));
 
         _paceStart = _speedWindowStart = _time.GetTimestamp();
@@ -1348,7 +1348,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _engine = null;
         _chips.Clear();
         _achievedSpeed = 0;
-        BreakTrial();
+        BreakTrials();
     }
 
     // ---- Saving. ----

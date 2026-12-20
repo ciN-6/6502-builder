@@ -6,7 +6,7 @@ namespace RetroComputer.View.Screens;
 
 /// <summary>
 /// A trial, drawn as a row of cells, one per work unit, full up to its progress; as one continuous bar when the trial is
-/// too long for its cells to fit in the width there is.
+/// too long for its cells to fit in the width there is. Its colours come from the application's styles.
 /// </summary>
 public sealed class TrialCells : Control
 {
@@ -14,11 +14,9 @@ public sealed class TrialCells : Control
 
     public static readonly StyledProperty<int> ProgressProperty = AvaloniaProperty.Register<TrialCells, int>(nameof(Progress));
 
-    public static readonly StyledProperty<IBrush?> FullProperty =
-        AvaloniaProperty.Register<TrialCells, IBrush?>(nameof(Full), new SolidColorBrush(Color.Parse("#E0C060")).ToImmutable());
+    public static readonly StyledProperty<IBrush?> FullProperty = AvaloniaProperty.Register<TrialCells, IBrush?>(nameof(Full));
 
-    public static readonly StyledProperty<IBrush?> EmptyProperty =
-        AvaloniaProperty.Register<TrialCells, IBrush?>(nameof(Empty), new SolidColorBrush(Color.Parse("#3A3B40")).ToImmutable());
+    public static readonly StyledProperty<IBrush?> EmptyProperty = AvaloniaProperty.Register<TrialCells, IBrush?>(nameof(Empty));
 
     private const double RowHeight = 12, Gap = 2, NarrowestCell = 4, WidestCell = 16;
 
