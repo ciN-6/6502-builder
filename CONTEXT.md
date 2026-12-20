@@ -53,7 +53,7 @@ The graph of techs and their prerequisites, which follow from their unlock condi
 _Avoid_: Campaign, stages, levels
 
 **Instruction panel**:
-The panel of the desktop that shows the explanation of one tech, and its hints. The player chooses which, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. Until they choose one it shows the last tech unlocked; once they have, an unlock leaves their choice in place and is only announced. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
+The panel of the desktop that shows the explanation of one tech, and its hints. The player chooses which, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. A new career shows its first tech, and nothing but the player changes what is shown: an unlock is only announced, the announcement opens the new explanation when clicked, and the tech is marked as new, in the panel's list and in the tech tree, until the player opens it. A career comes back showing the explanation the player left. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
 _Avoid_: Tech panel, Tech tab, lesson
 
 **Hint**:
@@ -101,7 +101,7 @@ The copies of parts the player owns but has not placed. Each tech adds a batch o
 _Avoid_: Stock
 
 **Career**:
-One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, and where the panels of its drawers sit. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current trial, is gone.
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, where the panels of its drawers sit, and the explanation its Instruction panel shows. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current trial, is gone.
 _Avoid_: Save, slot, profile, game
 
 **Desktop**:
