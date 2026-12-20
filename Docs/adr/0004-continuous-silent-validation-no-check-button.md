@@ -2,7 +2,7 @@
 
 A tech does not come with a button that tells the player "this works" or "this is wrong". It comes with **validations** that run continuously and are the only judge. A validation sends its inputs, if it has any, through a **part** it hands the player when needed (a chip, a drive, an Arduino); some have none and only watch a fixed program run. It reads the answers through interface parts only, never nets, wires or the inside of a chip. It runs live whenever the computer runs and its part is wired, with nothing to start.
 
-On the main build the judge is **silent**: a wrong answer simply does not count, the **trial** breaks and a new one starts, and the game speaks up only to announce that a tech is unlocked. The player is not told "this is wrong" while they are still building. Silent means no pop-up and no screen listing what is wrong; the progress of the current trial is shown discreetly, and falling back to zero is the only sign that an answer did not count. Feedback comes in two places only:
+On the main build the judge is **silent**: a wrong answer simply does not count, the **trial** breaks and a new one starts, and the game speaks up only with good news: a tech has succeeded (all its validations have a record), or is unlocked. The player is not told "this is wrong" while they are still building. Silent means no pop-up and no screen listing what is wrong; the progress of the current trial is shown discreetly, and falling back to zero is the only sign that an answer did not count. Feedback comes in two places only:
 
 - a **hint**, asked for by the player, free: first what the judge saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last;
 - the **customer's verdict** when an **order** is delivered: the first gaps between what was asked and what came back. Each failed delivery lowers the profit, never below zero.
@@ -19,8 +19,8 @@ Because the judge only sees the interface, it cannot name a cause: the rule "the
 
 ## Consequences
 
-- A tech is either locked or unlocked; there is no "checked" state. It unlocks when all of its unlock conditions are met (ADR-0003), and its prerequisites follow from the validations its thresholds name and from the techs that unlock the parts it waits for.
+- A tech is either locked or unlocked; there is no "checked" state. That it has succeeded is read from its records, never stored, never lost, and says nothing of the build as it is now. It unlocks when all of its unlock conditions are met (ADR-0003), and its prerequisites follow from the validations its thresholds name and from the techs that unlock the parts it waits for.
 - The first steps of the prototype (seat the CPU, power it, tie its inputs, add the clock) have no check of their own. Placing one of their parts may unlock the next tech, as a tutorial (ADR-0003), but whether they are right is judged only by the first validation, which succeeds once all of them are in place.
-- The player only learns that everything is right when a trial completes, a record moves or a tech unlocks, so hints must be good enough to find the way.
+- The player only learns that everything is right when a trial completes, a record moves, or a tech succeeds or unlocks, so hints must be good enough to find the way. They stay available once the tech has succeeded, since the build may stop working later.
 - Validations, orders and hints share one machinery: inputs drawn from the **seed**, a judge reading interface parts in simulated time, and the gaps it saw. Replaying the same seed reproduces a failure exactly.
 - Interface parts and validation classes become part of the modding contract.
