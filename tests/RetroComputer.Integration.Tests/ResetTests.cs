@@ -86,11 +86,15 @@ public sealed class ResetTests
 
         Assert.Equal(held[1], cycles[1]);
         Assert.All(cycles[2..5], address => Assert.Equal(0x01, address >> 8));
-        Assert.Equal([cycles[2] - 1, cycles[2] - 2], cycles[3..5]);
+        // The stack pointer comes up at chance, and wraps around within page 1: below $0100 comes $01FF.
+        Assert.Equal([StackBelow(cycles[2], 1), StackBelow(cycles[2], 2)], cycles[3..5]);
         Assert.Equal([0xFFFC, 0xFFFD], cycles[5..7]);
         Assert.Empty(client.Events.OfType<Rejected>());
         Assert.Empty(client.Events.OfType<PartExceptionThrown>());
     }
+
+    /// <summary>The address <paramref name="count"/> bytes further down the stack, which stays in page 1.</summary>
+    private static int StackBelow(int address, int count) => 0x0100 | ((address - count) & 0xFF);
 
     /// <summary>Presses the clock module's step button once and returns the address the processor shows after the pulse.</summary>
     private static int Step(FakeClient client)
