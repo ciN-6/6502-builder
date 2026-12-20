@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Screens;
@@ -50,7 +51,7 @@ public sealed class CareerViewTests
         CurrentApp.Localizer.AddTable("en", """
             { "core.test.tech.bus-monitor": "Bus monitor", "core.test.refused": "Switch the power off first" }
             """);
-        career.OnTechUnlocked("core.test.tech.bus-monitor");
+        career.OnTechUnlocked(new TechUnlocked("core.bus-monitor", "core.test.tech.bus-monitor"));
         career.OnCommandRefused(new Message("core.test.refused"));
         Render();
         Screenshots.Save(window, "career-tech-dragged-left.png");

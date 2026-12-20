@@ -94,7 +94,7 @@ public sealed class InstructionPanelViewTests : IDisposable
     private T Block<T>(int index) where T : Control => Assert.IsType<T>(Explanation.Blocks[index]);
 
     [AvaloniaFact]
-    public void The_Instruction_panel_is_open_in_the_right_drawer_on_the_last_tech_unlocked()
+    public void The_Instruction_panel_is_open_in_the_right_drawer_on_the_first_tech_unlocked()
     {
         Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
         var right = Find<DrawerView>(_window, "RightDrawer");
@@ -176,13 +176,12 @@ public sealed class InstructionPanelViewTests : IDisposable
         Assert.Equal(new ReferenceTarget(Cpu), Career.Instruction.Hovered);
         Assert.Contains("highlighted", InventoryLine(Cpu).Classes);
 
-        // Placed on the workbench, then its pin. Placing it unlocks Clock, which the panel shows: back to this one.
+        // Placed on the workbench, then its pin. Placing it unlocks Clock, which leaves the explanation shown.
         Career.Workbench.DropPart(Cpu, new PaintPoint(1500, 1200));
         Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu)
-            && Explanation.Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
+            && Career.Instruction.Choices.Any(choice => choice.TechId == "core.clock"));
         var cpu = Career.Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Cpu);
-        Career.Instruction.Choose("core.the-bare-processor");
-        Until(() => Explanation.Blocks.Count > 1 && Explanation.Blocks[1] is ExplanationTextBlock block && block.PlainText.Contains("RESB", StringComparison.Ordinal));
+        Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
         Render();
         paragraph = Block<ExplanationTextBlock>(1);
 

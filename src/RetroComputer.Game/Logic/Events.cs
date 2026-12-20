@@ -88,11 +88,15 @@ public sealed record SourceAssembled(long CommandId, IReadOnlyList<AssemblerErro
     public bool Succeeded => Errors.Count == 0;
 }
 
-/// <summary>A saved career was opened, every workbench switched off, in answer to an <see cref="OpenCareer"/> command.</summary>
+/// <summary>
+/// A saved career was opened, every workbench switched off, in answer to an <see cref="OpenCareer"/> command. It comes
+/// before the <see cref="TechUnlocked"/> events of the techs that unlock as it opens.
+/// </summary>
 /// <param name="CommandId">The number of the command that opened it.</param>
 /// <param name="CareerId">The career's id.</param>
 /// <param name="DrawerLayout">Where the panels of its drawers sat; <see langword="null"/> for the default arrangement.</param>
-public sealed record CareerOpened(long CommandId, string CareerId, DrawerLayout? DrawerLayout) : GameEvent;
+/// <param name="InstructionPanel">What its Instruction panel showed; <see langword="null"/> if it kept nothing of it.</param>
+public sealed record CareerOpened(long CommandId, string CareerId, DrawerLayout? DrawerLayout, InstructionPanelState? InstructionPanel) : GameEvent;
 
 /// <summary>The career could not be saved; the game goes on and tries again at the next save.</summary>
 /// <param name="CareerId">The career's id.</param>

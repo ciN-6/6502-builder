@@ -158,7 +158,8 @@ public sealed class TheBareProcessorViewTests : IDisposable
             .Single(border => border.Classes.Contains("inventory-item") && border.DataContext is InventoryItemViewModel item && item.PartId == partId);
         var sent = Workbench.LastCommandId;
         Drag(_window, Centre(_window, line), OnScreen(at));
-        Assert.Equal(sent + 1, Workbench.LastCommandId);
+        // Letting go sends the placement at once; the frames drawn meanwhile may send what the Instruction panel marks too.
+        Assert.True(Workbench.LastCommandId > sent);
         Until(() => _received.LastCommandId == Workbench.LastCommandId && Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == partId));
     }
 

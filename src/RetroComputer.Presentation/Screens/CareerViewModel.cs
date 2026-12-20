@@ -27,6 +27,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private bool _layoutChanged;
     private readonly TechTree _techs;
     private long _careerVersion = -1;
+    private string? _announcedTech;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -72,6 +73,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         {
             if (e.PropertyName == nameof(InstructionPanelViewModel.TechId))
                 TechTree.OnShown(Instruction.TechId);
+            else if (e.PropertyName == nameof(InstructionPanelViewModel.NewTechs))
+                TechTree.OnNew(Instruction.NewTechs);
         };
         Editor = new EditorViewModel(_channels, new AssemblyViewModel(_channels, localizer, parts));
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
@@ -161,7 +164,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [ObservableProperty]
     public partial MessageText MoneyText { get; private set; }
 
-    /// <summary>"Tech unlocked", at the top centre.</summary>
+    /// <summary>"Tech unlocked", at the top centre; <see cref="OpenAnnouncedTechCommand"/> opens the tech it names.</summary>
     public Notice Announcement { get; }
 
     /// <summary>Why a command was refused, briefly.</summary>
@@ -187,6 +190,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Workbench.OnSnapshot(snapshot);
         Shop.Update(snapshot.Career);
         Instruction.Update(snapshot.Career);
+        SendInstructionPanelIfChanged();
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
         Editor.OnSnapshot(snapshot);
@@ -235,7 +239,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         }
     }
 
-    /// <summary>A tech chosen in the Tech tree: the Instruction panel shows its explanation, its tab brought to the front.</summary>
+    /// <summary>A tech chosen in the Tech tree or by its announcement: the Instruction panel shows its explanation, its tab brought to the front.</summary>
     private void ChooseTech(string techId)
     {
         Instruction.Choose(techId);
@@ -255,9 +259,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     /// <summary>
-    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and explained, a hint's answer
-    /// shown in the Instruction panel, a saved career's
-    /// drawers arranged as it left them, a failed save told.
+    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and marked as new, a hint's answer
+    /// shown in the Instruction panel, a saved career's drawers and Instruction panel as it left them, a failed save told.
     /// </summary>
     public void OnEvent(GameEvent gameEvent)
     {
@@ -275,6 +278,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 break;
             case CareerOpened opened:
                 OnCareerOpened(opened.DrawerLayout);
+                if (opened.InstructionPanel is { } panel)
+                    Instruction.Restore(panel);
                 break;
             case SaveFailed failed:
                 Refusal.Show(new Message(failed.MessageKey, [.. failed.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]));
@@ -309,11 +314,32 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _channels.Send(id => new SetDrawerLayout(id, layout));
     }
 
+    /// <summary>Sends what the Instruction panel shows and marks to be saved with the career, if it changed since it was last sent.</summary>
+    private void SendInstructionPanelIfChanged()
+    {
+        if (Instruction.TryTakeState(out var state))
+            _channels.Send(id => new SetInstructionPanel(id, state));
+    }
+
     private void OnLayoutChanged(object? sender, EventArgs e) => _layoutChanged = true;
 
-    /// <summary>The event of a tech unlocking, named by the key of its name.</summary>
-    public void OnTechUnlocked(string techNameKey) =>
-        Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", techNameKey)));
+    /// <summary>The event of a tech unlocking, announced by its name.</summary>
+    public void OnTechUnlocked(TechUnlocked unlocked)
+    {
+        ArgumentNullException.ThrowIfNull(unlocked);
+        _announcedTech = unlocked.TechId;
+        Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", unlocked.NameKey)));
+    }
+
+    /// <summary>The tech announced opens in the Instruction panel, as if chosen in the Tech tree, and the announcement goes.</summary>
+    [RelayCommand]
+    private void OpenAnnouncedTech()
+    {
+        if (!Announcement.IsShown || _announcedTech is not { } tech)
+            return;
+        Announcement.Hide();
+        ChooseTech(tech);
+    }
 
     /// <summary>The event of a command refused by the game, with its reason.</summary>
     public void OnCommandRefused(Message reason) => Refusal.Show(reason);
@@ -341,6 +367,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private void MainMenu()
     {
         SendLayoutIfChanged();
+        SendInstructionPanelIfChanged();
         IsPowered = false;
         Instruction.Dispose();
         TechTree.Dispose();

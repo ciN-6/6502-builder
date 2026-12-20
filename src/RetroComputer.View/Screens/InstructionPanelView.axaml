@@ -6,7 +6,7 @@
              x:Class="RetroComputer.View.Screens.InstructionPanelView"
              x:DataType="panels:InstructionPanelViewModel">
 
-  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked; under it the tech's
+  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked, those not opened yet marked as new; under it the tech's
        explanation, drawn by the view's own renderer, and under that its hints, on request: what the judge saw, then
        each written pointer, drawn by the same renderer. -->
   <Grid RowDefinitions="Auto,*">
@@ -14,7 +14,11 @@
               ItemsSource="{Binding Choices}" SelectedItem="{Binding Shown, Mode=TwoWay}">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="panels:InstructionChoice">
-          <TextBlock Text="{Binding Name}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding Name}" />
+            <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="11" FontWeight="SemiBold"
+                       Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center" />
+          </StackPanel>
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>

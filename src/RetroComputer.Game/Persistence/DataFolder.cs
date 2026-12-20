@@ -170,6 +170,9 @@ public sealed class DataFolder
                     Size = drawer.Size,
                 })]
                 : null,
+            InstructionPanel = career.InstructionPanel is { } panel
+                ? new InstructionPanelFile { ShownTech = panel.ShownTech, NewTechs = panel.NewTechs.Count > 0 ? [.. panel.NewTechs] : null }
+                : null,
             Editor = career.Editor.IsErased ? null : Convert.ToBase64String(career.Editor.Bytes),
             EditorSource = career.EditorSource.Length > 0 ? career.EditorSource : null,
             EditorOutOfDate = career.IsEditorOutOfDate ? true : null,
@@ -237,6 +240,9 @@ public sealed class DataFolder
             career.DrawerLayout = new DrawerLayout([.. drawers.Select(drawer =>
                 new DrawerState(drawer.Side, [.. drawer.Panels ?? []], drawer.ActivePanel, drawer.IsOpen, drawer.Size))]);
         }
+
+        if (file.InstructionPanel is { } panel)
+            career.InstructionPanel = new InstructionPanelState(panel.ShownTech, [.. panel.NewTechs ?? []]);
 
         if (file.Editor is { } editor)
             career.Editor.Write(0, EditorImageOf(editor, path));

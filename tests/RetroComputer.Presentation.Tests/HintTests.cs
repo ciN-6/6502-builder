@@ -65,6 +65,7 @@ public sealed class HintTests : IDisposable
 
         _panel = new InstructionPanelViewModel(TechExplanations.Load(mods, _localizer), techs: techs, channels: _channels);
         _panel.OnTechUnlocked(Validated);
+        _panel.Choose(Validated);
     }
 
     public void Dispose()
@@ -164,11 +165,12 @@ public sealed class HintTests : IDisposable
         Ask(Opcode);
 
         _panel.OnTechUnlocked(Tutorial);
+        _panel.Choose(Tutorial);
         Assert.False(_panel.HasHints);
         Assert.Null(_panel.Hints);
         Assert.False(_panel.AskHintCommand.CanExecute(null));
 
-        _panel.OnTechUnlocked(Validated);
+        _panel.Choose(Validated);
         Assert.Equal(2, Shown().Count);
     }
 

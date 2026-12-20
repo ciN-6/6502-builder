@@ -37,7 +37,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private readonly ViewChannels _channels;
     private readonly PartRegistry _parts;
     private readonly Action<Message> _refused;
-    private readonly Action<string>? _techUnlocked;
+    private readonly Action<TechUnlocked>? _techUnlocked;
     private int _nextPlacedId = 1;
     private IReadOnlyDictionary<string, string> _equipmentGrades = new Dictionary<string, string>();
 
@@ -70,10 +70,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <param name="localizer">Translates the Inventory's names.</param>
     /// <param name="refused">Shows the reason a command was refused.</param>
     /// <param name="log">The view's log; a new one unless given.</param>
-    /// <param name="techUnlocked">Announces a tech unlocked, named by the key of its name; nothing unless given.</param>
+    /// <param name="techUnlocked">Announces a tech unlocked; nothing unless given.</param>
     public WorkbenchViewModel(
         ILogicChannels channels, PartRegistry parts, Localizer localizer, Action<Message> refused, ViewLog? log = null,
-        Action<string>? techUnlocked = null)
+        Action<TechUnlocked>? techUnlocked = null)
     {
         _channels = ViewChannels.Of(channels);
         _parts = parts;
@@ -199,7 +199,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
                 _refused(new Message(rejected.MessageKey, [.. rejected.Arguments.Select(ToMessageArgument)]));
                 break;
             case TechUnlocked unlocked:
-                _techUnlocked?.Invoke(unlocked.NameKey);
+                _techUnlocked?.Invoke(unlocked);
                 break;
         }
     }

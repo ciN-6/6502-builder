@@ -134,6 +134,27 @@ public sealed class SaveFileTests : IDisposable
         Assert.DoesNotContain("drawers", File.ReadAllText(_data.CareerFile("career-1")));
     }
 
+    [Fact]
+    public void The_Instruction_panel_s_tech_and_the_techs_marked_as_new_make_the_round_trip()
+    {
+        var career = new Career { InstructionPanel = new InstructionPanelState("some-mod.retired", ["test.high-and-low", "test.start"]) };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).InstructionPanel;
+
+        Assert.Equal("some-mod.retired", loaded?.ShownTech);
+        Assert.Equal(["test.high-and-low", "test.start"], loaded!.NewTechs);
+    }
+
+    [Fact]
+    public void A_career_whose_Instruction_panel_was_never_sent_keeps_nothing_of_it()
+    {
+        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
+
+        Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).InstructionPanel);
+        Assert.DoesNotContain("instructionPanel", File.ReadAllText(_data.CareerFile("career-1")));
+    }
+
     // ---- Versions and migrations. ----
 
     [Fact]

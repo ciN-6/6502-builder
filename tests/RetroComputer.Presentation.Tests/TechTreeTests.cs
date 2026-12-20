@@ -201,4 +201,37 @@ public sealed class CareerTechTreeTests : IDisposable
         Assert.True(career.TechTree.Techs[0].IsShown);
         Assert.Contains(career.Instruction.Choices, choice => choice.TechId == "core.third");
     }
+
+    [Fact]
+    public void A_tech_unlocked_is_marked_in_the_tree_until_the_tree_or_the_announcement_opens_it()
+    {
+        var parts = Parts();
+        var techs = new TechTree(
+            [new TechData("core.first", "core.tech.first", []), new TechData("core.second", "core.tech.second", []), new TechData("core.third", "core.tech.third", [])],
+            parts);
+        var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
+        var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
+        var localizer = Localizer();
+        var career = new CareerViewModel(localizer, () => { }, parts: parts, explanations: TechExplanations.Load(mods, localizer), techs: techs);
+        var summary = new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second", "core.third"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal));
+        foreach (var tech in techs.Techs)
+            career.OnEvent(new TechUnlocked(tech.Id, tech.NameKey));
+        career.Instruction.Update(summary);
+        career.TechTree.Update(summary);
+        Assert.Equal([false, true, true], career.TechTree.Techs.Select(node => node.IsNew));
+
+        career.TechTree.Techs[1].ChooseCommand.Execute(null);
+        Assert.Equal([false, false, true], career.TechTree.Techs.Select(node => node.IsNew));
+
+        // The announcement names the last one unlocked: a click opens it, its panel at the front, and the announcement goes.
+        career.Drawers.OpenPanel(CorePanels.TechTree);
+        career.OpenAnnouncedTechCommand.Execute(null);
+
+        Assert.Equal("core.third", career.Instruction.TechId);
+        Assert.Same(career.Instruction, career.Drawers.Right.ActiveTab?.Content);
+        Assert.All(career.TechTree.Techs, node => Assert.False(node.IsNew));
+        Assert.False(career.Announcement.IsShown);
+    }
 }

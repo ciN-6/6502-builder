@@ -126,6 +126,7 @@ public sealed class CareerSavingTests : IDisposable
         first.PlaceInverterCircuit();
         first.Send(id => new SetPower(id, On: true));
         first.Send(id => new SetDrawerLayout(id, layout));
+        first.Send(id => new SetInstructionPanel(id, new InstructionPanelState("core.clock", ["core.reset"])));
         var before = first.Slice();
         first.Loop.Quit();
 
@@ -142,6 +143,8 @@ public sealed class CareerSavingTests : IDisposable
         var careerOpened = Assert.IsType<CareerOpened>(Assert.Single(events));
         Assert.Equal((open, "career-1"), (careerOpened.CommandId, careerOpened.CareerId));
         Assert.Equal("core.tech", careerOpened.DrawerLayout?.Drawers[0].ActivePanel);
+        Assert.Equal("core.clock", careerOpened.InstructionPanel?.ShownTech);
+        Assert.Equal(["core.reset"], careerOpened.InstructionPanel!.NewTechs);
 
         driver.Send(id => new SetPower(id, On: true, ReplaySameSeed: true));
         driver.Slice();

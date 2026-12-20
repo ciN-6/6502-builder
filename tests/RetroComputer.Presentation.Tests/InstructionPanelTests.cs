@@ -14,7 +14,7 @@ namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
 /// The Instruction panel: the explanation of the tech the player chose among those unlocked, or until they choose one,
-/// of the last one unlocked; it follows the language.
+/// of the first one unlocked; it follows the language. A tech unlocked is marked as new until the player opens it.
 /// </summary>
 public sealed class InstructionPanelTests : IDisposable
 {
@@ -65,31 +65,20 @@ public sealed class InstructionPanelTests : IDisposable
     }
 
     [Fact]
-    public void The_tech_shown_follows_the_techs_unlocked_the_last_one_shown()
+    public void A_new_career_shows_the_first_tech_unlocked_in_the_tree_s_order_and_an_unlock_does_not_change_it()
     {
+        _panel.OnTechUnlocked(Second);
         _panel.OnTechUnlocked(First);
+        _panel.Update(Summary(1, First, Second));
         Assert.Equal(First, _panel.TechId);
         Assert.Equal("Seat the W65C02S.", ShownText());
 
         _notified.Clear();
-        _panel.OnTechUnlocked(Second);
-
-        Assert.Equal(Second, _panel.TechId);
-        Assert.Equal("Hold RESB high.", ShownText());
-        Assert.Contains(nameof(InstructionPanelViewModel.Document), _notified);
-    }
-
-    [Fact]
-    public void A_career_shown_with_techs_already_unlocked_shows_the_last_one_in_the_tree_s_order()
-    {
-        _panel.Update(Summary(1, Second, First));
-        Assert.Equal(Second, _panel.TechId);
-
-        // Once a tech is shown, the summary changes nothing: the unlocks do.
-        _panel.Update(Summary(2, First, Second, Third));
-        Assert.Equal(Second, _panel.TechId);
         _panel.OnTechUnlocked(Third);
-        Assert.Equal(Third, _panel.TechId);
+        _panel.Update(Summary(2, First, Second, Third));
+
+        Assert.Equal(First, _panel.TechId);
+        Assert.DoesNotContain(nameof(InstructionPanelViewModel.Document), _notified);
     }
 
     [Fact]
@@ -102,12 +91,87 @@ public sealed class InstructionPanelTests : IDisposable
 
         Assert.Equal([First, Third], _panel.Choices.Select(choice => choice.TechId));
         Assert.Equal(["First", "Third"], _panel.Choices.Select(choice => choice.Name));
-        Assert.Equal(Third, _panel.Shown?.TechId);
+        Assert.Equal(First, _panel.Shown?.TechId);
 
         // A tech unlocked joins them at once, before the next summary says so.
         _panel.OnTechUnlocked(Second);
         Assert.Equal([First, Second, Third], _panel.Choices.Select(choice => choice.TechId));
-        Assert.Equal(Second, _panel.Shown?.TechId);
+        Assert.Equal(First, _panel.Shown?.TechId);
+    }
+
+    private IEnumerable<string> MarkedChoices() => _panel.Choices.Where(choice => choice.IsNew).Select(choice => choice.TechId);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_tech_unlocked_is_marked_as_new_until_it_is_opened_the_one_shown_at_the_start_is_not(bool eventsFirst)
+    {
+        if (!eventsFirst)
+            _panel.Update(Summary(1, First, Second));
+        _panel.OnTechUnlocked(First);
+        _panel.OnTechUnlocked(Second);
+        _panel.Update(Summary(1, First, Second));
+
+        Assert.Equal([Second], _panel.NewTechs);
+        Assert.Equal([Second], MarkedChoices());
+
+        _localizer.Language = "fr";
+        Assert.Equal([Second], MarkedChoices());
+
+        _panel.Shown = _panel.Choices[1];
+        Assert.Empty(_panel.NewTechs);
+        Assert.Empty(MarkedChoices());
+    }
+
+    [Fact]
+    public void Techs_already_unlocked_when_a_career_comes_back_are_not_marked()
+    {
+        _panel.Update(Summary(1, First, Second));
+
+        Assert.Empty(_panel.NewTechs);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_career_comes_back_showing_the_tech_left_and_its_marks_whichever_of_the_event_and_the_snapshot_comes_first(bool eventFirst)
+    {
+        var state = new InstructionPanelState(Second, [Third]);
+        if (eventFirst)
+            _panel.Restore(state);
+        _panel.Update(Summary(1, First, Second, Third));
+        if (!eventFirst)
+            _panel.Restore(state);
+
+        Assert.Equal(Second, _panel.TechId);
+        Assert.Equal([Third], _panel.NewTechs);
+        Assert.Equal([Third], MarkedChoices());
+        Assert.False(_panel.TryTakeState(out _));
+    }
+
+    [Fact]
+    public void A_tech_left_shown_that_no_longer_exists_gives_way_to_the_first_one_unlocked()
+    {
+        _panel.Restore(new InstructionPanelState("some-mod.retired", []));
+        _panel.Update(Summary(1, First, Second, "some-mod.retired"));
+
+        Assert.Equal(First, _panel.TechId);
+    }
+
+    [Fact]
+    public void The_state_to_save_is_given_once_after_each_change()
+    {
+        _panel.Update(Summary(1, First));
+        _panel.OnTechUnlocked(Second);
+        Assert.True(_panel.TryTakeState(out var state));
+        Assert.Equal(First, state.ShownTech);
+        Assert.Equal([Second], state.NewTechs);
+        Assert.False(_panel.TryTakeState(out _));
+
+        _panel.Choose(Second);
+        Assert.True(_panel.TryTakeState(out state));
+        Assert.Equal(Second, state.ShownTech);
+        Assert.Empty(state.NewTechs);
     }
 
     [Fact]
@@ -125,13 +189,13 @@ public sealed class InstructionPanelTests : IDisposable
     public void Choosing_a_tech_in_the_panel_shows_its_explanation()
     {
         _panel.Update(Summary(1, First, Second));
-        Assert.Equal(Second, _panel.TechId);
-
-        _panel.Shown = _panel.Choices[0];
-
         Assert.Equal(First, _panel.TechId);
-        Assert.Equal("Seat the W65C02S.", ShownText());
-        Assert.Equal(First, _panel.Shown?.TechId);
+
+        _panel.Shown = _panel.Choices[1];
+
+        Assert.Equal(Second, _panel.TechId);
+        Assert.Equal("Hold RESB high.", ShownText());
+        Assert.Equal(Second, _panel.Shown?.TechId);
     }
 
     [Fact]
@@ -157,16 +221,12 @@ public sealed class InstructionPanelTests : IDisposable
 
         _panel.Choose(Second);
         Assert.Equal(First, _panel.TechId);
-
-        // Refused, it is no choice: the next unlock is still shown.
-        _panel.OnTechUnlocked(Third);
-        Assert.Equal(Third, _panel.TechId);
     }
 
     [Fact]
     public void Switching_the_language_rebuilds_the_document_in_the_new_language()
     {
-        _panel.OnTechUnlocked(Second);
+        _panel.Update(Summary(1, Second));
         var english = _panel.Document;
         _notified.Clear();
 
@@ -180,8 +240,8 @@ public sealed class InstructionPanelTests : IDisposable
     [Fact]
     public void The_explanation_left_behind_no_longer_follows_the_language()
     {
-        _panel.OnTechUnlocked(Second);
-        _panel.OnTechUnlocked(First);
+        _panel.Update(Summary(1, First, Second));
+        _panel.Choose(Second);
         _notified.Clear();
 
         _localizer.Language = "fr";
