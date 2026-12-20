@@ -13,7 +13,7 @@ namespace RetroComputer.View.Workbenches;
 /// <summary>
 /// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
 /// it turns the pointer and the keyboard into the view model's gestures: click to place the part in hand, drag
-/// from hole to hole, drag a part placed by its body to move it (a programmable chip to the programmer and back), click to
+/// from hole to hole, click a wire then drag it to bend it, drag a part placed by its body to move it (a programmable chip to the programmer and back), click to
 /// select, right click or Delete to remove, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
 public sealed partial class WorkbenchView : UserControl, IFrameTarget
@@ -31,6 +31,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _controlHeld;
     private PaintPoint? _wireFrom;
     private bool _partHeld;
+    private bool _bending;
     private bool _dragged;
 
     /// <summary>Whether the left button went down with a part in hand: the press only places it.</summary>
@@ -133,6 +134,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             case nameof(WorkbenchViewModel.Preview):
                 Preview.Preview = _workbench!.Preview;
                 break;
+            case nameof(WorkbenchViewModel.SelectedBends):
+                Effects.Bends = _workbench!.SelectedBends;
+                Effects.InvalidateVisual();
+                break;
             case nameof(WorkbenchViewModel.Highlights):
                 Effects.Highlights = _workbench!.Highlights;
                 Effects.InvalidateVisual();
@@ -158,10 +163,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             _panningFrom = at;
         }
-        else if (point.Properties.IsRightButtonPressed && workbench.IsMoving)
+        else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending))
         {
-            // A part being moved stays where it was.
+            // A part being moved stays where it was, a wire being bent as it was.
             workbench.CancelMove();
+            workbench.CancelBend();
             EndGesture();
             e.Handled = true;
             return;
@@ -171,7 +177,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             // With a part in hand, the career screen empties it, and nothing is removed.
             if (workbench.Inventory.InHand is not null)
                 return;
-            workbench.RemoveAt(workbench.ToWorkbench(at.X, at.Y));
+            // On a Bend of the wire selected, it takes the Bend off; elsewhere it removes what is there.
+            if (!workbench.RemoveBendAt(workbench.ToWorkbench(at.X, at.Y)))
+                workbench.RemoveAt(workbench.ToWorkbench(at.X, at.Y));
             e.Handled = true;
             return;
         }
@@ -195,9 +203,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _pressedAt = at;
             _dragged = false;
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-            // A press on a part's body grabs it to move it; on a hole or a free pin, it draws a wire.
-            _partHeld = workbench.GrabPart(onWorkbench);
-            _wireFrom = _partHeld ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
+            // A press on the wire selected bends it, before the holes under it; on a part's body, it grabs the part to
+            // move it; on a hole or a free pin, it draws a wire.
+            _bending = workbench.GrabWire(onWorkbench);
+            _partHeld = !_bending && workbench.GrabPart(onWorkbench);
+            _wireFrom = _partHeld || _bending ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
         }
         else
         {
@@ -235,6 +245,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             Effects.WireInProgress = (start, Effects.Hovered ?? onWorkbench);
         if (_dragged && _partHeld)
             workbench.MoveGrabbedTo(onWorkbench);
+        if (_dragged && _bending)
+            workbench.DragBendTo(onWorkbench);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -256,9 +268,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 workbench.ConnectHoles(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
             else if (_dragged && _partHeld)
                 workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
+            else if (_dragged && _bending)
+                workbench.DropBend();
             else if (!_dragged)
             {
                 workbench.CancelMove();
+                workbench.CancelBend();
                 workbench.Select(workbench.ToWorkbench(at.X, at.Y));
             }
         }
@@ -319,7 +334,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _wireFrom = null;
         if (_partHeld)
             _workbench?.CancelMove();
+        if (_bending)
+            _workbench?.CancelBend();
         _partHeld = false;
+        _bending = false;
         Effects.WireInProgress = null;
     }
 
@@ -333,7 +351,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             return null;
 
         if (selected.IsWire)
-            return workbench.Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == selected.PlacedId)?.Path;
+            return workbench.Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == selected.PlacedId)?.Curve.Samples.Select(sample => sample.At).ToList();
 
         if (workbench.Layout.Part(selected.PlacedId) is not { } part)
             return null;

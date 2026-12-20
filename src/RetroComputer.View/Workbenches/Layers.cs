@@ -176,6 +176,9 @@ public sealed class EffectsLayer : WorkbenchLayer
     /// <summary>The wire being drawn, from the hole it started at to the pointer.</summary>
     public (PaintPoint From, PaintPoint To)? WireInProgress { get; set; }
 
+    /// <summary>The Bends of the wire selected, shown only on it.</summary>
+    public IReadOnlyList<PaintPoint> Bends { get; set; } = [];
+
     /// <summary>The rectangle around the part selected, or the path of the wire selected.</summary>
     public IReadOnlyList<PaintPoint>? Selection { get; set; }
 
@@ -193,9 +196,13 @@ public sealed class EffectsLayer : WorkbenchLayer
             painter.Path(builder.Build(), null, new PaintStroke(Highlight, 14, RoundCaps: true));
         }
 
+        foreach (var bend in Bends)
+            painter.Ellipse(bend, 26, 26, new PaintColor(0xFF, 0xFF, 0xFF), new PaintStroke(Highlight, 10));
+
         if (WireInProgress is { } wire)
         {
-            painter.Line(wire.From, wire.To, new PaintStroke(Highlight.WithAlpha(0xC0), 24, RoundCaps: true));
+            // Along the same curve as a wire of the build.
+            painter.Path(WireCurve.Through([wire.From, wire.To]).ToPath(), null, new PaintStroke(Highlight.WithAlpha(0xC0), 24, RoundCaps: true));
             painter.Ellipse(wire.From, 30, 30, null, new PaintStroke(Highlight, 8));
         }
 

@@ -179,12 +179,8 @@ public sealed class WorkbenchLayout
     {
         for (var i = Wires.Count - 1; i >= 0; i--)
         {
-            var path = Wires[i].Path;
-            for (var segment = 1; segment < path.Count; segment++)
-            {
-                if (DistanceToSegment(point, path[segment - 1], path[segment]) <= WireReachMils)
-                    return new WorkbenchItem(Wires[i].Wire.Wire.Id, IsWire: true);
-            }
+            if (Wires[i].Curve.DistanceTo(point) <= WireReachMils)
+                return new WorkbenchItem(Wires[i].Wire.Wire.Id, IsWire: true);
         }
 
         for (var i = Parts.Count - 1; i >= 0; i--)
@@ -366,21 +362,12 @@ public sealed class WorkbenchLayout
             path.Add(new PaintPoint(bend.XMils, bend.YMils));
         if (PointOf(wire.Wire.To) is { } to)
             path.Add(to);
-        return new LaidWire(wire, path);
+        return new LaidWire(wire, path, WireCurve.Through(path));
     }
 
     private static (long, long) Key(PaintPoint point) => ((long)Math.Round(point.X), (long)Math.Round(point.Y));
 
     private static double SquaredDistance(PaintPoint a, PaintPoint b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
-
-    private static double DistanceToSegment(PaintPoint point, PaintPoint a, PaintPoint b)
-    {
-        var length = SquaredDistance(a, b);
-        if (length == 0)
-            return Math.Sqrt(SquaredDistance(point, a));
-        var t = Math.Clamp(((point.X - a.X) * (b.X - a.X) + (point.Y - a.Y) * (b.Y - a.Y)) / length, 0, 1);
-        return Math.Sqrt(SquaredDistance(point, new PaintPoint(a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y))));
-    }
 }
 
 /// <summary>A part of the build where it lies.</summary>
@@ -398,7 +385,10 @@ public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyLis
 }
 
 /// <summary>A wire of the build and the path it follows on the workbench, end to end.</summary>
-public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path);
+/// <param name="Wire">The wire, as the topology has it.</param>
+/// <param name="Path">Its points: its first end, its Bends, its other end.</param>
+/// <param name="Curve">The curve it is drawn along and clicked on, through its points.</param>
+public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve);
 
 /// <summary>A hole of a part on the workbench.</summary>
 /// <param name="HolderId">The id of the part it belongs to.</param>

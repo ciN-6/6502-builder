@@ -329,6 +329,7 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
             case MovePart move: Move(move); break;
             case AddWire wire: Add(wire); break;
             case RemoveWire remove: Remove(remove); break;
+            case BendWire bend: Bend(bend); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
@@ -818,6 +819,20 @@ public sealed class LogicLoop : ILogicChannels, IStreakListener
         _chips.Remove(part.Id);
         // Every part is intact until parts can burn out: it goes back to the inventory.
         PlayedCareer.Inventory.Add(part.PartId);
+        _buildChanged = _careerChanged = true;
+    }
+
+    private void Bend(BendWire command)
+    {
+        if (!Build.TryGetWire(command.PlacedId, out var wire))
+        {
+            Reject(command, RejectionKeys.NoSuchWire, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
+        if (wire.Bends.SequenceEqual(command.Bends))
+            return;
+
+        Build.Bend(wire.Id, command.Bends);
         _buildChanged = _careerChanged = true;
     }
 

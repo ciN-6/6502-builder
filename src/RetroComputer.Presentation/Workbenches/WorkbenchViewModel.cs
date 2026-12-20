@@ -53,6 +53,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>The message shown when <c>R</c> finds no orientation the part selected fits in.</summary>
     public const string CannotTurnKey = "core.ui.workbench.cannot-turn";
 
+    /// <summary>How close to a Bend of the wire selected the pointer must be to take it, in thousandths of an inch.</summary>
+    public const double BendReachMils = 45;
+
+    /// <summary>The wire selected being bent, while it is.</summary>
+    private BendGesture? _bend;
+
     /// <summary>The part placed being moved, while it is.</summary>
     private MoveGesture? _move;
     private long _topologyVersion = -1;
@@ -100,6 +106,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>The part or wire selected by a click, which Delete removes.</summary>
     [ObservableProperty]
     public partial WorkbenchItem? Selected { get; private set; }
+
+    /// <summary>The Bends of the wire selected, as the player sees them while bending it; none when no wire is selected.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PaintPoint> SelectedBends { get; private set; } = [];
 
     /// <summary>The part in hand where it would land, while the pointer is over the workbench.</summary>
     [ObservableProperty]
@@ -175,6 +185,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _firstEnd = null;
         if (_move is { } move)
             _move = Layout.Part(move.Part.Part.Part.Id) is { } part ? move with { Part = part } : null;
+        if (_bend is { } bend)
+            _bend = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == bend.Wire.Wire.Wire.Id) is { } wire ? bend with { Wire = wire } : null;
         RefreshPreview();
     }
 
@@ -281,9 +293,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private void RefreshPreview()
     {
-        var preview = PreviewOfMove() ?? PreviewInHand();
+        var preview = PreviewOfBend() ?? PreviewOfMove() ?? PreviewInHand();
         if (preview is null || !preview.LooksLike(Preview))
             Preview = preview;
+        var bends = _bend is { } bend ? bend.Bends : SelectedWire()?.Path.Skip(1).SkipLast(1).ToList() ?? [];
+        if (!bends.SequenceEqual(SelectedBends))
+            SelectedBends = bends;
     }
 
     private PlacementPreview? PreviewInHand()
@@ -398,6 +413,119 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (Inventory.FirstWire?.Data is { } wire)
             SendFromEndToEnd(wire, start, end);
     }
+
+    // ---- Bending the wire selected. ----
+
+    /// <summary>Whether the wire selected is being bent: a Bend dragged, its curve following the pointer.</summary>
+    public bool IsBending => _bend is not null;
+
+    /// <summary>
+    /// The pointer pressed on the wire selected, with the hand empty: takes the Bend under it, or the wire itself, to add a
+    /// Bend there once dragged. A wire not selected does not bend, so that the holes under it still draw wires. Controls come
+    /// first: the caller asks <see cref="PressControl"/> before.
+    /// </summary>
+    /// <returns>Whether the wire selected was taken; otherwise the press is another gesture.</returns>
+    public bool GrabWire(PaintPoint at)
+    {
+        _bend = null;
+        if (SelectedWire() is not { } wire)
+            return false;
+
+        var bends = wire.Path.Skip(1).SkipLast(1).ToList();
+        for (var i = 0; i < bends.Count; i++)
+        {
+            if (Distance(bends[i], at) <= BendReachMils)
+            {
+                _bend = new BendGesture(wire, bends, i, IsNew: false);
+                return true;
+            }
+        }
+
+        if (wire.Curve.DistanceTo(at) > WorkbenchLayout.WireReachMils)
+            return false;
+        _bend = new BendGesture(wire, bends, wire.Curve.SegmentNearest(at), IsNew: true);
+        return true;
+    }
+
+    /// <summary>The Bend taken follows the pointer to <paramref name="at"/>, to the mil, and the wire's curve with it.</summary>
+    public void DragBendTo(PaintPoint at)
+    {
+        if (_bend is not { } bend)
+            return;
+        var point = new PaintPoint(Math.Round(at.X), Math.Round(at.Y));
+        var bends = bend.Bends.ToList();
+        if (bend.IsNew && !bend.Dragged)
+            bends.Insert(bend.Index, point);
+        else
+            bends[bend.Index] = point;
+        _bend = bend with { Bends = bends, Dragged = true };
+        RefreshPreview();
+    }
+
+    /// <summary>The Bend let go: one <see cref="BendWire"/> with all the wire's Bends, or nothing when they did not change.</summary>
+    public void DropBend()
+    {
+        if (_bend is not { } bend)
+            return;
+        _bend = null;
+        RefreshPreview();
+        if (!bend.Dragged)
+            return;
+        SendBends(bend.Wire, bend.Bends);
+    }
+
+    /// <summary>Escape while a Bend is dragged: the wire stays as it was, and nothing is sent.</summary>
+    public void CancelBend()
+    {
+        if (_bend is null)
+            return;
+        _bend = null;
+        RefreshPreview();
+    }
+
+    /// <summary>A right click: on a Bend of the wire selected, removes that Bend and keeps the wire.</summary>
+    /// <returns>Whether a Bend was there; otherwise the right click removes what is under the pointer, as before.</returns>
+    public bool RemoveBendAt(PaintPoint at)
+    {
+        if (SelectedWire() is not { } wire)
+            return false;
+        var bends = wire.Path.Skip(1).SkipLast(1).ToList();
+        for (var i = 0; i < bends.Count; i++)
+        {
+            if (Distance(bends[i], at) > BendReachMils)
+                continue;
+            bends.RemoveAt(i);
+            SendBends(wire, bends);
+            return true;
+        }
+        return false;
+    }
+
+    private void SendBends(LaidWire wire, IReadOnlyList<PaintPoint> bends)
+    {
+        var points = bends.Select(bend => new WorkbenchPoint((int)Math.Round(bend.X), (int)Math.Round(bend.Y))).ToList();
+        if (points.SequenceEqual(wire.Wire.Wire.Bends))
+            return;
+        Send(id => new BendWire(id, wire.Wire.Wire.Id, points));
+    }
+
+    partial void OnSelectedChanged(WorkbenchItem? value) => RefreshPreview();
+
+    private LaidWire? SelectedWire() =>
+        Selected is { IsWire: true } selected ? Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == selected.PlacedId) : null;
+
+    private PlacementPreview? PreviewOfBend()
+    {
+        if (_bend is not { Dragged: true } bend || !_parts.TryGet(bend.Wire.Wire.Wire.PartId, out var part))
+            return null;
+        List<PaintPoint> path = [bend.Wire.Path[0], .. bend.Bends, bend.Wire.Path[^1]];
+        return new PlacementPreview(part.Data, null, bend.Wire.Wire.Wire.Id, path[0], path, [], [], IsBlocked: false);
+    }
+
+    private static double Distance(PaintPoint a, PaintPoint b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+    /// <summary>The wire selected being bent: its Bends as they are now, the one taken, and whether it is a new one.</summary>
+    private sealed record BendGesture(LaidWire Wire, IReadOnlyList<PaintPoint> Bends, int Index, bool IsNew, bool Dragged = false);
 
     // ---- Moving a part placed. ----
 
@@ -749,9 +877,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Remove(item);
     }
 
-    /// <summary>Escape: a part being moved stays where it was; otherwise empties the hand and drops the selection.</summary>
+    /// <summary>Escape: a wire being bent or a part being moved stays as it was; otherwise empties the hand and drops the selection.</summary>
     public void Cancel()
     {
+        if (_bend is not null)
+        {
+            CancelBend();
+            return;
+        }
         if (_move is not null)
         {
             CancelMove();

@@ -73,6 +73,14 @@ public sealed record AddWire(
     long Id, int PlacedId, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null)
     : Command(Id);
 
+/// <summary>
+/// Gives a wire the Bends the player made it pass through, all of them, in order from its first end to its other end;
+/// it keeps its id, its grade and its ends. A change to the build, as the path of a wire will set its inductance.
+/// </summary>
+/// <param name="PlacedId">The wire's id in the build.</param>
+/// <param name="Bends">Its Bends, on the workbench.</param>
+public sealed record BendWire(long Id, int PlacedId, IReadOnlyList<WorkbenchPoint> Bends) : Command(Id);
+
 /// <summary>Removes a wire, putting it back in the inventory.</summary>
 /// <param name="PlacedId">Its id in the build.</param>
 public sealed record RemoveWire(long Id, int PlacedId) : Command(Id);
