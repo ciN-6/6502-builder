@@ -38,6 +38,13 @@ public sealed partial class Notice : ObservableObject
         _timer = _time.CreateTimer(_ => OnUiThread(() => Hide(shown)), null, _duration, Timeout.InfiniteTimeSpan);
     }
 
+    /// <summary>Hides the message shown, if any, before its time.</summary>
+    public void Hide()
+    {
+        if (Text is { } shown)
+            Hide(shown);
+    }
+
     private void Hide(MessageText shown)
     {
         if (Text != shown)

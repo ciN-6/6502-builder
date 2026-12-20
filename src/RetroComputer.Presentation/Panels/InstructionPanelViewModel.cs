@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game;
@@ -11,14 +12,14 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Instruction panel: the explanation of the tech the player chose among those unlocked, in the panel or in the Tech
-/// tree, read again when the language or a named value changes. Until the player chooses one it is the last tech
-/// unlocked; once they have, an unlock no longer changes it ("Tech unlocked" is announced on its own). Hovering one of its
-/// references highlights the part or the pin it points at, on the workbench and in the Inventory.
+/// tree, read again when the language or a named value changes. Nothing but the player changes it: a new career shows its
+/// first tech, a saved one the tech the player left, and a tech unlocked is only marked as new until the player opens it.
+/// Hovering one of its references highlights the part or the pin it points at, on the workbench and in the Inventory.
 /// </summary>
 /// <remarks>
 /// Under the explanation, the hints of a tech whose validations do not succeed yet (one of them has no record): each
 /// time the player asks, the game says again what the judges saw, and from the second time on the next written pointer
-/// shows, up to the last. What was shown stays for the tech, for as long as the career is shown; nothing is saved.
+/// shows, up to the last. What was shown stays for the tech, for as long as the career is shown, and is not saved.
 /// </remarks>
 public sealed partial class InstructionPanelViewModel : ObservableObject, IDisposable
 {
@@ -30,7 +31,8 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private ImmutableSortedSet<string>? _summaryUnlocked;
-    private bool _chosen;
+    private string? _leftShown;
+    private bool _stateChanged;
     private ImmutableSortedDictionary<RecordId, double> _records = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
     private TechExplanation? _explanation;
     private ExplanationDocument? _hintDocument;
@@ -81,6 +83,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         }
     }
 
+    /// <summary>The techs unlocked that the player has not opened yet, marked as new in the choices and in the Tech tree.</summary>
+    [ObservableProperty]
+    public partial ImmutableSortedSet<string> NewTechs { get; private set; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+
     /// <summary>The reference under the pointer, if any.</summary>
     [ObservableProperty]
     public partial ReferenceTarget? Hovered { get; private set; }
@@ -118,20 +124,41 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         }
     }
 
-    /// <summary>A tech unlocked: it may be chosen, and its explanation is shown unless the player chose one.</summary>
+    /// <summary>A tech unlocked: it may be chosen, and is marked as new unless it is the one shown.</summary>
     public void OnTechUnlocked(string techId)
     {
         ArgumentNullException.ThrowIfNull(techId);
         if (_unlocked.Add(techId))
             RefreshChoices();
-        if (!_chosen)
-            Show(techId);
+        if (techId != TechId)
+            Mark(NewTechs.Add(techId));
+    }
+
+    /// <summary>
+    /// A saved career came back: the tech its player left shown is shown again, and the techs not opened yet are marked.
+    /// The career's summary may come before or after.
+    /// </summary>
+    public void Restore(InstructionPanelState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _leftShown = state.ShownTech;
+        if (_leftShown is not null && CanShow(_leftShown))
+            Show(_leftShown);
+        NewTechs = NewTechs.Union(state.NewTechs);
+    }
+
+    /// <summary>What to save with the career, if it changed since it was last taken.</summary>
+    public bool TryTakeState([NotNullWhen(true)] out InstructionPanelState? state)
+    {
+        state = _stateChanged ? new InstructionPanelState(TechId ?? _leftShown, [.. NewTechs]) : null;
+        _stateChanged = false;
+        return state is not null;
     }
 
     /// <summary>
     /// The career's summary: its techs unlocked may be chosen, and its records say which techs' validations succeed. While
-    /// no tech is shown, as when a career comes back with techs already unlocked, the last one unlocked in the tree's
-    /// order is shown.
+    /// no tech is shown, the one the player left is, or the first one unlocked in the tree's order if there is none or if
+    /// no mod gives it any more.
     /// </summary>
     public void Update(CareerSummary summary)
     {
@@ -154,28 +181,44 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         if (_explanation is not null || _explanations is null)
             return;
 
-        string? last = null;
-        foreach (var tech in _explanations.Techs)
+        if ((_leftShown is not null && CanShow(_leftShown) ? _leftShown : _explanations.Techs.FirstOrDefault(_unlocked.Contains)) is { } shown)
         {
-            if (summary.UnlockedTechs.Contains(tech))
-                last = tech;
+            Show(shown);
+            Mark(NewTechs.Remove(shown));
         }
-
-        if (last is not null)
-            Show(last);
     }
 
     /// <summary>
-    /// The player chooses the tech to explain, in the panel or in the Tech tree: it is shown, and stays shown when other
-    /// techs unlock. A tech still locked cannot be chosen: nothing changes.
+    /// The player chooses the tech to explain, in the panel, in the Tech tree or by the announcement of its unlock: it is
+    /// shown, no longer marked as new, and stays shown when other techs unlock. A tech still locked cannot be chosen:
+    /// nothing changes.
     /// </summary>
     public void Choose(string techId)
     {
         ArgumentNullException.ThrowIfNull(techId);
         if (!_unlocked.Contains(techId))
             return;
-        _chosen = true;
+        if (techId != TechId)
+            _stateChanged = true;
         Show(techId);
+        Mark(NewTechs.Remove(techId));
+    }
+
+    private bool CanShow(string techId) => _unlocked.Contains(techId) && _explanations?.Techs.Contains(techId) == true;
+
+    /// <summary>The techs marked as new changed, if they did: the career has to keep them.</summary>
+    private void Mark(ImmutableSortedSet<string> techs)
+    {
+        if (ReferenceEquals(techs, NewTechs))
+            return;
+        NewTechs = techs;
+        _stateChanged = true;
+    }
+
+    partial void OnNewTechsChanged(ImmutableSortedSet<string> value)
+    {
+        foreach (var choice in Choices)
+            choice.IsNew = value.Contains(choice.TechId);
     }
 
     private void Show(string techId)
@@ -308,7 +351,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         foreach (var tech in _explanations.Techs)
         {
             if (_unlocked.Contains(tech))
-                choices.Add(new InstructionChoice(tech, _techs is not null && _techs.TryGet(tech, out var data) ? localizer[data.NameKey] : tech));
+                choices.Add(new InstructionChoice(tech, _techs is not null && _techs.TryGet(tech, out var data) ? localizer[data.NameKey] : tech)
+                {
+                    IsNew = NewTechs.Contains(tech),
+                });
         }
         Choices = choices;
         OnPropertyChanged(nameof(Shown));
@@ -340,5 +386,16 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     }
 }
 
-/// <summary>A tech the player may choose to explain in the Instruction panel: its id and its name in the player's language.</summary>
-public sealed record InstructionChoice(string TechId, string Name);
+/// <summary>A tech the player may choose to explain in the Instruction panel.</summary>
+public sealed partial class InstructionChoice(string techId, string name) : ObservableObject
+{
+    /// <summary>The tech's id: <c>core.bus-monitor</c>.</summary>
+    public string TechId { get; } = techId;
+
+    /// <summary>Its name in the player's language.</summary>
+    public string Name { get; } = name;
+
+    /// <summary>Whether it is marked as new: unlocked, and not opened yet.</summary>
+    [ObservableProperty]
+    public partial bool IsNew { get; internal set; }
+}

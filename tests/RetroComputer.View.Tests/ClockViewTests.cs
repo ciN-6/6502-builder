@@ -61,10 +61,11 @@ public sealed class ClockViewTests : IDisposable
         Drop(Power, new PaintPoint(150, 2600));
         Drop(Cpu, Hole("f" + Column) + new PaintPoint(950, -300));
 
-        // Placing the processor unlocks Clock, announced at the top of the workbench and explained in the Instruction panel.
+        // Placing the processor unlocks Clock, announced at the top of the workbench; a click on the announcement explains it in the Instruction panel.
         Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Clock");
         Assert.True(Find<Border>(_window, "Announcement").IsVisible);
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Clock));
+        Click(_window, Find<Button>(_window, "AnnouncementButton"));
         Until(() => Find<ExplanationView>(_window, "Explanation").Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
 
         // The clock module plugs into row j from column 40.

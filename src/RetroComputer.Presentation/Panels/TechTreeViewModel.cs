@@ -82,6 +82,14 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             node.IsShown = node.TechId == techId;
     }
 
+    /// <summary>The techs unlocked that the player has not opened yet, marked as new in the tree.</summary>
+    public void OnNew(IReadOnlySet<string> techIds)
+    {
+        ArgumentNullException.ThrowIfNull(techIds);
+        foreach (var node in Techs)
+            node.IsNew = techIds.Contains(node.TechId);
+    }
+
     public void Dispose() => _localizer.LanguageChanged -= OnLanguageChanged;
 
     private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
@@ -163,6 +171,10 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     /// <summary>Whether the Instruction panel shows its explanation.</summary>
     [ObservableProperty]
     public partial bool IsShown { get; internal set; }
+
+    /// <summary>Whether it is marked as new: unlocked, and not opened yet.</summary>
+    [ObservableProperty]
+    public partial bool IsNew { get; internal set; }
 
     /// <summary>Its unlock conditions, all required, translated.</summary>
     [ObservableProperty]

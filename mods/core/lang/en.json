@@ -61,6 +61,7 @@
   "core.ui.face.arduino-mega.sketch": "Sketch (read only)",
   "core.ui.tech.none": "No tech to explain yet.",
   "core.ui.tech.choose": "Choose a tech to explain",
+  "core.ui.tech.new": "New",
   "core.ui.tech.copy": "Copy",
   "core.ui.tech.hints": "Hints",
   "core.ui.tech.hint": "Hint",

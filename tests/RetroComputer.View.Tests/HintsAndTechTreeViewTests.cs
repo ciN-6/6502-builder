@@ -127,8 +127,31 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Cpu, Hole("f10") + new PaintPoint(950, -300));
-        Until(() => Career.Instruction.TechId == "core.clock" && Career.Instruction.Choices.Count == 2);
+        Until(() => Career.Instruction.Choices.Count == 2 && Career.Announcement.IsShown);
         Render();
+        Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
+
+        // Clock is marked as new in the panel's list and in the Tech tree.
+        var list = Find<ComboBox>(_window, "TechChoice");
+        list.IsDropDownOpen = true;
+        Render();
+        var marks = Enumerable.Range(0, 2).Select(index => list.ContainerFromIndex(index)!.GetVisualDescendants()
+            .OfType<TextBlock>().Single(text => text.Classes.Contains("new")).IsEffectivelyVisible);
+        Assert.Equal([false, true], marks);
+        list.IsDropDownOpen = false;
+        ClickTab("Tech tree");
+        Until(() => Right.GetVisualDescendants().OfType<TechTreeView>().Any());
+        Render();
+        Screenshots.Save(_window, "tech-tree-new.png");
+        Assert.Equal("Clock", Assert.IsType<TechNodeViewModel>(Assert.Single(
+            Right.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("new") && text.IsEffectivelyVisible).DataContext).Name);
+
+        // A click on the announcement opens its explanation in the Instruction panel, brought to the front, and takes the mark away.
+        Click(_window, Find<Button>(_window, "AnnouncementButton"));
+        Until(() => Career.Instruction.TechId == "core.clock" && Right.GetVisualDescendants().OfType<InstructionPanelView>().Any());
+        Render();
+        Assert.False(Career.Announcement.IsShown);
+        Assert.Empty(Career.Instruction.NewTechs);
 
         var titles = Right.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("tab"))
             .SelectMany(border => border.GetVisualDescendants().OfType<TextBlock>()).Select(text => text.Text);
@@ -175,7 +198,8 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
         Drop(Arduino, new PaintPoint(3100, -1700));
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
-        Until(() => Career.IsPowered && Career.TrialLength == NopValidation.Length && Career.Instruction.TechId == "core.bus-monitor", seconds: 10);
+        Until(() => Career.IsPowered && Career.TrialLength == NopValidation.Length, seconds: 10);
+        Career.Instruction.Choose("core.bus-monitor");
     }
 
     private void Drop(string partId, PaintPoint at)

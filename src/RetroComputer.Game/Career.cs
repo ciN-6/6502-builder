@@ -5,7 +5,7 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// One game the player has going. For now: the main build on its workbench, the inventory, the money,
-/// the records, the unlocked techs and the unlock conditions already met, the Editor's image and assembly source, and where the panels of its drawers sit. Once
+/// the records, the unlocked techs and the unlock conditions already met, the Editor's image and assembly source, where the panels of its drawers sit and what its Instruction panel shows. Once
 /// handed to the logic thread, only that thread touches it.
 /// </summary>
 public sealed class Career
@@ -98,6 +98,9 @@ public sealed class Career
 
     /// <summary>Where the panels of its drawers sit; <see langword="null"/> for the default arrangement.</summary>
     public DrawerLayout? DrawerLayout { get; set; }
+
+    /// <summary>What its Instruction panel shows; <see langword="null"/> until the view says.</summary>
+    public InstructionPanelState? InstructionPanel { get; set; }
 
     /// <summary>
     /// A part was placed on <paramref name="workbench"/>. On the main build, it fills for good the "part

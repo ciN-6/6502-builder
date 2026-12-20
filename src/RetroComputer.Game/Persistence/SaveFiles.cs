@@ -36,6 +36,9 @@ internal sealed class CareerFile
     /// <summary>Where the panels of its drawers sit; none for the default arrangement.</summary>
     public List<DrawerFile>? Drawers { get; init; }
 
+    /// <summary>What its Instruction panel shows; none until the view says.</summary>
+    public InstructionPanelFile? InstructionPanel { get; init; }
+
     /// <summary>The Editor's image, its 32 KiB in base 64; none while it is erased.</summary>
     public string? Editor { get; init; }
 
@@ -47,6 +50,15 @@ internal sealed class CareerFile
 
     /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
     public List<string>? Workbenches { get; init; }
+}
+
+internal sealed class InstructionPanelFile
+{
+    /// <summary>The tech whose explanation it shows; none while it shows none.</summary>
+    public string? ShownTech { get; init; }
+
+    /// <summary>The techs still marked as new; none while no tech is.</summary>
+    public List<string>? NewTechs { get; init; }
 }
 
 internal sealed class DrawerFile

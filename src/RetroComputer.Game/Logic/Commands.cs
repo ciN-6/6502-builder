@@ -30,6 +30,10 @@ public sealed record OpenCareer(long Id, string CareerId) : Command(Id);
 /// <param name="Layout">The layout.</param>
 public sealed record SetDrawerLayout(long Id, DrawerLayout Layout) : Command(Id);
 
+/// <summary>What the career's Instruction panel shows now, and the techs it marks as new, to save with the career.</summary>
+/// <param name="State">What it shows.</param>
+public sealed record SetInstructionPanel(long Id, InstructionPanelState State) : Command(Id);
+
 /// <summary>Places a part, taking one copy of it from the inventory.</summary>
 /// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
 /// <param name="PartId">The id of the part: <c>core.w65c02s</c>.</param>

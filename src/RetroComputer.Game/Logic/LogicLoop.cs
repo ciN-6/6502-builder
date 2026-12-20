@@ -333,6 +333,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
+            case SetInstructionPanel panel: SetInstructionPanel(panel); break;
             case AskHint hint: Answer(hint); break;
             case Buy buy: Buy(buy); break;
             case WriteEditorBytes write: Write(write); break;
@@ -745,8 +746,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
-        Take(career, command.CareerId);
-        _events.Enqueue(new CareerOpened(command.Id, command.CareerId, career.DrawerLayout));
+        Take(career, command.CareerId, new CareerOpened(command.Id, command.CareerId, career.DrawerLayout, career.InstructionPanel));
     }
 
     /// <summary>
@@ -755,7 +755,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     /// </summary>
     /// <param name="career">The career.</param>
     /// <param name="careerId">The id it is saved under; <see langword="null"/> for a new career, which gets one at its first save.</param>
-    private void Take(Career career, string? careerId)
+    /// <param name="opened">Says it was opened, before the techs that unlock as it is taken; nothing for a new career.</param>
+    private void Take(Career career, string? careerId, CareerOpened? opened = null)
     {
         var replacing = _career is not null;
         PowerOff();
@@ -769,6 +770,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _lastSave = _time.GetTimestamp();
         _chips.Clear();
         _buildChanged = false;
+        if (opened is not null)
+            _events.Enqueue(opened);
         UnlockReadyTechs();
         _careerChanged = false;
         _careerSummary = CareerSummary.Of(career, _careerSummary.Version + 1);
@@ -932,6 +935,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void SetDrawerLayout(SetDrawerLayout command)
     {
         PlayedCareer.DrawerLayout = command.Layout;
+        _unsaved = true;
+    }
+
+    private void SetInstructionPanel(SetInstructionPanel command)
+    {
+        PlayedCareer.InstructionPanel = command.State;
         _unsaved = true;
     }
 

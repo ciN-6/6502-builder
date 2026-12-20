@@ -122,10 +122,12 @@
           <!-- The workbench on screen, drawn by code. -->
           <w:WorkbenchView x:Name="Workbench" DataContext="{Binding Workbench}" />
 
-          <Border x:Name="Announcement" Classes="notice" IsVisible="{Binding Announcement.IsShown}"
+          <!-- Unlike a refusal, a click on it counts: it opens the tech it names. -->
+          <Border x:Name="Announcement" Classes="notice" IsHitTestVisible="True" Padding="0" IsVisible="{Binding Announcement.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
                   Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource SelectionBrush}">
-            <TextBlock Text="{Binding Announcement.Text.Text}" FontWeight="SemiBold" />
+            <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
+                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="SemiBold" Cursor="Hand" />
           </Border>
 
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"

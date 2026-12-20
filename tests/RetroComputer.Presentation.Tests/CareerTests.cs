@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
@@ -48,7 +49,7 @@ public sealed class CareerTests
         var career = NewCareer();
         Assert.Null(career.Announcement.Text);
 
-        career.OnTechUnlocked("core.tech.reset.name");
+        career.OnTechUnlocked(new TechUnlocked("core.reset", "core.tech.reset.name"));
         Assert.Equal("Tech unlocked: Reset", career.Announcement.Text?.Text);
 
         _time.Advance(TimeSpan.FromSeconds(10));
@@ -66,13 +67,16 @@ public sealed class CareerTests
     }
 
     [Fact]
-    public void The_tech_panel_shows_the_tech_the_logic_thread_unlocked()
+    public void The_Instruction_panel_shows_the_tech_the_logic_thread_unlocked()
     {
         var techs = new TechTree([new TechData("core.reset", "core.tech.reset.name", [])], new PartRegistry());
         var mods = new LoadedMods([], [], [], new PartRegistry(), techs, new Dictionary<string, IFigureKind>(), new NamedValues());
         var career = NewCareer(explanations: TechExplanations.Load(mods, new Localizer()));
 
         career.OnEvent(new TechUnlocked("core.reset", "core.tech.reset.name"));
+        career.Instruction.Update(new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.reset"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
 
         Assert.Equal("core.reset", career.Instruction.TechId);
         Assert.Same(career.Instruction, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Instruction).Content);
