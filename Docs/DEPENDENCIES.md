@@ -40,5 +40,5 @@ Le son passe par SDL3 et SDL3_mixer (zlib). Les natifs viennent des paquets NuGe
 sous Windows. Sous Linux, SDL charge le client son du système (PipeWire, PulseAudio ou ALSA) : sans lui, ou
 sans carte son, le jeu reste muet sans erreur. La publication ne garde que `SDL3` et `SDL3_mixer` et retire
 les bibliothèques de codecs facultatives des paquets `.Mixer` (dont `gme` et `mpg123`, LGPL) : WAV, Ogg, FLAC
-et MP3 sont compilés dans SDL3_mixer. Pour monter de version, refaire tourner l'essai de la branche
-`prototype/sdl3-mixer` (publication, décodeurs, pilote `dummy`, déclaration de `MIX_LoadRawAudio`).
+et MP3 sont compilés dans SDL3_mixer. Pour monter de version, refaire tourner l'essai du tag
+`archive/prototype-sdl3-mixer` (publication, décodeurs, pilote `dummy`, déclaration de `MIX_LoadRawAudio`).
