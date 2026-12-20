@@ -9,5 +9,9 @@
   "money": 20,
   "panels": [],
   "simulationSpeedCeiling": 1,
-  "validations": []
+  "validations": [],
+  "partsToPlace": [
+    { "part": "core.resistor-1k", "count": 1 },
+    { "part": "core.push-button", "count": 1 }
+  ]
 }

@@ -66,7 +66,7 @@ public sealed class RotationValidationTests : IDisposable
 
         var events = Run(career, 30_000 * Millisecond, snapshot =>
         {
-            progress.Add(snapshot.TrialProgress);
+            progress.Add(snapshot.TrialOf("core.rotation").Progress);
             var pattern = Pattern(snapshot);
             if (pattern >= 0 && (patterns.Count == 0 || patterns[^1] != pattern))
                 patterns.Add(pattern);

@@ -18,6 +18,7 @@ public sealed class TechData
     /// <param name="validations">The ids of its validations; none by default.</param>
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
     /// <param name="grades">The grades it makes available in the Shop, beyond each part's first; none by default.</param>
+    /// <param name="partsToPlace">Its parts to place, and how many the main build should hold in all; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public TechData(
@@ -31,6 +32,7 @@ public sealed class TechData
         IReadOnlyList<string>? validations = null,
         IReadOnlyList<string>? hints = null,
         IReadOnlyList<AvailableGrade>? grades = null,
+        IReadOnlyList<PartToPlace>? partsToPlace = null,
         string source = "")
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -56,6 +58,7 @@ public sealed class TechData
         if (Hints.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
         Grades = [.. grades ?? []];
+        PartsToPlace = [.. partsToPlace ?? []];
         Source = source;
     }
 
@@ -95,6 +98,12 @@ public sealed class TechData
     /// </summary>
     public IReadOnlyList<AvailableGrade> Grades { get; }
 
+    /// <summary>
+    /// The parts its explanation has the player place, in the order the Instruction panel counts them; none for a tech
+    /// that asks for none. Not its batch, which may hold spares.
+    /// </summary>
+    public IReadOnlyList<PartToPlace> PartsToPlace { get; }
+
     /// <summary>The file it was read from, which errors name.</summary>
     public string Source { get; }
 
@@ -109,6 +118,15 @@ public sealed record BatchPart(string PartId, int Count)
 {
     /// <summary>How many copies, at least one.</summary>
     public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, "A batch holds at least one copy of each of its parts.");
+}
+
+/// <summary>A part a tech has the player place, wires aside.</summary>
+/// <param name="PartId">The part's id: <c>core.resistor-1k</c>.</param>
+/// <param name="Count">How many the main build should hold in all, those placed for earlier techs included; at least one.</param>
+public sealed record PartToPlace(string PartId, int Count)
+{
+    /// <summary>How many the main build should hold in all, at least one.</summary>
+    public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, $"A tech has the player place at least one '{PartId}'.");
 }
 
 /// <summary>A grade of a part that a tech makes available in the Shop.</summary>

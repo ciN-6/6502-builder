@@ -3,11 +3,27 @@
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:e="using:RetroComputer.View.Explanations"
+             xmlns:screens="using:RetroComputer.View.Screens"
              x:Class="RetroComputer.View.Screens.InstructionPanelView"
              x:DataType="panels:InstructionPanelViewModel">
 
-  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked, those not opened yet marked as new; under it the tech's
-       explanation, drawn by the view's own renderer, and under that its hints, on request: what the judge saw, then
+  <UserControl.Styles>
+    <Style Selector="Border#Progress TextBlock.name">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="MaxLines" Value="2" />
+    </Style>
+    <Style Selector="DockPanel.part-to-place TextBlock.count">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    </Style>
+    <Style Selector="DockPanel.part-to-place.complete TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked, those not opened yet marked as new; under it how far
+       the player is with it, the trials of its validations and its parts to place, which stays while the rest scrolls,
+       and scrolls by itself when it would take more height than it leaves; then the tech's explanation, drawn by the view's own renderer, and under that its hints, on request: what the judge saw, then
        each written pointer, drawn by the same renderer. -->
   <Grid RowDefinitions="Auto,*">
     <ComboBox x:Name="TechChoice" Margin="0,0,8,10" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.tech.choose}"
@@ -22,32 +38,86 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <TextBlock Grid.Row="1" x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-               IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
-    <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="0,0,8,12" Spacing="12">
-        <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" />
-        <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource StripBrush}"
-                BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
-          <StackPanel Spacing="8">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{l:T core.ui.tech.hints}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
-                  <TextBlock.Text>
-                    <MultiBinding StringFormat="{}{0} / {1}">
-                      <Binding Path="PointersShown" />
-                      <Binding Path="PointerCount" />
-                    </MultiBinding>
-                  </TextBlock.Text>
-                </TextBlock>
-                <Button x:Name="HintButton" Content="{l:T core.ui.tech.hint}" Command="{Binding AskHintCommand}" Padding="12,3" />
-              </StackPanel>
-            </Grid>
-            <e:ExplanationView x:Name="Hints" Document="{Binding Hints}" />
+    <Grid Grid.Row="1" x:Name="UnderChoice" RowDefinitions="Auto,*">
+      <Border x:Name="Progress" IsVisible="{Binding HasProgress}" Margin="0,0,8,10"
+              Background="{StaticResource StripBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="4" Margin="10,8">
+            <TextBlock Text="{l:T core.ui.tech.trial}" FontSize="11" Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Trials.Count}" />
+            <ItemsControl ItemsSource="{Binding Trials}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="panels:TrialProgressViewModel">
+                  <!-- The count first, then the name, so that neither a long name nor the cells push it out. -->
+                  <DockPanel HorizontalSpacing="8" Margin="0,1">
+                    <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0}/{1}">
+                          <Binding Path="Progress" />
+                          <Binding Path="Length" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
+                    <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                       IsVisible="{Binding PartsToPlace.Count}" />
+            <ItemsControl ItemsSource="{Binding PartsToPlace}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="16" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="panels:PartToPlaceViewModel">
+                  <DockPanel Classes="part-to-place" Classes.complete="{Binding IsComplete}" HorizontalSpacing="6" Margin="0,1">
+                    <TextBlock DockPanel.Dock="Right" Classes="mark" Text="✓" IsVisible="{Binding IsComplete}" />
+                    <TextBlock DockPanel.Dock="Right" Classes="count">
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0}/{1}">
+                          <Binding Path="Placed" />
+                          <Binding Path="Expected" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Classes="name" Text="{Binding Name}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
-        </Border>
-      </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+      </Border>
+      <TextBlock Grid.Row="1" x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                 IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
+      <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,8,12" Spacing="12">
+          <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" />
+          <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource StripBrush}"
+                  BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{l:T core.ui.tech.hints}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                    <TextBlock.Text>
+                      <MultiBinding StringFormat="{}{0} / {1}">
+                        <Binding Path="PointersShown" />
+                        <Binding Path="PointerCount" />
+                      </MultiBinding>
+                    </TextBlock.Text>
+                  </TextBlock>
+                  <Button x:Name="HintButton" Content="{l:T core.ui.tech.hint}" Command="{Binding AskHintCommand}" Padding="12,3" />
+                </StackPanel>
+              </Grid>
+              <e:ExplanationView x:Name="Hints" Document="{Binding Hints}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
   </Grid>
 </UserControl>

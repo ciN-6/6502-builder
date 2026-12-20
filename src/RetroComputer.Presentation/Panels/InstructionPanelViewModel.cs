@@ -15,6 +15,7 @@ namespace RetroComputer.Presentation.Panels;
 /// tree, read again when the language or a named value changes. Nothing but the player changes it: a new career shows its
 /// first tech, a saved one the tech the player left, and a tech unlocked is only marked as new until the player opens it.
 /// Hovering one of its references highlights the part or the pin it points at, on the workbench and in the Inventory.
+/// It also shows how far the player is with that tech: the current trial of each of its validations, and its parts to place.
 /// </summary>
 /// <remarks>
 /// Under the explanation, the hints of a tech whose validations do not succeed yet (one of them has no record): each
@@ -37,6 +38,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private TechExplanation? _explanation;
     private ExplanationDocument? _hintDocument;
     private bool _hintsRead;
+
+    /// <summary>The trial of every validation as last told, so a tech just chosen shows its own at once.</summary>
+    private readonly Dictionary<string, int> _trials = new(StringComparer.Ordinal);
+    private ImmutableArray<TopologyPart> _placed = [];
 
     /// <param name="explanations">The explanations of the mods loaded; with none, the panel shows none.</param>
     /// <param name="highlight">Highlights what a hovered reference points at, or nothing; nothing unless given.</param>
@@ -86,6 +91,19 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     /// <summary>The techs unlocked that the player has not opened yet, marked as new in the choices and in the Tech tree.</summary>
     [ObservableProperty]
     public partial ImmutableSortedSet<string> NewTechs { get; private set; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+
+    /// <summary>The current trial of each validation of the tech shown, in the order the tech lists them, and of no other tech's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    public partial IReadOnlyList<TrialProgressViewModel> Trials { get; private set; } = [];
+
+    /// <summary>The parts to place of the tech shown, in the order it lists them, counted on the main build.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    public partial IReadOnlyList<PartToPlaceViewModel> PartsToPlace { get; private set; } = [];
+
+    /// <summary>Whether the tech shown has any progress to show: a validation or parts to place.</summary>
+    public bool HasProgress => Trials.Count > 0 || PartsToPlace.Count > 0;
 
     /// <summary>The reference under the pointer, if any.</summary>
     [ObservableProperty]
@@ -188,6 +206,57 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         }
     }
 
+    /// <summary>The trials of a snapshot: those of the tech shown grow, or empty when they break.</summary>
+    public void OnTrials(ReadOnlySpan<TrialState> trials)
+    {
+        foreach (var trial in trials)
+            _trials[trial.ValidationId] = trial.Progress;
+        foreach (var shown in Trials)
+            shown.Progress = _trials.GetValueOrDefault(shown.ValidationId);
+    }
+
+    /// <summary>The parts placed on the main build, which the parts to place are counted on; nothing to do while they are the same.</summary>
+    public void OnPartsPlaced(ImmutableArray<TopologyPart> parts)
+    {
+        if (_placed == parts)
+            return;
+        _placed = parts;
+        foreach (var part in PartsToPlace)
+            part.Placed = CountPlaced(part.PartId);
+    }
+
+    /// <summary>How many copies of a part the main build holds, wherever they sit, ghost parts and pending parts aside.</summary>
+    private int CountPlaced(string partId) =>
+        _placed.Count(part => part.Standing == PartStanding.Installed && part.Part.PartId == partId);
+
+    /// <summary>Makes the progress of the tech shown again, in the player's language.</summary>
+    private void RefreshProgress()
+    {
+        if (_explanations is null || _techs is null || TechId is not { } techId || !_techs.TryGet(techId, out var tech))
+        {
+            Trials = [];
+            PartsToPlace = [];
+            return;
+        }
+
+        var context = _explanations.Context;
+        var trials = new List<TrialProgressViewModel>();
+        foreach (var id in tech.Validations)
+        {
+            // A validation no mod gives never runs: there is no trial to show.
+            if (_techs.TryGetValidation(id, out var validation))
+                trials.Add(new TrialProgressViewModel(
+                    id, context.Localizer[validation.NameKey], Math.Max(1, validation.TrialLength), _trials.GetValueOrDefault(id)));
+        }
+        Trials = trials;
+        PartsToPlace =
+        [
+            .. tech.PartsToPlace.Select(part => new PartToPlaceViewModel(
+                part.PartId, context.Parts.TryGet(part.PartId, out var known) ? context.Localizer[known.Data.NameKey] : part.PartId,
+                part.Count, CountPlaced(part.PartId))),
+        ];
+    }
+
     /// <summary>
     /// The player chooses the tech to explain, in the panel, in the Tech tree or by the announcement of its unlock: it is
     /// shown, no longer marked as new, and stays shown when other techs unlock. A tech still locked cannot be chosen:
@@ -232,6 +301,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         OnPropertyChanged(nameof(TechId));
         OnPropertyChanged(nameof(Document));
         OnPropertyChanged(nameof(Shown));
+        RefreshProgress();
         HintsChanged(textsToo: true);
     }
 
@@ -360,7 +430,11 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         OnPropertyChanged(nameof(Shown));
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshChoices();
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        RefreshChoices();
+        RefreshProgress();
+    }
 
     private void OnHintTextsChanged(object? sender, EventArgs e) => InvalidateHints();
 

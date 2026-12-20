@@ -139,19 +139,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [NotifyCanExecuteChangedFor(nameof(ReplaySameSeedCommand))]
     public partial bool CanReplaySameSeed { get; private set; }
 
-    /// <summary>The current trial's work units so far, shown small in the top bar.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TrialFraction))]
-    public partial int TrialProgress { get; set; }
-
-    /// <summary>The work units the current validation's trial needs; 0 while none runs.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TrialFraction))]
-    public partial int TrialLength { get; set; }
-
-    /// <summary>How full the trial's bar is, from 0 to 1; empty while no validation runs.</summary>
-    public double TrialFraction => TrialLength > 0 ? Math.Clamp((double)TrialProgress / TrialLength, 0, 1) : 0;
-
     /// <summary>The career's money.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInDebt))]
@@ -171,15 +158,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
     public Notice Refusal { get; }
 
     /// <summary>
-    /// A snapshot the frame loop hands on: the top bar's money, power and trial, then the workbench and its
-    /// Inventory, the Shop, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
+    /// A snapshot the frame loop hands on: the top bar's money and power, then the workbench and its
+    /// Inventory, the Shop, the Instruction panel's trials and parts to place, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
         SendLayoutIfChanged();
         Money = snapshot.Career.Money;
-        TrialProgress = snapshot.TrialProgress;
-        TrialLength = snapshot.TrialLength;
         CanReplaySameSeed = snapshot.Seed != 0;
         if (snapshot.LastCommandId >= _powerCommandId && snapshot.IsPowered != _isPowered)
         {
@@ -190,6 +175,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Workbench.OnSnapshot(snapshot);
         Shop.Update(snapshot.Career);
         Instruction.Update(snapshot.Career);
+        Instruction.OnTrials(snapshot.Trials);
+        Instruction.OnPartsPlaced(snapshot.Topology.Parts);
         SendInstructionPanelIfChanged();
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);

@@ -252,7 +252,8 @@ public sealed class ModLoaderTests
               "panels": [ "editor" ],
               "simulationSpeedCeiling": 2,
               "validations": [ "full.blink" ],
-              "hints": [ "full.hint.clock.1", "full.hint.clock.2" ]
+              "hints": [ "full.hint.clock.1", "full.hint.clock.2" ],
+              "partsToPlace": [ { "part": "full.cpu", "count": 1 }, { "part": "full.clock", "count": 2 } ]
             }
             """);
 
@@ -270,8 +271,29 @@ public sealed class ModLoaderTests
         Assert.Equal(["full.blink"], clock.Validations);
         Assert.Equal(["full.hint.clock.1", "full.hint.clock.2"], clock.Hints);
         Assert.Empty(techs.Techs[0].Hints);
+        Assert.Equal([new PartToPlace("full.cpu", 1), new PartToPlace("full.clock", 2)], clock.PartsToPlace);
+        Assert.Empty(techs.Techs[0].PartsToPlace);
         Assert.EndsWith(Path.Combine("full", "techs", "clock.json"), clock.Source, StringComparison.Ordinal);
         Assert.Equal(["full.start"], techs.PrerequisitesOf("full.clock"));
+    }
+
+    [Theory]
+    [InlineData("""{ "part": "bad.nothing", "count": 1 }""", "bad.nothing")]
+    [InlineData("""{ "part": "bad.cpu", "count": 0 }""", "at least one")]
+    [InlineData("""{ "part": "bad.cpu", "count": -2 }""", "at least one")]
+    [InlineData("""{ "part": "bad.wire", "count": 4 }""", "bad.wire")]
+    public void Parts_to_place_that_name_an_unknown_part_a_wire_or_a_count_below_one_are_refused_naming_the_file(string entry, string said)
+    {
+        using var mods = new TestMods();
+        mods.Mod("bad");
+        mods.Part("bad", "cpu.json", "bad.cpu");
+        mods.Write("bad", "parts/wire.json", """{ "id": "bad.wire", "nameKey": "bad.part.wire", "package": { "kind": "wire" }, "price": 1 }""");
+        mods.Write("bad", "techs/start.json", $$"""{ "id": "bad.start", "nameKey": "bad.tech.start", "partsToPlace": [ {{entry}} ] }""");
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.EndsWith(Path.Combine("techs", "start.json"), error.File, StringComparison.Ordinal);
+        Assert.Contains(said, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

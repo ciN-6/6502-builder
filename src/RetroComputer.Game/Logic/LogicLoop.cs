@@ -70,7 +70,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private bool _validationsStale;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
-    private long _trialStart;
+    private long _trialsBrokenAt;
 
     /// <summary>The validations running on the main build, one per validation and interface part; empty while switched off.</summary>
     private readonly List<ValidationRun> _runs = [];
@@ -293,7 +293,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (_buildChanged)
         {
             _buildChanged = false;
-            BreakTrial();
+            BreakTrials();
             Recompile();
         }
         RefreshValidations();
@@ -1049,13 +1049,13 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     // ---- The build, the engine and the power. ----
 
     /// <summary>
-    /// A change to the build, or the power switched, breaks the trial: the validations start judging again from now,
+    /// A change to the build, or the power switched, breaks every open trial: the validations start judging again from now,
     /// with new judges once the circuit is loaded.
     /// </summary>
-    private void BreakTrial()
+    private void BreakTrials()
     {
         ClearRuns();
-        _trialStart = _engine?.Now ?? 0;
+        _trialsBrokenAt = _engine?.Now ?? 0;
     }
 
     /// <summary>
@@ -1332,7 +1332,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var seed = PlayedCareer.MainWorkbench.LastSeed!.Value;
         _engine = new SimulationEngine(seed);
-        BreakTrial();
+        BreakTrials();
         _events.Enqueue(new PoweredOn(seed, replayed));
 
         _paceStart = _speedWindowStart = _time.GetTimestamp();
@@ -1348,7 +1348,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _engine = null;
         _chips.Clear();
         _achievedSpeed = 0;
-        BreakTrial();
+        BreakTrials();
     }
 
     // ---- Saving. ----
@@ -1407,20 +1407,26 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     // ---- The snapshot. ----
 
-    /// <summary>The trial the top bar shows: the open one furthest along, or the first validation's while none is open.</summary>
-    private void PublishTrial(Snapshot snapshot)
+    /// <summary>The trial of each validation: of its judges, one per copy of its interface part, the open one furthest along.</summary>
+    private void PublishTrials(Snapshot snapshot)
     {
-        ValidationRun? shown = null;
-        foreach (var run in _runs)
+        var validations = _techs.Validations;
+        var trials = snapshot.WritableTrials(validations.Count);
+        // Indexed: a foreach over the interface boxes its enumerator.
+        for (var v = 0; v < trials.Length; v++)
         {
-            if (shown is null
-                || (run.IsTrialOpen && !shown.IsTrialOpen)
-                || (run.IsTrialOpen && (long)run.Progress * shown.TrialLength > (long)shown.Progress * run.TrialLength))
-                shown = run;
+            var validation = validations[v];
+            ValidationRun? shown = null;
+            foreach (var run in _runs)
+            {
+                if (run.Validation != validation) continue;
+                if (shown is null || (run.IsTrialOpen && (!shown.IsTrialOpen || run.Progress > shown.Progress)))
+                    shown = run;
+            }
+            trials[v] = new TrialState(
+                validation.Id, shown?.Progress ?? 0, shown?.TrialLength ?? 0, shown is { IsTrialOpen: true } ? shown.TrialStart : 0);
         }
-        snapshot.TrialProgress = shown?.Progress ?? 0;
-        snapshot.TrialLength = shown?.TrialLength ?? 0;
-        snapshot.TrialStart = shown is { IsTrialOpen: true } ? shown.TrialStart : _trialStart;
+        snapshot.TrialsBrokenAt = _trialsBrokenAt;
     }
 
     private void Publish()
@@ -1437,7 +1443,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         snapshot.AchievedSpeed = _achievedSpeed;
         snapshot.Topology = _topology;
         snapshot.Career = _careerSummary;
-        PublishTrial(snapshot);
+        PublishTrials(snapshot);
         snapshot.Size(_topology);
 
         var values = snapshot.WritableNetValues;

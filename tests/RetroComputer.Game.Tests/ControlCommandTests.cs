@@ -58,13 +58,13 @@ public sealed class ControlCommandTests
         driver.Send(id => new SetControl(id, Lever, "level", 1));
         driver.Send(id => new SetControl(id, Lever, "push", 1));
         var operated = driver.Slice();
-        Assert.Equal(running.TrialStart, operated.TrialStart);
+        Assert.Equal(running.TrialsBrokenAt, operated.TrialsBrokenAt);
         Assert.Equal(NetValue.Strong1, Out(operated));
 
         driver.Send(id => new PlacePart(id, 6, TestParts.Low.Id, null, new WorkbenchPoint(500, 0)));
         var changed = driver.Slice();
-        Assert.True(changed.TrialStart > running.TrialStart);
-        Assert.Equal(operated.SimulatedTime, changed.TrialStart);
+        Assert.True(changed.TrialsBrokenAt > running.TrialsBrokenAt);
+        Assert.Equal(operated.SimulatedTime, changed.TrialsBrokenAt);
     }
 
     [Fact]

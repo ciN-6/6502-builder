@@ -38,5 +38,9 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <Style Selector="views|TrialCells">
+      <Setter Property="Full" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Empty" Value="{StaticResource EdgeBrush}" />
+    </Style>
   </Application.Styles>
 </Application>

@@ -151,18 +151,6 @@ public sealed class CareerTests
         Assert.Equal("$62.40", career.MoneyText.Text);
     }
 
-    [Fact]
-    public void The_trial_bar_is_empty_while_no_validation_runs_and_fills_as_the_trial_grows()
-    {
-        var career = NewCareer();
-        Assert.Equal(0, career.TrialFraction);
-
-        career.TrialLength = 16;
-        career.TrialProgress = 4;
-
-        Assert.Equal(0.25, career.TrialFraction);
-    }
-
     /// <summary>Channels that tell the given events, and nothing else.</summary>
     private sealed class Telling(params GameEvent[] events) : ILogicChannels
     {

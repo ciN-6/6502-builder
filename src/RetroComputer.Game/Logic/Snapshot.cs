@@ -14,6 +14,8 @@ public sealed class Snapshot
     private float[] _netFractionsAtOne = [];
     private float[] _partVisuals = [];
     private double[] _readings = [];
+    private TrialState[] _trials = [];
+    private int _trialCount;
     private int _netCount;
     private int _visualCount;
     private int _readingSize;
@@ -58,21 +60,25 @@ public sealed class Snapshot
     /// <summary>The career's money, inventory and unlocked techs; the same instance as long as they do not change.</summary>
     public CareerSummary Career { get; internal set; } = null!;
 
-    /// <summary>
-    /// The current trial's work units so far: it grows with each work unit, and starts over from 0 when the trial breaks
-    /// or completes. 0 while no trial is open. When several validations run, the trial shown is the one furthest along.
-    /// </summary>
-    public int TrialProgress { get; internal set; }
+    /// <summary>The current trial of every validation the mods give, in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
+    public ReadOnlySpan<TrialState> Trials => _trials.AsSpan(0, _trialCount);
 
-    /// <summary>How many work units the shown validation's trial needs; 0 while no validation runs.</summary>
-    public int TrialLength { get; internal set; }
+    /// <summary>The current trial of one validation; an empty one for a validation no mod gives.</summary>
+    public TrialState TrialOf(string validationId)
+    {
+        foreach (var trial in Trials)
+        {
+            if (trial.ValidationId == validationId)
+                return trial;
+        }
+        return new TrialState(validationId, 0, 0, 0);
+    }
 
     /// <summary>
-    /// When the current trial started, in simulated nanoseconds since power-on: when its judge started it, or when it
-    /// last completed; with no trial open, at power-on or when the build last changed while it ran. Operating a control
-    /// does not start a new one.
+    /// When every trial was last broken at once, in simulated nanoseconds since power-on: at power-on, or when the build
+    /// last changed while it ran. Operating a control breaks none.
     /// </summary>
-    public long TrialStart { get; internal set; }
+    public long TrialsBrokenAt { get; internal set; }
 
     /// <summary>Each net's value at the end of the slice, by net number; <see cref="NetValue.Z"/> while switched off.</summary>
     public ReadOnlySpan<NetValue> NetValues => _netValues.AsSpan(0, _netCount);
@@ -112,6 +118,15 @@ public sealed class Snapshot
             _readings = new double[_readingSize];
     }
 
+    /// <summary>The trials to write, one per validation; the array is made once, as a loop's validations never change.</summary>
+    internal Span<TrialState> WritableTrials(int count)
+    {
+        if (_trials.Length < count)
+            _trials = new TrialState[count];
+        _trialCount = count;
+        return _trials.AsSpan(0, count);
+    }
+
     internal Span<NetValue> WritableNetValues => _netValues.AsSpan(0, _netCount);
 
     internal Span<float> WritableNetFractionsAtOne => _netFractionsAtOne.AsSpan(0, _netCount);
@@ -120,3 +135,16 @@ public sealed class Snapshot
 
     internal Span<double> WritableReadings => _readings.AsSpan(0, _readingSize);
 }
+
+/// <summary>The current trial of one validation, as the snapshot gives it.</summary>
+/// <param name="ValidationId">The validation's id.</param>
+/// <param name="Progress">
+/// The trial's work units so far: it grows with each work unit, and starts over from 0 when the trial breaks or completes.
+/// 0 while none is open. With a judge per copy of the interface part, the trial is the one furthest along.
+/// </param>
+/// <param name="Length">How many work units the trial needs; 0 while no judge runs for the validation.</param>
+/// <param name="Start">
+/// When the open trial started, in simulated nanoseconds since power-on: when its judge started it, or when the one before
+/// completed. 0 while none is open.
+/// </param>
+public readonly record struct TrialState(string ValidationId, int Progress, int Length, long Start);

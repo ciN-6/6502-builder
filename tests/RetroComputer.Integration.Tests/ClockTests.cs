@@ -66,7 +66,7 @@ public sealed class ClockTests : IDisposable
         var before = client.WaitForAllCommands();
         client.Send(id => new SetControl(id, Clock, "frequency", 2));
         var after = client.WaitForAllCommands();
-        Assert.Equal(before.TrialStart, after.TrialStart);
+        Assert.Equal(before.TrialsBrokenAt, after.TrialsBrokenAt);
 
         // The same run again in step mode: each press gives exactly the next bus cycle.
         client.Send(id => new SetPower(id, On: false));
