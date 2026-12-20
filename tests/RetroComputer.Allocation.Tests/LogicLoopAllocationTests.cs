@@ -28,7 +28,7 @@ public sealed class LogicLoopAllocationTests
     /// <summary>
     /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
     /// through an inverter powered from the rails, watched by an Arduino Mega
-    /// whose reading each snapshot carries and the NOP validation's judge reads, runs for many slices, each publishing the snapshot asked
+    /// whose reading each snapshot carries and the judges of two validations read, the trial of one growing all along, runs for many slices, each publishing the snapshot asked
     /// for, which is taken, with the allocation counter unchanged. Its career is saved to a data folder, and
     /// waiting for the next save allocates nothing either.
     /// </summary>
@@ -51,8 +51,9 @@ public sealed class LogicLoopAllocationTests
         // The folder is never written: the career changed, but the save interval does not pass.
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
         var techs = new TechTree(
-            [new TechData("test.nop", "test.tech.nop", [], validations: [NopValidation.ValidationId])], registry, [new NopValidation()]);
-        // The tech that names the NOP validation is already unlocked: only then does its judge run.
+            [new TechData("test.nop", "test.tech.nop", [], validations: [NopValidation.ValidationId, CycleCount.ValidationId])],
+            registry, [new NopValidation(), new CycleCount()]);
+        // The tech that names the validations is already unlocked: only then do their judges run.
         career.UnlockReadyTechs(techs);
         var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
         const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
@@ -90,7 +91,9 @@ public sealed class LogicLoopAllocationTests
         Assert.Equal(0, after - before);
         Assert.True(last.Readings[last.Topology.Parts.Single(part => part.Part.Id == arduino).ReadingOffset] > 0);
         Assert.False(Directory.Exists(data.Path));
-        Assert.Equal(NopValidation.Length, last.TrialLength);
+        Assert.Equal(NopValidation.Length, last.TrialOf(NopValidation.ValidationId).Length);
+        Assert.Equal(int.MaxValue, last.TrialOf(CycleCount.ValidationId).Length);
+        Assert.True(last.TrialOf(CycleCount.ValidationId).Progress > 1000);
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>
@@ -115,6 +118,40 @@ public sealed class LogicLoopAllocationTests
         public override long GetTimestamp() => _ticks;
 
         public void Advance() => _ticks += LogicLoop.SliceNanoseconds / 100;
+    }
+
+    /// <summary>A work unit each time the Arduino's count of cycles moves, in a trial that never completes.</summary>
+    private sealed class CycleCount : IValidation
+    {
+        public const string ValidationId = "test.cycle-count";
+
+        public string Id => ValidationId;
+
+        public string InterfacePart => ArduinoMega.Data.Id;
+
+        public int TrialLength => int.MaxValue;
+
+        public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
+
+        public IJudge CreateJudge() => new Judge();
+
+        private sealed class Judge : IJudge
+        {
+            private double _seen;
+
+            public void Begin(IJudgeContext context)
+            {
+                _seen = context.Reading[0];
+                context.StartTrial();
+            }
+
+            public void Observe(IJudgeContext context)
+            {
+                if (context.Reading[0] == _seen) return;
+                _seen = context.Reading[0];
+                context.WorkUnit();
+            }
+        }
     }
 
     private sealed class Supply : IChip

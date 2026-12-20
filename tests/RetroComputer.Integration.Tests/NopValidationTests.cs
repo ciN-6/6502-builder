@@ -71,13 +71,13 @@ public sealed class NopValidationTests : IDisposable
             client.Send(id => new OpenCareer(id, ReferenceCareer));
             client.Send(id => new SetPower(id, On: true));
             var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
-            Assert.Equal(TrialLength, on.TrialLength);
+            Assert.Equal(TrialLength, on.TrialOf(NopRecord.Validation).Length);
             Assert.Empty(on.Career.Records);
 
             PressReset(client);
             var recorded = client.WaitFor(snapshot =>
             {
-                progress.Add(snapshot.TrialProgress);
+                progress.Add(snapshot.TrialOf(NopRecord.Validation).Progress);
                 return snapshot.Career.Records.ContainsKey(NopRecord);
             });
 
@@ -108,22 +108,22 @@ public sealed class NopValidationTests : IDisposable
         Step(client);
         client.Send(id => new SetControl(id, Button, "press", 0));
         var snapshot = Step(client);
-        for (var step = 0; step < 20 && snapshot.TrialProgress < 3; step++)
+        for (var step = 0; step < 20 && snapshot.TrialOf(NopRecord.Validation).Progress < 3; step++)
             snapshot = Step(client);
 
         // Each press of the step button is a SetControl: none broke the trial.
-        Assert.Equal(3, snapshot.TrialProgress);
-        var start = snapshot.TrialStart;
+        Assert.Equal(3, snapshot.TrialOf(NopRecord.Validation).Progress);
+        var start = snapshot.TrialOf(NopRecord.Validation).Start;
         snapshot = Step(client);
         snapshot = Step(client);
-        Assert.Equal(4, snapshot.TrialProgress);
-        Assert.Equal(start, snapshot.TrialStart);
+        Assert.Equal(4, snapshot.TrialOf(NopRecord.Validation).Progress);
+        Assert.Equal(start, snapshot.TrialOf(NopRecord.Validation).Start);
 
         client.Send(id => new AddWire(id, 99, "core.wire", null, CircuitPoint.AtHole(Board, "j60"), CircuitPoint.AtHole(Board, "j62")));
         var changed = client.WaitForAllCommands();
-        Assert.Equal(0, changed.TrialProgress);
+        Assert.Equal(0, changed.TrialOf(NopRecord.Validation).Progress);
         for (var step = 0; step < 6; step++)
-            Assert.Equal(0, Step(client).TrialProgress);
+            Assert.Equal(0, Step(client).TrialOf(NopRecord.Validation).Progress);
         Assert.Empty(client.Events.OfType<Rejected>());
     }
 
@@ -168,9 +168,9 @@ public sealed class NopValidationTests : IDisposable
             Assert.True(loop.TryTakeSnapshot(out var snapshot));
             simulated = snapshot.SimulatedTime;
             if (simulated % (100 * Millisecond) == 0)
-                progress.Add(snapshot.TrialProgress);
-            if (snapshot.TrialStart > 0 && !trials.Contains(snapshot.TrialStart))
-                trials.Add(snapshot.TrialStart);
+                progress.Add(snapshot.TrialOf(NopRecord.Validation).Progress);
+            if (snapshot.TrialOf(NopRecord.Validation).Start > 0 && !trials.Contains(snapshot.TrialOf(NopRecord.Validation).Start))
+                trials.Add(snapshot.TrialOf(NopRecord.Validation).Start);
         }
         Assert.True(career.Records.TryGetValue(NopRecord, out var record));
         return (progress, trials, record);
