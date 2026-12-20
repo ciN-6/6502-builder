@@ -88,6 +88,10 @@ _Avoid_: Cursor, clipboard, picked part, selection
 The part in the player's hand, or a placed part they are dragging to move it, shown on the workbench where it would land if they let go now, and marked when it cannot go there. It is not part of the build, and is seen only while the pointer is over the workbench.
 _Avoid_: Ghost part, ghost, pending part
 
+**Orientation**:
+Which way a part is turned on the workbench, in quarter turns. It is part of the build. A part with two leads has none of its own: the two holes its leads are in say which way it lies.
+_Avoid_: Rotation, direction, angle
+
 **Inventory**:
 The copies of parts the player owns but has not placed. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock
@@ -175,6 +179,10 @@ _Avoid_: Board, protoboard, support
 **Hole**:
 A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.
 _Avoid_: Socket, slot, contact, tie point
+
+**Bend**:
+A point the player makes a wire pass through between its two ends, to choose the path it takes. A wire with none goes from one end to the other with a little slack. Bends are part of the build.
+_Avoid_: Anchor, waypoint, control point
 
 **Circuit board**:
 A part made from a board design: its parts soldered on, its nets turned into traces, and a connector with one pin for each net that leaves it. Programmable chips on it can still go to the programmer; a soldered part that burns out is repaired for its price. Its grade (layers, ground plane) sets how cleanly its traces carry signals.
