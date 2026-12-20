@@ -103,11 +103,12 @@ public sealed class BuildPainterTests
         var boardBody = calls.OfType<RectangleCall>().First();
         Assert.Equal(PackagePainter.BoardBody, boardBody.Fill);
         // The Breadboard's own drawing: its rails' lines, from its origin, which is the workbench's here.
-        Assert.Equal(4, calls.OfType<LineCall>().Count());
-        Assert.IsType<EllipseCall>(calls[^1]);
-        var wire = calls.OfType<PathCall>().Last();
-        Assert.Equal(new MoveTo(new PaintPoint(0, 300)), wire.Path.Segments[0]);
-        Assert.Equal(new LineTo(new PaintPoint(800, 300)), wire.Path.Segments[1]);
+        Assert.Equal(4, calls.OfType<LineCall>().Count(line => line.Stroke.Colour != PackagePainter.Metal));
+        // The wire last, along its curve, its ends stripped into a1 and a9.
+        var wire = Assert.IsType<PathCall>(calls[^1]);
+        Assert.IsType<CubicTo>(wire.Path.Segments[1]);
+        Assert.Contains(calls.OfType<EllipseCall>(), call => call.Centre == new PaintPoint(0, 300) && call.Fill == PackagePainter.Metal);
+        Assert.Contains(calls.OfType<EllipseCall>(), call => call.Centre == new PaintPoint(800, 300) && call.Fill == PackagePainter.Metal);
     }
 
     [Fact]

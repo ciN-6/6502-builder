@@ -1,3 +1,4 @@
+using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
@@ -22,7 +23,7 @@ public sealed class WorkbenchLayout
 
     private readonly Dictionary<(long X, long Y), List<LaidHole>> _holesAt = [];
     private readonly Dictionary<int, LaidPart> _partsById = [];
-    private readonly HashSet<(int HolderId, string Hole)> _taken = [];
+    private readonly Dictionary<(int HolderId, string Hole), int> _taken = [];
 
     private WorkbenchLayout(Topology? topology)
     {
@@ -63,7 +64,7 @@ public sealed class WorkbenchLayout
         foreach (var part in topology?.Parts ?? [])
         {
             foreach (var pin in part.Part.PlantedPins)
-                _taken.Add((pin.HolderId, pin.Hole));
+                _taken[(pin.HolderId, pin.Hole)] = part.Part.Id;
         }
 
         foreach (var wire in wires)
@@ -71,7 +72,7 @@ public sealed class WorkbenchLayout
             foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.Wire.Wire.From, wire.Wire.Wire.To])
             {
                 if (end.Hole is { } hole)
-                    _taken.Add((end.PartId, hole));
+                    _taken[(end.PartId, hole)] = wire.Wire.Wire.Id;
             }
         }
     }
@@ -97,7 +98,11 @@ public sealed class WorkbenchLayout
     public LaidPart? Part(int placedId) => _partsById.GetValueOrDefault(placedId);
 
     /// <summary>Whether a pin or the end of a wire is already in this hole.</summary>
-    public bool IsTaken(int holderId, string hole) => _taken.Contains((holderId, hole));
+    public bool IsTaken(int holderId, string hole) => _taken.ContainsKey((holderId, hole));
+
+    /// <summary>Whether a pin or the end of a wire of anything but the part <paramref name="placedId"/> is already in this hole.</summary>
+    public bool IsTakenByOther(int holderId, string hole, int placedId) =>
+        _taken.TryGetValue((holderId, hole), out var occupant) && occupant != placedId;
 
     /// <summary>The hole nearest <paramref name="point"/> within <see cref="ReachMils"/>, if any.</summary>
     public LaidHole? HoleAt(PaintPoint point)
@@ -155,7 +160,7 @@ public sealed class WorkbenchLayout
             var data = part.Part.Data;
             for (var c = 0; c < data.Controls.Count; c++)
             {
-                if (data.Controls[c].Bounds is not { } bounds || !bounds.Contains(point - part.Origin))
+                if (data.Controls[c].Bounds is not { } bounds || !bounds.Contains(part.Orientation.Unrotate(point - part.Origin)))
                     continue;
                 var control = data.Controls[c];
                 var values = control.ValueCount;
@@ -174,12 +179,8 @@ public sealed class WorkbenchLayout
     {
         for (var i = Wires.Count - 1; i >= 0; i--)
         {
-            var path = Wires[i].Path;
-            for (var segment = 1; segment < path.Count; segment++)
-            {
-                if (DistanceToSegment(point, path[segment - 1], path[segment]) <= WireReachMils)
-                    return new WorkbenchItem(Wires[i].Wire.Wire.Id, IsWire: true);
-            }
+            if (Wires[i].Curve.DistanceTo(point) <= WireReachMils)
+                return new WorkbenchItem(Wires[i].Wire.Wire.Id, IsWire: true);
         }
 
         for (var i = Parts.Count - 1; i >= 0; i--)
@@ -223,7 +224,7 @@ public sealed class WorkbenchLayout
         if (point.Hole is null)
             return point.Pin <= part.Pins.Count ? part.Pins[point.Pin - 1] : null;
         var hole = part.Part.Data.Holes.FirstOrDefault(each => each.Name == point.Hole);
-        return hole is null ? null : part.Origin + new PaintPoint(hole.XMils, hole.YMils);
+        return hole is null ? null : part.Origin + part.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
     }
 
     /// <summary>
@@ -231,9 +232,14 @@ public sealed class WorkbenchLayout
     /// 1 from which every pin falls in a hole, no two on the same piece of metal, so that a DIP straddles a
     /// breadboard's groove and a module's connector sits across strips. <see langword="null"/> when there is none near.
     /// </summary>
-    public PinPlacement? SnapPins(PartData data, PaintPoint pin1)
+    /// <param name="data">The part's data.</param>
+    /// <param name="pin1">Where its origin, pin 1, is wanted.</param>
+    /// <param name="orientation">Which way it is turned.</param>
+    public PinPlacement? SnapPins(PartData data, PaintPoint pin1, Orientation orientation = Orientation.None)
     {
         var offsets = PackageGeometry.PinOffsets(data);
+        for (var i = 0; i < offsets.Length; i++)
+            offsets[i] = orientation.Rotate(offsets[i]);
         PinPlacement? best = null;
         var bestDistance = SnapReachMils * SnapReachMils;
         foreach (var start in Holes)
@@ -242,7 +248,7 @@ public sealed class WorkbenchLayout
             if (distance > bestDistance)
                 continue;
 
-            if (TryPlant(start, offsets) is { } planted)
+            if (TryPlant(start.At, offsets) is { } planted)
             {
                 bestDistance = distance;
                 best = new PinPlacement(new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y)), planted);
@@ -252,13 +258,30 @@ public sealed class WorkbenchLayout
         return best;
     }
 
-    private PlantedPin[]? TryPlant(LaidHole start, PaintPoint[] offsets)
+    /// <summary>
+    /// The holes a DIP or a module turned to <paramref name="orientation"/> with its origin exactly at <paramref name="origin"/>
+    /// would be planted in, each pin in a hole that nothing but the part <paramref name="placedId"/> takes, no two on the same
+    /// piece of metal; <see langword="null"/> when a pin falls elsewhere.
+    /// </summary>
+    public IReadOnlyList<PlantedPin>? PlantExactly(PartData data, PaintPoint origin, Orientation orientation, int placedId)
+    {
+        var offsets = PackageGeometry.PinOffsets(data);
+        for (var i = 0; i < offsets.Length; i++)
+            offsets[i] = orientation.Rotate(offsets[i]);
+        var planted = TryPlant(origin, offsets);
+        return planted is not null && planted.All(pin => !IsTakenByOther(pin.HolderId, pin.Hole, placedId)) ? planted : null;
+    }
+
+    /// <summary>The hole exactly at a point of the workbench, if any.</summary>
+    public LaidHole? HoleExactlyAt(PaintPoint point) => _holesAt.TryGetValue(Key(point), out var holes) ? holes[0] : null;
+
+    private PlantedPin[]? TryPlant(PaintPoint start, PaintPoint[] offsets)
     {
         var planted = new PlantedPin[offsets.Length];
         var metal = new HashSet<(int, int)>();
         for (var pin = 1; pin <= offsets.Length; pin++)
         {
-            var at = start.At + offsets[pin - 1];
+            var at = start + offsets[pin - 1];
             if (!_holesAt.TryGetValue(Key(at), out var holes))
                 return null;
             var hole = holes[0];
@@ -284,7 +307,7 @@ public sealed class WorkbenchLayout
         foreach (var hole in part.Data.Holes)
         {
             var group = groupOf.TryGetValue(hole.Name, out var found) ? found : ungrouped++;
-            var at = laid.Origin + new PaintPoint(hole.XMils, hole.YMils);
+            var at = laid.Origin + part.Part.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
             var laidHole = new LaidHole(part.Part.Id, hole.Name, at, group);
             holes.Add(laidHole);
             if (!_holesAt.TryGetValue(Key(at), out var here))
@@ -298,9 +321,10 @@ public sealed class WorkbenchLayout
     private LaidPart LayPart(TopologyPart part)
     {
         var origin = new PaintPoint(part.Part.Position.XMils, part.Part.Position.YMils);
+        var orientation = part.Part.Orientation;
         var pins = PackageGeometry.PinOffsets(part.Data);
         for (var i = 0; i < pins.Length; i++)
-            pins[i] = origin + pins[i];
+            pins[i] = origin + orientation.Rotate(pins[i]);
 
         // A chip in a socket is held by every pin: no wire plugs onto it.
         var planted = new bool[pins.Length];
@@ -313,14 +337,15 @@ public sealed class WorkbenchLayout
             var hole = holder.Part.Data.Holes.FirstOrDefault(each => each.Name == pin.Hole);
             if (hole is null)
                 continue;
-            pins[pin.Pin - 1] = holder.Origin + new PaintPoint(hole.XMils, hole.YMils);
+            pins[pin.Pin - 1] = holder.Origin + holder.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
             planted[pin.Pin - 1] = true;
         }
 
+        // The body as the part's data has it, then turned.
         var local = new PaintPoint[pins.Length];
         for (var i = 0; i < pins.Length; i++)
-            local[i] = pins[i] - origin;
-        var body = PackageGeometry.Body(part.Data, local);
+            local[i] = orientation.Unrotate(pins[i] - origin);
+        var body = orientation.Rotate(PackageGeometry.Body(part.Data, local));
         var bounds = new PaintRectangle(origin.X + body.X, origin.Y + body.Y, body.Width, body.Height);
         var laid = new LaidPart(part, origin, pins, planted, bounds);
         // Holders are laid before the parts planted in them, so a part finds its holder here.
@@ -337,21 +362,12 @@ public sealed class WorkbenchLayout
             path.Add(new PaintPoint(bend.XMils, bend.YMils));
         if (PointOf(wire.Wire.To) is { } to)
             path.Add(to);
-        return new LaidWire(wire, path);
+        return new LaidWire(wire, path, WireCurve.Through(path));
     }
 
     private static (long, long) Key(PaintPoint point) => ((long)Math.Round(point.X), (long)Math.Round(point.Y));
 
     private static double SquaredDistance(PaintPoint a, PaintPoint b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
-
-    private static double DistanceToSegment(PaintPoint point, PaintPoint a, PaintPoint b)
-    {
-        var length = SquaredDistance(a, b);
-        if (length == 0)
-            return Math.Sqrt(SquaredDistance(point, a));
-        var t = Math.Clamp(((point.X - a.X) * (b.X - a.X) + (point.Y - a.Y) * (b.Y - a.Y)) / length, 0, 1);
-        return Math.Sqrt(SquaredDistance(point, new PaintPoint(a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y))));
-    }
 }
 
 /// <summary>A part of the build where it lies.</summary>
@@ -362,11 +378,17 @@ public sealed class WorkbenchLayout
 /// <param name="Bounds">The rectangle its body covers on the workbench.</param>
 public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyList<PaintPoint> Pins, IReadOnlyList<bool> Planted, PaintRectangle Bounds)
 {
+    /// <summary>Which way it is turned around its origin.</summary>
+    public Orientation Orientation => Part.Part.Orientation;
+
     public bool IsPlanted(int pin) => Planted[pin - 1];
 }
 
 /// <summary>A wire of the build and the path it follows on the workbench, end to end.</summary>
-public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path);
+/// <param name="Wire">The wire, as the topology has it.</param>
+/// <param name="Path">Its points: its first end, its Bends, its other end.</param>
+/// <param name="Curve">The curve it is drawn along and clicked on, through its points.</param>
+public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve);
 
 /// <summary>A hole of a part on the workbench.</summary>
 /// <param name="HolderId">The id of the part it belongs to.</param>

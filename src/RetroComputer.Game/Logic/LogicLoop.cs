@@ -326,8 +326,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         {
             case PlacePart place: Place(place); break;
             case RemovePart remove: Remove(remove); break;
+            case MovePart move: Move(move); break;
             case AddWire wire: Add(wire); break;
             case RemoveWire remove: Remove(remove); break;
+            case BendWire bend: Bend(bend); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
@@ -338,7 +340,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetEditorSource source: Set(source); break;
             case AssembleEditorSource assemble: Assemble(assemble); break;
             case MoveChipToProgrammer move: Move(move); break;
-            case MoveChipFromProgrammer move: Move(move); break;
             case ReadChipToEditor read: Read(read); break;
             case WriteChipFromEditor write: Write(write); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
@@ -350,27 +351,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (!CanTakeNewPart(command, command.PlacedId, command.PartId, command.Grade, out var registered)) return;
 
         var pins = command.PlantedPins ?? [];
-        var planted = new HashSet<int>();
-        var holes = new HashSet<(int, string)>();
-        foreach (var pin in pins)
-        {
-            if (pin.Pin < 1 || pin.Pin > registered.Data.Pins.Count)
-            {
-                Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
-                return;
-            }
-            if (!planted.Add(pin.Pin))
-            {
-                Reject(command, RejectionKeys.PinPlantedTwice, EventArgument.Integer("pin", pin.Pin));
-                return;
-            }
-            if (!holes.Add((pin.HolderId, pin.Hole)))
-            {
-                Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", pin.Hole));
-                return;
-            }
-            if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
-        }
+        if (!CheckPlantedPins(command, registered.Data, pins)) return;
         if (registered.Data.Package is TwoLeadPackage { MaxSpan: { } maxSpan } && pins.Count == 2
             && Distance(pins[0], pins[1]) > maxSpan * Package.PinPitchMils)
         {
@@ -379,7 +360,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         PlayedCareer.Inventory.TryTake(command.PartId);
-        Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins]));
+        var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
+        Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
@@ -507,18 +489,123 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         Build.TryGetPart(command.ProgrammerId, out var programmer);
-        var position = new WorkbenchPoint(programmer!.Position.XMils + socket.XMils, programmer.Position.YMils + socket.YMils);
-        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId });
+        // The chip takes the programmer's Orientation, its socket turned with it.
+        var offset = programmer!.Orientation.Rotate(new WorkbenchPoint(socket.XMils, socket.YMils));
+        var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
+        Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId, Orientation = programmer.Orientation });
         _buildChanged = true;
     }
 
-    /// <summary>Moves the chip in a programmer's socket back into the circuit, planted in free holes, with its bytes.</summary>
-    private void Move(MoveChipFromProgrammer command)
+    /// <summary>
+    /// Moves a placed part, with what it carries and the bends of the wires that move whole, or refuses and changes
+    /// nothing. Every check comes before the first change.
+    /// </summary>
+    private void Move(MovePart command)
     {
-        if (!TryGetSocketed(command, command.ProgrammerId, out var chip)) return;
+        if (!Build.TryGetPart(command.PlacedId, out var part) || !_registry.TryGet(part.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
 
-        var data = Data(chip.PartId);
-        var pins = command.PlantedPins;
+        var data = registered.Data;
+        var pins = command.PlantedPins ?? [];
+        if (!CheckPlantedPins(command, data, pins, movedId: part.Id)) return;
+        if (data.Package is TwoLeadPackage { MaxSpan: { } maxSpan } && pins.Count == 2
+            && Distance(pins[0], pins[1]) > maxSpan * Package.PinPitchMils)
+        {
+            Reject(command, RejectionKeys.LeadsTooFar, EventArgument.Key("part", data.NameKey), EventArgument.Integer("span", maxSpan));
+            return;
+        }
+
+        var orientation = data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
+        if (orientation != part.Orientation && (data.Holes.Count > 0 || data.Socket is not null) && !IsEmptyCarrier(part.Id))
+        {
+            Reject(command, RejectionKeys.PartNotFree, EventArgument.Key("part", data.NameKey));
+            return;
+        }
+
+        var (dx, dy) = (command.Position.XMils - part.Position.XMils, command.Position.YMils - part.Position.YMils);
+        var moved = part with { Position = command.Position, PlantedPins = [.. pins], Socket = null, Orientation = orientation };
+        if (moved.Position == part.Position && moved.PlantedPins.SequenceEqual(part.PlantedPins) && part.Socket is null
+            && moved.Orientation == part.Orientation)
+            return;
+
+        // What the part carries: a chip in its socket, parts planted in its holes alone, which move with it, and parts
+        // with two leads held by it and by another part, which stretch.
+        var moving = new HashSet<int> { part.Id };
+        var carried = new List<PlacedPart>();
+        var stretched = new List<PlacedPart>();
+        foreach (var other in Build.Parts)
+        {
+            if (other.Id == part.Id) continue;
+            if (other.Socket == part.Id)
+            {
+                carried.Add(other with { Position = Shifted(other.Position, dx, dy) });
+                moving.Add(other.Id);
+                continue;
+            }
+
+            var held = other.PlantedPins.Count(pin => pin.HolderId == part.Id);
+            if (held == 0) continue;
+            if (held == other.PlantedPins.Count)
+            {
+                carried.Add(other with { Position = Shifted(other.Position, dx, dy) });
+                moving.Add(other.Id);
+                continue;
+            }
+
+            var otherData = Data(other.PartId);
+            if (otherData.Package is not TwoLeadPackage twoLeads)
+            {
+                Reject(command, RejectionKeys.PartStraddles, EventArgument.Key("part", otherData.NameKey));
+                return;
+            }
+            var leads = other.PlantedPins.Select(pin => pin.HolderId == part.Id ? Shifted(At(pin), dx, dy) : At(pin)).ToList();
+            if (twoLeads.MaxSpan is { } span && Math.Sqrt(Squared(leads[0].X - leads[1].X) + Squared(leads[0].Y - leads[1].Y)) > span * Package.PinPitchMils)
+            {
+                Reject(command, RejectionKeys.LeadsTooFar, EventArgument.Key("part", otherData.NameKey), EventArgument.Integer("span", span));
+                return;
+            }
+            var first = other.PlantedPins.First(pin => pin.Pin == 1);
+            var lead = first.HolderId == part.Id ? Shifted(At(first), dx, dy) : At(first);
+            stretched.Add(other with { Position = new WorkbenchPoint((int)Math.Round(lead.X), (int)Math.Round(lead.Y)) });
+        }
+
+        // A wire's end moves with a hole of the part moved, or with a pin of a part moving whole.
+        var bent = new List<(int Id, WorkbenchPoint[] Bends)>();
+        foreach (var wire in Build.Wires)
+        {
+            if (wire.Bends.Count > 0 && EndMoves(wire.From) && EndMoves(wire.To))
+                bent.Add((wire.Id, [.. wire.Bends.Select(bend => Shifted(bend, dx, dy))]));
+        }
+
+        Build.Move(moved);
+        foreach (var each in carried) Build.Move(each);
+        foreach (var each in stretched) Build.Move(each);
+        foreach (var (id, bends) in bent) Build.Bend(id, bends);
+        _buildChanged = _careerChanged = true;
+
+        bool EndMoves(CircuitPoint end) => end.Hole is not null ? end.PartId == part.Id : moving.Contains(end.PartId);
+    }
+
+    /// <summary>Whether nothing is in a part's holes or socket: no pin planted, no wire's end, no chip.</summary>
+    private bool IsEmptyCarrier(int partId)
+    {
+        if (Build.TryGetSocketed(partId, out _)) return false;
+        foreach (var hole in Data(Build.TryGetPart(partId, out var part) ? part.PartId : "").Holes)
+        {
+            if (!Build.IsFree(partId, hole.Name)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Checks the pins a part is planted with: each its own, each in a hole of its own, every hole free but those the part
+    /// <paramref name="movedId"/> takes itself.
+    /// </summary>
+    private bool CheckPlantedPins(Command command, PartData data, IReadOnlyList<PlantedPin> pins, int? movedId = null)
+    {
         var planted = new HashSet<int>();
         var holes = new HashSet<(int, string)>();
         foreach (var pin in pins)
@@ -526,24 +613,29 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             if (pin.Pin < 1 || pin.Pin > data.Pins.Count)
             {
                 Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
-                return;
+                return false;
             }
             if (!planted.Add(pin.Pin))
             {
                 Reject(command, RejectionKeys.PinPlantedTwice, EventArgument.Integer("pin", pin.Pin));
-                return;
+                return false;
             }
-            if (!holes.Add((pin.HolderId, pin.Hole)))
+            if (!holes.Add((pin.HolderId, pin.Hole)) || pin.HolderId == movedId)
             {
                 Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", pin.Hole));
-                return;
+                return false;
             }
-            if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return;
+            if (movedId is { } id && Build.Occupant(pin.HolderId, pin.Hole) == id) continue;
+            if (!CheckFreeHole(command, pin.HolderId, pin.Hole)) return false;
         }
-
-        Build.Move(chip with { Position = command.Position, PlantedPins = [.. pins], Socket = null });
-        _buildChanged = true;
+        return true;
     }
+
+    private static WorkbenchPoint Shifted(WorkbenchPoint point, int dx, int dy) => new(point.XMils + dx, point.YMils + dy);
+
+    private static (double X, double Y) Shifted((double X, double Y) point, int dx, int dy) => (point.X + dx, point.Y + dy);
+
+    private static double Squared(double value) => value * value;
 
     /// <summary>"Read chip → Editor": the chip's bytes, or an erased chip's, into the Editor's image from <c>$0000</c>.</summary>
     private void Read(ReadChipToEditor command)
@@ -730,6 +822,20 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _buildChanged = _careerChanged = true;
     }
 
+    private void Bend(BendWire command)
+    {
+        if (!Build.TryGetWire(command.PlacedId, out var wire))
+        {
+            Reject(command, RejectionKeys.NoSuchWire, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
+        if (wire.Bends.SequenceEqual(command.Bends))
+            return;
+
+        Build.Bend(wire.Id, command.Bends);
+        _buildChanged = _careerChanged = true;
+    }
+
     private void Remove(RemoveWire command)
     {
         if (!Build.TryGetWire(command.PlacedId, out var wire))
@@ -874,7 +980,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     {
         Build.TryGetPart(pin.HolderId, out var holder);
         var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
-        return (holder.Position.XMils + hole.XMils, holder.Position.YMils + hole.YMils);
+        var (x, y) = holder.Orientation.Rotate(hole.XMils, hole.YMils);
+        return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
 
     /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>

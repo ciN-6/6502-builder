@@ -69,6 +69,17 @@ public sealed class AssemblyViewTests : IDisposable
             window.KeyTextInput(line);
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         }
+        // An R typed in the source turns nothing on the workbench, even with a part selected.
+        var selected = career.Workbench.Layout.Parts.Last(part => part.Part.Data.Holes.Count == 0 && !part.Part.Part.IsInSocket);
+        career.Workbench.Select(selected.Bounds.Centre);
+        Assert.NotNull(career.Workbench.Selected);
+        Click(window, source);
+        window.KeyPress(Key.R, RawInputModifiers.None, PhysicalKey.R, "r");
+        window.KeyTextInput("r");
+        window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        for (var frame = 0; frame < 10; frame++)
+            Render();
+        Assert.Equal(selected.Orientation, career.Workbench.Layout.Part(selected.Part.Part.Id)!.Orientation);
         Render();
         var assembly = career.Editor.Assembly!;
         Assert.StartsWith("  .org $8000\n", assembly.Source.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);

@@ -36,8 +36,26 @@ public sealed record SetDrawerLayout(long Id, DrawerLayout Layout) : Command(Id)
 /// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
 /// <param name="Position">Where it lies on the workbench.</param>
 /// <param name="PlantedPins">Its pins planted in free holes of parts of the build; none for a part reached by wires only.</param>
+/// <param name="Orientation">Which way it is turned around its position; a part with two leads takes none.</param>
 public sealed record PlacePart(
-    long Id, int PlacedId, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null)
+    long Id, int PlacedId, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null,
+    Orientation Orientation = Orientation.None)
+    : Command(Id);
+
+/// <summary>
+/// Moves a part placed on the workbench somewhere else, applied whole or refused with nothing changed. Its pins are
+/// planted anew, all or none, under the rules of <see cref="PlacePart"/>, the holes the part itself takes counting as free.
+/// It keeps its id, grade, controls and content, and its wires keep their ends: a wire whose two ends move goes with it,
+/// its bends shifted. A part with holes or a socket carries what it holds; a part with two leads held by it and by
+/// another part stretches within its reach, any other part held so refuses the move. A chip in the programmer's socket
+/// comes out of it. A part turned to another Orientation that has holes or a socket is refused while anything is in them.
+/// </summary>
+/// <param name="PlacedId">Its id in the build.</param>
+/// <param name="Position">Where it lies on the workbench now.</param>
+/// <param name="PlantedPins">Its pins planted in holes of other parts of the build; none for a part lying loose.</param>
+/// <param name="Orientation">Which way it is turned now; a part with two leads takes none.</param>
+public sealed record MovePart(
+    long Id, int PlacedId, WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins = null, Orientation Orientation = Orientation.None)
     : Command(Id);
 
 /// <summary>Removes a part on which nothing hangs, putting it back in the inventory.</summary>
@@ -54,6 +72,14 @@ public sealed record RemovePart(long Id, int PlacedId) : Command(Id);
 public sealed record AddWire(
     long Id, int PlacedId, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null)
     : Command(Id);
+
+/// <summary>
+/// Gives a wire the Bends the player made it pass through, all of them, in order from its first end to its other end;
+/// it keeps its id, its grade and its ends. A change to the build, as the path of a wire will set its inductance.
+/// </summary>
+/// <param name="PlacedId">The wire's id in the build.</param>
+/// <param name="Bends">Its Bends, on the workbench.</param>
+public sealed record BendWire(long Id, int PlacedId, IReadOnlyList<WorkbenchPoint> Bends) : Command(Id);
 
 /// <summary>Removes a wire, putting it back in the inventory.</summary>
 /// <param name="PlacedId">Its id in the build.</param>
@@ -122,16 +148,6 @@ public sealed record AssembleEditorSource(long Id) : Command(Id);
 /// <param name="ChipId">The chip's id in the build.</param>
 /// <param name="ProgrammerId">The programmer's id in the build.</param>
 public sealed record MoveChipToProgrammer(long Id, int ChipId, int ProgrammerId) : Command(Id);
-
-/// <summary>
-/// Moves the chip in the programmer's socket back into the build, its pins planted in free holes, with its bytes. Refused
-/// when the socket is empty.
-/// </summary>
-/// <param name="ProgrammerId">The programmer's id in the build.</param>
-/// <param name="Position">Where the chip lies on the workbench.</param>
-/// <param name="PlantedPins">Its pins planted in free holes of parts of the build.</param>
-public sealed record MoveChipFromProgrammer(long Id, int ProgrammerId, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins)
-    : Command(Id);
 
 /// <summary>
 /// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip

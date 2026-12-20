@@ -46,6 +46,9 @@ public sealed class Build
     /// <summary>Whether nothing is plugged into a hole.</summary>
     public bool IsFree(int holderId, string hole) => !_occupants.ContainsKey((holderId, hole));
 
+    /// <summary>The id of the part or wire plugged into a hole, if any.</summary>
+    public int? Occupant(int holderId, string hole) => _occupants.TryGetValue((holderId, hole), out var id) ? id : null;
+
     /// <summary>Every control the player set, by part and control id, with its value.</summary>
     public IEnumerable<KeyValuePair<(int PartId, string ControlId), int>> Controls => _controls;
 
@@ -155,6 +158,9 @@ public sealed class Build
             _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
     }
 
+    /// <summary>Gives a wire other bends, keeping its id, its grade and its ends.</summary>
+    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends) => _wires[wireId] = _wires[wireId] with { Bends = [.. bends] };
+
     /// <summary>Places a part at another grade, keeping everything else: a piece of equipment whose better grade was bought.</summary>
     internal void SetGrade(int partId, string grade) => _parts[partId] = _parts[partId] with { Grade = grade };
 
@@ -198,8 +204,13 @@ public sealed record ChipSource(string Text, bool IsOutOfDate);
 /// The id of the part whose socket holds it, such as the programmer's, apart from the circuit: its pins are then planted
 /// nowhere and on no net, and it does not run; <see langword="null"/> for a part in the circuit.
 /// </param>
+/// <param name="Orientation">
+/// Which way it is turned around its <paramref name="Position"/>, its origin; always <see cref="Orientation.None"/> for a part
+/// with two leads, which the holes of its leads turn.
+/// </param>
 public sealed record PlacedPart(
-    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null)
+    int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null,
+    Orientation Orientation = Orientation.None)
 {
     /// <summary>Whether a socket holds it, apart from the circuit.</summary>
     public bool IsInSocket => Socket is not null;

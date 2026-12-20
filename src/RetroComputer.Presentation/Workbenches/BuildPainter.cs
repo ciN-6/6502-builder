@@ -22,7 +22,7 @@ public sealed class BuildPainter(ViewLog log)
         foreach (var part in layout.Parts)
         {
             var data = part.Part.Data;
-            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade));
+            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade), orientation: part.Orientation);
             var id = part.Part.Part.Id;
             var drawsItself = data.Drawing is not null && !_failed.Contains(id);
             PackagePainter.Draw(painter, data, marked: !drawsItself);
@@ -42,7 +42,7 @@ public sealed class BuildPainter(ViewLog log)
         }
 
         foreach (var wire in layout.Wires)
-            PackagePainter.Wire(workbench, wire.Path, wire.Wire.Wire.Id);
+            PackagePainter.Wire(workbench, wire.Curve, wire.Wire.Wire.Id);
 
         return threw;
     }

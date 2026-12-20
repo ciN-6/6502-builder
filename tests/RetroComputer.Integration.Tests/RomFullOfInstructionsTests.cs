@@ -176,7 +176,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Equal(image, career.Editor.Bytes.ToArray());
         Assert.Equal(image, career.MainWorkbench.Build.Content(Rom).ToArray());
 
-        loop.Send(new MoveChipFromProgrammer(7, Programmer, default, holes));
+        loop.Send(new MovePart(7, Rom, default, holes));
         var addresses = new HashSet<int>();
         var events = RunAfterReset(loop, clock, firstCommand: 8, snapshot => addresses.Add(AddressBus(snapshot)));
 
