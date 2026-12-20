@@ -37,5 +37,16 @@ internal sealed class TestMods : IDisposable
     /// <summary>Writes <c>&lt;mod&gt;/&lt;relativePath&gt;</c> as given.</summary>
     public string Write(string mod, string relativePath, string content) => _folder.Write($"{mod}/{relativePath}", content);
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            _folder.Dispose();
+        }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
+        {
+            // A mod's assembly stays loaded until the process ends, and Windows refuses to delete a loaded file: it is
+            // left in the system's temporary folder.
+        }
+    }
 }

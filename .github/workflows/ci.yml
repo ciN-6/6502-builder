@@ -12,9 +12,14 @@ permissions:
 
 jobs:
   test:
+    # Linux, and Windows where the game is written: paths and file locks do not behave the same on both.
     # A pull request closed without merging has nothing to check.
     if: github.event.action != 'closed' || github.event.pull_request.merged
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,13 +35,14 @@ jobs:
           path: tests/data
           key: cpu-test-data-${{ hashFiles('tests/fetch-tests.sh') }}
       - if: steps.cpu-test-data.outputs.cache-hit != 'true'
+        shell: bash
         run: sh tests/fetch-tests.sh
       - run: dotnet test
       # Frames the view tests render, for the author to review.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: view-screenshots
+          name: view-screenshots-${{ matrix.os }}
           path: tests/RetroComputer.View.Tests/bin/*/*/screenshots/*.png
           if-no-files-found: warn
 

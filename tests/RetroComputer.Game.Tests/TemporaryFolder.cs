@@ -8,10 +8,10 @@ internal sealed class TemporaryFolder : IDisposable
 
     public TemporaryFolder() => Directory.CreateDirectory(Path);
 
-    /// <summary>Writes <paramref name="content"/> at <paramref name="relativePath"/> and returns the full path.</summary>
+    /// <summary>Writes <paramref name="content"/> at <paramref name="relativePath"/> and returns the full path, with the system's separators.</summary>
     public string Write(string relativePath, string content)
     {
-        var path = System.IO.Path.Combine(Path, relativePath);
+        var path = System.IO.Path.GetFullPath(relativePath, Path);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;
