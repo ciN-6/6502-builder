@@ -13,7 +13,7 @@ One change the player made to the build, which an undo takes back and a redo mak
 _Avoid_: Action, history entry, edit
 
 **Validation**:
-A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current trial growing or starting over.
+A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech is unlocked; the player sees no more than the current trial growing or starting over, in the Instruction panel.
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
@@ -53,8 +53,12 @@ The graph of techs and their prerequisites, which follow from their unlock condi
 _Avoid_: Campaign, stages, levels
 
 **Instruction panel**:
-The panel of the desktop that shows the explanation of one tech, and its hints. The player chooses which, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. A new career shows its first tech, and nothing but the player changes what is shown: an unlock is only announced, the announcement opens the new explanation when clicked, and the tech is marked as new, in the panel's list and in the tech tree, until the player opens it. A career comes back showing the explanation the player left. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
+The panel of the desktop that shows the explanation of one tech, its hints, and how far the player is with it: the current trial of each of its validations, and its parts to place. It never shows the trial of another tech's validation, nor says why a trial does not grow. The player chooses which tech, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. A new career shows its first tech, and nothing but the player changes what is shown: an unlock is only announced, the announcement opens the new explanation when clicked, and the tech is marked as new, in the panel's list and in the tech tree, until the player opens it. A career comes back showing the explanation the player left. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
 _Avoid_: Tech panel, Tech tab, lesson
+
+**Parts to place**:
+The parts a tech says its explanation has the player place, each with how many the main build should hold in all, shown in the Instruction panel beside how many it holds now. It only counts: a part counts wherever it sits, wired right or not, burnt out or not, but not a ghost part or a pending part, and the count falls when one is removed. It is not the batch the tech adds to the inventory, which may hold spares, and it leaves wires out. A tech may have none.
+_Avoid_: Checklist, steps, objectives, batch
 
 **Hint**:
 Advice the player asks for, free and only on request, when a validation does not succeed: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last. Each time the player asks, the game says again what its judge saw and shows the next pointer; pointers already shown stay with the tech. Only techs with a validation have hints.

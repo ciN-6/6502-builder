@@ -15,6 +15,7 @@ Because the judge only sees the interface, it cannot name a cause: the rule "the
 - **A one-off check per tech kept apart from the measuring**: two mechanisms doing the same thing, and a "checked" state the tech tree does not need, since techs unlock on records.
 - **Reporting every wrong answer on the main build**: useful, but it nags; the hint gives the same facts when the player wants them.
 - **Hiding the trial's progress as well**: purer silence, but the player cannot tell whether the build is answering at all; a counter that grows or starts over says no more than "not yet".
+- **Ticking the numbered steps of an explanation as the game sees them done**: the player would see exactly where they are, but the game would have to read the wiring, and a step left unticked names the cause. The Instruction panel counts the **parts to place** instead: that a part is on the build says nothing of whether it is wired right.
 
 ## Consequences
 
