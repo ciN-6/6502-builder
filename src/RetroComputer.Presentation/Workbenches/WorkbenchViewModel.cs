@@ -967,9 +967,23 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>
     /// The player asks to undo the last change to the build: an <see cref="Game.Logic.Undo"/> goes to the logic thread, which
-    /// does nothing when there is none. The hand stays as it is.
+    /// does nothing when there is none. The hand stays as it is, a part in it included.
+    /// During a gesture of the view model's (a part moved, a Bend dragged, a wire started with its first end planted), the
+    /// undo cancels the gesture as Escape does, and stops there: nothing is sent.
     /// </summary>
-    public void Undo() => Send(id => new Undo(id));
+    public void Undo()
+    {
+        if (IsGestureUnderway)
+        {
+            Cancel();
+            return;
+        }
+
+        Send(id => new Undo(id));
+    }
+
+    /// <summary>Whether a part is being moved, a Bend dragged or a wire started: what an undo cancels instead of undoing.</summary>
+    public bool IsGestureUnderway => _move is not null || _bend is not null || _firstEnd is not null;
 
     /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
     public void Redo() => Send(id => new Redo(id));
