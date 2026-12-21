@@ -8,6 +8,7 @@
   "core.undo.step.place-part": "poser {part}",
   "core.undo.step.remove-part": "retirer {part}",
   "core.undo.step.move-part": "déplacer {part}",
+  "core.undo.step.rotate-part": "tourner {part}",
   "core.undo.step.add-wire": "tracer {part}",
   "core.undo.step.bend-wire": "plier {part}",
   "core.undo.step.remove-wire": "retirer {part}",

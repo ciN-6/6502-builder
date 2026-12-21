@@ -33,6 +33,7 @@
   "core.undo.step.place-part": "place {part}",
   "core.undo.step.remove-part": "remove {part}",
   "core.undo.step.move-part": "move {part}",
+  "core.undo.step.rotate-part": "turn {part}",
   "core.undo.step.add-wire": "draw {part}",
   "core.undo.step.bend-wire": "bend {part}",
   "core.undo.step.remove-wire": "remove {part}",
