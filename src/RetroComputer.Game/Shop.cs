@@ -67,6 +67,24 @@ public sealed class Shop
     /// <returns>Why it is refused, with nothing changed; <see langword="null"/> once bought.</returns>
     internal Refusal? Buy(Career career, string partId, string? grade, int quantity)
     {
+        if (Check(career, partId, grade, quantity, out var price) is { } refusal)
+            return refusal;
+
+        career.Inventory.Add(partId, grade, quantity);
+        career.Money = new Money(career.Money.Cents - (price.Cents * quantity));
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <see cref="Buy"/> would sell one copy of a part at a grade to the career, changing nothing.
+    /// </summary>
+    /// <returns>Why it would be refused; <see langword="null"/> when it would sell.</returns>
+    internal Refusal? CanBuy(Career career, string partId, string? grade) => Check(career, partId, grade, 1, out _);
+
+    /// <summary>The Shop's rules, without changing anything: why a purchase is refused, or its unit price.</summary>
+    private Refusal? Check(Career career, string partId, string? grade, int quantity, out Money price)
+    {
+        price = default;
         if (!_parts.TryGet(partId, out var part))
             return new(RejectionKeys.UnknownPart, EventArgument.Raw("part", partId));
 
@@ -91,10 +109,17 @@ public sealed class Shop
         if (betterEquipment && career.Money.Cents <= 0)
             return new(RejectionKeys.MoneyNotPositive, name);
 
-        var price = grade is null ? data.Price : data.Grades[index].Price;
-        career.Inventory.Add(partId, grade, quantity);
-        career.Money = new Money(career.Money.Cents - (price.Cents * quantity));
+        price = grade is null ? data.Price : data.Grades[index].Price;
         return null;
+    }
+
+    /// <summary>The price of one copy of a part at a grade; <see langword="null"/> when the part or the grade is unknown.</summary>
+    internal Money? PriceOf(string partId, string? grade)
+    {
+        if (!_parts.TryGet(partId, out var part)) return null;
+        if (grade is null) return part.Data.Price;
+        var index = IndexOf(part.Data, grade);
+        return index < 0 ? null : part.Data.Grades[index].Price;
     }
 
     /// <summary>The parts the unlocked techs' batches hold, and the better grades they make available.</summary>

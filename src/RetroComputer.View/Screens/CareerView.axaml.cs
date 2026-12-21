@@ -12,7 +12,8 @@ namespace RetroComputer.View.Screens;
 /// <summary>
 /// The career screen. Its code-behind handles the pointer on the drawers' tabs (a click selects a tab, a drag
 /// drops it on another drawer) and on the Inventory's lines (a press takes the part in hand, to place with a
-/// click on the workbench or by letting go over it), and empties the hand on Escape or a right click.
+/// click on the workbench or by letting go over it), empties the hand on Escape or a right click, and routes the keys
+/// that turn a part and undo or redo the build.
 /// </summary>
 public sealed partial class CareerView : UserControl
 {
@@ -25,6 +26,7 @@ public sealed partial class CareerView : UserControl
     private bool _dragging;
     private DrawerView? _dropTarget;
     private InventoryItemViewModel? _pressedItem;
+    private IPointer? _pressedPointer;
     private bool _wasInHand;
     private TopLevel? _topLevel;
 
@@ -54,7 +56,20 @@ public sealed partial class CareerView : UserControl
 
     private void OnKeyDownAnywhere(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && CancelHand())
+        // The popup is modal: Enter buys the copy it offers, Escape refuses it, and no other shortcut gets through.
+        if (DataContext is CareerViewModel { CopyPopup: { } popup })
+        {
+            if (e.Key == Key.Enter && popup.BuyCommand.CanExecute(null))
+                popup.BuyCommand.Execute(null);
+            else if (e.Key == Key.Escape)
+                popup.RefuseCommand.Execute(null);
+            else if (e.Key is Key.R or Key.Z or Key.Y)
+                e.Handled = true;
+            else
+                return;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && CancelHand())
             e.Handled = true;
         // R turns the part in hand, moved or selected wherever the keyboard is, but never while the player types.
         else if (e.Key == Key.R && !IsTyping() && DataContext is CareerViewModel career)
@@ -62,6 +77,38 @@ public sealed partial class CareerView : UserControl
             career.Workbench.Turn(clockwise: !e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             e.Handled = true;
         }
+        // Ctrl+Z undoes the build's last change, Ctrl+Shift+Z or Ctrl+Y redoes it (Cmd on macOS), wherever the keyboard
+        // is, as R does: a text box, the hex view or a source editor keeps its own undo. Each repeat of the key sends one.
+        else if (UndoShortcut(e) is { } redo && !IsTyping() && DataContext is CareerViewModel undoing)
+        {
+            // During a gesture (a part moved, a wire drawn or started, a drag from the Inventory) Ctrl+Z cancels it as
+            // Escape does and stops there; with a part in hand and no drag it undoes, and the hand stays full.
+            // A redo during a gesture or a drag would change the build under it: it is ignored.
+            var gesture = undoing.Workbench.IsGestureUnderway || _pressedItem is not null;
+            var cancelled = !redo && (CancelInventoryDrag() || Workbench.CancelGesture());
+            if (cancelled || (redo && gesture))
+            {
+                // Nothing else to do: the gesture is over, or a redo is not welcome during it.
+            }
+            else if (!redo && undoing.Workbench.IsGestureUnderway)
+                undoing.Workbench.Undo();
+            else
+                (redo ? undoing.RedoCommand : undoing.UndoCommand).Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Whether the key is the undo shortcut (false) or a redo shortcut (true); <see langword="null"/> for neither.</summary>
+    private static bool? UndoShortcut(KeyEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+            return null;
+        return e.Key switch
+        {
+            Key.Z => e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            Key.Y => true,
+            _ => null,
+        };
     }
 
     /// <summary>Whether the keyboard is in a text box, the Editor's hex view or a source editor, where an R is a letter typed.</summary>
@@ -78,6 +125,21 @@ public sealed partial class CareerView : UserControl
         inventory.EmptyHand();
         _pressedItem = null;
         _dragging = false;
+        return true;
+    }
+
+    /// <summary>Empties the hand when a part of the Inventory is being dragged, as Escape does.</summary>
+    /// <returns>Whether such a drag was under way.</returns>
+    private bool CancelInventoryDrag()
+    {
+        if (_pressedItem is null)
+            return false;
+        if (!CancelHand())
+        {
+            // Nothing in hand any more: the drag still ends here, and the pointer is let go.
+            _pressedPointer?.Capture(null);
+            EndDrag();
+        }
         return true;
     }
 
@@ -98,6 +160,7 @@ public sealed partial class CareerView : UserControl
         if (InventoryItemAt(e.Source) is { } item)
         {
             _pressedItem = item;
+            _pressedPointer = e.Pointer;
             _wasInHand = item.IsInHand;
             if (!_wasInHand)
                 Inventory.TakeCommand.Execute(item);
@@ -202,6 +265,7 @@ public sealed partial class CareerView : UserControl
         _pressedTab = null;
         _pressedIn = null;
         _pressedItem = null;
+        _pressedPointer = null;
         _dragging = false;
         DragGhost.IsVisible = false;
         MarkDropTarget(null);

@@ -150,3 +150,40 @@ public enum EventArgumentKind
     /// <summary>A whole number to format.</summary>
     Number,
 }
+
+/// <summary>An undo took back a change to the build, in answer to an <see cref="Undo"/> command.</summary>
+/// <param name="CommandId">The number of the command.</param>
+/// <param name="Step">What the change taken back was.</param>
+public sealed record Undone(long CommandId, UndoStepDescription Step) : GameEvent;
+
+/// <summary>A redo made a change to the build again, in answer to a <see cref="Redo"/> command.</summary>
+/// <param name="CommandId">The number of the command.</param>
+/// <param name="Step">What the change made again was.</param>
+public sealed record Redone(long CommandId, UndoStepDescription Step) : GameEvent;
+
+/// <summary>Which way a step is played: an undo takes it back, a redo makes it again.</summary>
+public enum UndoDirection
+{
+    /// <summary>The step is taken back.</summary>
+    Undo,
+
+    /// <summary>The step is made again.</summary>
+    Redo,
+}
+
+/// <summary>
+/// An undo or a redo needs a copy the inventory no longer holds: nothing changed. The view may offer to buy it, and answer
+/// with the same command and <c>BuyMissing</c>.
+/// </summary>
+/// <param name="Direction">Whether it was an undo or a redo.</param>
+/// <param name="Step">The step that could not be played.</param>
+/// <param name="PartId">The part of the missing copy.</param>
+/// <param name="Grade">Its grade; <see langword="null"/> for a part without grades.</param>
+/// <param name="Price">What a copy costs now.</param>
+/// <param name="RefusalKey">
+/// The Shop's message key for why a copy cannot be bought now (the part or the grade is not for sale yet); the view greys
+/// its Buy with it. <see langword="null"/> when the Shop would sell. The balance is not part of it: the view follows the
+/// money itself.
+/// </param>
+public sealed record CopyNeeded(
+    UndoDirection Direction, UndoStepDescription Step, string PartId, string? Grade, Money Price, string? RefusalKey = null) : GameEvent;

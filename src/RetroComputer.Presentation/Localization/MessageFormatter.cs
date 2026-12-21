@@ -188,6 +188,7 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
         NumberArgument number => localizer.FormatNumber(number.Value, number.Decimals),
         QuantityArgument quantity => localizer.FormatQuantity(quantity.Value, quantity.Unit, quantity.Decimals),
         MoneyArgument money => localizer.FormatMoney(money.Amount),
+        MessageInMessage inner => localizer.Format(inner.Inner),
         _ => throw new NotSupportedException($"Argument kind {argument.GetType().Name}."),
     };
 

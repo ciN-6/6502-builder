@@ -30,6 +30,11 @@ public static class RejectionKeys
     /// <summary>A pin is planted twice: <c>{pin}</c>.</summary>
     public const string PinPlantedTwice = "core.rejected.pin-planted-twice";
 
+    /// <summary>
+    /// The id was given before to a part or a wire on this workbench this session, which an undo may give back: <c>{id}</c>.
+    /// </summary>
+    public const string IdUsed = "core.rejected.id-used";
+
     /// <summary>No part of the build has this id: <c>{id}</c>.</summary>
     public const string NoSuchPart = "core.rejected.no-such-part";
 
@@ -117,7 +122,7 @@ public static class RejectionKeys
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
+        IdTaken, IdUsed, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, PartStraddles, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, OutsideEditorImage,

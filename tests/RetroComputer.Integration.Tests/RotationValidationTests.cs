@@ -159,15 +159,17 @@ public sealed class RotationValidationTests : IDisposable
         Assert.Equal("slow", kept.Grade);
         Assert.Equal(money - 3000, career.Money.Cents);
 
+        // The new module takes a new id: an id given before on the workbench is never given again.
+        var fast = career.MainWorkbench.Build.Parts.Max(part => part.Id) + career.MainWorkbench.Build.Wires.Max(wire => wire.Id) + 1;
         loop.Send(new RemovePart(11, Clock));
-        loop.Send(new PlacePart(12, Clock, "core.clock-module", "fast", slow.Position, slow.PlantedPins, slow.Orientation));
+        loop.Send(new PlacePart(12, fast, "core.clock-module", "fast", slow.Position, slow.PlantedPins, slow.Orientation));
         var command = 13L;
         foreach (var ((_, control), value) in controls)
-            loop.Send(new SetControl(command++, Clock, control, value));
-        loop.Send(new SetControl(command, Clock, "frequency", 8));
+            loop.Send(new SetControl(command++, fast, control, value));
+        loop.Send(new SetControl(command, fast, "frequency", 8));
         loop.RunSlice();
         Assert.Empty(Events(loop).OfType<Rejected>());
-        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var module));
+        Assert.True(career.MainWorkbench.Build.TryGetPart(fast, out var module));
         Assert.Equal("fast", module.Grade);
         Assert.Equal(1, career.Inventory.Count("core.clock-module", "slow"));
         Assert.Equal(0, career.Inventory.Count("core.clock-module", "fast"));

@@ -30,6 +30,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private readonly Queue<(Message Message, string TechId)> _announcements = new();
     private string? _announcedTech;
     private bool _announcedThisTake;
+    private long _undoVersion = -1;
+    private readonly PartRegistry _parts;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -63,7 +65,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Announcement.Hidden += (_, _) => ShowNextAnnouncement();
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
+        UndoNotice = new Notice(localizer, time, TimeSpan.FromSeconds(2));
+        UndoTip = TipOf(null, undo: true);
+        RedoTip = TipOf(null, undo: false);
         parts ??= new PartRegistry();
+        _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
         Shop = new ShopViewModel(parts, _techs, localizer, _channels);
@@ -164,6 +170,33 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>Why a command was refused, briefly.</summary>
     public Notice Refusal { get; }
 
+    /// <summary>What an undo or a redo just took back or made again, for about two seconds.</summary>
+    public Notice UndoNotice { get; }
+
+    /// <summary>The shortcut of an undo, as the tooltip names it: Cmd+Z on macOS, Ctrl+Z elsewhere.</summary>
+    public static string UndoShortcut { get; } = OperatingSystem.IsMacOS() ? "Cmd+Z" : "Ctrl+Z";
+
+    /// <summary>The shortcut of a redo, as the tooltip names it; Ctrl+Y (Cmd+Y) does the same.</summary>
+    public static string RedoShortcut { get; } = OperatingSystem.IsMacOS() ? "Cmd+Shift+Z" : "Ctrl+Shift+Z";
+
+    /// <summary>Whether the workbench on screen has a change to its build to undo, as the last snapshot said.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    public partial bool CanUndo { get; private set; }
+
+    /// <summary>Whether the workbench on screen has a change undone to redo, as the last snapshot said.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
+    public partial bool CanRedo { get; private set; }
+
+    /// <summary>The undo button's tooltip: its shortcut and the step it would take back (<c>Undo: place 74HC00 (Ctrl+Z)</c>).</summary>
+    [ObservableProperty]
+    public partial MessageText UndoTip { get; private set; }
+
+    /// <summary>The redo button's tooltip: its shortcut and the step it would make again.</summary>
+    [ObservableProperty]
+    public partial MessageText RedoTip { get; private set; }
+
     /// <summary>
     /// A snapshot the frame loop hands on: the top bar's money and power, then the workbench and its
     /// Inventory, the Shop, the Instruction panel's trials and parts to place, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
@@ -179,7 +212,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
             OnPropertyChanged(nameof(IsPowered));
         }
 
+        CopyPopup?.OnMoney(Money);
         Workbench.OnSnapshot(snapshot);
+        ShowSteps(snapshot.Undo);
         Shop.Update(snapshot.Career);
         Instruction.Update(snapshot.Career);
         Instruction.OnTrials(snapshot.Trials);
@@ -192,6 +227,75 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
         ProgrammerFace.OnSnapshot(snapshot);
+    }
+
+    /// <summary>The undo and redo buttons and their tooltips, as the undo summary changes.</summary>
+    private void ShowSteps(UndoSummary summary)
+    {
+        if (summary.Version == _undoVersion)
+            return;
+        _undoVersion = summary.Version;
+        CanUndo = summary.CanUndo;
+        CanRedo = summary.CanRedo;
+        UndoTip.Dispose();
+        UndoTip = TipOf(summary.NextUndo, undo: true);
+        RedoTip.Dispose();
+        RedoTip = TipOf(summary.NextRedo, undo: false);
+    }
+
+    private MessageText TipOf(UndoStepDescription? step, bool undo)
+    {
+        var shortcut = MessageArgument.Raw("shortcut", undo ? UndoShortcut : RedoShortcut);
+        var message = step is null
+            ? new Message(undo ? "core.ui.career.nothing-to-undo" : "core.ui.career.nothing-to-redo", shortcut)
+            : new Message(undo ? "core.ui.career.undo" : "core.ui.career.redo", MessageArgument.Message("step", StepMessage(step)), shortcut);
+        return new MessageText(_localizer, message);
+    }
+
+    /// <summary>What an undo step is, as a message to translate (<c>place 74HC00</c>).</summary>
+    private static Message StepMessage(UndoStepDescription step) =>
+        new(step.Key, [.. step.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]);
+
+    /// <summary>Undoes the last change to the build of the workbench on screen; the shortcut repeats it as the key repeats.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => Workbench.Undo();
+
+    /// <summary>Redoes the last change undone on the workbench on screen.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => Workbench.Redo();
+
+    /// <summary>
+    /// The popup offering to buy the copy an undo or a redo lacks, while one is open; <see langword="null"/> otherwise. The
+    /// game's first modal popup: the view shows it above everything, Enter buys and Escape refuses.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCopyPopupOpen))]
+    public partial CopyNeededViewModel? CopyPopup { get; private set; }
+
+    /// <summary>Whether <see cref="CopyPopup"/> is open.</summary>
+    public bool IsCopyPopupOpen => CopyPopup is not null;
+
+    private void OpenCopyPopup(CopyNeeded needed)
+    {
+        CloseCopyPopup();
+        var part = _parts.TryGet(needed.PartId, out var registered) ? registered.Data : null;
+        CopyPopup = new CopyNeededViewModel(needed, part, _localizer, Money, BuyCopy, _ => CloseCopyPopup());
+    }
+
+    /// <summary>Buys the copy the popup offers: the undo or the redo is sent again, asking to buy what it lacks.</summary>
+    private void BuyCopy(CopyNeededViewModel popup)
+    {
+        CloseCopyPopup();
+        if (popup.Needed.Direction == UndoDirection.Undo)
+            Workbench.Undo(buyMissing: true);
+        else
+            Workbench.Redo(buyMissing: true);
+    }
+
+    private void CloseCopyPopup()
+    {
+        CopyPopup?.Dispose();
+        CopyPopup = null;
     }
 
     /// <summary>The panels each unlocked tech opens, as the career's summary changes; a panel the game does not know is left out.</summary>
@@ -277,6 +381,15 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 OnCareerOpened(opened.DrawerLayout);
                 if (opened.InstructionPanel is { } panel)
                     Instruction.Restore(panel);
+                break;
+            case Undone undone:
+                UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))));
+                break;
+            case CopyNeeded needed:
+                OpenCopyPopup(needed);
+                break;
+            case Redone redone:
+                UndoNotice.Show(new Message("core.ui.career.redone", MessageArgument.Message("step", StepMessage(redone.Step))));
                 break;
             case SaveFailed failed:
                 Refusal.Show(new Message(failed.MessageKey, [.. failed.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]));

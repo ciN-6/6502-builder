@@ -212,7 +212,7 @@ public sealed class BuildCommandTests
         Assert.Empty(missing);
     }
 
-    private static string CoreLanguageFile(string language)
+    internal static string CoreLanguageFile(string language)
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "RetroComputer.slnx")))

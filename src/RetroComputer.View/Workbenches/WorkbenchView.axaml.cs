@@ -320,6 +320,17 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _spaceHeld = false;
     }
 
+    /// <summary>Ends a gesture of the pointer under way on the workbench, as Escape does: a wire drawn, a part moved, a Bend dragged.</summary>
+    /// <returns>Whether there was one.</returns>
+    public bool CancelGesture()
+    {
+        if (_workbench is not { } workbench || !(_pressed || _placing || workbench.IsMoving || workbench.IsBending))
+            return false;
+        workbench.Cancel();
+        EndGesture();
+        return true;
+    }
+
     private void EndGesture()
     {
         if (_controlHeld)
