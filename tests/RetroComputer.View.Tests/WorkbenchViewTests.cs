@@ -723,6 +723,78 @@ public sealed class WorkbenchViewTests
         return buffer.Format == Avalonia.Platform.PixelFormat.Bgra8888 ? (third, second, first) : (first, second, third);
     }
 
+    // ---- Cables. ----
+
+    [AvaloniaFact]
+    public void A_cable_traced_with_the_mouse_and_R_sends_each_end_with_its_own_orientation_and_is_drawn_as_a_ribbon()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Cable.Id));
+
+        // The first end goes down from a5 after a turn; the second goes left from a23 after two.
+        MoveTo(OnScreen(Hole("a5")));
+        Press(Key.R, PhysicalKey.R);
+        Assert.Equal([Hole("a5"), Hole("b5"), Hole("c5"), Hole("d5")], PreviewLayer.Preview?.FirstPlugs);
+        Click(_window, OnScreen(Hole("a5")));
+        MoveTo(OnScreen(Hole("a23")));
+        Press(Key.R, PhysicalKey.R);
+        Assert.Equal([Hole("a23"), Hole("a22"), Hole("a21"), Hole("a20")], PreviewLayer.Preview?.LastPlugs);
+        Click(_window, OnScreen(Hole("a23")));
+        Settle();
+
+        var add = Assert.IsType<AddWire>(_channels.Sent[^1]);
+        Assert.Equal(TestParts.Cable.Id, add.PartId);
+        Assert.Equal(Orientation.Quarter, add.From.Orientation);
+        Assert.Equal(Orientation.Half, add.To.Orientation);
+        Assert.Equal(["a5", "b5", "c5", "d5"], add.From.Plugs.Select(plug => plug.Hole));
+        Assert.Equal(["a23", "a22", "a21", "a20"], add.To.Plugs.Select(plug => plug.Hole));
+        Assert.Null(_career.Refusal.Text);
+
+        // A ribbon, wider than a wire's sheath and grey, with plug housings at its ends.
+        Frames(2);
+        var middle = Workbench.Layout.Wires.Single().Curve.Samples[Workbench.Layout.Wires.Single().Curve.Samples.Count / 2].At;
+        var frame = _window.CaptureRenderedFrame()!;
+        var centre = Pixel(frame, OnScreen(middle));
+        Assert.True(Math.Abs(centre.R - PackagePainter.RibbonBody.R) < 0x18 && Math.Abs(centre.B - PackagePainter.RibbonBody.B) < 0x18, $"The ribbon is grey: {centre}.");
+        var housing = Pixel(frame, OnScreen(Hole("c5") + new PaintPoint(0, 30)));
+        Assert.True(housing is { R: < 0x50, G: < 0x50, B: < 0x50 }, $"The plugs' housing is dark: {housing}.");
+    }
+
+    [AvaloniaFact]
+    public void The_pointer_on_a_cable_plug_names_nothing_and_a_pin_under_a_plug_is_named()
+    {
+        PlaceBoard();
+        Workbench.DropPart(TestParts.Module.Id, new PaintPoint(500, 3500));
+        Settle();
+        var module = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Module.Id);
+        Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == TestParts.Cable.Id));
+        Workbench.PlaceInHand(Hole("a5"));
+        Workbench.PlaceInHand(module.Pins[0]);
+        Settle();
+        Assert.Null(_career.Refusal.Text);
+
+        MoveTo(OnScreen(Hole("a6")));
+        Frames(2);
+        Assert.Null(Effects.HoveredPin);
+
+        MoveTo(OnScreen(module.Pins[1]));
+        Frames(2);
+        Assert.NotNull(Effects.HoveredPin);
+    }
+
+    [AvaloniaFact]
+    public void R_leaves_a_wire_of_one_conductor_as_it_was()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Wire.Id));
+        MoveTo(OnScreen(Hole("a5")));
+
+        Press(Key.R, PhysicalKey.R);
+
+        Assert.Equal(Orientation.None, Workbench.HandOrientation);
+        Assert.Null(PreviewLayer.Preview?.FirstPlugs);
+    }
+
     // ---- Undo and redo. ----
 
     private void Shortcut(Key key, RawInputModifiers modifiers, PhysicalKey physical)

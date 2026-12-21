@@ -55,6 +55,8 @@ internal static class TestParts
 
     public static readonly PartData Wire = new("test.wire", "test.part.wire", [], new WirePackage(), new Money(5));
 
+    public static readonly PartData Cable = new("test.cable", "test.part.cable", [], new WirePackage(4), new Money(75));
+
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", Pins(2), new TwoLeadPackage(), new Money(2));
 
@@ -73,6 +75,7 @@ internal static class TestParts
           "test.part.inverter": "74HC04",
           "test.part.counter": "74HC161",
           "test.part.wire": "Jumper wire",
+          "test.part.cable": "Ribbon cable",
           "test.part.resistor": "Resistor",
           "test.part.throwing": "Broken",
           "test.part.module": "Clock module"
@@ -82,7 +85,7 @@ internal static class TestParts
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
-        foreach (var part in (PartData[])[Breadboard.Data, Chip, Inverter, Counter, Wire, Resistor, Throwing, Module])
+        foreach (var part in (PartData[])[Breadboard.Data, Chip, Inverter, Counter, Wire, Cable, Resistor, Throwing, Module])
             registry.Register(part);
         return registry;
     }
@@ -95,6 +98,7 @@ internal static class TestParts
         career.Inventory.Add(Inverter.Id, 2);
         career.Inventory.Add(Counter.Id, 2);
         career.Inventory.Add(Wire.Id, 40);
+        career.Inventory.Add(Cable.Id, 3);
         career.Inventory.Add(Resistor.Id, 4);
         career.Inventory.Add(Throwing.Id);
         career.Inventory.Add(Module.Id, 4);
