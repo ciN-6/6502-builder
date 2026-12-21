@@ -157,7 +157,7 @@ The enlarged front of an instrument or of the programmer, shown as a panel in a 
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
-A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. Every part has at least one; a part that declares none has a single standard grade. What a completed tech puts on sale is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
+A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. Every part has at least one; a part that declares none has a single standard grade. What the Shop sells is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
 _Avoid_: Quality, tier, level, rarity
 
 **Instrument**:
@@ -249,7 +249,7 @@ What parts cost: those put into a product, those that replace a burnt-out part, 
 _Avoid_: Credits, coins, gold
 
 **Shop**:
-Where the player buys with money, a panel beside the inventory. It sells each part, at each grade, that a completed tech of the career unlocked; a part a tech hands out in its batch is not on sale for that. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
+Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its lowest grade, from that unlock, so that whatever the player can place they can buy again; and each part, at its grade, that a completed tech of the career unlocked. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
 
 **Sandbox**:
