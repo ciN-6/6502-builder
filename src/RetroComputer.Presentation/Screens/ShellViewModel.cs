@@ -25,6 +25,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly DataFolder? _data;
     private readonly TechTree? _techs;
     private readonly Sketches? _sketches;
+    private readonly Action<string>? _openFolder;
 
     /// <summary>The number of the command that started the career shown; what came before belongs to another.</summary>
     private long _careerStart = long.MaxValue;
@@ -41,10 +42,13 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="explanations">The techs' explanations, from the mods loaded; none unless given.</param>
     /// <param name="techs">The tech tree, from the mods loaded, whose techs open panels; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
+    /// <param name="openFolder">Shows a folder, by its full path, in the system's file explorer; the view supplies it.</param>
     public ShellViewModel(
         Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null,
-        DataFolder? data = null, TechExplanations? explanations = null, TechTree? techs = null, Sketches? sketches = null)
+        DataFolder? data = null, TechExplanations? explanations = null, TechTree? techs = null, Sketches? sketches = null,
+        Action<string>? openFolder = null)
     {
+        _openFolder = openFolder;
         _techs = techs;
         _sketches = sketches;
         _localizer = localizer;
@@ -113,7 +117,24 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>The main menu, listing the careers saved, and saying why the last one asked for was refused, if it was.</summary>
     private MainMenuViewModel MainMenu(Message? refusal = null) =>
-        new(NewCareer, _quit, _localizer, _data?.ListCareers() ?? [], OpenCareer, refusal);
+        new(NewCareer, _quit, _localizer, _data?.ListCareers() ?? [], OpenCareer, refusal,
+            _data is not null && _openFolder is not null ? OpenSaveFolder : null);
+
+    /// <summary>Opens the folder of saved careers, made first for a player who has saved none yet.</summary>
+    private void OpenSaveFolder()
+    {
+        var folder = Path.GetFullPath(_data!.SavesFolder);
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        _openFolder!(folder);
+    }
 
     /// <summary>Starts a new career on the logic thread and shows it; its screen follows it once the command is applied.</summary>
     private void NewCareer()
