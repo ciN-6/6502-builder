@@ -1,35 +1,66 @@
 namespace RetroComputer.Game;
 
 /// <summary>
-/// The copies of parts the player owns but has not placed, counted by part id (<c>core.w65c02s</c>).
-/// Placing a part takes one copy out; removing an intact part puts it back.
+/// The copies of parts the player owns but has not placed, each at its grade, counted by part and grade.
+/// Placing a part takes one copy out at the grade it is placed at; removing an intact part puts it back at its grade.
 /// </summary>
 public sealed class Inventory
 {
-    private readonly SortedDictionary<string, int> _copies = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<PartAtGrade, int> _copies = [];
 
-    /// <summary>How many copies of the part are in it.</summary>
-    public int Count(string partId) => _copies.GetValueOrDefault(partId);
+    /// <summary>How many copies of the part are in it at the grade; <see langword="null"/> for a part without grades.</summary>
+    public int Count(string partId, string? grade) => _copies.GetValueOrDefault(new PartAtGrade(partId, grade));
 
-    /// <summary>Every part with at least one copy, by id, and its count.</summary>
-    public IEnumerable<KeyValuePair<string, int>> Copies => _copies;
-
-    /// <summary>Puts copies of a part in.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The count is not positive.</exception>
-    public void Add(string partId, int count = 1)
+    /// <summary>How many copies of the part are in it, whatever their grade.</summary>
+    public int Count(string partId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(partId);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        _copies[partId] = Count(partId) + count;
+        var count = 0;
+        foreach (var (copies, n) in _copies)
+        {
+            if (copies.PartId == partId) count += n;
+        }
+        return count;
     }
 
-    /// <summary>Takes one copy of a part out, if there is one.</summary>
-    public bool TryTake(string partId)
+    /// <summary>Every part and grade with at least one copy, in order of part id then grade, and its count.</summary>
+    public IEnumerable<KeyValuePair<PartAtGrade, int>> Copies => _copies;
+
+    /// <summary>Puts copies of a part without grades in.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The count is not positive.</exception>
+    public void Add(string partId, int count = 1) => Add(partId, null, count);
+
+    /// <summary>Puts copies of a part in at a grade; <see langword="null"/> for a part without grades.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The count is not positive.</exception>
+    public void Add(string partId, string? grade, int count = 1)
     {
-        var count = Count(partId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(partId);
+        if (grade is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(grade);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        var key = new PartAtGrade(partId, grade);
+        _copies[key] = _copies.GetValueOrDefault(key) + count;
+    }
+
+    /// <summary>Takes one copy of a part out at a grade, if there is one.</summary>
+    public bool TryTake(string partId, string? grade)
+    {
+        var key = new PartAtGrade(partId, grade);
+        var count = _copies.GetValueOrDefault(key);
         if (count == 0) return false;
-        if (count == 1) _copies.Remove(partId);
-        else _copies[partId] = count - 1;
+        if (count == 1) _copies.Remove(key);
+        else _copies[key] = count - 1;
         return true;
+    }
+}
+
+/// <summary>A part at one of its grades, as the Inventory counts its copies; ordered by part id, then grade.</summary>
+/// <param name="PartId">The part's id: <c>core.clock-module</c>.</param>
+/// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
+public readonly record struct PartAtGrade(string PartId, string? Grade) : IComparable<PartAtGrade>
+{
+    public int CompareTo(PartAtGrade other)
+    {
+        var byPart = string.CompareOrdinal(PartId, other.PartId);
+        return byPart != 0 ? byPart : string.CompareOrdinal(Grade, other.Grade);
     }
 }

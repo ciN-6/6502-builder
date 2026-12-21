@@ -88,8 +88,8 @@ public sealed class HintTests : IDisposable
     }
 
     private static CareerSummary Summary(params RecordId[] records) => new(
-        1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-        ImmutableSortedSet.Create(StringComparer.Ordinal, Tutorial, Validated), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal),
+        1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+        ImmutableSortedSet.Create(StringComparer.Ordinal, Tutorial, Validated),
         ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record, 5.0))));
 
     [Fact]

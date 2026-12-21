@@ -15,6 +15,7 @@ public sealed class TechTree
     private readonly Dictionary<string, TechData> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<string>> _prerequisites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IValidation> _validations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _batchGrades = new(StringComparer.Ordinal);
 
     /// <summary>A tree with no tech.</summary>
     public static TechTree Empty { get; } = new([], new PartRegistry());
@@ -49,6 +50,15 @@ public sealed class TechTree
         foreach (var tech in loaded)
             _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts, _validations);
         Techs = InTreeOrder(loaded);
+
+        foreach (var tech in loaded)
+        {
+            foreach (var batch in tech.Batch)
+            {
+                if (parts.TryGet(batch.PartId, out var part) && part.Data.Grades.Count > 0)
+                    _batchGrades[batch.PartId] = part.Data.Grades[0].Id;
+            }
+        }
     }
 
     /// <summary>The techs in tree order: each after its prerequisites, otherwise in load order.</summary>
@@ -62,6 +72,12 @@ public sealed class TechTree
 
     /// <summary>The tech with this id.</summary>
     public bool TryGet(string id, [NotNullWhen(true)] out TechData? tech) => _byId.TryGetValue(id, out tech);
+
+    /// <summary>
+    /// The grade a tech's batch hands out copies of a part at: its first; <see langword="null"/> for a part without grades.
+    /// </summary>
+    /// <param name="partId">A part some tech's batch holds.</param>
+    public string? BatchGradeOf(string partId) => _batchGrades.GetValueOrDefault(partId);
 
     /// <summary>The ids of the techs <paramref name="techId"/> needs before it, in id order.</summary>
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];

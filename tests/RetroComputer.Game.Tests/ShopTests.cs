@@ -1,9 +1,10 @@
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
+using RetroComputer.Simulation;
 
 namespace RetroComputer.Game.Tests;
 
-/// <summary>Buying from the Shop: parts into debt, better grades of equipment out of a positive balance only, once.</summary>
+/// <summary>Buying from the Shop: copies at a grade, which they keep; parts into debt, better grades of equipment out of a positive balance only.</summary>
 public sealed class ShopTests
 {
     /// <summary>
@@ -43,7 +44,7 @@ public sealed class ShopTests
         driver.Send(id => new Buy(id, TestParts.Wire.Id, null, 3));
         var snapshot = driver.Slice();
 
-        Assert.Equal(5, snapshot.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(5, snapshot.Career.Copies(TestParts.Wire.Id));
         Assert.Equal(new Money(1000 + 300 - 30), snapshot.Career.Money);
         Assert.DoesNotContain(driver.Events(), e => e is Rejected);
     }
@@ -59,7 +60,7 @@ public sealed class ShopTests
         var rejected = Refusal(driver, refused);
         Assert.Equal(RejectionKeys.PartNotAvailable, rejected.MessageKey);
         Assert.Equal(EventArgument.Key("part", TestParts.High.NameKey), rejected.Argument("part"));
-        Assert.False(snapshot.Career.Inventory.ContainsKey(TestParts.High.Id));
+        Assert.False(snapshot.Career.Copies(TestParts.High.Id) > 0);
         Assert.Equal(new Money(1300), snapshot.Career.Money);
     }
 
@@ -72,7 +73,7 @@ public sealed class ShopTests
         var snapshot = driver.Slice();
 
         Assert.Equal(new Money(300 - 400), snapshot.Career.Money);
-        Assert.Equal(42, snapshot.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(42, snapshot.Career.Copies(TestParts.Wire.Id));
     }
 
     [Theory]
@@ -86,55 +87,69 @@ public sealed class ShopTests
         var snapshot = driver.Slice();
 
         Assert.Equal(RejectionKeys.MoneyNotPositive, Refusal(driver, refused).MessageKey);
-        Assert.Equal("basic", snapshot.Career.EquipmentGrades[TestParts.Lever.Id]);
+        Assert.Equal(0, snapshot.Career.Copies(TestParts.Lever.Id, "pro"));
         Assert.Equal(new Money(cents + 300), snapshot.Career.Money);
     }
 
     [Fact]
-    public void A_better_grade_of_equipment_is_bought_on_a_positive_balance_once_and_the_career_keeps_it()
+    public void A_better_grade_of_equipment_bought_on_a_positive_balance_is_one_more_copy_at_that_grade()
     {
         var driver = Driver(-299);
 
         driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
         var bought = driver.Slice();
         Assert.DoesNotContain(driver.Events(), e => e is Rejected);
-        Assert.Equal("pro", bought.Career.EquipmentGrades[TestParts.Lever.Id]);
         Assert.Equal(new Money(1 - 900), bought.Career.Money);
-        Assert.Equal(1, bought.Career.Inventory[TestParts.Lever.Id]);
+        Assert.Equal(1, bought.Career.Copies(TestParts.Lever.Id, "pro"));
+        Assert.Equal(1, bought.Career.Copies(TestParts.Lever.Id, "basic"));
 
-        var again = driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
-        var worse = driver.Send(id => new Buy(id, TestParts.Lever.Id, "basic", 1));
-        driver.Slice();
-        var events = driver.Events().OfType<Rejected>().ToList();
-        // Once owned, the pro grade is sold as copies, into debt like any part; the basic grade no more.
-        Assert.DoesNotContain(events, rejected => rejected.CommandId == again);
-        Assert.Equal(RejectionKeys.GradeOwned, Assert.Single(events, rejected => rejected.CommandId == worse).MessageKey);
-
-        // The copies the career owns are placed at the grade it bought from then on.
-        var placed = driver.Send(id => new PlacePart(id, 9, TestParts.Lever.Id, "pro", default));
+        // In debt, the basic grade is still sold as copies; the pro grade no more until the balance is positive.
+        var basic = driver.Send(id => new Buy(id, TestParts.Lever.Id, "basic", 2));
+        var pro = driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
         var snapshot = driver.Slice();
-        Assert.DoesNotContain(driver.Events(), e => e is Rejected rejected && rejected.CommandId == placed);
-        Assert.Equal("pro", Assert.Single(snapshot.Topology.Parts).Part.Grade);
+        var events = driver.Events().OfType<Rejected>().ToList();
+        Assert.DoesNotContain(events, rejected => rejected.CommandId == basic);
+        Assert.Equal(RejectionKeys.MoneyNotPositive, Assert.Single(events, rejected => rejected.CommandId == pro).MessageKey);
+        Assert.Equal(3, snapshot.Career.Copies(TestParts.Lever.Id, "basic"));
+        Assert.Equal(1, snapshot.Career.Copies(TestParts.Lever.Id, "pro"));
     }
 
     [Fact]
-    public void The_copies_already_on_the_build_take_the_better_grade_bought_and_their_selector_opens_its_positions()
+    public void Each_copy_is_placed_at_its_grade_and_goes_back_to_it_when_removed()
     {
         var driver = Driver(1000);
-        var placed = driver.Send(id => new PlacePart(id, 9, TestParts.Lever.Id, "basic", default));
+        driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
+        driver.Send(id => new PlacePart(id, 9, TestParts.Lever.Id, "pro", default));
+        driver.Send(id => new PlacePart(id, 10, TestParts.Lever.Id, "basic", new WorkbenchPoint(1000, 0)));
+        var placed = driver.Slice();
+        Assert.DoesNotContain(driver.Events(), e => e is Rejected);
+        Assert.Equal(["pro", "basic"], placed.Topology.Parts.Select(part => part.Part.Grade));
+        Assert.Equal(0, placed.Career.Copies(TestParts.Lever.Id));
+
+        // No copy is left at either grade.
+        var refused = driver.Send(id => new PlacePart(id, 11, TestParts.Lever.Id, "pro", new WorkbenchPoint(2000, 0)));
         driver.Slice();
-        var closed = driver.Send(id => new SetControl(id, 9, "level", 2));
+        Assert.Equal(RejectionKeys.NotInInventory, Refusal(driver, refused).MessageKey);
+
+        driver.Send(id => new RemovePart(id, 9));
+        var removed = driver.Slice();
+        Assert.Equal(1, removed.Career.Copies(TestParts.Lever.Id, "pro"));
+        Assert.Equal(0, removed.Career.Copies(TestParts.Lever.Id, "basic"));
+    }
+
+    [Fact]
+    public void A_better_grade_bought_leaves_the_copies_already_on_the_build_at_their_grade()
+    {
+        var driver = Driver(1000);
+        driver.Send(id => new PlacePart(id, 9, TestParts.Lever.Id, "basic", default));
         driver.Slice();
-        Assert.Equal(RejectionKeys.NoSuchControlValue, Refusal(driver, closed).MessageKey);
 
         driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
         var bought = driver.Slice();
-        Assert.Equal("pro", Assert.Single(bought.Topology.Parts).Part.Grade);
 
-        var open = driver.Send(id => new SetControl(id, 9, "level", 2));
-        var snapshot = driver.Slice();
-        Assert.DoesNotContain(driver.Events(), e => e is Rejected rejected && (rejected.CommandId == open || rejected.CommandId == placed));
-        Assert.Equal([2, 0], Assert.Single(snapshot.Topology.Parts).ControlValues);
+        Assert.DoesNotContain(driver.Events(), e => e is Rejected);
+        Assert.Equal("basic", Assert.Single(bought.Topology.Parts).Part.Grade);
+        Assert.Equal(1, bought.Career.Copies(TestParts.Lever.Id, "pro"));
     }
 
     [Fact]
@@ -175,7 +190,7 @@ public sealed class ShopTests
         var snapshot = driver.Slice();
 
         Assert.Equal(RejectionKeys.QuantityOutOfRange, Refusal(driver, refused).MessageKey);
-        Assert.Equal(2, snapshot.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(2, snapshot.Career.Copies(TestParts.Wire.Id));
     }
 
     [Fact]
@@ -193,24 +208,18 @@ public sealed class ShopTests
     }
 
     [Fact]
-    public void The_offers_are_the_parts_available_and_the_better_grades_of_equipment_not_owned()
+    public void The_offers_are_each_part_available_at_each_grade_available()
     {
         var shop = new Shop(TestParts.Registry(), TestTechs.Tree(Opening));
 
-        Assert.Empty(shop.Offers([], new Dictionary<string, string>()));
+        Assert.Empty(shop.Offers([]));
         Assert.Equal(
             [
                 new ShopOffer(TestParts.Lever.Id, "basic", new Money(100), ShopOfferKind.Copies),
                 new ShopOffer(TestParts.Lever.Id, "pro", new Money(900), ShopOfferKind.EquipmentGrade),
                 new ShopOffer(TestParts.Wire.Id, null, new Money(10), ShopOfferKind.Copies),
             ],
-            shop.Offers(["test.opening"], new Dictionary<string, string> { [TestParts.Lever.Id] = "basic" }));
-        Assert.Equal(
-            [
-                new ShopOffer(TestParts.Lever.Id, "pro", new Money(900), ShopOfferKind.Copies),
-                new ShopOffer(TestParts.Wire.Id, null, new Money(10), ShopOfferKind.Copies),
-            ],
-            shop.Offers(["test.opening"], new Dictionary<string, string> { [TestParts.Lever.Id] = "pro" }));
+            shop.Offers(["test.opening"]));
     }
 
     [Fact]

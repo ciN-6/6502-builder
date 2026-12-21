@@ -11,7 +11,6 @@ namespace RetroComputer.Game;
 public sealed class Career
 {
     private readonly SortedSet<string> _unlockedTechs = new(StringComparer.Ordinal);
-    private readonly SortedDictionary<string, string> _equipmentGrades = new(StringComparer.Ordinal);
 
     private readonly SortedDictionary<RecordId, double> _records = new(RecordId.Comparer);
 
@@ -85,12 +84,6 @@ public sealed class Career
     }
 
     /// <summary>
-    /// The grade of each piece of equipment it owns, by part id: equipment, such as an instrument or the clock
-    /// module, is bought once at a grade and kept, and placed at that grade.
-    /// </summary>
-    public IReadOnlyDictionary<string, string> EquipmentGrades => _equipmentGrades;
-
-    /// <summary>
     /// Its records: the best value each metric of each validation reached over a complete trial on the main build.
     /// A metric with no complete trial yet has none.
     /// </summary>
@@ -131,7 +124,7 @@ public sealed class Career
 
     /// <summary>
     /// Unlocks every locked tech whose unlock conditions are all met, a tech with none included: its
-    /// batch goes into the inventory and its money is paid, which clears any debt first.
+    /// batch goes into the inventory, each part at its first grade, and its money is paid, which clears any debt first.
     /// </summary>
     /// <param name="techs">The tech tree.</param>
     /// <returns>The techs unlocked, in the tree's order.</returns>
@@ -147,24 +140,11 @@ public sealed class Career
             _unlockedTechs.Add(tech.Id);
             _partsPlaced.Remove(tech.Id);
             foreach (var part in tech.Batch)
-                Inventory.Add(part.PartId, part.Count);
+                Inventory.Add(part.PartId, techs.BatchGradeOf(part.PartId), part.Count);
             Money = new Money(Money.Cents + tech.Money.Cents);
             unlocked.Add(tech);
         }
         return unlocked;
-    }
-
-    /// <summary>
-    /// The career owns a piece of equipment at a grade, from now on: bought, or handed out by a tech at its first
-    /// grade. A better grade bought later replaces it.
-    /// </summary>
-    /// <param name="partId">The equipment's part id: <c>core.clock-module</c>.</param>
-    /// <param name="grade">The grade's id.</param>
-    public void OwnGrade(string partId, string grade)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(partId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(grade);
-        _equipmentGrades[partId] = grade;
     }
 
     /// <summary>

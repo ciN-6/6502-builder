@@ -69,8 +69,8 @@ public sealed class InstructionProgressTests : IDisposable
         new(new PlacedPart(id, partId, null, default, [], socket), Data(partId, "k"), [-1, -1], [], 0, 0, standing);
 
     private static CareerSummary Summary(params (string Validation, string Metric, double Value)[] records) => new(
-        1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-        ImmutableSortedSet.Create(StringComparer.Ordinal, Wiring, Running, Reading, Checking), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal),
+        1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+        ImmutableSortedSet.Create(StringComparer.Ordinal, Wiring, Running, Reading, Checking),
         ImmutableSortedDictionary.CreateRange(
             RecordId.Comparer, records.Select(record => KeyValuePair.Create(new RecordId(record.Validation, record.Metric), record.Value))));
 

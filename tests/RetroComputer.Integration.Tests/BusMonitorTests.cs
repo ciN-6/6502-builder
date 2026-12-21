@@ -31,7 +31,7 @@ public sealed class BusMonitorTests
         var built = client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.bus-monitor"));
 
         Assert.Contains(new TechUnlocked("core.bus-monitor", "core.tech.bus-monitor"), client.Events);
-        Assert.Equal(1, built.Career.Inventory["core.arduino-mega"]);
+        Assert.Equal(1, built.Career.Copies("core.arduino-mega"));
         Assert.Equal(new Money(8000), built.Career.Money);
     }
 
@@ -112,7 +112,7 @@ public sealed class BusMonitorTests
     /// </summary>
     internal static void PlaceArduino(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Inventory.ContainsKey("core.arduino-mega"));
+        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.arduino-mega") > 0);
         client.Send(id => new PlacePart(id, Arduino, "core.arduino-mega", null, new WorkbenchPoint(1000, -3000)));
 
         var wire = 50;

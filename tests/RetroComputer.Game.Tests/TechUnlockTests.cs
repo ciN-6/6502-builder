@@ -16,8 +16,8 @@ public sealed class TechUnlockTests
 
         Assert.Equal(["test.start"], snapshot.Career.UnlockedTechs);
         Assert.Equal(new Money(2000), snapshot.Career.Money);
-        Assert.Equal(1, snapshot.Career.Inventory[TestParts.Board.Id]);
-        Assert.Equal(2, snapshot.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
+        Assert.Equal(2, snapshot.Career.Copies(TestParts.Wire.Id));
         var unlocked = Assert.IsType<TechUnlocked>(Assert.Single(driver.Events()));
         Assert.Equal(new TechUnlocked("test.start", "test.tech.start"), unlocked);
     }
@@ -38,7 +38,7 @@ public sealed class TechUnlockTests
         var after = driver.Slice();
 
         Assert.Equal(["test.high-and-low"], after.Career.UnlockedTechs);
-        Assert.Equal(3, after.Career.Inventory[TestParts.Inverter.Id]);
+        Assert.Equal(3, after.Career.Copies(TestParts.Inverter.Id));
         Assert.Equal(new Money(before.Cents + 500), after.Career.Money);
         Assert.Equal([new TechUnlocked("test.high-and-low", "test.tech.high-and-low")], driver.Events());
     }

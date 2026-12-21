@@ -69,8 +69,8 @@ public sealed class TechTreeTests : IDisposable
         Parts(), [new NopValidation()]);
 
     private static CareerSummary Summary(long version, string[] unlocked, params (RecordId Id, double Value)[] records) => new(
-        version, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal),
+        version, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked),
         ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record.Id, record.Value))));
 
     private TechNodeViewModel Node(string id) => _tree.Techs.Single(node => node.TechId == id);
@@ -173,8 +173,8 @@ public sealed class CareerTechTreeTests : IDisposable
         career.OnEvent(new TechUnlocked("core.first", "core.tech.first"));
         career.OnEvent(new TechUnlocked("core.second", "core.tech.second"));
         career.TechTree.Update(new CareerSummary(
-            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second")));
         career.Drawers.OpenPanel(CorePanels.TechTree);
 
         career.TechTree.Techs[0].ChooseCommand.Execute(null);
@@ -202,8 +202,8 @@ public sealed class CareerTechTreeTests : IDisposable
         career.OnEvent(new TechUnlocked("core.first", "core.tech.first"));
         career.OnEvent(new TechUnlocked("core.second", "core.tech.second"));
         career.TechTree.Update(new CareerSummary(
-            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second")));
         career.TechTree.Techs[0].ChooseCommand.Execute(null);
 
         career.OnEvent(new TechUnlocked("core.third", "core.tech.third"));
@@ -225,8 +225,8 @@ public sealed class CareerTechTreeTests : IDisposable
         var localizer = Localizer();
         var career = new CareerViewModel(localizer, () => { }, parts: parts, explanations: TechExplanations.Load(mods, localizer), techs: techs);
         var summary = new CareerSummary(
-            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second", "core.third"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal));
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.first", "core.second", "core.third"));
         foreach (var tech in techs.Techs)
             career.OnEvent(new TechUnlocked(tech.Id, tech.NameKey));
         career.Instruction.Update(summary);

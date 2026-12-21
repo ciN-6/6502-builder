@@ -246,7 +246,7 @@ public sealed class ValidationTests : IDisposable
     {
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id);
-        career.Inventory.Add(TestParts.Lever.Id);
+        career.Inventory.Add(TestParts.Lever.Id, "pro");
         var driver = new LoopDriver(career, techs: new TechTree([Validated], TestParts.Registry(), [Ticks]));
         driver.Send(id => new PlacePart(id, 5, TestParts.Lever.Id, "pro", default));
         PlaceMeterAndPowerOn(driver);

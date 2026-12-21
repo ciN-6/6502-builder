@@ -40,7 +40,7 @@ public sealed class NewCareerTests
         Assert.Equal(1, snapshot.LastCommandId);
         Assert.Equal(["test.start"], snapshot.Career.UnlockedTechs);
         Assert.Equal(new Money(2000), snapshot.Career.Money);
-        Assert.Equal(1, snapshot.Career.Inventory[TestParts.Board.Id]);
+        Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
         Assert.Equal([new TechUnlocked("test.start", "test.tech.start")], driver.Events());
     }
 
@@ -63,7 +63,7 @@ public sealed class NewCareerTests
         Assert.Empty(fresh.Topology.Parts);
         Assert.True(fresh.Topology.Version > played.Topology.Version, "The view draws the new, empty build.");
         Assert.True(fresh.Career.Version > played.Career.Version, "The view shows the new career's inventory.");
-        Assert.Equal(TestParts.Career().Inventory.Count(TestParts.Board.Id), fresh.Career.Inventory[TestParts.Board.Id]);
+        Assert.Equal(TestParts.Career().Inventory.Count(TestParts.Board.Id), fresh.Career.Copies(TestParts.Board.Id));
 
         driver.Send(id => new SetPower(id, On: true, ReplaySameSeed: true));
         driver.Slice();

@@ -39,7 +39,6 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private readonly Action<Message> _refused;
     private readonly Action<TechUnlocked>? _techUnlocked;
     private int _nextPlacedId = 1;
-    private IReadOnlyDictionary<string, string> _equipmentGrades = new Dictionary<string, string>();
 
     /// <summary>The push-button held down by the pointer, released when the pointer lets go.</summary>
     private LaidControl? _held;
@@ -167,7 +166,6 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void OnSnapshot(Snapshot snapshot)
     {
         Inventory.Update(snapshot.Career);
-        _equipmentGrades = snapshot.Career.EquipmentGrades;
         var topology = snapshot.Topology;
         if (topology.Version == _topologyVersion)
             return;
@@ -262,7 +260,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         if (item.Gesture == PartGesture.Whole)
         {
-            DropPart(data.Id, at, HandOrientation);
+            DropPart(data.Id, at, HandOrientation, item.Grade);
         }
         else
         {
@@ -373,19 +371,19 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// Places a part at <paramref name="at"/>, where the pointer holds it by the middle of its body. A DIP snaps to holes, straddling a breadboard's groove with pin 1 bottom
     /// left; a module dropped near holes plugs its connector into them, each pin on its own strip; any other
-    /// part, or one dropped away from holes, lies on the workbench, on the pin pitch's grid. Equipment is
-    /// placed at the grade the career owns.
+    /// part, or one dropped away from holes, lies on the workbench, on the pin pitch's grid.
     /// </summary>
     /// <param name="partId">The part's id.</param>
     /// <param name="at">Where the pointer holds it.</param>
     /// <param name="orientation">Which way it is turned, around the middle of its body.</param>
-    public void DropPart(string partId, PaintPoint at, Orientation orientation = Orientation.None)
+    /// <param name="grade">The grade of the copy placed; none for the grade of the part's first line in the Inventory.</param>
+    public void DropPart(string partId, PaintPoint at, Orientation orientation = Orientation.None, string? grade = null)
     {
         if (!_parts.TryGet(partId, out var part))
             return;
 
         var (position, planted) = PlaceOf(part.Data, at, orientation);
-        Send(id => new PlacePart(id, NextPlacedId(), partId, GradeOf(part.Data), position, planted, orientation));
+        Send(id => new PlacePart(id, NextPlacedId(), partId, grade ?? GradeOf(part.Data), position, planted, orientation));
     }
 
     /// <summary>
@@ -975,16 +973,16 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         item.IsWire ? Layout.Wires.Any(wire => wire.Wire.Wire.Id == item.PlacedId) : Layout.Part(item.PlacedId) is not null;
 
     /// <summary>
-    /// The grade a part is placed at: for equipment, the one the career owns; otherwise its first, until the
-    /// Inventory tells grades apart.
+    /// The grade a part is placed at: that of the copy in hand; otherwise that of its first line in the Inventory, or its
+    /// first grade if it has none there.
     /// </summary>
     private string? GradeOf(PartData data)
     {
         if (data.Grades.Count == 0)
             return null;
-        if (data.IsEquipment && _equipmentGrades.TryGetValue(data.Id, out var owned))
-            return owned;
-        return data.Grades[0].Id;
+        if (Inventory.InHand is { } item && item.PartId == data.Id)
+            return item.Grade;
+        return Inventory.Items.FirstOrDefault(line => line.PartId == data.Id)?.Grade ?? data.Grades[0].Id;
     }
 
     private static int OnGrid(double mils) => (int)Math.Round(mils / Package.PinPitchMils) * Package.PinPitchMils;
