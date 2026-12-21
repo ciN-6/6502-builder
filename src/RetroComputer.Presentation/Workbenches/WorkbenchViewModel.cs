@@ -61,6 +61,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>The part placed being moved, while it is.</summary>
     private MoveGesture? _move;
     private long _topologyVersion = -1;
+    private Topology _topology = null!;
+    private PaintPoint? _tracedAt;
     private double _viewportWidth;
     private double _viewportHeight;
 
@@ -89,6 +91,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             if (Inventory.InHand is null)
                 HandOrientation = Orientation.None;
             RefreshPreview();
+            RefreshNetTrace();
         };
     }
 
@@ -175,6 +178,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _nextPlacedId = Math.Max(_nextPlacedId, part.Part.Id + 1);
         foreach (var wire in topology.Wires)
             _nextPlacedId = Math.Max(_nextPlacedId, wire.Wire.Id + 1);
+        _topology = topology;
         Layout = WorkbenchLayout.Of(topology);
         Highlights = HighlightsOf(Highlighted);
         if (Selected is { } selected && !Exists(selected))
@@ -186,6 +190,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (_bend is { } bend)
             _bend = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == bend.Wire.Wire.Wire.Id) is { } wire ? bend with { Wire = wire } : null;
         RefreshPreview();
+        RefreshNetTrace();
     }
 
     /// <summary>An event of the logic thread: a refused command shows its reason, translated; a tech unlocked is announced.</summary>
@@ -231,6 +236,107 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         }
 
         return new WorkbenchHighlights(parts, pins);
+    }
+
+    // ---- The Net trace. ----
+
+    /// <summary>The Net under the pointer while Shift is held; empty when the mode is off. Never part of the build, never an Undo step.</summary>
+    [ObservableProperty]
+    public partial WorkbenchNetTrace NetTrace { get; private set; } = WorkbenchNetTrace.None;
+
+    /// <summary>
+    /// The Net trace's point: where the pointer is while Shift is held, or <see langword="null"/> when Shift is not held or the
+    /// pointer is away. The trace is empty with a part in hand and during a gesture, and follows the build when it changes.
+    /// </summary>
+    public void TraceNetAt(PaintPoint? at)
+    {
+        _tracedAt = at;
+        RefreshNetTrace();
+    }
+
+    private void RefreshNetTrace()
+    {
+        var trace = _tracedAt is { } at && Inventory.InHand is null && !IsGestureUnderway ? NetTraceAt(at) : WorkbenchNetTrace.None;
+        if (!trace.IsEmpty || !NetTrace.IsEmpty)
+            NetTrace = trace;
+    }
+
+    /// <summary>The wire, hole or pin at a point gives its net; a wire first, as it is drawn over the holes. No net, or a body, gives nothing.</summary>
+    private WorkbenchNetTrace NetTraceAt(PaintPoint at)
+    {
+        if (_topology is null)
+            return WorkbenchNetTrace.None;
+
+        var net = -1;
+        for (var i = Layout.Wires.Count - 1; i >= 0 && net < 0; i--)
+        {
+            if (Layout.Wires[i].Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
+            {
+                net = Layout.Wires[i].Wire.Net;
+                if (net < 0)
+                    return WorkbenchNetTrace.None;
+            }
+        }
+
+        if (net < 0 && Layout.ConnectionAt(at) is { } connection)
+            net = _topology.NetOf(connection.Point);
+        if (net < 0)
+            return WorkbenchNetTrace.None;
+
+        var nets = NetsJoinedTo(net);
+        var wires = new List<IReadOnlyList<PaintPoint>>();
+        foreach (var wire in Layout.Wires)
+        {
+            if (nets.Contains(wire.Wire.Net))
+                wires.Add([.. wire.Curve.Samples.Select(sample => sample.At)]);
+        }
+
+        var holes = new List<PaintPoint>();
+        foreach (var hole in Layout.Holes)
+        {
+            if (nets.Contains(_topology.NetOf(CircuitPoint.AtHole(hole.HolderId, hole.Name))))
+                holes.Add(hole.At);
+        }
+
+        var pins = new List<NetTracePin>();
+        foreach (var part in Layout.Parts)
+        {
+            for (var pin = 0; pin < part.Pins.Count && pin < part.Part.NetOfPin.Length; pin++)
+            {
+                if (nets.Contains(part.Part.NetOfPin[pin]))
+                    pins.Add(new NetTracePin(part.Pins[pin], part.Part.Data.Pins[pin].Name));
+            }
+        }
+
+        return new WorkbenchNetTrace(wires, holes, pins);
+    }
+
+    /// <summary>The net and every net a contact closed now joins to it, such as a pressed push-button's: resistors join nothing.</summary>
+    private HashSet<int> NetsJoinedTo(int net)
+    {
+        var nets = new HashSet<int> { net };
+        bool grew;
+        do
+        {
+            grew = false;
+            foreach (var part in _topology.Parts)
+            {
+                foreach (var contact in part.Data.Contacts)
+                {
+                    if (contact.ControlId is not { } control)
+                        continue;
+                    var index = part.Data.ControlIndex(control);
+                    if (index >= part.ControlValues.Length || part.ControlValues[index] == 0)
+                        continue;
+                    if (!contact.Pins.Any(pin => nets.Contains(part.NetOfPin[pin - 1])))
+                        continue;
+                    foreach (var pin in contact.Pins)
+                        grew |= part.NetOfPin[pin - 1] >= 0 && nets.Add(part.NetOfPin[pin - 1]);
+                }
+            }
+        }
+        while (grew);
+        return nets;
     }
 
     // ---- The hand. ----
@@ -1033,3 +1139,22 @@ public sealed record WorkbenchHighlights(IReadOnlyList<PaintRectangle> Parts, IR
     /// <summary>Nothing highlighted.</summary>
     public static WorkbenchHighlights None { get; } = new([], []);
 }
+
+
+/// <summary>What the workbench shows for the Net trace, in thousandths of an inch.</summary>
+/// <param name="Wires">The path of each wire of the Net, along its curve, Bends included.</param>
+/// <param name="Holes">Where each hole of the Net is.</param>
+/// <param name="Pins">Each pin of the Net, where it is and its name.</param>
+public sealed record WorkbenchNetTrace(IReadOnlyList<IReadOnlyList<PaintPoint>> Wires, IReadOnlyList<PaintPoint> Holes, IReadOnlyList<NetTracePin> Pins)
+{
+    /// <summary>No trace.</summary>
+    public static WorkbenchNetTrace None { get; } = new([], [], []);
+
+    /// <summary>Whether there is nothing to show.</summary>
+    public bool IsEmpty => Wires.Count == 0 && Holes.Count == 0 && Pins.Count == 0;
+}
+
+/// <summary>A pin of the Net trace.</summary>
+/// <param name="At">Where it is.</param>
+/// <param name="Name">Its name on the datasheet, never translated.</param>
+public sealed record NetTracePin(PaintPoint At, string Name);

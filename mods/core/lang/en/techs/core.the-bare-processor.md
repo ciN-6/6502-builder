@@ -21,6 +21,8 @@ the workbench is switched on, it holds the red **+** rails at 5 V and the blue *
 - Wire [VDD](pin:core.w65c02s/8), pin 8, to a **+** rail.
 - Wire [VSS](pin:core.w65c02s/21), pin 21, to a **−** rail.
 
+To check a connection, hold **Shift** while pointing at a wire, a breadboard hole or a chip pin: the whole Net lights up (the Net trace) and shows its pin names.
+
 ## Tie its inputs high
 
 An input left unconnected floats: it reads as 1 or 0 at random, and the processor misbehaves. Five

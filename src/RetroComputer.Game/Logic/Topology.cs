@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using RetroComputer.Modding;
+using RetroComputer.Simulation;
 
 namespace RetroComputer.Game.Logic;
 
@@ -10,8 +11,9 @@ namespace RetroComputer.Game.Logic;
 /// </summary>
 public sealed class Topology
 {
-    internal Topology(long version, ImmutableArray<TopologyPart> parts, ImmutableArray<TopologyWire> wires, int netCount)
+    internal Topology(long version, ImmutableArray<TopologyPart> parts, ImmutableArray<TopologyWire> wires, int netCount, CircuitNets? nets = null)
     {
+        Nets = nets;
         Version = version;
         Parts = parts;
         Wires = wires;
@@ -26,6 +28,16 @@ public sealed class Topology
         VisualCount = visuals;
         ReadingSize = readings;
     }
+
+    /// <summary>The nets of the circuit this was made from, kept to tell which net a hole is on; none for the empty build.</summary>
+    internal CircuitNets? Nets { get; }
+
+    /// <summary>
+    /// The number of the net a hole or pin is on, as the pins and wires of this topology number them, or −1 if no pin is on it.
+    /// Contacts a control makes are not in it. Answers from the circuit compiled with the build, never from the simulation.
+    /// </summary>
+    /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
+    public int NetOf(CircuitPoint point) => Nets?.NetOf(point) ?? -1;
 
     /// <summary>Its number, higher at each change of the build.</summary>
     public long Version { get; }
