@@ -27,7 +27,7 @@ public sealed class ThreeChannelTests
         Assert.False(built.IsPowered);
         Assert.Equal(4, built.Topology.Parts.Length);
         Assert.Single(built.Topology.Wires);
-        Assert.Equal(9, built.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(9, built.Career.Copies(TestParts.Wire.Id));
 
         client.Send(id => new SetPower(id, On: true));
         var running = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
@@ -129,7 +129,7 @@ public sealed class ThreeChannelTests
         Assert.Empty(failures);
         Assert.True(applied.Count > 5, $"Snapshots saw {applied.Count} different last commands.");
         Assert.Equal(wires, last.Topology.Wires.Length);
-        Assert.False(last.Career.Inventory.ContainsKey(TestParts.Wire.Id));
+        Assert.False(last.Career.Copies(TestParts.Wire.Id) > 0);
         Assert.Empty(client.Events.OfType<Rejected>());
     }
 
@@ -143,8 +143,8 @@ public sealed class ThreeChannelTests
             return $"Last command {snapshot.LastCommandId}, {topology.Wires.Length} wires.";
         if (applied > 0 && topology.Wires[^1].Wire.Id != snapshot.LastCommandId)
             return $"Last command {snapshot.LastCommandId}, last wire {topology.Wires[^1].Wire.Id}.";
-        if (snapshot.Career.Inventory.GetValueOrDefault(TestParts.Wire.Id) != wires - applied)
-            return $"Last command {snapshot.LastCommandId}, {snapshot.Career.Inventory.GetValueOrDefault(TestParts.Wire.Id)} wires in the inventory.";
+        if (snapshot.Career.Copies(TestParts.Wire.Id) != wires - applied)
+            return $"Last command {snapshot.LastCommandId}, {snapshot.Career.Copies(TestParts.Wire.Id)} wires in the inventory.";
         if (snapshot.NetValues.Length != topology.NetCount || snapshot.NetFractionsAtOne.Length != topology.NetCount)
             return $"{snapshot.NetValues.Length} net values for {topology.NetCount} nets.";
         return null;

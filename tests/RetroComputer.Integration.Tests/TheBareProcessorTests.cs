@@ -27,14 +27,14 @@ public sealed class TheBareProcessorTests
         Assert.Equal(new Money(2000), start.Career.Money);
         Assert.Equal(
             [("core.breadboard", 1), ("core.power-module", 1), ("core.w65c02s", 1), ("core.wire", 60)],
-            start.Career.Inventory.Select(copies => (copies.Key, copies.Value)));
+            start.Career.Inventory.Select(copies => (copies.Key.PartId, copies.Value)));
         Assert.Equal(new TechUnlocked("core.the-bare-processor", "core.tech.the-bare-processor"), Assert.Single(client.Events));
 
         PlaceMainBuild(client);
         var built = client.WaitForAllCommands();
         Assert.Equal(3, built.Topology.Parts.Length);
         Assert.Equal(7, built.Topology.Wires.Length);
-        Assert.Equal(53, built.Career.Inventory["core.wire"]);
+        Assert.Equal(53, built.Career.Copies("core.wire"));
 
         client.Send(id => new SetPower(id, On: true));
         var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);

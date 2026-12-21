@@ -5,9 +5,9 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// What the career can buy, and the rules of buying it. A part is sold once an unlocked tech's batch holds it, at its
-/// first grade; a better grade once an unlocked tech makes it available (<see cref="TechData.Grades"/>). Parts may be
-/// bought into debt; a better grade of equipment only out of a positive balance, once, and the career keeps it.
-/// Amounts are whole cents.
+/// first grade; a better grade once an unlocked tech makes it available (<see cref="TechData.Grades"/>). Each purchase
+/// buys copies, each at the grade bought, which it keeps. Parts may be bought into debt; a better grade of equipment,
+/// one copy at a time, only out of a positive balance. Amounts are whole cents.
 /// </summary>
 public sealed class Shop
 {
@@ -28,15 +28,13 @@ public sealed class Shop
     }
 
     /// <summary>
-    /// What is for sale, in the order of the parts' ids: each part available at the grades it is sold at (for
-    /// equipment, the grade owned, or its first), then each better grade of equipment not yet owned.
+    /// What is for sale, in the order of the parts' ids: each part available at each grade it is sold at, in the order of
+    /// its grades.
     /// </summary>
     /// <param name="unlockedTechs">The ids of the techs the career unlocked.</param>
-    /// <param name="equipmentGrades">The grade of each piece of equipment the career owns, by part id.</param>
-    public IReadOnlyList<ShopOffer> Offers(IReadOnlyCollection<string> unlockedTechs, IReadOnlyDictionary<string, string> equipmentGrades)
+    public IReadOnlyList<ShopOffer> Offers(IReadOnlyCollection<string> unlockedTechs)
     {
         ArgumentNullException.ThrowIfNull(unlockedTechs);
-        ArgumentNullException.ThrowIfNull(equipmentGrades);
 
         var (parts, grades) = Available(unlockedTechs);
         var offers = new List<ShopOffer>();
@@ -50,27 +48,21 @@ public sealed class Shop
                 continue;
             }
 
-            var owned = data.IsEquipment ? OwnedIndex(data, equipmentGrades) : -1;
-            var copiesAt = data.IsEquipment ? Math.Max(owned, 0) : -1;
             for (var index = 0; index < data.Grades.Count; index++)
             {
                 var grade = data.Grades[index];
                 if (index > 0 && !grades.Contains((partId, grade.Id))) continue;
-                if (!data.IsEquipment)
-                    offers.Add(new ShopOffer(partId, grade.Id, grade.Price, ShopOfferKind.Copies));
-                else if (index == copiesAt)
-                    offers.Add(new ShopOffer(partId, grade.Id, grade.Price, ShopOfferKind.Copies));
-                else if (index > copiesAt)
-                    offers.Add(new ShopOffer(partId, grade.Id, grade.Price, ShopOfferKind.EquipmentGrade));
+                var kind = data.IsEquipment && index > 0 ? ShopOfferKind.EquipmentGrade : ShopOfferKind.Copies;
+                offers.Add(new ShopOffer(partId, grade.Id, grade.Price, kind));
             }
         }
         return offers;
     }
 
     /// <summary>
-    /// Buys <paramref name="quantity"/> copies of a part at a grade, or a better grade of equipment, for the career:
-    /// copies go into its inventory and their price comes out of its money, even into debt; a better grade of
-    /// equipment is bought once, out of a positive balance, and the career keeps it, its copies placed at it from then on.
+    /// Buys <paramref name="quantity"/> copies of a part at a grade for the career: they go into its inventory at that
+    /// grade and their price comes out of its money, even into debt; a better grade of equipment is bought one copy at a
+    /// time, out of a positive balance.
     /// </summary>
     /// <returns>Why it is refused, with nothing changed; <see langword="null"/> once bought.</returns>
     internal Refusal? Buy(Career career, string partId, string? grade, int quantity)
@@ -91,35 +83,17 @@ public sealed class Shop
         var index = grade is null ? -1 : IndexOf(data, grade);
         if (index > 0 && !grades.Contains((partId, grade!)))
             return new(RejectionKeys.GradeNotAvailable, name, EventArgument.Raw("grade", grade!));
-        if (quantity < 1 || quantity > MaxQuantity)
-            return new(RejectionKeys.QuantityOutOfRange, EventArgument.Integer("max", MaxQuantity));
+
+        var betterEquipment = data.IsEquipment && index > 0;
+        var max = betterEquipment ? 1 : MaxQuantity;
+        if (quantity < 1 || quantity > max)
+            return new(RejectionKeys.QuantityOutOfRange, EventArgument.Integer("max", max));
+        if (betterEquipment && career.Money.Cents <= 0)
+            return new(RejectionKeys.MoneyNotPositive, name);
 
         var price = grade is null ? data.Price : data.Grades[index].Price;
-        if (data.IsEquipment && grade is not null)
-        {
-            var owned = OwnedIndex(data, career.EquipmentGrades);
-            if (index > Math.Max(owned, 0))
-                return BuyGrade(career, partId, grade, price, quantity, name);
-            if (index < owned)
-                return new(RejectionKeys.GradeOwned, name, EventArgument.Raw("grade", grade));
-            if (owned < 0)
-                career.OwnGrade(partId, grade);
-        }
-
-        career.Inventory.Add(partId, quantity);
+        career.Inventory.Add(partId, grade, quantity);
         career.Money = new Money(career.Money.Cents - (price.Cents * quantity));
-        return null;
-    }
-
-    /// <summary>A better grade of equipment: once, out of a positive balance; no copy comes with it.</summary>
-    private static Refusal? BuyGrade(Career career, string partId, string grade, Money price, int quantity, EventArgument name)
-    {
-        if (quantity != 1)
-            return new(RejectionKeys.QuantityOutOfRange, EventArgument.Integer("max", 1));
-        if (career.Money.Cents <= 0)
-            return new(RejectionKeys.MoneyNotPositive, name);
-        career.OwnGrade(partId, grade);
-        career.Money = new Money(career.Money.Cents - price.Cents);
         return null;
     }
 
@@ -142,9 +116,6 @@ public sealed class Shop
         return (parts, grades);
     }
 
-    private static int OwnedIndex(PartData data, IReadOnlyDictionary<string, string> equipmentGrades) =>
-        equipmentGrades.TryGetValue(data.Id, out var owned) ? IndexOf(data, owned) : -1;
-
     private static int IndexOf(PartData data, string grade)
     {
         for (var index = 0; index < data.Grades.Count; index++)
@@ -158,8 +129,8 @@ public sealed class Shop
 /// <summary>Something the Shop sells.</summary>
 /// <param name="PartId">The part's id: <c>core.wire</c>.</param>
 /// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
-/// <param name="Price">The price of one copy, or of the grade.</param>
-/// <param name="Kind">Copies of the part, or a better grade of equipment.</param>
+/// <param name="Price">The price of one copy.</param>
+/// <param name="Kind">Copies of the part, or one copy of a better grade of equipment.</param>
 public sealed record ShopOffer(string PartId, string? Grade, Money Price, ShopOfferKind Kind);
 
 /// <summary>What buying a <see cref="ShopOffer"/> gives.</summary>
@@ -168,7 +139,7 @@ public enum ShopOfferKind
     /// <summary>Copies of the part, into the inventory; they may be bought into debt.</summary>
     Copies,
 
-    /// <summary>A better grade of equipment, bought once out of a positive balance and kept by the career.</summary>
+    /// <summary>One copy of a better grade of equipment, into the inventory; bought only out of a positive balance.</summary>
     EquipmentGrade,
 }
 

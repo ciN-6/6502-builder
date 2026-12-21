@@ -360,7 +360,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
-        PlayedCareer.Inventory.TryTake(command.PartId);
+        PlayedCareer.Inventory.TryTake(command.PartId, command.Grade);
         var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
         if (_engine is not null)
@@ -377,16 +377,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
         _careerChanged = true;
-
-        // A better grade of equipment replaces the one owned: the copies already placed take it, so a clock module
-        // on the build runs at once as fast as the grade bought allows.
-        if (!PlayedCareer.EquipmentGrades.TryGetValue(command.PartId, out var owned)) return;
-        foreach (var part in Build.Parts.ToList())
-        {
-            if (part.PartId != command.PartId || part.Grade == owned) continue;
-            Build.SetGrade(part.Id, owned);
-            _buildChanged = true;
-        }
     }
 
     /// <summary>Writes bytes into the Editor's image; the build is untouched, so the trial runs on.</summary>
@@ -713,7 +703,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
         if (!CheckWireEnd(command, command.From) || !CheckWireEnd(command, command.To)) return;
 
-        PlayedCareer.Inventory.TryTake(command.PartId);
+        PlayedCareer.Inventory.TryTake(command.PartId, command.Grade);
         Build.Add(new PlacedWire(command.PlacedId, command.PartId, command.Grade, command.From, command.To, [.. command.Bends ?? []]));
         _buildChanged = _careerChanged = true;
         PartPlaced(command.PartId);
@@ -791,13 +781,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     {
         foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
         {
-            // Equipment a tech hands out comes at its first grade, unless the career already owns one.
-            foreach (var batch in tech.Batch)
-            {
-                if (_registry.TryGet(batch.PartId, out var part) && part.Data.IsEquipment && part.Data.Grades.Count > 0
-                    && !PlayedCareer.EquipmentGrades.ContainsKey(batch.PartId))
-                    PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
-            }
             _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
             if (tech.Validations.Count > 0)
                 _validationsStale = true;
@@ -820,8 +803,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         Build.RemovePart(part.Id);
         _chips.Remove(part.Id);
-        // Every part is intact until parts can burn out: it goes back to the inventory.
-        PlayedCareer.Inventory.Add(part.PartId);
+        // Every part is intact until parts can burn out: it goes back to the inventory, at its grade.
+        PlayedCareer.Inventory.Add(part.PartId, part.Grade);
         _buildChanged = _careerChanged = true;
     }
 
@@ -848,7 +831,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         Build.RemoveWire(wire.Id);
-        PlayedCareer.Inventory.Add(wire.PartId);
+        PlayedCareer.Inventory.Add(wire.PartId, wire.Grade);
         _buildChanged = _careerChanged = true;
     }
 
@@ -970,13 +953,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.UnknownGrade, name, EventArgument.Raw("grade", grade));
             return false;
         }
-        if (registered.Data.IsEquipment && grade is not null
-            && PlayedCareer.EquipmentGrades.TryGetValue(partId, out var owned) && owned != grade)
-        {
-            Reject(command, RejectionKeys.GradeNotOwned, name, EventArgument.Raw("grade", grade));
-            return false;
-        }
-        if (PlayedCareer.Inventory.Count(partId) == 0)
+        if (PlayedCareer.Inventory.Count(partId, grade) == 0)
         {
             Reject(command, RejectionKeys.NotInInventory, name);
             return false;

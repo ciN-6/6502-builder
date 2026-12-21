@@ -44,7 +44,7 @@ public sealed partial class ShopViewModel : ObservableObject
             return;
         _version = summary.Version;
 
-        var offers = _shop.Offers(summary.UnlockedTechs, summary.EquipmentGrades);
+        var offers = _shop.Offers(summary.UnlockedTechs);
         if (offers.SequenceEqual(_offers))
             return;
         _offers = offers;
@@ -56,7 +56,7 @@ public sealed partial class ShopViewModel : ObservableObject
             Items.Add(NewItem(offer));
     }
 
-    /// <summary>Buys the line: its quantity of copies, or its better grade of equipment.</summary>
+    /// <summary>Buys the line: its quantity of copies, or one copy of its better grade of equipment.</summary>
     [RelayCommand]
     private void Buy(ShopItemViewModel item)
     {
@@ -78,7 +78,7 @@ public sealed partial class ShopViewModel : ObservableObject
         new(Localizer.MoneyKey, MessageArgument.Number("amount", price.Cents / 100.0, 2));
 }
 
-/// <summary>A line of the Shop: a part at a grade, or a better grade of equipment, its price and how many to buy.</summary>
+/// <summary>A line of the Shop: a part at a grade, its price and how many copies to buy.</summary>
 public sealed partial class ShopItemViewModel(ShopOffer offer, MessageText name, MessageText price) : ObservableObject, IDisposable
 {
     /// <summary>The part's id: <c>core.wire</c>.</summary>
@@ -87,16 +87,16 @@ public sealed partial class ShopItemViewModel(ShopOffer offer, MessageText name,
     /// <summary>The grade's id; <see langword="null"/> for a part without grades.</summary>
     public string? Grade { get; } = offer.Grade;
 
-    /// <summary>Whether it sells a better grade of equipment, bought once and kept, rather than copies.</summary>
+    /// <summary>Whether it sells a better grade of equipment, one copy at a time out of a positive balance.</summary>
     public bool IsEquipmentGrade { get; } = offer.Kind == ShopOfferKind.EquipmentGrade;
 
-    /// <summary>Whether a quantity is chosen: copies only.</summary>
+    /// <summary>Whether a quantity is chosen: not for a better grade of equipment.</summary>
     public bool HasQuantity => !IsEquipmentGrade;
 
     /// <summary>Its translated name: the part's, or its grade's for a part with grades.</summary>
     public MessageText Name { get; } = name;
 
-    /// <summary>The price of one copy, or of the grade, written for the language.</summary>
+    /// <summary>The price of one copy, written for the language.</summary>
     public MessageText Price { get; } = price;
 
     /// <summary>The most copies one purchase buys.</summary>

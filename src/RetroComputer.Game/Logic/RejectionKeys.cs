@@ -15,10 +15,7 @@ public static class RejectionKeys
     /// <summary>The part has grades, and none was given: <c>{part}</c> (name key).</summary>
     public const string GradeNeeded = "core.rejected.grade-needed";
 
-    /// <summary>The part is equipment the career owns at another grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
-    public const string GradeNotOwned = "core.rejected.grade-not-owned";
-
-    /// <summary>No copy of the part is left in the inventory: <c>{part}</c> (name key).</summary>
+    /// <summary>No copy of the part is left in the inventory at the grade asked for: <c>{part}</c> (name key).</summary>
     public const string NotInInventory = "core.rejected.not-in-inventory";
 
     /// <summary>Something is already plugged into the hole: <c>{hole}</c>, raw.</summary>
@@ -93,9 +90,6 @@ public static class RejectionKeys
     /// <summary>A better grade of equipment is bought only out of a positive balance: <c>{part}</c> (name key).</summary>
     public const string MoneyNotPositive = "core.rejected.money-not-positive";
 
-    /// <summary>The career already owns the equipment at a better grade: <c>{part}</c> (name key), <c>{grade}</c>, raw.</summary>
-    public const string GradeOwned = "core.rejected.grade-owned";
-
     /// <summary>
     /// Bytes written into the Editor's image do not all lie inside it: <c>{offset}</c>, the chip address of the first,
     /// <c>{count}</c>, how many.
@@ -123,10 +117,10 @@ public static class RejectionKeys
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, GradeNotOwned, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
+        IdTaken, UnknownPart, UnknownGrade, GradeNeeded, NotInInventory, HoleOccupied, NoSuchHole, NoSuchPin,
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, PartStraddles, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
-        NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, GradeOwned, OutsideEditorImage,
+        NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, OutsideEditorImage,
         NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit, NoAssembler,
     ];
 }

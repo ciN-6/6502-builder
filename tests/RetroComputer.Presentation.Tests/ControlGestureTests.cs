@@ -28,12 +28,11 @@ public sealed class ControlGestureTests
         Frame();
     }
 
-    /// <summary>The test career, with a clock module owned at the fast grade.</summary>
+    /// <summary>The test career, with a clock module at the fast grade.</summary>
     private static Game.Career CareerWithAClock()
     {
         var career = TestParts.Career();
-        career.Inventory.Add(ClockModule.Data.Id);
-        career.OwnGrade(ClockModule.Data.Id, ClockModule.Fast);
+        career.Inventory.Add(ClockModule.Data.Id, ClockModule.Fast);
         return career;
     }
 

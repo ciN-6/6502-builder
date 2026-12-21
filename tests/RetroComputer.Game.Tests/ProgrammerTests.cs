@@ -172,7 +172,7 @@ public sealed class ProgrammerTests : IDisposable
 
         var rejected = Assert.Single(driver.Events().OfType<Rejected>());
         Assert.Equal((programmer, RejectionKeys.PartNotFree), (rejected.CommandId, rejected.MessageKey));
-        Assert.Equal(2, snapshot.Career.Inventory[TestParts.Memory.Id]);
+        Assert.Equal(2, snapshot.Career.Copies(TestParts.Memory.Id));
         Assert.False(driver.Career.MainWorkbench.Build.TryGetSocketed(Programmer, out _));
     }
 

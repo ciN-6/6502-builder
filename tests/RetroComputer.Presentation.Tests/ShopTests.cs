@@ -77,7 +77,7 @@ public sealed class ShopTests
         var after = snapshots.Next();
 
         Assert.Equal(new Buy(1, TestParts.Wire.Id, null, 4), Assert.Single(channels.Sent));
-        Assert.Equal(5, after.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(5, after.Career.Copies(TestParts.Wire.Id));
         Assert.Equal(new Money(-20), after.Career.Money);
     }
 

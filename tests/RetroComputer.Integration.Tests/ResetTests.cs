@@ -32,8 +32,8 @@ public sealed class ResetTests
         Assert.Contains(new TechUnlocked("core.reset", "core.tech.reset"), client.Events);
         Assert.Equal(["core.clock", "core.reset", "core.the-bare-processor"], built.Career.UnlockedTechs);
         Assert.Equal(new Money(6000), built.Career.Money);
-        Assert.Equal(10, built.Career.Inventory["core.resistor-1k"]);
-        Assert.Equal(1, built.Career.Inventory["core.push-button"]);
+        Assert.Equal(10, built.Career.Copies("core.resistor-1k"));
+        Assert.Equal(1, built.Career.Copies("core.push-button"));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class ResetTests
     /// <summary>Plugs the clock module into row j from column 40 and wires GND, +5 V and CLK, the last to PHI2's strip; RESB is left to the reset circuit.</summary>
     internal static void PlaceClock(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Inventory.ContainsKey("core.clock-module"));
+        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.clock-module") > 0);
         client.Send(id => new PlacePart(id, Clock, "core.clock-module", "slow", new WorkbenchPoint(3900, 1400),
             [new(1, Board, "j40"), new(2, Board, "j41"), new(3, Board, "j42")]));
         Wire(client, 30, "i40", "bn10");
@@ -119,7 +119,7 @@ public sealed class ResetTests
     /// <summary>The reset circuit: the pull-up from RESB's strip to column 5, wired to +5 V, and the button to ground.</summary>
     internal static void PlaceReset(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Inventory.ContainsKey("core.push-button"));
+        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.push-button") > 0);
         client.Send(id => new PlacePart(id, Pull, "core.resistor-1k", null, default, [new(1, Board, "b10"), new(2, Board, "b5")]));
         Wire(client, 40, "a5", "tp5");
         client.Send(id => new PlacePart(id, Button, "core.push-button", null, default,
