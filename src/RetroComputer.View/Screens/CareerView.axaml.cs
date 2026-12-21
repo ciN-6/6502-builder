@@ -55,7 +55,20 @@ public sealed partial class CareerView : UserControl
 
     private void OnKeyDownAnywhere(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && CancelHand())
+        // The popup is modal: Enter buys the copy it offers, Escape refuses it, and no other shortcut gets through.
+        if (DataContext is CareerViewModel { CopyPopup: { } popup })
+        {
+            if (e.Key == Key.Enter && popup.BuyCommand.CanExecute(null))
+                popup.BuyCommand.Execute(null);
+            else if (e.Key == Key.Escape)
+                popup.RefuseCommand.Execute(null);
+            else if (e.Key is Key.R or Key.Z or Key.Y)
+                e.Handled = true;
+            else
+                return;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && CancelHand())
             e.Handled = true;
         // R turns the part in hand, moved or selected wherever the keyboard is, but never while the player types.
         else if (e.Key == Key.R && !IsTyping() && DataContext is CareerViewModel career)
