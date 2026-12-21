@@ -20,6 +20,17 @@ public sealed partial class TrialProgressViewModel(string validationId, string n
     /// <summary>The open trial's work units so far; 0 while none is open.</summary>
     [ObservableProperty]
     public partial int Progress { get; internal set; } = progress;
+
+    /// <summary>
+    /// The validation's records, one per metric that has one, written in the player's language; none until a trial
+    /// completes.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecord))]
+    public partial IReadOnlyList<string> Records { get; internal set; } = [];
+
+    /// <summary>Whether the validation has a record, which marks it as succeeded, for good, whatever its trial does.</summary>
+    public bool HasRecord => Records.Count > 0;
 }
 
 /// <summary>One of the parts to place of the tech the Instruction panel shows.</summary>

@@ -104,6 +104,17 @@ public sealed class TechTreeTests : IDisposable
     }
 
     [Fact]
+    public void A_succeeded_tech_is_marked_and_a_tech_without_a_validation_never_is()
+    {
+        _tree.Update(Summary(1, [Start, Monitor]));
+        Assert.All(_tree.Techs, node => Assert.False(node.IsSucceeded));
+
+        _tree.Update(Summary(2, [Start, Monitor, Next], (Nop, 5)));
+
+        Assert.Equal([false, true, false], _tree.Techs.Select(node => node.IsSucceeded));
+    }
+
+    [Fact]
     public void The_same_summary_version_changes_nothing()
     {
         _tree.Update(Summary(1, [Start]));
@@ -225,8 +236,10 @@ public sealed class CareerTechTreeTests : IDisposable
         career.TechTree.Techs[1].ChooseCommand.Execute(null);
         Assert.Equal([false, false, true], career.TechTree.Techs.Select(node => node.IsNew));
 
-        // The announcement names the last one unlocked: a click opens it, its panel at the front, and the announcement goes.
+        // The announcements come one after the other: with the first two gone, the one shown names the last one unlocked; a click opens it, its panel at the front, and the announcement goes.
         career.Drawers.OpenPanel(CorePanels.TechTree);
+        career.Announcement.Hide();
+        career.Announcement.Hide();
         career.OpenAnnouncedTechCommand.Execute(null);
 
         Assert.Equal("core.third", career.Instruction.TechId);

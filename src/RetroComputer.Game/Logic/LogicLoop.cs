@@ -780,12 +780,16 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void UnlockReadyTechs()
     {
         foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
-        {
-            _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
-            if (tech.Validations.Count > 0)
-                _validationsStale = true;
-            _careerChanged = _unsaved = _saveNow = true;
-        }
+            Unlocked(tech);
+    }
+
+    /// <summary>A tech just unlocked: its validations will judge, and the view is told.</summary>
+    private void Unlocked(TechData tech, TechSucceeded? succeeded = null)
+    {
+        _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey, succeeded));
+        if (tech.Validations.Count > 0)
+            _validationsStale = true;
+        _careerChanged = _unsaved = _saveNow = true;
     }
 
     private void Remove(RemovePart command)
@@ -1216,12 +1220,41 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var raised = false;
         // Indexed: a foreach over the interface boxes its enumerator, and a trial may complete every few hundred cycles.
         var metrics = run.Validation.Metrics;
+        var first = true;
+        for (var m = 0; m < metrics.Count; m++)
+            first &= !career.HasRecord(new RecordId(run.Validation.Id, metrics[m].Id));
         for (var m = 0; m < metrics.Count; m++)
             raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(trial));
         if (!raised) return;
 
         _careerChanged = _unsaved = true;
-        UnlockReadyTechs();
+        if (first)
+            ValidationRecorded(run.Validation.Id);
+        else
+            UnlockReadyTechs();
+    }
+
+    /// <summary>
+    /// A validation's first record: the techs unlocked whose validations now all have one succeed, and the techs it unlocks
+    /// unlock. The last tech unlocked tells the first that succeeded, so one announcement says both; the others tell their own.
+    /// </summary>
+    private void ValidationRecorded(string validationId)
+    {
+        var career = PlayedCareer;
+        var succeeded = new List<TechSucceeded>();
+        foreach (var tech in _techs.Techs)
+        {
+            if (career.IsUnlocked(tech.Id) && tech.Validations.Contains(validationId) && career.Records.HasSucceeded(tech))
+                succeeded.Add(new TechSucceeded(tech.Id, tech.NameKey));
+        }
+
+        var ready = career.UnlockReadyTechs(_techs);
+        // The first succeeded tech rides on the last unlock when there is one; the others are told on their own.
+        var rides = ready.Count > 0 && succeeded.Count > 0;
+        for (var s = rides ? 1 : 0; s < succeeded.Count; s++)
+            _events.Enqueue(succeeded[s]);
+        for (var t = 0; t < ready.Count; t++)
+            Unlocked(ready[t], rides && t == ready.Count - 1 ? succeeded[0] : null);
     }
 
     /// <summary>Compiles the build into a new topology and, while switched on, hands the circuit to the engine.</summary>

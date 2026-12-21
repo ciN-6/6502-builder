@@ -15,6 +15,7 @@ Each rule says why; the compiler and the determinism analyzer already enforce wh
 - **Deterministic parts.** Take time and randomness from the contract (simulated time, the seeded source). *Why:* replaying a seed and comparing records depend on it.
 - **Save format changes ship with a migration** and an old-version file in the tests, from the first published release (the first `v*` tag) on. Before it, the format changes freely: no player has a career to keep. *Why:* careers must survive every update (ADR-0005).
 - **Measure speed on a Release build.** *Why:* Debug turns off JIT optimisations.
+- **Name the model of every subagent**, the cheapest that fits its task: `haiku` to read, search and summarise; `sonnet` to implement a ticket, merge a branch or fix review findings; `opus` for design calls and hard debugging. *Why:* a subagent with no model inherits its caller's, usually the most expensive.
 - **Toolchain:** the .NET 10 SDK installed on the machine, version fixed by `global.json`; plain `dotnet` commands. Package versions in `Docs/DEPENDENCIES.md`. *Why:* one toolchain builds, tests and publishes everything (ADR-0010).
 
 ## Agent skills

@@ -157,7 +157,67 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(1e6, after.Career.Records[record], 6);
         Assert.Equal(1e6, driver.Career.Records[record], 6);
         Assert.Contains(Recorded.Id, after.Career.UnlockedTechs);
-        Assert.Contains(new TechUnlocked(Recorded.Id, Recorded.NameKey), driver.Events());
+        Assert.Contains(driver.Events(), told => told is TechUnlocked { TechId: var id } && id == Recorded.Id);
+    }
+
+    [Fact]
+    public void A_tech_whose_validations_all_get_a_record_succeeds_and_says_so_once()
+    {
+        var driver = Driver();
+        PlaceMeterAndPowerOn(driver);
+        driver.Events();
+
+        driver.Slice(TimeSpan.FromMilliseconds(4));
+        Assert.Equal([new TechSucceeded(Validated.Id, Validated.NameKey)], driver.Events().OfType<TechSucceeded>());
+
+        // The trials after the first leave the record or raise it: the tech already succeeded.
+        driver.Slice(TimeSpan.FromMilliseconds(8));
+        Assert.Empty(driver.Events().OfType<TechSucceeded>());
+    }
+
+    [Fact]
+    public void A_record_raised_on_a_validation_that_already_had_one_says_nothing()
+    {
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id, 1);
+        career.Measured(new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id), 1);
+        var driver = new LoopDriver(career, techs: new TechTree([Validated], TestParts.Registry(), [Ticks]));
+        PlaceMeterAndPowerOn(driver);
+
+        var after = driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        Assert.Equal(1e6, after.Career.Records[new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id)], 6);
+        Assert.Empty(driver.Events().OfType<TechSucceeded>());
+    }
+
+    [Fact]
+    public void A_record_that_both_completes_a_tech_and_unlocks_another_says_both_in_the_unlock()
+    {
+        var driver = Driver(techs: [Validated, Recorded]);
+        PlaceMeterAndPowerOn(driver);
+
+        driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        var events = driver.Events();
+        Assert.Contains(new TechUnlocked(Recorded.Id, Recorded.NameKey, new TechSucceeded(Validated.Id, Validated.NameKey)), events);
+        Assert.Empty(events.OfType<TechSucceeded>());
+    }
+
+    [Fact]
+    public void A_tech_whose_validations_already_had_a_record_when_it_unlocks_is_not_announced_as_succeeded()
+    {
+        var driver = Driver(techs: [Locked, Validated]);
+        PlaceMeterAndPowerOn(driver);
+        driver.Slice(TimeSpan.FromMilliseconds(4));
+        // Only the unlocked tech succeeds with the record; the locked one is not told.
+        Assert.Equal([new TechSucceeded(Validated.Id, Validated.NameKey)], driver.Events().OfType<TechSucceeded>());
+
+        driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
+        driver.Slice(TimeSpan.FromMilliseconds(1));
+
+        var events = driver.Events();
+        Assert.Contains(new TechUnlocked(Locked.Id, Locked.NameKey), events);
+        Assert.Empty(events.OfType<TechSucceeded>());
     }
 
     [Fact]

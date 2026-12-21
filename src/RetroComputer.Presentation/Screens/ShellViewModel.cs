@@ -66,6 +66,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Takes every event waiting, in order, and hands those of the career shown to it.</summary>
     public void TakeEvents()
     {
+        (CurrentScreen as CareerViewModel)?.BeginEvents();
         while (_channels.TryTakeEvent(out var gameEvent))
         {
             if (CurrentScreen is not CareerViewModel career)

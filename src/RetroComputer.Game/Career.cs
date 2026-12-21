@@ -162,6 +162,12 @@ public sealed class Career
         return true;
     }
 
+    /// <summary>Whether the tech is unlocked.</summary>
+    public bool IsUnlocked(string techId) => _unlockedTechs.Contains(techId);
+
+    /// <summary>Whether the metric of the validation has a record.</summary>
+    public bool HasRecord(RecordId record) => _records.ContainsKey(record);
+
     /// <summary>A record reached earlier, as a saved career brings it back.</summary>
     internal void RestoreRecord(RecordId record, double value) => _records[record] = value;
 
