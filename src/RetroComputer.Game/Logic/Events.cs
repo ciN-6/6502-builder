@@ -54,7 +54,20 @@ public sealed record PartExceptionThrown(string ModId, string PartId, int Placed
 /// <summary>A tech unlocked: its batch is in the inventory and its money paid.</summary>
 /// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
-public sealed record TechUnlocked(string TechId, string NameKey) : GameEvent;
+/// <param name="Succeeded">
+/// The tech that succeeded with the same record, if any: told here rather than by its own <see cref="TechSucceeded"/>, so
+/// one announcement says both.
+/// </param>
+public sealed record TechUnlocked(string TechId, string NameKey, TechSucceeded? Succeeded = null) : GameEvent;
+
+/// <summary>
+/// A tech succeeded: a trial's first record gave the last of its validations a record. Told once, when it happens, for a
+/// tech unlocked then; never when a career is opened, nor for a tech whose validations already had a record when it unlocks.
+/// When the same record also unlocks a tech, it comes in that <see cref="TechUnlocked"/> instead.
+/// </summary>
+/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="NameKey">The key of its translated name.</param>
+public sealed record TechSucceeded(string TechId, string NameKey) : GameEvent;
 
 /// <summary>
 /// The answer to an <see cref="AskHint"/>: what the judge of each of the tech's validations saw, the first thing a hint

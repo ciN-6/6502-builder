@@ -103,7 +103,8 @@ public sealed class AssemblyTests : IDisposable
 
         Assert.Empty(ran.OfType<Rejected>());
         Assert.True(career.Records[BlinkRecord] > 0);
-        Assert.Contains(new TechUnlocked(TechId, "core.tech.assembly"), ran);
+        Assert.Contains(
+            new TechUnlocked(TechId, "core.tech.assembly", new TechSucceeded("core.rom-full-of-instructions", "core.tech.rom-full-of-instructions")), ran);
         Assert.Contains(TechId, career.UnlockedTechs);
         Assert.Equal(money + 5000, career.Money.Cents);
     }

@@ -790,19 +790,23 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void UnlockReadyTechs()
     {
         foreach (var tech in PlayedCareer.UnlockReadyTechs(_techs))
+            Unlocked(tech);
+    }
+
+    /// <summary>A tech just unlocked: its equipment comes at its first grade, its validations will judge, and the view is told.</summary>
+    private void Unlocked(TechData tech, TechSucceeded? succeeded = null)
+    {
+        // Equipment a tech hands out comes at its first grade, unless the career already owns one.
+        foreach (var batch in tech.Batch)
         {
-            // Equipment a tech hands out comes at its first grade, unless the career already owns one.
-            foreach (var batch in tech.Batch)
-            {
-                if (_registry.TryGet(batch.PartId, out var part) && part.Data.IsEquipment && part.Data.Grades.Count > 0
-                    && !PlayedCareer.EquipmentGrades.ContainsKey(batch.PartId))
-                    PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
-            }
-            _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey));
-            if (tech.Validations.Count > 0)
-                _validationsStale = true;
-            _careerChanged = _unsaved = _saveNow = true;
+            if (_registry.TryGet(batch.PartId, out var part) && part.Data.IsEquipment && part.Data.Grades.Count > 0
+                && !PlayedCareer.EquipmentGrades.ContainsKey(batch.PartId))
+                PlayedCareer.OwnGrade(batch.PartId, part.Data.Grades[0].Id);
         }
+        _events.Enqueue(new TechUnlocked(tech.Id, tech.NameKey, succeeded));
+        if (tech.Validations.Count > 0)
+            _validationsStale = true;
+        _careerChanged = _unsaved = _saveNow = true;
     }
 
     private void Remove(RemovePart command)
@@ -1239,12 +1243,53 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var raised = false;
         // Indexed: a foreach over the interface boxes its enumerator, and a trial may complete every few hundred cycles.
         var metrics = run.Validation.Metrics;
+        var first = true;
+        for (var m = 0; m < metrics.Count; m++)
+            first &= !career.HasRecord(new RecordId(run.Validation.Id, metrics[m].Id));
         for (var m = 0; m < metrics.Count; m++)
             raised |= career.Measured(new RecordId(run.Validation.Id, metrics[m].Id), metrics[m].Measure(trial));
         if (!raised) return;
 
         _careerChanged = _unsaved = true;
-        UnlockReadyTechs();
+        if (first)
+            ValidationRecorded(run.Validation.Id);
+        else
+            UnlockReadyTechs();
+    }
+
+    /// <summary>
+    /// A validation's first record: the techs unlocked whose validations now all have one succeed, and the techs it unlocks
+    /// unlock. The last tech unlocked tells the first that succeeded, so one announcement says both; the others tell their own.
+    /// </summary>
+    private void ValidationRecorded(string validationId)
+    {
+        var career = PlayedCareer;
+        var succeeded = new List<TechSucceeded>();
+        foreach (var tech in _techs.Techs)
+        {
+            if (career.IsUnlocked(tech.Id) && Names(tech, validationId) && career.HasSucceeded(tech))
+                succeeded.Add(new TechSucceeded(tech.Id, tech.NameKey));
+        }
+
+        var ready = career.UnlockReadyTechs(_techs);
+        var told = ready.Count > 0 && succeeded.Count > 0 ? succeeded[0] : null;
+        foreach (var tech in succeeded)
+        {
+            if (tech != told)
+                _events.Enqueue(tech);
+        }
+        for (var t = 0; t < ready.Count; t++)
+            Unlocked(ready[t], t == ready.Count - 1 ? told : null);
+    }
+
+    private static bool Names(TechData tech, string validationId)
+    {
+        foreach (var id in tech.Validations)
+        {
+            if (id == validationId)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Compiles the build into a new topology and, while switched on, hands the circuit to the engine.</summary>
