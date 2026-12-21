@@ -9,6 +9,6 @@ A **cable** carries several conductors between two ends, conductor *i* joining p
 
 ## Consequences
 
-- The contract goes from 0.18 to 0.19, since older readers do not know `conductors`.
+- The contract goes up by one minor version (0.20 to 0.21 when it landed, other changes having taken the numbers first), since older readers do not know `conductors`.
 - A placed wire's ends are rows of points with an orientation, also for a single conductor; the save format changes with no migration, as no `v*` release exists yet.
 - Changing the number of conductors of a part changes its shape, so saved copies become ghost parts.

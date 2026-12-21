@@ -106,11 +106,26 @@ public sealed record TwoLeadPackage : Package
     public int? MaxSpan { get; }
 }
 
-/// <summary>A wire, such as a jumper: no pins of its own, two ends that plug into holes or onto pins.</summary>
+/// <summary>
+/// A wire, such as a jumper, or a cable: no pins of its own, two ends that plug into holes or onto pins. A wire is a
+/// cable of one conductor (ADR-0012): conductor <c>i</c> joins plug <c>i</c> of one end to plug <c>i</c> of the other,
+/// each in its own net.
+/// </summary>
 public sealed record WirePackage : Package
 {
+    /// <param name="conductors">How many conductors it has, at least 1; 1, the default, for a wire.</param>
+    /// <exception cref="ArgumentOutOfRangeException">There are fewer than one conductor.</exception>
+    public WirePackage(int conductors = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(conductors, 1);
+        Conductors = conductors;
+    }
+
     /// <inheritdoc/>
     public override int PinCount => 0;
+
+    /// <summary>How many conductors run side by side between the two ends, which are each a row of as many plugs.</summary>
+    public int Conductors { get; }
 }
 
 /// <summary>

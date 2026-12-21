@@ -301,6 +301,37 @@ public sealed class ModLoaderTests
         Assert.Contains(said, error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{ "kind": "wire" }""", 1)]
+    [InlineData("""{ "kind": "wire", "conductors": 8 }""", 8)]
+    public void A_wire_package_has_one_conductor_unless_it_says_more(string package, int conductors)
+    {
+        using var mods = new TestMods();
+        mods.Mod("cab");
+        mods.Write("cab", "parts/cable.json", $$"""{ "id": "cab.cable", "nameKey": "cab.part.cable", "package": {{package}}, "price": 1 }""");
+
+        Assert.True(ModLoader.Load(mods.Path).Parts.TryGet("cab.cable", out var cable));
+        var data = cable.Data;
+
+        Assert.Equal(new WirePackage(conductors), data.Package);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("2.5")]
+    [InlineData("\"eight\"")]
+    public void A_wire_package_with_fewer_than_one_conductor_or_a_fraction_is_refused_naming_the_file(string conductors)
+    {
+        using var mods = new TestMods();
+        mods.Mod("cab");
+        mods.Write("cab", "parts/cable.json", $$"""{ "id": "cab.cable", "nameKey": "cab.part.cable", "package": { "kind": "wire", "conductors": {{conductors}} }, "price": 1 }""");
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.EndsWith(Path.Combine("parts", "cable.json"), error.File, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_folder_with_no_mod_file_is_not_a_mod()
     {

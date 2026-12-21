@@ -346,7 +346,9 @@ public static class ModLoader
             "module" => new ModulePackage(Pins()),
             "board" => new BoardPackage(),
             "two-lead" => new TwoLeadPackage(package.MaxSpan),
-            "wire" => new WirePackage(),
+            "wire" => package.Conductors is < 1
+                ? throw new ModLoadException(file, "a wire package has at least one conductor (conductors).")
+                : new WirePackage(package.Conductors ?? 1),
             "headers" => new HeaderPackage(
                 package.WidthMils ?? throw new ModLoadException(file, "a headers package says how wide its board is (widthMils)."),
                 package.HeightMils ?? throw new ModLoadException(file, "a headers package says how high its board is (heightMils)."),

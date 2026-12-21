@@ -111,6 +111,9 @@ internal sealed class PackageFile
     /// <summary>For two leads, how many pin pitches apart they reach at most.</summary>
     public int? MaxSpan { get; init; }
 
+    /// <summary>For a wire, how many conductors it has; 1 when absent. Read as a number, so a fraction is refused.</summary>
+    public int? Conductors { get; init; }
+
     /// <summary>For an instrument's board, how wide it is, in thousandths of an inch.</summary>
     public int? WidthMils { get; init; }
 
