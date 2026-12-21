@@ -67,7 +67,7 @@ public sealed partial class ShopViewModel : ObservableObject
     private ShopItemViewModel NewItem(ShopOffer offer)
     {
         var data = _parts.TryGet(offer.PartId, out var part) ? part.Data : null;
-        var nameKey = offer.Grade is not null && data?.Grade(offer.Grade) is { } grade ? grade.NameKey : data?.NameKey ?? offer.PartId;
+        var nameKey = data?.NameKeyAt(offer.Grade) ?? offer.PartId;
         var name = new MessageText(_localizer, new Message(nameKey));
         var price = new MessageText(_localizer, PriceMessage(offer.Price));
         return new ShopItemViewModel(offer, name, price);
@@ -84,8 +84,8 @@ public sealed partial class ShopItemViewModel(ShopOffer offer, MessageText name,
     /// <summary>The part's id: <c>core.wire</c>.</summary>
     public string PartId { get; } = offer.PartId;
 
-    /// <summary>The grade's id; <see langword="null"/> for a part without grades.</summary>
-    public string? Grade { get; } = offer.Grade;
+    /// <summary>The grade's id; <c>standard</c> for a part that declares none.</summary>
+    public string Grade { get; } = offer.Grade;
 
     /// <summary>Whether it sells a better grade of equipment, one copy at a time out of a positive balance.</summary>
     public bool IsEquipmentGrade { get; } = offer.Kind == ShopOfferKind.EquipmentGrade;

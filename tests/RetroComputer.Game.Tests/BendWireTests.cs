@@ -27,7 +27,7 @@ public sealed class BendWireTests : IDisposable
         Assert.True(after.Topology.Version > before.Topology.Version);
         Assert.True(driver.Career.MainWorkbench.Build.TryGetWire(WireId, out var wire));
         Assert.Equal(
-            new PlacedWire(WireId, TestParts.Wire.Id, null, Hole("a1"), Hole("b4"), []),
+            new PlacedWire(WireId, TestParts.Wire.Id, "standard", Hole("a1"), Hole("b4"), []),
             wire with { Bends = [] });
         Assert.Equal([new WorkbenchPoint(150, -200), new WorkbenchPoint(250, -100)], wire.Bends);
         Assert.False(driver.Career.MainWorkbench.Build.IsFree(Board, "a1"));

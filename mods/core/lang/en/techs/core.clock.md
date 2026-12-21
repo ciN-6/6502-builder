@@ -32,4 +32,4 @@ processors of its time, it does not mind being slowed down, stopped, or driven b
 
 Each rising and falling edge of *PHI2* is half of one cycle of the processor: on every cycle it puts a new
 address on `A0` to `A15`. A faster module, at {core.clock-module.grade.fast.frequency}, will be for sale once
-you write your programs in assembly.
+you have gone on from writing your programs in assembly.

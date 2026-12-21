@@ -57,7 +57,7 @@ public sealed class WorkbenchTests
         _workbench.DropPart(Breadboard.Data.Id, new PaintPoint(3120, 870));
 
         var place = Assert.IsType<PlacePart>(Assert.Single(_channels.Sent));
-        Assert.Equal(new PlacePart(1, BoardId, Breadboard.Data.Id, null, new WorkbenchPoint(0, 0)), place with { PlantedPins = null });
+        Assert.Equal(new PlacePart(1, BoardId, Breadboard.Data.Id, "standard", new WorkbenchPoint(0, 0)), place with { PlantedPins = null });
         Assert.Empty(place.PlantedPins ?? []);
     }
 
@@ -102,7 +102,7 @@ public sealed class WorkbenchTests
         _workbench.ConnectHoles(Hole("a5") + new PaintPoint(20, -10), Hole("tp3"));
 
         var wire = Assert.IsType<AddWire>(_channels.Sent[^1]);
-        Assert.Equal(new AddWire(2, 2, TestParts.Wire.Id, null, CircuitPoint.AtHole(BoardId, "a5"), CircuitPoint.AtHole(BoardId, "tp3")), wire);
+        Assert.Equal(new AddWire(2, 2, TestParts.Wire.Id, "standard", CircuitPoint.AtHole(BoardId, "a5"), CircuitPoint.AtHole(BoardId, "tp3")), wire);
         Frame();
         Assert.Single(_workbench.Layout.Wires);
     }

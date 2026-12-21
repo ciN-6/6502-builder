@@ -15,8 +15,11 @@ public sealed class PartData
     /// <param name="nameKey">The key of the part's translated name.</param>
     /// <param name="pins">The pins, numbered from 1 in order.</param>
     /// <param name="package">The package, with as many pins as the part.</param>
-    /// <param name="price">The price of the part when it has no grades; with grades, each grade has its own.</param>
-    /// <param name="grades">The grades, ids unique within the part; none by default.</param>
+    /// <param name="price">The price of the part's implicit standard grade; a declared grade has its own.</param>
+    /// <param name="grades">
+    /// The grades, ids unique within the part. A part that declares none has a single implicit one,
+    /// <see cref="StandardGradeId"/>, at its price.
+    /// </param>
     /// <param name="controls">The controls the player sets, ids unique within the part; none by default.</param>
     /// <param name="visualChannels">What the part shows, ids unique within the part; none by default.</param>
     /// <param name="reading">The layout of an instrument's reading; none by default.</param>
@@ -76,13 +79,15 @@ public sealed class PartData
         if (package.PinCount != pins.Count)
             throw new ArgumentException($"The package of '{id}' has {package.PinCount} pins, the part {pins.Count}.", nameof(package));
 
-        grades ??= [];
+        HasImplicitGrade = grades is not { Count: > 0 };
+        grades = HasImplicitGrade ? [new GradeData(StandardGradeId, StandardGradeNameKey, price)] : grades!;
         controls ??= [];
         visualChannels ??= [];
         RequireUniqueIds(id, grades.Select(grade => grade.Id), "grade", nameof(grades));
         RequireUniqueIds(id, controls.Select(control => control.Id), "control", nameof(controls));
         RequireUniqueIds(id, visualChannels.Select(channel => channel.Id), "visual channel", nameof(visualChannels));
         RequireGradesWithinControls(id, grades, controls);
+        RequireGradesFromLowest(id, grades);
 
         contacts ??= [];
         resistors ??= [];
@@ -114,6 +119,12 @@ public sealed class PartData
         Socket = socket;
     }
 
+    /// <summary>The id of the single grade a part that declares none has.</summary>
+    public const string StandardGradeId = "standard";
+
+    /// <summary>The key of the translated name of the implicit standard grade.</summary>
+    public const string StandardGradeNameKey = "core.grade.standard";
+
     /// <summary>The id, prefixed with the mod's id: <c>core.w65c02s</c>.</summary>
     public string Id { get; }
 
@@ -129,11 +140,17 @@ public sealed class PartData
     /// <summary>The package.</summary>
     public Package Package { get; }
 
-    /// <summary>The price of the part when it has no grades.</summary>
+    /// <summary>The price of the part's first grade.</summary>
     public Money Price { get; }
 
-    /// <summary>The grades, each with its price.</summary>
+    /// <summary>The grades, each with its price; at least one, the lowest first: none dearer than the one after it.</summary>
     public IReadOnlyList<GradeData> Grades { get; }
+
+    /// <summary>The lowest grade: the first.</summary>
+    public GradeData LowestGrade => Grades[0];
+
+    /// <summary>Whether the part declares no grade, so that its only grade is the implicit standard one.</summary>
+    public bool HasImplicitGrade { get; }
 
     /// <summary>The controls the player sets.</summary>
     public IReadOnlyList<ControlData> Controls { get; }
@@ -206,6 +223,15 @@ public sealed class PartData
         return null;
     }
 
+    /// <summary>
+    /// Whether this is the part's implicit standard grade, the only one of a part that declares none: it is the part
+    /// itself, with nothing to tell it apart by.
+    /// </summary>
+    public bool IsImplicitGrade(string? id) => HasImplicitGrade && id is (null or StandardGradeId);
+
+    /// <summary>The key of the translated name of a copy of the part at a grade: the grade's, or the part's own for its implicit grade.</summary>
+    public string NameKeyAt(string? gradeId) => !IsImplicitGrade(gradeId) && Grade(gradeId) is { } grade ? grade.NameKey : NameKey;
+
     /// <summary>The index of the control with this id, in the order the part declares them, or −1.</summary>
     public int ControlIndex(string id)
     {
@@ -214,6 +240,17 @@ public sealed class PartData
             if (Controls[i].Id == id) return i;
         }
         return -1;
+    }
+
+    private static void RequireGradesFromLowest(string partId, IReadOnlyList<GradeData> grades)
+    {
+        for (var i = 1; i < grades.Count; i++)
+        {
+            if (grades[i].Price.Cents < grades[i - 1].Price.Cents)
+                throw new ArgumentException(
+                    $"The grades of '{partId}' go from the lowest to the highest, so none costs less than the one before it: '{grades[i].Id}' costs less than '{grades[i - 1].Id}'.",
+                    nameof(grades));
+        }
     }
 
     private static void RequireGradesWithinControls(string partId, IReadOnlyList<GradeData> grades, IReadOnlyList<ControlData> controls)

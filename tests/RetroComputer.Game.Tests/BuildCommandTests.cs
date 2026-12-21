@@ -21,7 +21,7 @@ public sealed class BuildCommandTests
 
         Assert.Equal(command, snapshot.LastCommandId);
         var part = Assert.Single(snapshot.Topology.Parts);
-        Assert.Equal(new PlacedPart(Board, TestParts.Board.Id, null, new WorkbenchPoint(1000, 2000), []), part.Part with { PlantedPins = [] });
+        Assert.Equal(new PlacedPart(Board, TestParts.Board.Id, "standard", new WorkbenchPoint(1000, 2000), []), part.Part with { PlantedPins = [] });
         Assert.True(snapshot.Topology.Version > topologyBefore);
         Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
         Assert.Equal(2, careerBefore.Copies(TestParts.Board.Id));

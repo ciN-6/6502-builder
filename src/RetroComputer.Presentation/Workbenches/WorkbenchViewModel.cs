@@ -1121,11 +1121,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// </summary>
     private string? GradeOf(PartData data)
     {
-        if (data.Grades.Count == 0)
-            return null;
         if (Inventory.InHand is { } item && item.PartId == data.Id)
             return item.Grade;
-        return Inventory.Items.FirstOrDefault(line => line.PartId == data.Id)?.Grade ?? data.Grades[0].Id;
+        return Inventory.Items.FirstOrDefault(line => line.PartId == data.Id)?.Grade ?? data.LowestGrade.Id;
     }
 
     private static int OnGrid(double mils) => (int)Math.Round(mils / Package.PinPitchMils) * Package.PinPitchMils;

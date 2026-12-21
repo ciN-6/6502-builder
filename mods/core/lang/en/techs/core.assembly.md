@@ -168,6 +168,7 @@ each step of `ror` through the carry, always the same way, for two whole turns: 
 ## A faster clock
 
 At {core.clock-module.grade.slow.frequency}, each turn of the loop takes several seconds. The clock module also comes
-at {core.clock-module.grade.fast.frequency}: *Assembly* puts it for sale in the Shop, for
-{core.clock-module.grade.fast.price}. It is equipment: you buy it once, out of a positive balance, and keep it. Your
-clock module is then the faster one, and its knob turns on to 20, 50, 100, 200 and {core.clock-module.grade.fast.frequency}.
+at {core.clock-module.grade.fast.frequency}, for {core.clock-module.grade.fast.price}. It is equipment: you buy it
+once, out of a positive balance, and keep it. It goes on sale in the Shop once you have moved on from *Assembly* to the
+tech that follows it. Your clock module is then the faster one, and its knob turns on to 20, 50, 100, 200 and
+{core.clock-module.grade.fast.frequency}.

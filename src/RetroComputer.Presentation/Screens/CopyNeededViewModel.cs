@@ -38,8 +38,9 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
         Prompt = new MessageText(localizer, new Message("core.ui.copy-needed.message"));
         var partName = MessageArgument.Key("part", part?.NameKey ?? needed.PartId);
         Part = new MessageText(localizer, new Message(part?.NameKey ?? needed.PartId));
-        if (needed.Grade is not null)
-            Grade = new MessageText(localizer, new Message(part?.Grade(needed.Grade)?.NameKey ?? needed.Grade));
+        var named = needed.Grade is not null && part?.IsImplicitGrade(needed.Grade) != true;
+        if (named && needed.Grade is { } gradeId)
+            Grade = new MessageText(localizer, new Message(part?.Grade(gradeId)?.NameKey ?? gradeId));
         var price = ShopViewModel.PriceMessage(needed.Price);
         Price = new MessageText(localizer, new Message("core.ui.copy-needed.price", MessageArgument.Message("price", price)));
         BuyLabel = new MessageText(localizer, new Message("core.ui.copy-needed.buy", MessageArgument.Message("price", price)));
@@ -47,7 +48,7 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
         _equipmentGrade = part is { IsEquipment: true } && needed.Grade is not null && IndexOfGrade(part, needed.Grade) > 0;
         // The logic thread's refusal (not for sale yet) holds whatever the money; short of it, the balance decides.
         _refusal = needed.RefusalKey is { } key
-            ? new Message(key, needed.Grade is null ? [partName] : [partName, part?.Grade(needed.Grade)?.NameKey is { } gradeKey ? MessageArgument.Key("grade", gradeKey) : MessageArgument.Raw("grade", needed.Grade)])
+            ? new Message(key, !named || needed.Grade is not { } grade ? [partName] : [partName, part?.Grade(grade)?.NameKey is { } gradeKey ? MessageArgument.Key("grade", gradeKey) : MessageArgument.Raw("grade", grade)])
             : null;
         _reasonMessage = _refusal ?? new Message(RejectionKeys.MoneyNotPositive, partName);
         _localizer = localizer;

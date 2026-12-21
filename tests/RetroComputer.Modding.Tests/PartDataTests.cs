@@ -81,10 +81,29 @@ public sealed class PartDataTests
     {
         var part = Inverter();
 
-        Assert.Empty(part.Grades);
         Assert.Empty(part.Controls);
         Assert.Empty(part.VisualChannels);
         Assert.Null(part.Reading);
+    }
+
+    [Fact]
+    public void A_part_that_declares_no_grade_has_one_implicit_standard_grade_at_its_price()
+    {
+        var part = Inverter();
+
+        var grade = Assert.Single(part.Grades);
+        Assert.Equal(("standard", "core.grade.standard", part.Price), (grade.Id, grade.NameKey, grade.Price));
+        Assert.Same(grade, part.Grade("standard"));
+    }
+
+    [Fact]
+    public void A_part_that_declares_grades_gets_no_implicit_one()
+    {
+        var part = new PartData(
+            "test.dial", "test.part.dial", [new(1, "A", PinKind.PushPull), new(2, "B", PinKind.Power)], new ModulePackage(2),
+            new Money(100), grades: [new("only", "test.grade.only", new Money(100))]);
+
+        Assert.Equal(["only"], part.Grades.Select(grade => grade.Id));
     }
 
     [Fact]
@@ -115,6 +134,38 @@ public sealed class PartDataTests
         GradeData[] grades = [new("slow", "a", new Money(1)), new("slow", "b", new Money(2))];
 
         Assert.Throws<ArgumentException>(() => Inverter(grades: grades));
+    }
+
+    [Fact]
+    public void Grades_come_from_the_cheapest_to_the_dearest_so_that_the_first_is_the_lowest()
+    {
+        GradeData[] grades = [new("fast", "a", new Money(30)), new("slow", "b", new Money(10))];
+
+        Assert.Throws<ArgumentException>(() => Inverter(grades: grades));
+    }
+
+    [Fact]
+    public void The_lowest_grade_is_the_first()
+    {
+        GradeData[] grades = [new("slow", "a", new Money(10)), new("fast", "b", new Money(30))];
+
+        Assert.Equal("slow", Inverter(grades: grades).LowestGrade.Id);
+        Assert.Equal("standard", Inverter().LowestGrade.Id);
+    }
+
+    [Fact]
+    public void A_declared_grade_named_standard_keeps_its_own_name_key_where_the_implicit_one_has_the_parts()
+    {
+        var declared = Inverter(grades: [new("standard", "test.grade.mine", new Money(50))]);
+
+        Assert.False(declared.IsImplicitGrade("standard"));
+        Assert.Equal("test.grade.mine", declared.NameKeyAt("standard"));
+
+        var implicitly = Inverter();
+
+        Assert.True(implicitly.IsImplicitGrade("standard"));
+        Assert.True(implicitly.IsImplicitGrade(null));
+        Assert.Equal("test.part.inverter", implicitly.NameKeyAt("standard"));
     }
 
     [Fact]

@@ -123,41 +123,31 @@ public sealed class RotationValidationTests : IDisposable
     }
 
     [Fact]
-    public void The_500_Hz_grade_is_refused_on_a_negative_balance()
+    public void The_500_Hz_grade_is_not_for_sale_after_Assembly_since_no_tech_follows_it()
     {
-        CopyReference(Changed, career =>
-        {
-            career["money"] = -100;
-            return career;
-        }, workbench => workbench);
-        var career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
 
         loop.Send(new Buy(1, "core.clock-module", "fast", 1));
         loop.RunSlice();
 
-        Assert.Equal(RejectionKeys.MoneyNotPositive, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
-        Assert.Equal(0, career.Inventory.Count("core.clock-module"));
+        Assert.Equal(RejectionKeys.GradeNotAvailable, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
+        Assert.Equal(0, career.Inventory.Count("core.clock-module", "fast"));
     }
 
     [Fact]
-    public void Bought_after_Assembly_a_500_Hz_clock_module_in_place_of_the_slow_one_makes_the_trial_run_faster()
+    public void Given_a_500_Hz_clock_module_in_place_of_the_slow_one_makes_the_trial_run_faster()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var clock = new HandClock();
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
-        var money = career.Money.Cents;
         Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var slow));
         var controls = career.MainWorkbench.Build.Controls.Where(control => control.Key.PartId == Clock).ToList();
 
-        // The copy bought comes at its grade; the one on the build keeps its own until it is swapped for it.
-        loop.Send(new Buy(10, "core.clock-module", "fast", 1));
-        loop.RunSlice();
-        Assert.Empty(Events(loop).OfType<Rejected>());
-        Assert.Equal(1, career.Inventory.Count("core.clock-module", "fast"));
+        // The copy owned is at its grade; the one on the build keeps its own until it is swapped for it.
+        career.Inventory.Add("core.clock-module", "fast");
         Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var kept));
         Assert.Equal("slow", kept.Grade);
-        Assert.Equal(money - 3000, career.Money.Cents);
 
         // The new module takes a new id: an id given before on the workbench is never given again.
         var fast = career.MainWorkbench.Build.Parts.Max(part => part.Id) + career.MainWorkbench.Build.Wires.Max(wire => wire.Id) + 1;
