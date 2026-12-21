@@ -81,10 +81,29 @@ public sealed class PartDataTests
     {
         var part = Inverter();
 
-        Assert.Empty(part.Grades);
         Assert.Empty(part.Controls);
         Assert.Empty(part.VisualChannels);
         Assert.Null(part.Reading);
+    }
+
+    [Fact]
+    public void A_part_that_declares_no_grade_has_one_implicit_standard_grade_at_its_price()
+    {
+        var part = Inverter();
+
+        var grade = Assert.Single(part.Grades);
+        Assert.Equal(("standard", "core.grade.standard", part.Price), (grade.Id, grade.NameKey, grade.Price));
+        Assert.Same(grade, part.Grade("standard"));
+    }
+
+    [Fact]
+    public void A_part_that_declares_grades_gets_no_implicit_one()
+    {
+        var part = new PartData(
+            "test.dial", "test.part.dial", [new(1, "A", PinKind.PushPull), new(2, "B", PinKind.Power)], new ModulePackage(2),
+            new Money(100), grades: [new("only", "test.grade.only", new Money(100))]);
+
+        Assert.Equal(["only"], part.Grades.Select(grade => grade.Id));
     }
 
     [Fact]

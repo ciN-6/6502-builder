@@ -499,6 +499,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private void Place(PlacePart command)
     {
+        command = command with { Grade = GradeFor(command.PartId, command.Grade) };
         if (!CanTakeNewPart(command, command.PlacedId, command.PartId, command.Grade, out var registered)) return;
 
         var pins = command.PlantedPins ?? [];
@@ -853,6 +854,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private void Add(AddWire command)
     {
+        command = command with { Grade = GradeFor(command.PartId, command.Grade) };
         if (!CanTakeNewPart(command, command.PlacedId, command.PartId, command.Grade, out _)) return;
         if (command.From == command.To)
         {
@@ -1108,6 +1110,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _unsaved = true;
     }
 
+    /// <summary>The grade a command names, or the standard one a part that declares no grade has when it names none.</summary>
+    private string? GradeFor(string partId, string? grade) =>
+        _registry.TryGet(partId, out var registered) ? registered.ResolveGrade(grade) : grade;
+
     /// <summary>Checks what placing any part or wire needs: a free id, a known part and grade, a copy in the inventory.</summary>
     private bool CanTakeNewPart(Command command, int placedId, string partId, string? grade, [NotNullWhen(true)] out RegisteredPart? registered)
     {
@@ -1129,7 +1135,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         var name = EventArgument.Key("part", registered.Data.NameKey);
-        if (grade is null && registered.Data.Grades.Count > 0)
+        if (grade is null)
         {
             Reject(command, RejectionKeys.GradeNeeded, name);
             return false;

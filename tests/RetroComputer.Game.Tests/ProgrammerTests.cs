@@ -190,7 +190,7 @@ public sealed class ProgrammerTests : IDisposable
         var loaded = data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build;
 
         Assert.True(loaded.TryGetSocketed(Programmer, out var socketed));
-        Assert.Equal(new PlacedPart(Chip, TestParts.Memory.Id, null, new WorkbenchPoint(1100, 2300), [], Programmer), socketed with { PlantedPins = [] });
+        Assert.Equal(new PlacedPart(Chip, TestParts.Memory.Id, "standard", new WorkbenchPoint(1100, 2300), [], Programmer), socketed with { PlantedPins = [] });
         Assert.Empty(socketed.PlantedPins);
         Assert.Equal([0xEA, 0x00, 0x80, 0x42], loaded.Content(Chip).ToArray());
         var parts = JsonNode.Parse(File.ReadAllText(data.WorkbenchFile("career-1", "main")))!["parts"]!.AsArray();

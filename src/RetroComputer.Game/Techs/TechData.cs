@@ -17,7 +17,7 @@ public sealed class TechData
     /// <param name="simulationSpeedCeiling">The highest simulation speed it allows; real time by default.</param>
     /// <param name="validations">The ids of its validations; none by default.</param>
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
-    /// <param name="grades">The grades it makes available in the Shop, beyond each part's first; none by default.</param>
+    /// <param name="unlockedParts">The parts it unlocks, each at a grade, which go on sale in the Shop once it completes; none by default.</param>
     /// <param name="partsToPlace">Its parts to place, and how many the main build should hold in all; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
@@ -31,7 +31,7 @@ public sealed class TechData
         double simulationSpeedCeiling = 1,
         IReadOnlyList<string>? validations = null,
         IReadOnlyList<string>? hints = null,
-        IReadOnlyList<AvailableGrade>? grades = null,
+        IReadOnlyList<UnlockedPart>? unlockedParts = null,
         IReadOnlyList<PartToPlace>? partsToPlace = null,
         string source = "")
     {
@@ -57,7 +57,7 @@ public sealed class TechData
         Hints = [.. hints ?? []];
         if (Hints.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
-        Grades = [.. grades ?? []];
+        UnlockedParts = [.. unlockedParts ?? []];
         PartsToPlace = [.. partsToPlace ?? []];
         Source = source;
     }
@@ -93,10 +93,11 @@ public sealed class TechData
     public IReadOnlyList<string> Hints { get; }
 
     /// <summary>
-    /// The grades it makes available in the Shop once unlocked, such as a clock module's 500 Hz. A part its batch holds
-    /// is sold at its first grade; a better one waits for a tech that lists it here.
+    /// The parts it unlocks, each at a grade, such as a clock module's 500 Hz: they go on sale in the Shop once the tech
+    /// is completed, that is once a tech that follows it in the tech tree has unlocked. A part its batch holds is on
+    /// sale at its lowest grade from the unlock, whether listed here or not.
     /// </summary>
-    public IReadOnlyList<AvailableGrade> Grades { get; }
+    public IReadOnlyList<UnlockedPart> UnlockedParts { get; }
 
     /// <summary>
     /// The parts its explanation has the player place, in the order the Instruction panel counts them; none for a tech
@@ -129,10 +130,10 @@ public sealed record PartToPlace(string PartId, int Count)
     public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, $"A tech has the player place at least one '{PartId}'.");
 }
 
-/// <summary>A grade of a part that a tech makes available in the Shop.</summary>
+/// <summary>A part a tech unlocks, at a grade, for the Shop to sell once the tech is completed.</summary>
 /// <param name="PartId">The part's id: <c>core.clock-module</c>.</param>
-/// <param name="Grade">The grade's id: <c>fast</c>.</param>
-public sealed record AvailableGrade(string PartId, string Grade);
+/// <param name="Grade">The grade's id: <c>fast</c>; <see langword="null"/> for the part's lowest.</param>
+public sealed record UnlockedPart(string PartId, string? Grade = null);
 
 /// <summary>What a tech waits for before it unlocks: a record reaching a threshold, or a part placed on the main build.</summary>
 public abstract record UnlockCondition

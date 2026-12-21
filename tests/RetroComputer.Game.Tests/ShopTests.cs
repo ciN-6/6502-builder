@@ -8,15 +8,16 @@ namespace RetroComputer.Game.Tests;
 public sealed class ShopTests
 {
     /// <summary>
-    /// No unlock condition: two wires and the lever at its basic grade, which makes the lever's pro grade available,
-    /// and pays 3.00.
+    /// No unlock condition: two wires and the lever at its basic grade, and pays 3.00. It unlocks the lever's pro grade,
+    /// once a tech follows it (<see cref="TestTechs.Follower"/>).
     /// </summary>
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening",
         unlockConditions: [],
         batch: [new(TestParts.Wire.Id, 2), new(TestParts.Lever.Id, 1)],
         money: new Money(300),
-        grades: [new AvailableGrade(TestParts.Lever.Id, "pro")],
+        validations: ["test.opening.validation"],
+        unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 
     /// <summary>Unlocked once a wire is drawn: pays 20.00.</summary>
@@ -30,7 +31,15 @@ public sealed class ShopTests
     {
         var career = new Career(new Money(cents));
         career.Inventory.Add(TestParts.Inverter.Id);
-        return new LoopDriver(career, techs: TestTechs.Tree(techs.Length > 0 ? techs : [Opening]));
+        TechData[] all = techs.Length > 0 ? techs : [Opening];
+        if (all.Contains(Opening))
+        {
+            // Unlocking the follower completes Opening.
+            var follower = TestTechs.Follower(Opening);
+            all = [.. all, follower];
+            career.RestoreUnlocked(follower.Id);
+        }
+        return new LoopDriver(career, techs: TestTechs.Tree(all));
     }
 
     private static Rejected Refusal(LoopDriver driver, long command) =>
@@ -166,7 +175,7 @@ public sealed class ShopTests
     }
 
     [Fact]
-    public void A_grade_no_unlocked_tech_makes_available_is_refused()
+    public void A_grade_no_completed_tech_unlocks_is_refused()
     {
         var withoutPro = new TechData(
             "test.opening", "test.tech.opening", [], [new(TestParts.Lever.Id, 1)], source: "test/techs/opening.json");
@@ -208,7 +217,7 @@ public sealed class ShopTests
     }
 
     [Fact]
-    public void The_offers_are_each_part_available_at_each_grade_available()
+    public void The_offers_are_each_part_of_an_unlocked_batch_at_its_lowest_grade()
     {
         var shop = new Shop(TestParts.Registry(), TestTechs.Tree(Opening));
 
@@ -216,17 +225,97 @@ public sealed class ShopTests
         Assert.Equal(
             [
                 new ShopOffer(TestParts.Lever.Id, "basic", new Money(100), ShopOfferKind.Copies),
-                new ShopOffer(TestParts.Lever.Id, "pro", new Money(900), ShopOfferKind.EquipmentGrade),
-                new ShopOffer(TestParts.Wire.Id, null, new Money(10), ShopOfferKind.Copies),
+                new ShopOffer(TestParts.Wire.Id, "standard", new Money(10), ShopOfferKind.Copies),
             ],
             shop.Offers(["test.opening"]));
     }
 
+    /// <summary>Lists the wire and, at its grade, the lever, but hands out nothing.</summary>
+    private static readonly TechData Listing = new(
+        "test.listing", "test.tech.listing", [],
+        validations: ["test.listing.validation"],
+        unlockedParts: [new UnlockedPart(TestParts.Wire.Id), new UnlockedPart(TestParts.Lever.Id, "pro")],
+        source: "test/techs/listing.json");
+
+    private static Shop ShopOf(params TechData[] techs) => new(TestParts.Registry(), TestTechs.Tree(techs));
+
     [Fact]
-    public void A_tech_making_an_unknown_grade_available_does_not_load()
+    public void Parts_a_tech_unlocks_are_not_on_sale_until_the_tech_is_completed()
+    {
+        var shop = ShopOf(Listing, TestTechs.Follower(Listing));
+
+        Assert.Empty(shop.Offers(["test.listing"]));
+    }
+
+    [Fact]
+    public void Parts_a_tech_unlocks_go_on_sale_once_a_tech_that_follows_it_has_unlocked_each_at_its_grade_or_the_lowest()
+    {
+        var follower = TestTechs.Follower(Listing);
+        var shop = ShopOf(Listing, follower);
+
+        Assert.Equal(
+            [
+                new ShopOffer(TestParts.Lever.Id, "pro", new Money(900), ShopOfferKind.EquipmentGrade),
+                new ShopOffer(TestParts.Wire.Id, "standard", new Money(10), ShopOfferKind.Copies),
+            ],
+            shop.Offers(["test.listing", follower.Id]));
+    }
+
+    [Fact]
+    public void A_completed_tech_that_is_not_unlocked_itself_still_sells_what_it_unlocks()
+    {
+        var follower = TestTechs.Follower(Listing);
+        var shop = ShopOf(Listing, follower);
+
+        // Only the follower is unlocked: the tech it follows is completed all the same.
+        Assert.Equal(2, shop.Offers([follower.Id]).Count);
+    }
+
+    [Fact]
+    public void A_part_without_grades_is_sold_at_its_implicit_standard_grade_which_buying_may_leave_unnamed()
+    {
+        var driver = Driver(1000);
+
+        driver.Send(id => new Buy(id, TestParts.Wire.Id, "standard", 1));
+        driver.Send(id => new Buy(id, TestParts.Wire.Id, null, 1));
+        var snapshot = driver.Slice();
+
+        Assert.DoesNotContain(driver.Events(), e => e is Rejected);
+        Assert.Equal(4, snapshot.Career.Copies(TestParts.Wire.Id, "standard"));
+    }
+
+    [Fact]
+    public void A_part_handed_out_in_a_batch_stays_on_sale_at_its_lowest_grade_whether_or_not_its_tech_completes()
+    {
+        var shop = ShopOf(Opening);
+
+        Assert.Contains(new ShopOffer(TestParts.Lever.Id, "basic", new Money(100), ShopOfferKind.Copies), shop.Offers(["test.opening"]));
+    }
+
+    [Fact]
+    public void A_grade_unlocked_without_its_lowest_leaves_the_lowest_off_sale()
+    {
+        var tech = new TechData(
+            "test.pro-only", "test.tech.pro-only", [], validations: ["test.pro-only.validation"],
+            unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "pro-only.json");
+        var career = new Career(new Money(10_000));
+        var follower = TestTechs.Follower(tech);
+        career.RestoreUnlocked(follower.Id);
+        var driver = new LoopDriver(career, techs: TestTechs.Tree(tech, follower));
+
+        var basic = driver.Send(id => new Buy(id, TestParts.Lever.Id, "basic", 1));
+        var pro = driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
+        driver.Slice();
+
+        Assert.Equal(RejectionKeys.GradeNotAvailable, Refusal(driver, basic).MessageKey);
+        Assert.DoesNotContain(driver.Events(), e => e is Rejected { CommandId: var c } && c == pro);
+    }
+
+    [Fact]
+    public void A_tech_unlocking_an_unknown_grade_does_not_load()
     {
         var broken = new TechData(
-            "test.broken", "test.tech.broken", [], grades: [new AvailableGrade(TestParts.Lever.Id, "gold")], source: "broken.json");
+            "test.broken", "test.tech.broken", [], unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "gold")], source: "broken.json");
 
         var exception = Assert.Throws<Mods.ModLoadException>(() => TestTechs.Tree(broken));
 

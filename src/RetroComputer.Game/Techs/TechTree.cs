@@ -55,7 +55,7 @@ public sealed class TechTree
         {
             foreach (var batch in tech.Batch)
             {
-                if (parts.TryGet(batch.PartId, out var part) && part.Data.Grades.Count > 0)
+                if (parts.TryGet(batch.PartId, out var part))
                     _batchGrades[batch.PartId] = part.Data.Grades[0].Id;
             }
         }
@@ -90,12 +90,12 @@ public sealed class TechTree
             if (!parts.TryGet(part.PartId, out _))
                 throw new ModLoadException(tech.Source, $"the batch of '{tech.Id}' holds the unknown part '{part.PartId}'.");
         }
-        foreach (var grade in tech.Grades)
+        foreach (var unlocked in tech.UnlockedParts)
         {
-            if (!parts.TryGet(grade.PartId, out var part))
-                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes a grade of the unknown part '{grade.PartId}' available.");
-            if (!part.HasGrade(grade.Grade))
-                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes the unknown grade '{grade.Grade}' of '{grade.PartId}' available.");
+            if (!parts.TryGet(unlocked.PartId, out var part))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' unlocks the unknown part '{unlocked.PartId}'.");
+            if (unlocked.Grade is not null && !part.HasGrade(unlocked.Grade))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' unlocks the unknown grade '{unlocked.Grade}' of '{unlocked.PartId}'.");
         }
         foreach (var toPlace in tech.PartsToPlace)
         {

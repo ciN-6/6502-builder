@@ -65,7 +65,7 @@ public sealed class AssemblyTests : IDisposable
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor.assembly"], tech.Panels);
         Assert.Equal(["core.rotation"], tech.Validations);
-        Assert.Equal([new AvailableGrade("core.clock-module", "fast")], tech.Grades);
+        Assert.Equal([new UnlockedPart("core.clock-module", "fast")], tech.UnlockedParts);
     }
 
     [Fact]

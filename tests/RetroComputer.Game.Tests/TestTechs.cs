@@ -34,5 +34,14 @@ internal static class TestTechs
         unlockConditions: [new RecordThreshold("test.count", "work-units-per-second", 0)],
         source: "test/techs/recorded.json");
 
+    /// <summary>
+    /// A tech that follows <paramref name="tech"/> in the tech tree, so that unlocking it completes <paramref name="tech"/>:
+    /// it waits for a record of the validation <paramref name="tech"/> carries, which <c>&lt;id&gt;.validation</c> must name.
+    /// </summary>
+    public static TechData Follower(TechData tech) => new(
+        tech.Id + ".follower", "test.tech.follower",
+        unlockConditions: [new RecordThreshold(tech.Id + ".validation", "work-units-per-second", 0)],
+        source: "test/techs/follower.json");
+
     public static TechTree Tree(params TechData[] techs) => new(techs, TestParts.Registry());
 }
