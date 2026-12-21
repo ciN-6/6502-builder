@@ -83,7 +83,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     [Fact]
-    public void The_success_of_Bus_monitor_unlocks_the_tech_which_pays_50_and_hands_out_a_28C256_60_wires_and_a_breadboard()
+    public void The_success_of_Bus_monitor_unlocks_the_tech_which_pays_50_and_adds_no_copy_to_the_inventory()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var before = (career.Money, Wires: career.Inventory.Count("core.wire"), Boards: career.Inventory.Count("core.breadboard"));
@@ -98,9 +98,9 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Empty(events.OfType<TechSucceeded>());
         Assert.Contains(TechId, career.UnlockedTechs);
         Assert.Equal(before.Money.Cents + 5000, career.Money.Cents);
-        Assert.Equal(1, career.Inventory.Count("core.at28c256"));
-        Assert.Equal(before.Wires + 60, career.Inventory.Count("core.wire"));
-        Assert.Equal(before.Boards + 1, career.Inventory.Count("core.breadboard"));
+        Assert.Equal(0, career.Inventory.Count("core.at28c256"));
+        Assert.Equal(before.Wires, career.Inventory.Count("core.wire"));
+        Assert.Equal(before.Boards, career.Inventory.Count("core.breadboard"));
     }
 
     [Fact]

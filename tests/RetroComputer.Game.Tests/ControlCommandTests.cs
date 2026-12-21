@@ -113,11 +113,11 @@ public sealed class ControlCommandTests
     }
 
     [Fact]
-    public void Equipment_a_tech_hands_out_comes_at_its_first_grade_and_is_placed_at_no_other()
+    public void Equipment_bought_at_its_first_grade_is_placed_at_no_other()
     {
         var career = new Career();
-        var tech = new TechData("test.lever-tech", "test.tech.lever", unlockConditions: [], batch: [new(TestParts.Lever.Id, 1)], source: "test");
-        var driver = new LoopDriver(career, techs: new TechTree([tech], TestParts.Registry()));
+        career.Inventory.Add(TestParts.Lever.Id, "basic");
+        var driver = new LoopDriver(career);
 
         var start = driver.Slice();
         Assert.Equal(1, career.Inventory.Count(TestParts.Lever.Id, "basic"));

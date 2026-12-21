@@ -41,7 +41,8 @@ public sealed class ShopViewTests : IDisposable
     public void Buying_wires_from_the_shop_updates_the_inventory_and_the_money_which_turns_red_below_zero()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => Career.Workbench.Inventory.Items.Count == 4);
+        Until(() => Career.Announcement.IsShown);
+        Assert.Empty(Career.Workbench.Inventory.Items);
         var money = Find<TextBlock>(_window, "Money");
         Assert.Equal("$20.00", money.Text);
 
@@ -59,7 +60,7 @@ public sealed class ShopViewTests : IDisposable
         wire.GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 3;
         Assert.Equal(3, Career.Shop.Items[3].Quantity);
         Click(_window, wire.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("buy")));
-        Until(() => Career.Workbench.Inventory.Items.Any(item => item.PartId == Wire && item.Count == 63));
+        Until(() => Career.Workbench.Inventory.Items.Any(item => item.PartId == Wire && item.Count == 3));
         Until(() => money.Text == "$19.85");
         Assert.Equal(Brush("AccentBrush"), money.Foreground);
 
@@ -68,7 +69,7 @@ public sealed class ShopViewTests : IDisposable
         cpu.GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 3;
         Click(_window, cpu.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("buy")));
         Until(() => money.Text == "-$4.15");
-        Until(() => Career.Workbench.Inventory.Items.Any(item => item.PartId == Cpu && item.Count == 4));
+        Until(() => Career.Workbench.Inventory.Items.Any(item => item.PartId == Cpu && item.Count == 3));
         Render();
         Assert.True(Career.IsInDebt);
         Assert.Equal(Brush("DebtBrush"), money.Foreground);

@@ -138,7 +138,7 @@ public sealed class Career
 
     /// <summary>
     /// Unlocks every locked tech whose unlock conditions are all met, a tech with none included: its
-    /// batch goes into the inventory, each part at its first grade, and its money is paid, which clears any debt first.
+    /// money is paid, which clears any debt first. It adds no copy to the inventory: parts are bought in the Shop.
     /// </summary>
     /// <param name="techs">The tech tree.</param>
     /// <returns>The techs unlocked, in the tree's order.</returns>
@@ -153,8 +153,6 @@ public sealed class Career
 
             _unlockedTechs.Add(tech.Id);
             _partsPlaced.Remove(tech.Id);
-            foreach (var part in tech.Batch)
-                Inventory.Add(part.PartId, techs.BatchGradeOf(part.PartId), part.Count);
             Money = new Money(Money.Cents + tech.Money.Cents);
             unlocked.Add(tech);
         }

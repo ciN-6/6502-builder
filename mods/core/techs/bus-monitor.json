@@ -2,11 +2,13 @@
   "id": "core.bus-monitor",
   "nameKey": "core.tech.bus-monitor",
   "unlockConditions": [ { "partPlaced": "core.push-button" } ],
-  "batch": [
-    { "part": "core.arduino-mega", "count": 1 }
-  ],
   "money": 20,
-  "unlockedParts": [ { "part": "core.cable-2" }, { "part": "core.cable-4" }, { "part": "core.cable-8" } ],
+  "unlockedParts": [
+    { "part": "core.arduino-mega", "sale": "unlock" },
+    { "part": "core.cable-2", "sale": "completion" },
+    { "part": "core.cable-4", "sale": "completion" },
+    { "part": "core.cable-8", "sale": "completion" }
+  ],
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
   "successConditions": [ { "validation": "core.nop", "metric": "work-units-per-second", "threshold": 0 } ],

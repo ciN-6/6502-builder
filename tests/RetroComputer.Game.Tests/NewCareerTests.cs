@@ -40,7 +40,7 @@ public sealed class NewCareerTests
         Assert.Equal(1, snapshot.LastCommandId);
         Assert.Equal(["test.start"], snapshot.Career.UnlockedTechs);
         Assert.Equal(new Money(2000), snapshot.Career.Money);
-        Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
+        Assert.Equal(0, snapshot.Career.Copies(TestParts.Board.Id));
         Assert.Equal([new TechUnlocked("test.start", "test.tech.start")], driver.Events());
     }
 

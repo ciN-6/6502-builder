@@ -20,8 +20,7 @@ public sealed class UndoMissingCopyTests
 
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening", [],
-        batch: [new(TestParts.Chip.Id, 1), new(Lever.Id, 1)],
-        unlockedParts: [new UnlockedPart(Lever.Id, "pro")],
+        unlockedParts: [new UnlockedPart(TestParts.Chip.Id, Sale: SaleMoment.Unlock), new UnlockedPart(Lever.Id, Sale: SaleMoment.Unlock), new UnlockedPart(Lever.Id, "pro", SaleMoment.Completion)],
         source: "test/techs/opening.json");
 
     /// <summary>Unlocks once a lever is placed, which completes <see cref="Opening"/>: the pro lever goes on sale.</summary>
@@ -68,6 +67,8 @@ public sealed class UndoMissingCopyTests
     {
         var registry = TestParts.Registry();
         registry.Register(Lever);
+        _careerData.Inventory.Add(TestParts.Chip.Id);
+        _careerData.Inventory.Add(Lever.Id, "basic");
         var techs = new TechTree([Opening, Following], registry);
         _channels = new LoopChannels(registry, _careerData, techs: techs);
         _localizer.AddTable("en", TestParts.Names);

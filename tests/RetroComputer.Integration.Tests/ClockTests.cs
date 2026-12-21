@@ -28,7 +28,7 @@ public sealed class ClockTests : IDisposable
     }
 
     [Fact]
-    public void Placing_the_processor_unlocks_Clock_which_hands_out_the_clock_module_and_20()
+    public void Placing_the_processor_unlocks_Clock_which_puts_the_clock_module_on_sale_and_pays_20()
     {
         using var client = new FakeClient(CoreMod.Loaded, new Career());
         client.WaitFor(_ => true);
@@ -38,9 +38,8 @@ public sealed class ClockTests : IDisposable
 
         Assert.Contains(new TechUnlocked("core.clock", "core.tech.clock"), client.Events);
         Assert.Equal(["core.clock", "core.the-bare-processor"], built.Career.UnlockedTechs);
-        Assert.Equal(new Money(4000), built.Career.Money);
-        Assert.Equal(1, built.Career.Copies("core.clock-module", "slow"));
-        Assert.Equal(1, built.Career.Copies("core.clock-module"));
+        Assert.Equal(new Money(4000 - TheBareProcessorTests.MainBuildCost), built.Career.Money);
+        Assert.Equal(0, built.Career.Copies("core.clock-module"));
     }
 
     [Fact]
@@ -115,7 +114,9 @@ public sealed class ClockTests : IDisposable
     /// <summary>Plugs the clock module into row j from column 40 and wires GND, +5 V and CLK, the last to PHI2's strip; RESB is tied high.</summary>
     private static void PlaceClock(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.clock-module") > 0);
+        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.clock"));
+        TheBareProcessorTests.Buy(client, "core.clock-module");
+        TheBareProcessorTests.Buy(client, "core.wire", 10);
         client.Send(id => new PlacePart(id, Clock, "core.clock-module", "slow", new WorkbenchPoint(3900, 1400),
             [new(1, Board, "j40"), new(2, Board, "j41"), new(3, Board, "j42")]));
         var wire = 30;

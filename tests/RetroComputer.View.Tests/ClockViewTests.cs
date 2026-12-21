@@ -55,7 +55,8 @@ public sealed class ClockViewTests : IDisposable
     public void Placing_the_processor_announces_Clock_and_a_click_on_the_step_button_steps_the_processor()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        BuyMainBuild(Career);
 
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Power, new PaintPoint(150, 2600));
@@ -64,7 +65,7 @@ public sealed class ClockViewTests : IDisposable
         // Placing the processor unlocks Clock, announced at the top of the workbench; a click on the announcement explains it in the Instruction panel.
         Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Clock");
         Assert.True(Find<Border>(_window, "Announcement").IsVisible);
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Clock));
+        Buy(Career, Clock);
         Click(_window, Find<Button>(_window, "AnnouncementButton"));
         Until(() => Find<ExplanationView>(_window, "Explanation").Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
 

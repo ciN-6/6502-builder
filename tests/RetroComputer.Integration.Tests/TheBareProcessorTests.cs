@@ -25,16 +25,15 @@ public sealed class TheBareProcessorTests
         var start = client.WaitFor(_ => true);
         Assert.Equal(["core.the-bare-processor"], start.Career.UnlockedTechs);
         Assert.Equal(new Money(2000), start.Career.Money);
-        Assert.Equal(
-            [("core.breadboard", 1), ("core.power-module", 1), ("core.w65c02s", 1), ("core.wire", 60)],
-            start.Career.Inventory.Select(copies => (copies.Key.PartId, copies.Value)));
+        Assert.Empty(start.Career.Inventory);
         Assert.Equal(new TechUnlocked("core.the-bare-processor", "core.tech.the-bare-processor"), Assert.Single(client.Events));
 
         PlaceMainBuild(client);
         var built = client.WaitForAllCommands();
         Assert.Equal(3, built.Topology.Parts.Length);
         Assert.Equal(7, built.Topology.Wires.Length);
-        Assert.Equal(53, built.Career.Copies("core.wire"));
+        Assert.Equal(0, built.Career.Copies("core.wire"));
+        Assert.Equal(new Money(2000 + 2000 - MainBuildCost), built.Career.Money); // the CPU placed also unlocks Clock
 
         client.Send(id => new SetPower(id, On: true));
         var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
@@ -52,6 +51,10 @@ public sealed class TheBareProcessorTests
     /// </summary>
     internal static void PlaceMainBuild(FakeClient client)
     {
+        Buy(client, "core.breadboard");
+        Buy(client, "core.power-module");
+        Buy(client, "core.w65c02s");
+        Buy(client, "core.wire", 7);
         client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
         client.Send(id => new PlacePart(id, Power, "core.power-module", null, new WorkbenchPoint(-300, 0),
             [new(1, Board, "tp1"), new(2, Board, "tn1"), new(3, Board, "bp1"), new(4, Board, "bn1")]));
@@ -73,6 +76,23 @@ public sealed class TheBareProcessorTests
         Wire("NMIB", "bp5");
         Wire("BE", "tp2");
         Wire("SOB", "tp3");
+    }
+
+    /// <summary>What <see cref="PlaceMainBuild"/> buys, in cents: the breadboard, the power module, the CPU and seven wires.</summary>
+    internal static long MainBuildCost => Price("core.breadboard") + Price("core.power-module") + Price("core.w65c02s") + 7 * Price("core.wire");
+
+    /// <summary>The price of one copy of a part at its lowest grade, in cents.</summary>
+    internal static long Price(string partId)
+    {
+        Assert.True(CoreMod.Loaded.Parts.TryGet(partId, out var part));
+        return part.Data.LowestGrade.Price.Cents;
+    }
+
+    /// <summary>Buys copies of a part at its lowest grade, as the player does in the Shop.</summary>
+    internal static void Buy(FakeClient client, string partId, int count = 1)
+    {
+        Assert.True(CoreMod.Loaded.Parts.TryGet(partId, out var part));
+        client.Send(id => new Buy(id, partId, part.Data.LowestGrade.Id, count));
     }
 
     private static int Pin(string name)

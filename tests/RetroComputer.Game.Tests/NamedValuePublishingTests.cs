@@ -31,7 +31,7 @@ public sealed class NamedValuePublishingTests
     }
 
     [Fact]
-    public void Every_tech_publishes_its_name_the_money_it_pays_its_batch_its_ceiling_and_its_thresholds()
+    public void Every_tech_publishes_its_name_the_money_it_pays_its_ceiling_and_its_thresholds()
     {
         using var mods = new TestMods();
         mods.Mod("full");
@@ -42,7 +42,7 @@ public sealed class NamedValuePublishingTests
               "id": "full.fast", "nameKey": "full.tech.fast",
               "unlockConditions": [ { "succeeded": "full.start" } ],
               "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 1500 } ],
-              "batch": [ { "part": "full.cpu", "count": 3 } ],
+              "unlockedParts": [ { "part": "full.cpu", "sale": "unlock" } ],
               "money": 20,
               "simulationSpeedCeiling": 4
             }
@@ -52,7 +52,7 @@ public sealed class NamedValuePublishingTests
 
         Assert.Equal(NamedValue.Key("full.fast.name", "full.tech.fast"), Get(values, "full.fast.name"));
         Assert.Equal(NamedValue.Money("full.fast.money", new Money(2000)), Get(values, "full.fast.money"));
-        Assert.Equal(NamedValue.Number("full.fast.batch.full.cpu", 3), Get(values, "full.fast.batch.full.cpu"));
+        Assert.False(values.TryGet("full.fast.batch.full.cpu", out _));
         Assert.Equal(NamedValue.Number("full.fast.simulation-speed-ceiling", 4), Get(values, "full.fast.simulation-speed-ceiling"));
         Assert.Equal(
             NamedValue.Number("full.fast.threshold.full.nop.work-units-per-second", 1500),

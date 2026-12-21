@@ -2,8 +2,10 @@
   "id": "core.clock",
   "nameKey": "core.tech.clock",
   "unlockConditions": [ { "partPlaced": "core.w65c02s" } ],
-  "batch": [ { "part": "core.clock-module", "count": 1 } ],
   "money": 20,
+  "unlockedParts": [
+    { "part": "core.clock-module", "sale": "unlock" }
+  ],
   "panels": [],
   "simulationSpeedCeiling": 1,
   "partsToPlace": [

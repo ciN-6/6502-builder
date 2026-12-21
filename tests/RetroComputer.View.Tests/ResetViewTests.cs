@@ -55,17 +55,19 @@ public sealed class ResetViewTests : IDisposable
     public void Holding_the_push_button_down_presses_it_and_letting_go_releases_it_taking_RESB_low_then_back_high()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        BuyMainBuild(Career);
 
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Power, new PaintPoint(150, 2600));
         Drop(Cpu, Hole("f" + Column) + new PaintPoint(950, -300));
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Clock));
+        Buy(Career, Clock);
         Drop(Clock, Hole("j40") + PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data)).Centre);
 
         // Placing the clock module unlocks Reset: ten resistors and a push-button.
         Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Reset");
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Button));
+        Buy(Career, Button);
+        Buy(Career, Resistor, 10);
 
         // The pull-up, taken in hand in the Inventory and planted from RESB's strip to column 5; the button across the groove at column 6.
         Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == Resistor));

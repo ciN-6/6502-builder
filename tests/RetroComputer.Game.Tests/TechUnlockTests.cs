@@ -16,10 +16,27 @@ public sealed class TechUnlockTests
 
         Assert.Equal(["test.start"], snapshot.Career.UnlockedTechs);
         Assert.Equal(new Money(2000), snapshot.Career.Money);
-        Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
-        Assert.Equal(2, snapshot.Career.Copies(TestParts.Wire.Id));
+        Assert.Equal(0, snapshot.Career.Copies(TestParts.Board.Id));
+        Assert.Equal(0, snapshot.Career.Copies(TestParts.Wire.Id));
         var unlocked = Assert.IsType<TechUnlocked>(Assert.Single(driver.Events()));
         Assert.Equal(new TechUnlocked("test.start", "test.tech.start"), unlocked);
+    }
+
+    [Fact]
+    public void A_new_career_has_an_empty_inventory()
+    {
+        Assert.Empty(new Career().Inventory.Copies);
+    }
+
+    [Fact]
+    public void Unlocking_a_tech_pays_its_money_and_adds_no_copy_to_the_inventory()
+    {
+        var career = new Career();
+
+        career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
+
+        Assert.Equal(new Money(2000), career.Money);
+        Assert.Empty(career.Inventory.Copies);
     }
 
     [Fact]
@@ -38,7 +55,8 @@ public sealed class TechUnlockTests
         var after = driver.Slice();
 
         Assert.Equal(["test.high-and-low"], after.Career.UnlockedTechs);
-        Assert.Equal(3, after.Career.Copies(TestParts.Inverter.Id));
+        Assert.Equal(before.Cents + 500, after.Career.Money.Cents);
+        Assert.Equal(driver.Career.Inventory.Count(TestParts.Inverter.Id), after.Career.Copies(TestParts.Inverter.Id));
         Assert.Equal(new Money(before.Cents + 500), after.Career.Money);
         Assert.Equal([new TechUnlocked("test.high-and-low", "test.tech.high-and-low")], driver.Events());
     }
@@ -88,7 +106,7 @@ public sealed class TechUnlockTests
 
         Assert.Single(career.UnlockReadyTechs(techs));
         Assert.Empty(career.UnlockReadyTechs(techs));
-        Assert.Equal(1, career.Inventory.Count(TestParts.Board.Id));
+        Assert.Equal(0, career.Inventory.Count(TestParts.Board.Id));
         Assert.Equal(new Money(2000), career.Money);
     }
 

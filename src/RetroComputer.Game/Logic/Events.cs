@@ -51,7 +51,7 @@ public sealed record SimulationLate(double TargetSpeed) : GameEvent;
 /// <param name="Exception">What it threw.</param>
 public sealed record PartExceptionThrown(string ModId, string PartId, int PlacedId, Exception Exception) : GameEvent;
 
-/// <summary>A tech unlocked: its batch is in the inventory and its money paid.</summary>
+/// <summary>A tech unlocked: its money is paid.</summary>
 /// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 /// <param name="Succeeded">
