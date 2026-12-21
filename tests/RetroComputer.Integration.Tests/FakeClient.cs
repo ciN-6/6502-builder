@@ -18,10 +18,11 @@ internal sealed class FakeClient : IDisposable
     private readonly LogicThread _logic;
     private readonly LookClock? _clock;
     private long _nextCommand = 1;
+    private ulong _lastSeed;
 
     public FakeClient(PartRegistry registry, Career career)
     {
-        _logic = new LogicThread(registry, career);
+        _logic = new LogicThread(registry, career, newSeed: NextSeed);
     }
 
     /// <summary>A client of a career played with the mods loaded: their parts and their tech tree.</summary>
@@ -35,8 +36,14 @@ internal sealed class FakeClient : IDisposable
     public FakeClient(LoadedMods mods, Career? career, DataFolder? data = null, TimeSpan? timePerLook = null)
     {
         _clock = timePerLook is { } step ? new LookClock(step) : null;
-        _logic = new LogicThread(mods.Parts, career, time: _clock, techs: mods.Techs, data: data);
+        _logic = new LogicThread(mods.Parts, career, time: _clock, techs: mods.Techs, data: data, newSeed: NextSeed);
     }
+
+    /// <summary>
+    /// The Seed of each power-on: 1, 2, 3 and so on, so that runs are reproducible. A random Seed let a bare CPU, with no ROM,
+    /// land on STP or WAI and halt. Never constant: the logic loop draws again while the Seed repeats the last one.
+    /// </summary>
+    private ulong NextSeed() => ++_lastSeed;
 
     /// <summary>Every event taken so far, in order.</summary>
     public List<GameEvent> Events { get; } = [];
