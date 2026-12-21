@@ -13,21 +13,23 @@ public sealed class CableTests
     private static WireEnd Row(string row, int firstColumn, int plugs) =>
         new([.. Enumerable.Range(firstColumn, plugs).Select(column => CircuitPoint.AtHole(Board, $"{row}{column}"))]);
 
+    /// <summary>The power module's two pins take the 2-conductor cable; four pins in a row are on a header of the Arduino Mega.</summary>
     [Theory]
-    [InlineData("core.cable-2", 2)]
-    [InlineData("core.cable-4", 4)]
-    public void A_core_cable_from_the_power_module_to_a_row_of_a_breadboard_carries_each_conductor_in_a_net_of_its_own(string part, int conductors)
+    [InlineData("core.cable-2", "core.power-module", new[] { 1, 2 })]
+    [InlineData("core.cable-4", "core.arduino-mega", new[] { 7, 6, 5, 4 })]
+    public void A_core_cable_from_a_row_of_pins_to_a_row_of_a_breadboard_carries_each_conductor_in_a_net_of_its_own(string part, string supply, int[] pinRow)
     {
+        var conductors = pinRow.Length;
         var career = new Career();
         career.Inventory.Add(part, 1);
         career.Inventory.Add("core.breadboard", 1);
-        career.Inventory.Add("core.power-module", 1);
+        career.Inventory.Add(supply, 1);
         using var client = new FakeClient(CoreMod.Loaded, career);
         client.WaitFor(_ => true);
 
-        var pins = new WireEnd([.. Enumerable.Range(1, conductors).Select(pin => CircuitPoint.AtPin(Supply, pin))]);
+        var pins = new WireEnd([.. pinRow.Select(pin => CircuitPoint.AtPin(Supply, pin))]);
         client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
-        client.Send(id => new PlacePart(id, Supply, "core.power-module", null, new WorkbenchPoint(0, -2000)));
+        client.Send(id => new PlacePart(id, Supply, supply, null, new WorkbenchPoint(0, -3000)));
         client.Send(id => new AddWire(id, 3, part, null, pins, Row("a", 5, conductors)));
         var drawn = client.WaitForAllCommands();
 
@@ -36,7 +38,7 @@ public sealed class CableTests
         Assert.Equal(conductors, cable.Wire.Conductors);
         Assert.Equal(conductors, cable.Nets.Distinct().Count());
         for (var i = 0; i < conductors; i++)
-            Assert.Equal(drawn.Topology.NetOf(CircuitPoint.AtPin(Supply, i + 1)), drawn.Topology.NetOf(CircuitPoint.AtHole(Board, $"e{5 + i}")));
+            Assert.Equal(drawn.Topology.NetOf(CircuitPoint.AtPin(Supply, pinRow[i])), drawn.Topology.NetOf(CircuitPoint.AtHole(Board, $"e{5 + i}")));
     }
 
     [Fact]

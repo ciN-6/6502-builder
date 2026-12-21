@@ -8,6 +8,7 @@
   "core.ui.menu.career-newer": "{career}: saved by a newer version of the game",
   "core.ui.menu.career-unreadable": "{career}: cannot be read",
   "core.ui.menu.new-career": "New career",
+  "core.ui.menu.open-save-folder": "Open save folder",
   "core.ui.menu.quit": "Quit",
   "core.ui.career.main-menu": "Main menu",
   "core.ui.career.title": "Career",

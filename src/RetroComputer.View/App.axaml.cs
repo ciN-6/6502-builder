@@ -1,7 +1,9 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
 using RetroComputer.Presentation.Explanations;
@@ -90,9 +92,29 @@ public sealed partial class App : Application
     /// The window, on the main menu, talking to the logic thread through <paramref name="channels"/>; with none,
     /// commands go nowhere. The menu lists the careers saved in <paramref name="data"/>, if given.
     /// </summary>
-    public MainWindow CreateMainWindow(ILogicChannels? channels = null, DataFolder? data = null) =>
-        new() { DataContext = new ShellViewModel(
-            Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches) };
+    /// <param name="openFolder">Shows a folder in the file explorer; the system's own unless a test passes another.</param>
+    public MainWindow CreateMainWindow(
+        ILogicChannels? channels = null, DataFolder? data = null, Action<string>? openFolder = null)
+    {
+        var window = new MainWindow();
+        window.DataContext = new ShellViewModel(
+            Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches,
+            openFolder: openFolder ?? (path => OpenInFileExplorer(window, path)));
+        return window;
+    }
+
+    /// <summary>Opens <paramref name="path"/> with the system's launcher, without waiting; a failure is silent.</summary>
+    private static async void OpenInFileExplorer(TopLevel window, string path)
+    {
+        try
+        {
+            await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
+        }
+        catch (Exception)
+        {
+            // Nothing to open it with: the game goes on.
+        }
+    }
 
     /// <summary>
     /// Reads the player's settings from <paramref name="data"/> and applies the language; the settings are saved

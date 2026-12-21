@@ -15,8 +15,14 @@ five holes, and the free holes of that strip are where you wire the pin.
 
 ## Give it power
 
-Plug the [5 V power module](part:core.power-module) into the rails at one end of the breadboard. While
-the workbench is switched on, it holds the red **+** rails at 5 V and the blue **−** rails at ground.
+Set the [5 V power module](part:core.power-module) beside the breadboard, or on it. It has two pins, and
+while the workbench is switched on it holds one at 5 V and the other at ground; its green light shows it.
+
+- Wire its [+5V](pin:core.power-module/1) pin to a red **+** rail.
+- Wire its [GND](pin:core.power-module/2) pin to a blue **−** rail.
+
+The breadboard has a pair of rails along each long edge, and they are not joined. Join them with two more
+wires, **+** to **+** and **−** to **−**, so that both sides of the board are powered. Then power the processor:
 
 - Wire [VDD](pin:core.w65c02s/8), pin 8, to a **+** rail.
 - Wire [VSS](pin:core.w65c02s/21), pin 21, to a **−** rail.

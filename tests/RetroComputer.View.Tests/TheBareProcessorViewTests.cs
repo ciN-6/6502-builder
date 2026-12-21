@@ -96,11 +96,11 @@ public sealed class TheBareProcessorViewTests : IDisposable
         Assert.Equal(new Simulation.PlantedPin(1, board, "f10"), planted[0]);
         Assert.Equal(new Simulation.PlantedPin(40, board, "b10"), planted[39]);
 
-        // Power: the module's +5 V and ground to the rails, then the CPU's supply and inputs.
+        // Power: the module's +5 V and ground to the bottom rails, those joined to the top ones, then the CPU's supply and inputs.
         DrawWire(ModulePin(module, 1), Hole("bp1"));
         DrawWire(ModulePin(module, 2), Hole("bn1"));
-        DrawWire(ModulePin(module, 3), Hole("tp1"));
-        DrawWire(ModulePin(module, 4), Hole("tn1"));
+        DrawWire(Hole("tp1"), Hole("bp50"));
+        DrawWire(Hole("tn1"), Hole("bn50"));
         DrawWire(StripEnd("VDD"), Hole("bp2"));
         DrawWire(StripEnd("VSS"), Hole("tn2"));
         DrawWire(StripEnd("RDY"), Hole("bp3"));

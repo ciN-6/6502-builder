@@ -6,12 +6,13 @@ using RetroComputer.Presentation.Localization;
 namespace RetroComputer.Presentation.Screens;
 
 /// <summary>
-/// The screen the game opens on: the careers saved, "Continue" on the most recent, "New career", "Quit".
+/// The screen the game opens on: the careers saved, "Continue" on the most recent, "New career", "Open save folder", "Quit".
 /// </summary>
 public sealed partial class MainMenuViewModel : ScreenViewModel
 {
     private readonly Action _newCareer;
     private readonly Action _quit;
+    private readonly Action? _openSaveFolder;
 
     /// <param name="newCareer">Starts a new career.</param>
     /// <param name="quit">Ends the application.</param>
@@ -19,10 +20,13 @@ public sealed partial class MainMenuViewModel : ScreenViewModel
     /// <param name="careers">The careers saved, the most recent first, as the data folder lists them.</param>
     /// <param name="openCareer">Opens a saved career, by its id.</param>
     /// <param name="refusal">Why the career asked for last could not be opened, if it could not.</param>
+    /// <param name="openSaveFolder">Opens the folder of saved careers; with none, the menu does not offer to.</param>
     public MainMenuViewModel(
         Action newCareer, Action quit, Localizer? localizer = null, IReadOnlyList<SavedCareer>? careers = null,
-        Action<string>? openCareer = null, Message? refusal = null)
+        Action<string>? openCareer = null, Message? refusal = null,
+        Action? openSaveFolder = null)
     {
+        _openSaveFolder = openSaveFolder;
         _newCareer = newCareer;
         _quit = quit;
         Careers = localizer is null
@@ -54,6 +58,13 @@ public sealed partial class MainMenuViewModel : ScreenViewModel
 
     [RelayCommand]
     private void NewCareer() => _newCareer();
+
+    /// <summary>Whether the folder of saved careers can be opened.</summary>
+    public bool CanOpenSaveFolder => _openSaveFolder is not null;
+
+    /// <summary>Opens the folder of saved careers in the system's file explorer.</summary>
+    [RelayCommand]
+    private void OpenSaveFolder() => _openSaveFolder?.Invoke();
 
     [RelayCommand]
     private void Quit() => _quit();

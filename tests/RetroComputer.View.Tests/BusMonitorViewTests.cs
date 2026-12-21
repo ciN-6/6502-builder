@@ -155,8 +155,8 @@ public sealed class BusMonitorViewTests : IDisposable
         var module = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Power);
         Wire(module.Pins[0], Hole("bp1"));
         Wire(module.Pins[1], Hole("bn1"));
-        Wire(module.Pins[2], Hole("tp1"));
-        Wire(module.Pins[3], Hole("tn1"));
+        Wire(Hole("tp1"), Hole("bp50"));
+        Wire(Hole("tn1"), Hole("bn50"));
         Wire(StripEnd(Pin("VDD")), Hole("bp2"));
         Wire(StripEnd(Pin("VSS")), Hole("tn2"));
         Wire(StripEnd(Pin("RDY")), Hole("bp3"));

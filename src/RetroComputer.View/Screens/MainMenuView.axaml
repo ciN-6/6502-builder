@@ -21,6 +21,9 @@
     <Button x:Name="NewCareerButton" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}"
             Width="260" Height="40" FontSize="15"
             HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+    <Button x:Name="OpenSaveFolderButton" Content="{l:T core.ui.menu.open-save-folder}" Command="{Binding OpenSaveFolderCommand}"
+            IsVisible="{Binding CanOpenSaveFolder}" Width="260" Height="40" FontSize="15"
+            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
     <Button x:Name="QuitButton" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}"
             Width="260" Height="40" FontSize="15"
             HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />

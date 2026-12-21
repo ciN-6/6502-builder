@@ -68,6 +68,42 @@ public sealed class CareerMenuTests : IDisposable
     }
 
     [Fact]
+    public void Opening_the_save_folder_creates_it_when_missing_and_passes_its_path()
+    {
+        var opened = new List<string>();
+        var shell = new ShellViewModel(_localizer, quit: () => { }, data: _data, openFolder: opened.Add);
+        Assert.False(Directory.Exists(_data.SavesFolder));
+        Assert.True(Menu(shell).CanOpenSaveFolder);
+
+        Menu(shell).OpenSaveFolderCommand.Execute(null);
+
+        Assert.True(Directory.Exists(_data.SavesFolder));
+        Assert.Equal([Path.GetFullPath(_data.SavesFolder)], opened);
+    }
+
+    [Fact]
+    public void A_save_folder_that_cannot_be_created_is_not_opened()
+    {
+        _folder.Write("saves", "a file where the folder goes");
+        var opened = new List<string>();
+        var shell = new ShellViewModel(_localizer, quit: () => { }, data: _data, openFolder: opened.Add);
+
+        Menu(shell).OpenSaveFolderCommand.Execute(null);
+
+        Assert.Empty(opened);
+    }
+
+    [Fact]
+    public void The_save_folder_cannot_be_opened_without_a_data_folder_or_a_way_to_open_it()
+    {
+        var withoutData = new ShellViewModel(_localizer, quit: () => { }, openFolder: _ => { });
+        var withoutAction = new ShellViewModel(_localizer, quit: () => { }, data: _data);
+
+        Assert.False(Menu(withoutData).CanOpenSaveFolder);
+        Assert.False(Menu(withoutAction).CanOpenSaveFolder);
+    }
+
+    [Fact]
     public void With_no_career_saved_the_menu_lists_none_and_cannot_continue()
     {
         var (_, shell) = Start();
