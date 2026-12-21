@@ -108,7 +108,7 @@ public sealed record SetControl(long Id, int PlacedId, string ControlId, int Val
 /// The player asks for a hint on a tech: what the judges of its validations saw comes back as a <see cref="HintGiven"/>
 /// event. Free, and it changes nothing; a tech the game does not know is refused.
 /// </summary>
-/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 public sealed record AskHint(long Id, string TechId) : Command(Id);
 
 /// <summary>

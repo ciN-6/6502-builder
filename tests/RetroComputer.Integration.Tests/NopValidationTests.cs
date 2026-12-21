@@ -8,8 +8,8 @@ using RetroComputer.Simulation;
 namespace RetroComputer.Integration.Tests;
 
 /// <summary>
-/// The NOP validation of <em>Bus monitor</em>, played through the three channels with the core mod, on the reference
-/// build of the tech (<c>ReferenceBuilds/bus-monitor</c>): the build of <see cref="BusMonitorTests"/>, the Arduino Mega
+/// The NOP validation of <em>A hard-wired NOP</em>, played through the three channels with the core mod, on the reference
+/// build of the tech (<c>ReferenceBuilds/hard-wired-nop</c>): the build of <see cref="BusMonitorTests"/>, the Arduino Mega
 /// wired to the bus, <c>$EA</c> hard-wired on the data bus, and the clock module set to 10 Hz. Its main build completes
 /// a trial, which proves the tech is not impossible.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class NopValidationTests : IDisposable
 {
     private const int Board = 1, Clock = 4, Button = 6;
     private const long Millisecond = 1_000_000;
-    private const string ReferenceCareer = "bus-monitor";
+    private const string ReferenceCareer = "hard-wired-nop";
 
     /// <summary>How many NOPs make a trial, and how long the clock module's step pulse lasts.</summary>
     private const int TrialLength = 16;
@@ -25,9 +25,9 @@ public sealed class NopValidationTests : IDisposable
 
     private static readonly RecordId NopRecord = new("core.nop", "work-units-per-second");
 
-    private const string TechId = "core.bus-monitor";
+    private const string TechId = "core.hard-wired-nop";
 
-    /// <summary>A tech of the test waiting for <em>Bus monitor</em> to succeed, as <em>A ROM full of instructions</em> does.</summary>
+    /// <summary>A tech of the test waiting for <em>A hard-wired NOP</em> to succeed, as <em>A ROM full of instructions</em> does.</summary>
     private static readonly TechData NopPassed = new(
         "test.nop-passed", "test.tech.nop-passed", [new SucceededTech(TechId)], money: new Money(5000));
 

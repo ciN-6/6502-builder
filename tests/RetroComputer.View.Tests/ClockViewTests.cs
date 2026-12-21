@@ -18,14 +18,14 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// <em>Clock</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1, step 4.
+/// The clock of <em>A hard-wired NOP</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1.
 /// The build is sent through the workbench's gestures; the clock module's controls are operated with the mouse.
 /// </summary>
 public sealed class ClockViewTests : IDisposable
 {
     private const string Cpu = "core.w65c02s", Board = "core.breadboard", Power = "core.power-module", Clock = "core.clock-module";
 
-    // As in TheBareProcessorViewTests: the CPU straddles the groove from column 10, pins 1–20 along row f, 21–40 along row b.
+    // As in HardWiredNopViewTests: the CPU straddles the groove from column 10, pins 1–20 along row f, 21–40 along row b.
     private const int Column = 10;
 
     private readonly LogicThread _logic = CurrentApp.StartLogicThread();
@@ -52,7 +52,7 @@ public sealed class ClockViewTests : IDisposable
     private WorkbenchViewModel Workbench => Career.Workbench;
 
     [AvaloniaFact]
-    public void Placing_the_processor_announces_Clock_and_a_click_on_the_step_button_steps_the_processor()
+    public void A_click_on_the_step_button_steps_the_processor()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
@@ -62,12 +62,7 @@ public sealed class ClockViewTests : IDisposable
         Drop(Power, new PaintPoint(150, 2600));
         Drop(Cpu, Hole("f" + Column) + new PaintPoint(950, -300));
 
-        // Placing the processor unlocks Clock, announced at the top of the workbench; a click on the announcement explains it in the Instruction panel.
-        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Clock");
-        Assert.True(Find<Border>(_window, "Announcement").IsVisible);
         Buy(Career, Clock);
-        Click(_window, Find<Button>(_window, "AnnouncementButton"));
-        Until(() => Find<ExplanationView>(_window, "Explanation").Blocks.FirstOrDefault() is ExplanationTextBlock { PlainText: "Clock" });
 
         // The clock module plugs into row j from column 40.
         var body = PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data));
@@ -97,7 +92,7 @@ public sealed class ClockViewTests : IDisposable
         // One clean pulse reached the processor's PHI2, and the clock is low again.
         Until(() => _received.PulseSeen && _received.ClockLow);
 
-        // For the author's screenshot: the whole build in view, the Instruction panel explaining Clock.
+        // For the author's screenshot: the whole build in view, the Instruction panel explaining A hard-wired NOP.
         Career.Drawers.Right.Resize(560);
         Click(_window, Find<Button>(_window, "ZoomToFitButton"));
         Until(() => !Career.Announcement.IsShown && !Career.Refusal.IsShown, seconds: 10);

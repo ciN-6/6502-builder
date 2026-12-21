@@ -541,7 +541,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 /// <summary>A tech the player may choose to explain in the Instruction panel.</summary>
 public sealed partial class InstructionChoice(string techId, string name) : ObservableObject
 {
-    /// <summary>The tech's id: <c>core.bus-monitor</c>.</summary>
+    /// <summary>The tech's id: <c>core.hard-wired-nop</c>.</summary>
     public string TechId { get; } = techId;
 
     /// <summary>Its name in the player's language.</summary>

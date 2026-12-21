@@ -11,18 +11,15 @@
   ],
   "unlockedTechs": [
     "core.assembly",
-    "core.bus-monitor",
-    "core.clock",
-    "core.reset",
-    "core.rom-full-of-instructions",
-    "core.the-bare-processor"
+    "core.hard-wired-nop",
+    "core.rom-full-of-instructions"
   ],
   "partsPlaced": {},
   "workbenches": [
     "main"
   ],
   "records": {
-    "core.bus-monitor": {
+    "core.hard-wired-nop": {
       "met": {
         "core.nop": [
           "work-units-per-second"

@@ -12,7 +12,7 @@ public sealed class NamedValueTests
         Assert.Equal(new Money(800), NamedValue.Money("core.w65c02s.price", new Money(800)).Amount);
         Assert.Equal("core.part.w65c02s", NamedValue.Key("core.w65c02s.name", "core.part.w65c02s").Text);
         Assert.Equal("W65C02S", NamedValue.Raw("core.w65c02s.marking", "W65C02S").Text);
-        Assert.Equal(60, NamedValue.Number("core.the-bare-processor.batch.core.wire", 60).Value);
+        Assert.Equal(60, NamedValue.Number("core.hard-wired-nop.batch.core.wire", 60).Value);
     }
 
     [Theory]

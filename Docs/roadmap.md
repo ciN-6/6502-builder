@@ -24,10 +24,7 @@ Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://gith
 
 | Tech | Unlock condition | Validation | Money |
 |---|---|---|---|
-| *The bare processor* | none (career start) | none | 20 |
-| *Clock* | W65C02S placed | none | 20 |
-| *Reset* | clock module placed | none | 20 |
-| *Bus monitor* | push-button placed | NOP | 20 |
+| *A hard-wired NOP* | none (career start) | NOP | 80 |
 | *A ROM full of instructions* | NOP record > 0 | Blink | 50 |
 | *Assembly* | Blink record > 0 | Rotation | 50 |
 

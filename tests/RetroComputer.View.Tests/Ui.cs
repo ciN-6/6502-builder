@@ -80,7 +80,7 @@ internal static class Ui
         Until(() => held() >= before + quantity);
     }
 
-    /// <summary>What the bare processor's explanation has the player place, bought: the breadboard, the module, the CPU and wires.</summary>
+    /// <summary>What the explanation of A hard-wired NOP has the player place first, bought: the breadboard, the module, the CPU and wires.</summary>
     public static void BuyMainBuild(CareerViewModel career, int wires = 60)
     {
         Buy(career, "core.breadboard");

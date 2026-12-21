@@ -65,7 +65,7 @@ public sealed class InstructionPanelViewTests : IDisposable
     {
         var test = Path.Combine(_folder, "test");
         Directory.CreateDirectory(Path.Combine(test, "lang", "en", "techs"));
-        File.WriteAllText(Path.Combine(test, "lang", "en", "techs", "core.the-bare-processor.md"), Document);
+        File.WriteAllText(Path.Combine(test, "lang", "en", "techs", "core.hard-wired-nop.md"), Document);
         var manifest = new ModManifest("test", new Version(1, 0, 0), ContractVersion.Current, ["core"], null, test);
         var explanations = TechExplanations.Load(CurrentApp.Mods with { Mods = [.. CurrentApp.Mods.Mods, manifest] }, CurrentApp.Localizer);
         Assert.Empty(explanations.Errors);
@@ -97,7 +97,7 @@ public sealed class InstructionPanelViewTests : IDisposable
     [AvaloniaFact]
     public void The_Instruction_panel_is_open_in_the_right_drawer_on_the_first_tech_unlocked()
     {
-        Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
+        Assert.Equal("core.hard-wired-nop", Career.Instruction.TechId);
         var right = Find<DrawerView>(_window, "RightDrawer");
         Assert.True(right.GetVisualDescendants().OfType<InstructionPanelView>().Single().IsEffectivelyVisible);
         Assert.False(Find<TextBlock>(_window, "NoExplanation").IsVisible);
@@ -177,12 +177,11 @@ public sealed class InstructionPanelViewTests : IDisposable
         Assert.Equal(new ReferenceTarget(Cpu), Career.Instruction.Hovered);
         Assert.Contains("highlighted", InventoryLine(Cpu).Classes);
 
-        // Placed on the workbench, then its pin. Placing it unlocks Clock, which leaves the explanation shown.
+        // Placed on the workbench, then its pin.
         Career.Workbench.DropPart(Cpu, new PaintPoint(1500, 1200));
-        Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu)
-            && Career.Instruction.Choices.Any(choice => choice.TechId == "core.clock"));
+        Until(() => Career.Workbench.Layout.Parts.Any(part => part.Part.Part.PartId == Cpu));
         var cpu = Career.Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Cpu);
-        Assert.Equal("core.the-bare-processor", Career.Instruction.TechId);
+        Assert.Equal("core.hard-wired-nop", Career.Instruction.TechId);
         Render();
         paragraph = Block<ExplanationTextBlock>(1);
 

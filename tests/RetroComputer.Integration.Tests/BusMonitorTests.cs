@@ -6,7 +6,7 @@ using RetroComputer.Simulation;
 namespace RetroComputer.Integration.Tests;
 
 /// <summary>
-/// The fourth tech of a career, <em>Bus monitor</em>, played through the three channels on the real logic thread, with
+/// The Arduino bus monitor of <em>A hard-wired NOP</em>, played through the three channels on the real logic thread, with
 /// the core mod: scenarios, stage 1, steps 7 to 11. The Arduino Mega lies off the breadboard; its pins are wired from
 /// row a (top strips) or row h (bottom strips) of each CPU line, its GND to the top − rail. Each data line is tied to
 /// a rail through a 1 kΩ resistor planted from row c of its strip, so that the data bus reads <c>$EA</c>.
@@ -20,27 +20,11 @@ public sealed class BusMonitorTests
     private const int Column = 10;
 
     [Fact]
-    public void Placing_the_push_button_unlocks_Bus_monitor_which_puts_the_Arduino_Mega_on_sale_and_pays_20()
-    {
-        using var client = new FakeClient(CoreMod.Loaded, new Career());
-        client.WaitFor(_ => true);
-
-        TheBareProcessorTests.PlaceMainBuild(client);
-        ResetTests.PlaceClock(client);
-        ResetTests.PlaceReset(client);
-        var built = client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.bus-monitor"));
-
-        Assert.Contains(new TechUnlocked("core.bus-monitor", "core.tech.bus-monitor"), client.Events);
-        Assert.Equal(0, built.Career.Copies("core.arduino-mega"));
-        Assert.Equal(new Money(8000 - TheBareProcessorTests.MainBuildCost - ResetTests.ClockCost - ResetTests.ResetCost), built.Career.Money);
-    }
-
-    [Fact]
     public void Stepped_after_a_reset_the_Arduino_logs_the_vector_at_FFFC_FFFD_then_a_fetch_of_EA_every_two_cycles_from_EAEA()
     {
         using var client = new FakeClient(CoreMod.Loaded, new Career());
         client.WaitFor(_ => true);
-        TheBareProcessorTests.PlaceMainBuild(client);
+        HardWiredNopTests.PlaceMainBuild(client);
         ResetTests.PlaceClock(client);
         ResetTests.PlaceReset(client);
         PlaceArduino(client);
@@ -112,9 +96,8 @@ public sealed class BusMonitorTests
     /// </summary>
     internal static void PlaceArduino(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.bus-monitor"));
-        TheBareProcessorTests.Buy(client, "core.arduino-mega");
-        TheBareProcessorTests.Buy(client, "core.wire", 40);
+        HardWiredNopTests.Buy(client, "core.arduino-mega");
+        HardWiredNopTests.Buy(client, "core.wire", 40);
         client.Send(id => new PlacePart(id, Arduino, "core.arduino-mega", null, new WorkbenchPoint(1000, -3000)));
 
         var wire = 50;
@@ -144,7 +127,7 @@ public sealed class BusMonitorTests
     internal static void HardWireEA(FakeClient client)
     {
         (int Bit, string Rail)[] ties = [(7, "tp19"), (6, "tp18"), (5, "tp17"), (4, "tn16"), (3, "tp16"), (2, "tn15"), (1, "tp14"), (0, "tn13")];
-        TheBareProcessorTests.Buy(client, "core.resistor-1k", 8);
+        HardWiredNopTests.Buy(client, "core.resistor-1k", 8);
         var placed = 80;
         foreach (var (bit, rail) in ties)
         {

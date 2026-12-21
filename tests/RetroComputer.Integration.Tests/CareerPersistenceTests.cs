@@ -23,7 +23,7 @@ public sealed class CareerPersistenceTests : IDisposable
         using (var client = new FakeClient(CoreMod.Loaded, career: null, data))
         {
             client.Send(id => new NewCareer(id));
-            TheBareProcessorTests.PlaceMainBuild(client);
+            HardWiredNopTests.PlaceMainBuild(client);
             client.Send(id => new SetPower(id, On: true));
             var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
             Assert.True(on.IsPowered);

@@ -52,7 +52,7 @@ public sealed record SimulationLate(double TargetSpeed) : GameEvent;
 public sealed record PartExceptionThrown(string ModId, string PartId, int PlacedId, Exception Exception) : GameEvent;
 
 /// <summary>A tech unlocked: its money is paid.</summary>
-/// <param name="TechId">The tech's id: <c>core.the-bare-processor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 /// <param name="Succeeded">
 /// The tech that succeeded with the same record, if any: told here rather than by its own <see cref="TechSucceeded"/>, so
@@ -65,7 +65,7 @@ public sealed record TechUnlocked(string TechId, string NameKey, TechSucceeded? 
 /// tech unlocked then; never when a career is opened, nor for a tech whose validations already had a record when it unlocks.
 /// When the same record also unlocks a tech, it comes in that <see cref="TechUnlocked"/> instead.
 /// </summary>
-/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 /// <param name="NameKey">The key of its translated name.</param>
 public sealed record TechSucceeded(string TechId, string NameKey) : GameEvent;
 

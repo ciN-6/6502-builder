@@ -18,8 +18,8 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// <em>Bus monitor</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1,
-/// steps 7 and 8. The Arduino Mega is dragged from the Inventory onto the workbench above the breadboard, where it lies
+/// The Arduino bus monitor of <em>A hard-wired NOP</em> played in the real window, with the core mod and the real logic thread:
+/// scenarios, stage 1. The Arduino Mega is dragged from the Inventory onto the workbench above the breadboard, where it lies
 /// loose, and wired from the processor's strips to its header pins by the workbench's gestures.
 /// </summary>
 public sealed class BusMonitorViewTests : IDisposable
@@ -68,10 +68,8 @@ public sealed class BusMonitorViewTests : IDisposable
         Buy(Career, Button);
         Drop(Button, Hole("f6") + PackageGeometry.Body(PushButton.Data, PackageGeometry.PinOffsets(PushButton.Data)).Centre);
 
-        // Placing the push-button unlocks Bus monitor: the Arduino Mega.
-        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Bus monitor");
         Buy(Career, Arduino);
-        // It opens the Console in the bottom drawer; the Arduino's face waits for the Arduino.
+        // The tech opens the Console in the bottom drawer from the start; the Arduino's face waits for the Arduino.
         Until(() => Career.Drawers.Bottom.Tabs.Any(tab => tab.Id == CorePanels.Console));
         Render();
         Assert.Single(Find<DrawerView>(_window, "BottomDrawer").GetVisualDescendants().OfType<ConsoleView>());
