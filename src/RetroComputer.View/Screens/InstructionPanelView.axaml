@@ -21,8 +21,9 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked, those not opened yet marked as new; under it how far
-       the player is with it, the trials of its validations and its parts to place, which stays while the rest scrolls,
+  <!-- The Instruction panel: above, the choice of the tech explained among those unlocked, those not opened yet marked as new and those
+       succeeded with a check; under it how far the player is with it, the trials of its validations, each with a check and its record's
+       values once it has a record, and its parts to place, which stays while the rest scrolls,
        and scrolls by itself when it would take more height than it leaves; then the tech's explanation, drawn by the view's own renderer, and under that its hints, on request: what the judge saw, then
        each written pointer, drawn by the same renderer. -->
   <Grid RowDefinitions="Auto,*">
@@ -32,6 +33,7 @@
         <DataTemplate x:DataType="panels:InstructionChoice">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="{Binding Name}" />
+            <TextBlock Classes="succeeded" Text="✓" IsVisible="{Binding IsSucceeded}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
             <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="11" FontWeight="SemiBold"
                        Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center" />
           </StackPanel>
@@ -47,19 +49,36 @@
             <ItemsControl ItemsSource="{Binding Trials}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="panels:TrialProgressViewModel">
-                  <!-- The count first, then the name, so that neither a long name nor the cells push it out. -->
-                  <DockPanel HorizontalSpacing="8" Margin="0,1">
-                    <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0}/{1}">
-                          <Binding Path="Progress" />
-                          <Binding Path="Length" />
-                        </MultiBinding>
-                      </TextBlock.Text>
-                    </TextBlock>
-                    <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
-                    <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" />
-                  </DockPanel>
+                  <!-- The count first, then the mark of a validation with a record and the name, so that neither a long name nor the cells
+                       push it out; under them the record's value for each metric, which stay while the trial fills and empties. -->
+                  <StackPanel Classes="trial" Classes.succeeded="{Binding HasRecord}" Margin="0,1">
+                    <DockPanel HorizontalSpacing="8">
+                      <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                        <TextBlock.Text>
+                          <MultiBinding StringFormat="{}{0}/{1}">
+                            <Binding Path="Progress" />
+                            <Binding Path="Length" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
+                      <TextBlock DockPanel.Dock="Left" Classes="mark" Text="✓" IsVisible="{Binding HasRecord}" VerticalAlignment="Center"
+                                 Foreground="{StaticResource AccentBrush}" />
+                      <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
+                      <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Records}" IsVisible="{Binding HasRecord}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel ItemSpacing="12" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Classes="record" Text="{Binding}" FontSize="11" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

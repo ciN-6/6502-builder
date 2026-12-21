@@ -84,7 +84,7 @@ public sealed class NopValidationTests : IDisposable
             // 16 NOPs of two cycles at 10 Hz: 3.2 simulated seconds.
             Assert.Equal(5, recorded.Career.Records[NopRecord], 6);
             Assert.Contains(NopPassed.Id, recorded.Career.UnlockedTechs);
-            Assert.Contains(new TechUnlocked(NopPassed.Id, NopPassed.NameKey), client.Events);
+            Assert.Contains(client.Events, told => told is TechUnlocked unlocked && unlocked.TechId == NopPassed.Id);
             Assert.Contains(progress, each => each > 1 && each < TrialLength);
             Assert.Empty(client.Events.OfType<Rejected>());
         }

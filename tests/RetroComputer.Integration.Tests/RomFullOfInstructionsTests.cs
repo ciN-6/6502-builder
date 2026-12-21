@@ -92,7 +92,10 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         var events = RunAfterReset(career);
 
         Assert.True(career.Records[NopRecord] > 0);
-        Assert.Contains(new TechUnlocked(TechId, "core.tech.rom-full-of-instructions"), events);
+        // The same record makes Bus monitor succeed: one event says both, for one announcement.
+        Assert.Contains(
+            new TechUnlocked(TechId, "core.tech.rom-full-of-instructions", new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor")), events);
+        Assert.Empty(events.OfType<TechSucceeded>());
         Assert.Contains(TechId, career.UnlockedTechs);
         Assert.Equal(before.Money.Cents + 5000, career.Money.Cents);
         Assert.Equal(1, career.Inventory.Count("core.at28c256"));

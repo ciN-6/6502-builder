@@ -80,6 +80,8 @@ public sealed class RotationValidationTests : IDisposable
         Assert.Contains(progress, each => each > 9 && each < 18);
         // Eighteen steps of nine cycles each (ror 2, sta 4, jmp 3) at 10 Hz: 16.2 simulated seconds.
         Assert.Equal(18 / 16.2, career.Records[RotationRecord], 6);
+        // Its first record makes Assembly succeed, which unlocks nothing: told on its own.
+        Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
     }
 
     [Fact]
@@ -161,6 +163,8 @@ public sealed class RotationValidationTests : IDisposable
         Assert.Empty(events.OfType<Rejected>());
         // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
         Assert.Equal(18 / 0.324, career.Records[RotationRecord], 6);
+        // Several trials complete; only the first, which made Assembly succeed, is told.
+        Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
     }
 
     /// <summary>The pattern the LEDs show in a snapshot, PB0's as bit 0; −1 while one is neither fully lit nor fully dark.</summary>

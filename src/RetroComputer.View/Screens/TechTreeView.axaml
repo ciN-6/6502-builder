@@ -6,7 +6,7 @@
              x:DataType="panels:TechTreeViewModel">
 
   <!-- The Tech tree: every tech in the tree's order, unlocked or not, with its unlock conditions and the records of
-       its validations; one unlocked and not opened yet is marked as new. A click on an unlocked tech's name shows its explanation in the Instruction panel. -->
+       its validations; one succeeded is marked with a check, one unlocked and not opened yet as new. A click on an unlocked tech's name shows its explanation in the Instruction panel. -->
   <UserControl.Styles>
     <Style Selector="Border.tech-node">
       <Setter Property="Padding" Value="10,8" />
@@ -42,6 +42,13 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
+    <Style Selector="TextBlock.succeeded">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
     <Style Selector="TextBlock.condition, TextBlock.record">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="TextWrapping" Value="Wrap" />
@@ -67,10 +74,11 @@
           <DataTemplate x:DataType="panels:TechNodeViewModel">
             <Border Classes="tech-node" Classes.unlocked="{Binding IsUnlocked}" Classes.shown="{Binding IsShown}">
               <StackPanel Spacing="4">
-                <Grid ColumnDefinitions="*,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                   <Button Classes="tech-name" Content="{Binding Name}" Command="{Binding ChooseCommand}" HorizontalAlignment="Left" />
-                  <TextBlock Grid.Column="1" Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" />
-                  <TextBlock Grid.Column="2" Classes="state" Text="{Binding State}" />
+                  <TextBlock Grid.Column="1" Classes="succeeded" Text="✓" IsVisible="{Binding IsSucceeded}" />
+                  <TextBlock Grid.Column="2" Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" />
+                  <TextBlock Grid.Column="3" Classes="state" Text="{Binding State}" />
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Conditions}">
                   <ItemsControl.ItemTemplate>

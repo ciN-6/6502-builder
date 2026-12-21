@@ -15,10 +15,11 @@ namespace RetroComputer.Presentation.Panels;
 /// tree, read again when the language or a named value changes. Nothing but the player changes it: a new career shows its
 /// first tech, a saved one the tech the player left, and a tech unlocked is only marked as new until the player opens it.
 /// Hovering one of its references highlights the part or the pin it points at, on the workbench and in the Inventory.
-/// It also shows how far the player is with that tech: the current trial of each of its validations, and its parts to place.
+/// It also shows how far the player is with that tech: the current trial of each of its validations, a mark and the record's
+/// values on each one that has a record, and its parts to place. A succeeded tech is marked in the list of choices.
 /// </summary>
 /// <remarks>
-/// Under the explanation, the hints of a tech whose validations do not succeed yet (one of them has no record): each
+/// Under the explanation, the hints of a tech with validations or pointers, succeeded or not: each
 /// time the player asks, the game says again what the judges saw, and from the second time on the next written pointer
 /// shows, up to the last. What was shown stays for the tech, for as long as the career is shown, and is not saved.
 /// </remarks>
@@ -32,6 +33,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private ImmutableSortedSet<string>? _summaryUnlocked;
+    private CareerSummary? _summary;
     private string? _leftShown;
     private bool _stateChanged;
     private ImmutableSortedDictionary<RecordId, double> _records = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
@@ -110,13 +112,13 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     public partial ReferenceTarget? Hovered { get; private set; }
 
     /// <summary>
-    /// Whether the panel offers hints on the tech shown: it has validations or pointers, and either its validations do not
-    /// succeed yet or hints were already shown for it.
+    /// Whether the panel offers hints on the tech shown: it has validations or pointers. A succeeded tech keeps them, since
+    /// its build may stop working later.
     /// </summary>
-    public bool HasHints => TechId is { } tech && _hints is not null && Offers(tech) && (!Succeeds(tech) || Progress(tech).Asked > 0);
+    public bool HasHints => TechId is { } tech && _hints is not null && Offers(tech);
 
-    /// <summary>Whether the player may ask for a hint on the tech shown: its validations do not succeed yet.</summary>
-    public bool CanAskHint => TechId is { } tech && _hints is not null && Offers(tech) && !Succeeds(tech);
+    /// <summary>Whether the player may ask for a hint on the tech shown: the panel offers hints on it.</summary>
+    public bool CanAskHint => HasHints;
 
     /// <summary>How many written pointers of the tech shown are shown, out of <see cref="PointerCount"/>.</summary>
     public int PointersShown => TechId is { } tech && _hints is not null ? Math.Min(Math.Max(Progress(tech).Asked - 1, 0), PointerCount) : 0;
@@ -181,10 +183,11 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     public void Update(CareerSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
+        _summary = summary;
         if (!ReferenceEquals(summary.Records, _records))
         {
             _records = summary.Records;
-            HintsChanged(textsToo: false);
+            RefreshRecords();
         }
 
         if (!ReferenceEquals(summary.UnlockedTechs, _summaryUnlocked))
@@ -229,6 +232,20 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private int CountPlaced(string partId) =>
         _placed.Count(part => part.Standing == PartStanding.Installed && part.Part.PartId == partId);
 
+    /// <summary>The records changed: the marks and values of the validations shown follow, and so do the succeeded techs.</summary>
+    private void RefreshRecords()
+    {
+        if (_explanations is null || _techs is null)
+            return;
+        foreach (var trial in Trials)
+        {
+            if (_techs.TryGetValidation(trial.ValidationId, out var validation))
+                trial.Records = RecordValues.Of(_explanations.Context.Localizer, _techs, validation, _records);
+        }
+        foreach (var choice in Choices)
+            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && _summary!.HasSucceeded(tech);
+    }
+
     /// <summary>Makes the progress of the tech shown again, in the player's language.</summary>
     private void RefreshProgress()
     {
@@ -246,7 +263,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
             // A validation no mod gives never runs: there is no trial to show.
             if (_techs.TryGetValidation(id, out var validation))
                 trials.Add(new TrialProgressViewModel(
-                    id, context.Localizer[validation.NameKey], Math.Max(1, validation.TrialLength), _trials.GetValueOrDefault(id)));
+                    id, context.Localizer[validation.NameKey], Math.Max(1, validation.TrialLength), _trials.GetValueOrDefault(id))
+                {
+                    Records = RecordValues.Of(context.Localizer, _techs, validation, _records),
+                });
         }
         Trials = trials;
         PartsToPlace =
@@ -355,20 +375,6 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     /// <summary>Whether the tech has anything to hint: validations a judge watches, or written pointers.</summary>
     private bool Offers(string techId) => _hints!.ValidationsOf(techId).Count > 0 || _hints.PointersOf(techId).Count > 0;
 
-    /// <summary>Whether every validation of the tech has a record: each completed a trial.</summary>
-    private bool Succeeds(string techId)
-    {
-        var validations = _hints!.ValidationsOf(techId);
-        if (validations.Count == 0)
-            return false;
-        foreach (var validation in validations)
-        {
-            if (!_records.Keys.Any(record => record.Validation == validation))
-                return false;
-        }
-        return true;
-    }
-
     private HintProgress Progress(string techId)
     {
         if (!_progress.TryGetValue(techId, out var progress))
@@ -421,10 +427,14 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         foreach (var tech in _explanations.Techs)
         {
             if (_unlocked.Contains(tech))
-                choices.Add(new InstructionChoice(tech, _techs is not null && _techs.TryGet(tech, out var data) ? localizer[data.NameKey] : tech)
+            {
+                var data = _techs is not null && _techs.TryGet(tech, out var known) ? known : null;
+                choices.Add(new InstructionChoice(tech, data is not null ? localizer[data.NameKey] : tech)
                 {
                     IsNew = NewTechs.Contains(tech),
+                    IsSucceeded = data is not null && _summary?.HasSucceeded(data) == true,
                 });
+            }
         }
         Choices = choices;
         OnPropertyChanged(nameof(Shown));
@@ -472,4 +482,8 @@ public sealed partial class InstructionChoice(string techId, string name) : Obse
     /// <summary>Whether it is marked as new: unlocked, and not opened yet.</summary>
     [ObservableProperty]
     public partial bool IsNew { get; internal set; }
+
+    /// <summary>Whether it is marked as succeeded: all its validations have a record. A tech without one never is.</summary>
+    [ObservableProperty]
+    public partial bool IsSucceeded { get; internal set; }
 }

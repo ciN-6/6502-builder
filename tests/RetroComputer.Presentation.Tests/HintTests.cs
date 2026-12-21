@@ -13,7 +13,7 @@ using static RetroComputer.Presentation.Tests.ExplanationFixture;
 namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
-/// Hints in the Instruction panel, on request, for a tech whose validation does not succeed: first what the judge saw, then
+/// Hints in the Instruction panel, on request, for a tech with a validation, succeeded or not: first what the judge saw, then
 /// each written pointer, more precise than the last, in the player's language.
 /// </summary>
 public sealed class HintTests : IDisposable
@@ -175,20 +175,27 @@ public sealed class HintTests : IDisposable
     }
 
     [Fact]
-    public void Once_the_validation_succeeds_no_hint_is_offered_and_those_shown_stay()
+    public void A_succeeded_tech_keeps_its_hints_and_asking_says_what_the_judge_saw()
     {
-        _panel.Update(Summary(new RecordId(Count, "work-units-per-second")));
-
-        Assert.False(_panel.HasHints);
-        Assert.False(_panel.AskHintCommand.CanExecute(null));
-
-        _panel.Update(Summary());
         Ask(Opcode);
         _panel.Update(Summary(new RecordId(Count, "work-units-per-second")));
 
+        // Its build may stop working later: the hints stay as they were before it succeeded.
         Assert.True(_panel.HasHints);
-        Assert.False(_panel.CanAskHint);
+        Assert.True(_panel.CanAskHint);
         Assert.Single(Shown());
+
+        Ask(new Gap("test.gap.opcode", 0xEA, 0xFF));
+        Assert.Equal(["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S."], Shown());
+    }
+
+    [Fact]
+    public void A_succeeded_tech_offers_hints_before_any_was_asked()
+    {
+        _panel.Update(Summary(new RecordId(Count, "work-units-per-second")));
+
+        Assert.True(_panel.HasHints);
+        Assert.True(_panel.AskHintCommand.CanExecute(null));
     }
 
     [Fact]
