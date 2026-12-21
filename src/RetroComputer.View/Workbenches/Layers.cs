@@ -204,6 +204,9 @@ public sealed class EffectsLayer : WorkbenchLayer
     /// <summary>The parts and pins a reference hovered in an explanation points at.</summary>
     public WorkbenchHighlights Highlights { get; set; } = WorkbenchHighlights.None;
 
+    /// <summary>The Net under the pointer while Alt is held: its wires, holes and pin names. Independent of <see cref="Highlights"/>.</summary>
+    public WorkbenchNetTrace NetTrace { get; set; } = WorkbenchNetTrace.None;
+
     /// <summary>The zoom of the workbench, for the labels to keep one size on the screen.</summary>
     public double Zoom { get; set; } = 1;
 
@@ -249,6 +252,8 @@ public sealed class EffectsLayer : WorkbenchLayer
         if (Hovered is { } hovered)
             painter.Ellipse(hovered, 30, 30, null, new PaintStroke(Highlight, 8));
 
+        DrawNetTrace(painter);
+
         foreach (var part in Highlights.Parts)
             painter.Rectangle(part.Inflate(30), Referenced.WithAlpha(0x30), new PaintStroke(Referenced, 14), cornerRadius: 20);
         foreach (var pin in Highlights.Pins)
@@ -261,5 +266,33 @@ public sealed class EffectsLayer : WorkbenchLayer
             PinLabels.DrawTag(painter, label, Zoom);
         if (HoveredPin is { } hoveredPin)
             PinLabels.DrawTag(painter, hoveredPin, Zoom);
+    }
+
+    private void DrawNetTrace(DrawingContextPainter painter)
+    {
+        foreach (var wire in NetTrace.Wires)
+        {
+            if (wire.Count < 2)
+                continue;
+            var builder = new PaintPathBuilder(wire[0]);
+            for (var i = 1; i < wire.Count; i++)
+                builder.LineTo(wire[i]);
+            painter.Path(builder.Build(), null, new PaintStroke(Highlight.WithAlpha(0xB0), 30, RoundCaps: true));
+        }
+
+        foreach (var hole in NetTrace.Holes)
+            painter.Ellipse(hole, 32, 32, Highlight.WithAlpha(0x60), new PaintStroke(Highlight, 8));
+
+        foreach (var pin in NetTrace.Pins)
+        {
+            // The pin's ring, then its name on a plate, at a size that reads on a part drawn small.
+            painter.Ellipse(pin.At, 44, 44, null, new PaintStroke(Highlight, 12));
+            if (pin.Name.Length == 0)
+                continue;
+            var width = 40 + 46 * pin.Name.Length;
+            var plate = new PaintRectangle(pin.At.X - width / 2.0, pin.At.Y - 190, width, 110);
+            painter.Rectangle(plate, new PaintColor(0x10, 0x20, 0x40), new PaintStroke(Highlight, 8), cornerRadius: 20);
+            painter.Text(PaintText.Raw(pin.Name), new PaintPoint(pin.At.X, pin.At.Y - 190 + 80), 80, new PaintColor(0xFF, 0xFF, 0xFF), RetroComputer.Modding.TextAlignment.Centre);
+        }
     }
 }

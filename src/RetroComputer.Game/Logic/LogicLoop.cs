@@ -1093,7 +1093,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             if (parts[i].Part.Id != placedId) continue;
             parts[i] = parts[i] with { ControlValues = parts[i].ControlValues.SetItem(control, value) };
         }
-        _topology = new Topology(_topology.Version + 1, parts.ToImmutable(), _topology.Wires, _topology.NetCount);
+        _topology = new Topology(_topology.Version + 1, parts.ToImmutable(), _topology.Wires, _topology.NetCount, _topology.Nets);
     }
 
     private void SetDrawerLayout(SetDrawerLayout command)
@@ -1467,7 +1467,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         foreach (var wire in Build.Wires)
             wires.Add(new TopologyWire(wire, nets.NetOf(wire.From)));
 
-        _topology = new Topology(_topology.Version + 1, parts.MoveToImmutable(), wires.MoveToImmutable(), nets.NetCount);
+        _topology = new Topology(_topology.Version + 1, parts.MoveToImmutable(), wires.MoveToImmutable(), nets.NetCount, nets);
 
         if (_engine is not null)
             Load(circuit);

@@ -34,6 +34,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _bending;
     private bool _dragged;
 
+    /// <summary>Whether Alt is held, which turns the Net trace on while the pointer is over the workbench.</summary>
+    private bool _altHeld;
+
+    /// <summary>The pointer over the workbench, if it is.</summary>
+    private PaintPoint? _tracePointAt;
+
     /// <summary>Whether the left button went down with a part in hand: the press only places it.</summary>
     private bool _placing;
 
@@ -53,6 +59,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             Effects.Hovered = null;
             _pointerAt = null;
+            _tracePointAt = null;
+            UpdateNetTrace();
             Effects.HoveredPin = null;
             _workbench?.PointHandAt(null);
         };
@@ -108,6 +116,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         base.OnAttachedToVisualTree(e);
         _frameLoop = (TopLevel.GetTopLevel(this) as MainWindow)?.FrameLoop;
         _frameLoop?.Add(this);
+        // Alt is followed whatever has the focus.
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            top.AddHandler(KeyDownEvent, OnAltChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            top.AddHandler(KeyUpEvent, OnAltChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -115,6 +129,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         base.OnDetachedFromVisualTree(e);
         _frameLoop?.Remove(this);
         _frameLoop = null;
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            top.RemoveHandler(KeyDownEvent, OnAltChanged);
+            top.RemoveHandler(KeyUpEvent, OnAltChanged);
+        }
     }
 
     /// <summary>A snapshot of the career shown, straight to the layers that draw it: each decides whether to draw again.</summary>
@@ -149,6 +168,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 Effects.Bends = _workbench!.SelectedBends;
                 Effects.InvalidateVisual();
                 break;
+            case nameof(WorkbenchViewModel.NetTrace):
+                Effects.NetTrace = _workbench!.NetTrace;
+                Effects.InvalidateVisual();
+                break;
             case nameof(WorkbenchViewModel.Highlights):
                 Effects.Highlights = _workbench!.Highlights;
                 Effects.InvalidateVisual();
@@ -177,6 +200,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             return;
 
         Viewport.Focus();
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         var point = e.GetCurrentPoint(Viewport);
         var at = point.Position;
         if (point.Properties.IsMiddleButtonPressed || (point.Properties.IsLeftButtonPressed && _spaceHeld))
@@ -236,6 +260,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         e.Pointer.Capture(Viewport);
         e.Handled = true;
+        UpdateNetTrace();
     }
 
     /// <summary>The pin under the pointer is named whatever the hand holds; with a part in hand, its preview marks the holes instead.</summary>
@@ -260,6 +285,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _pointerAt = at;
         UpdateHoveredPin();
         Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        _tracePointAt = onWorkbench;
+        UpdateNetTrace();
 
         if (_panningFrom is { } from)
         {
@@ -314,6 +342,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Pointer.Capture(null);
         EndGesture();
         e.Handled = true;
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        UpdateNetTrace();
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -324,6 +354,26 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         var at = e.GetPosition(Viewport);
         workbench.ZoomAround(e.Delta.Y, at.X, at.Y);
         e.Handled = true;
+    }
+
+    private void OnAltChanged(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt))
+            return;
+        _altHeld = e.RoutedEvent == KeyDownEvent;
+        UpdateNetTrace();
+    }
+
+    /// <summary>
+    /// The Net trace follows Alt and the pointer, and is off while a button is down (a wire pulled, a part moved or
+    /// dragged, a Bend dragged, a part placed) or a part is in hand.
+    /// </summary>
+    private void UpdateNetTrace()
+    {
+        if (_workbench is not { } workbench)
+            return;
+        var active = _altHeld && !_pressed && !_placing && !_bending && !_partHeld && _tracePointAt is not null;
+        workbench.TraceNetAt(active ? _tracePointAt : null);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -383,6 +433,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _partHeld = false;
         _bending = false;
         Effects.WireInProgress = null;
+        UpdateNetTrace();
     }
 
     private static bool IsSameConnection(WorkbenchViewModel workbench, Point a, Point b) =>
