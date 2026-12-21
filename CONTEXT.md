@@ -196,6 +196,10 @@ _Avoid_: Board, protoboard, support
 A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.
 _Avoid_: Socket, slot, contact, tie point
 
+**Pin**:
+One of the legs a part plugs in by, into a hole or onto another part. Each has a number, from 1, and a name, such as RESB or PB0, that is never translated. The workbench writes a part's pin names beside its pins once it is drawn large enough to read them, and names the pin under the pointer at any size; a part whose pins only have numbers, such as a resistor, shows none. A group of pins a chip names together, such as the 65C22's port B, is not a pin.
+_Avoid_: Port, broche
+
 **Bend**:
 A point the player makes a wire pass through between its two ends, to choose the path it takes. A wire with none goes from one end to the other with a little slack. Bends are part of the build.
 _Avoid_: Anchor, waypoint, control point
