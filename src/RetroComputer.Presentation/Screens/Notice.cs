@@ -22,6 +22,9 @@ public sealed partial class Notice : ObservableObject
         _duration = duration;
     }
 
+    /// <summary>Raised when the message shown goes, on its own or by <see cref="Hide()"/>; not when a new message replaces it.</summary>
+    public event EventHandler? Hidden;
+
     /// <summary>The message shown, or null when there is none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShown))]
@@ -52,6 +55,7 @@ public sealed partial class Notice : ObservableObject
 
         shown.Dispose();
         Text = null;
+        Hidden?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The timer fires on a pool thread: the view's bindings expect the thread that made the notice.</summary>

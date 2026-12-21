@@ -26,7 +26,7 @@ public sealed class CareerTests
               "core.ui.career.money": "{amount}",
               "core.ui.money": "${amount}",
               "core.ui.career.tech-succeeded": "Tech succeeded: {tech}",
-              "core.ui.career.tech-succeeded-and-unlocked": "Tech succeeded: {tech}. Tech unlocked: {unlocked}",
+              "core.ui.career.tech-succeeded-and-unlocked": "Tech succeeded: {succeeded}. Tech unlocked: {unlocked}",
               "core.tech.reset.name": "Reset",
               "core.tech.assembly": "Assembly",
               "core.tech.bus-monitor": "Bus monitor",
@@ -92,6 +92,37 @@ public sealed class CareerTests
 
         career.OpenAnnouncedTechCommand.Execute(null);
         Assert.Equal("core.assembly", career.Instruction.TechId);
+        Assert.Null(career.Announcement.Text);
+    }
+
+    [Fact]
+    public void Several_techs_succeeded_by_one_record_are_announced_one_after_the_other_each_opening_its_tech()
+    {
+        var career = CareerWithTechs("core.assembly", "core.bus-monitor", "core.reset");
+
+        career.OnEvent(new TechSucceeded("core.assembly", "core.tech.assembly"));
+        career.OnEvent(new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor"));
+        Assert.Equal("Tech succeeded: Assembly", career.Announcement.Text?.Text);
+
+        _time.Advance(TimeSpan.FromSeconds(6));
+        Assert.Equal("Tech succeeded: Bus monitor", career.Announcement.Text?.Text);
+        career.OpenAnnouncedTechCommand.Execute(null);
+        Assert.Equal("core.bus-monitor", career.Instruction.TechId);
+        Assert.Null(career.Announcement.Text);
+    }
+
+    [Fact]
+    public void An_announcement_opened_by_a_click_gives_way_to_the_next()
+    {
+        var career = CareerWithTechs("core.assembly", "core.bus-monitor");
+
+        career.OnEvent(new TechSucceeded("core.assembly", "core.tech.assembly"));
+        career.OnEvent(new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor"));
+        career.OpenAnnouncedTechCommand.Execute(null);
+
+        Assert.Equal("core.assembly", career.Instruction.TechId);
+        Assert.Equal("Tech succeeded: Bus monitor", career.Announcement.Text?.Text);
+        _time.Advance(TimeSpan.FromSeconds(6));
         Assert.Null(career.Announcement.Text);
     }
 

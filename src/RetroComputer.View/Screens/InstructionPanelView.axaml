@@ -33,7 +33,7 @@
         <DataTemplate x:DataType="panels:InstructionChoice">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="{Binding Name}" />
-            <TextBlock Classes="succeeded" Text="✓" IsVisible="{Binding IsSucceeded}" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+            <TextBlock Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
             <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="11" FontWeight="SemiBold"
                        Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center" />
           </StackPanel>
@@ -61,8 +61,7 @@
                           </MultiBinding>
                         </TextBlock.Text>
                       </TextBlock>
-                      <TextBlock DockPanel.Dock="Left" Classes="mark" Text="✓" IsVisible="{Binding HasRecord}" VerticalAlignment="Center"
-                                 Foreground="{StaticResource AccentBrush}" />
+                      <TextBlock DockPanel.Dock="Left" Classes="mark check" IsVisible="{Binding HasRecord}" />
                       <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
                       <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" />
                     </DockPanel>

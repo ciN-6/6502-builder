@@ -27,7 +27,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private bool _layoutChanged;
     private readonly TechTree _techs;
     private long _careerVersion = -1;
+    private readonly Queue<(Message Message, string TechId)> _announcements = new();
     private string? _announcedTech;
+    private bool _announcedThisTake;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -59,6 +61,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         WorkbenchName = new MessageText(localizer, new Message("core.ui.workbench.main-build"));
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
+        Announcement.Hidden += (_, _) => ShowNextAnnouncement();
         Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
         parts ??= new PartRegistry();
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
@@ -152,8 +155,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     public partial MessageText MoneyText { get; private set; }
 
     /// <summary>
-    /// "Tech unlocked" or "tech succeeded", or both in one message, at the top centre; <see cref="OpenAnnouncedTechCommand"/>
-    /// opens the tech it names, the one unlocked when it names both.
+    /// "Tech unlocked" or "tech succeeded", or both in one message, at the top centre, one message after the other when a
+    /// record announces several; <see cref="OpenAnnouncedTechCommand"/> opens the tech the message shown names, the one
+    /// unlocked when it names both.
     /// </summary>
     public Notice Announcement { get; }
 
@@ -323,10 +327,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     public void OnTechUnlocked(TechUnlocked unlocked)
     {
         ArgumentNullException.ThrowIfNull(unlocked);
-        _announcedTech = unlocked.TechId;
-        Announcement.Show(unlocked.Succeeded is { } succeeded
+        Announce(unlocked.TechId, unlocked.Succeeded is { } succeeded
             ? new Message("core.ui.career.tech-succeeded-and-unlocked",
-                MessageArgument.Key("tech", succeeded.NameKey), MessageArgument.Key("unlocked", unlocked.NameKey))
+                MessageArgument.Key("succeeded", succeeded.NameKey), MessageArgument.Key("unlocked", unlocked.NameKey))
             : new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", unlocked.NameKey)));
     }
 
@@ -334,8 +337,34 @@ public sealed partial class CareerViewModel : ScreenViewModel
     public void OnTechSucceeded(TechSucceeded succeeded)
     {
         ArgumentNullException.ThrowIfNull(succeeded);
-        _announcedTech = succeeded.TechId;
-        Announcement.Show(new Message("core.ui.career.tech-succeeded", MessageArgument.Key("tech", succeeded.NameKey)));
+        Announce(succeeded.TechId, new Message("core.ui.career.tech-succeeded", MessageArgument.Key("tech", succeeded.NameKey)));
+    }
+
+    /// <summary>
+    /// The frame loop starts taking the events waiting. Those announced in one take come from one record, which can make
+    /// several techs succeed: they show one after the other. A later take replaces what is shown, as it always did.
+    /// </summary>
+    public void BeginEvents() => _announcedThisTake = false;
+
+    private void Announce(string techId, Message message)
+    {
+        if (!_announcedThisTake)
+        {
+            _announcements.Clear();
+            Announcement.Hide();
+        }
+        _announcedThisTake = true;
+        _announcements.Enqueue((message, techId));
+        if (!Announcement.IsShown)
+            ShowNextAnnouncement();
+    }
+
+    private void ShowNextAnnouncement()
+    {
+        if (!_announcements.TryDequeue(out var next))
+            return;
+        _announcedTech = next.TechId;
+        Announcement.Show(next.Message);
     }
 
     /// <summary>The tech announced opens in the Instruction panel, as if chosen in the Tech tree, and the announcement goes.</summary>

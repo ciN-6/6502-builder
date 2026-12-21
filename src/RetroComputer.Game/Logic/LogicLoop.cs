@@ -1244,29 +1244,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var succeeded = new List<TechSucceeded>();
         foreach (var tech in _techs.Techs)
         {
-            if (career.IsUnlocked(tech.Id) && Names(tech, validationId) && career.HasSucceeded(tech))
+            if (career.IsUnlocked(tech.Id) && tech.Validations.Contains(validationId) && career.Records.HasSucceeded(tech))
                 succeeded.Add(new TechSucceeded(tech.Id, tech.NameKey));
         }
 
         var ready = career.UnlockReadyTechs(_techs);
-        var told = ready.Count > 0 && succeeded.Count > 0 ? succeeded[0] : null;
-        foreach (var tech in succeeded)
-        {
-            if (tech != told)
-                _events.Enqueue(tech);
-        }
+        // The first succeeded tech rides on the last unlock when there is one; the others are told on their own.
+        var rides = ready.Count > 0 && succeeded.Count > 0;
+        for (var s = rides ? 1 : 0; s < succeeded.Count; s++)
+            _events.Enqueue(succeeded[s]);
         for (var t = 0; t < ready.Count; t++)
-            Unlocked(ready[t], t == ready.Count - 1 ? told : null);
-    }
-
-    private static bool Names(TechData tech, string validationId)
-    {
-        foreach (var id in tech.Validations)
-        {
-            if (id == validationId)
-                return true;
-        }
-        return false;
+            Unlocked(ready[t], rides && t == ready.Count - 1 ? succeeded[0] : null);
     }
 
     /// <summary>Compiles the build into a new topology and, while switched on, hands the circuit to the engine.</summary>

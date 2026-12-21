@@ -33,7 +33,6 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private ImmutableSortedSet<string>? _summaryUnlocked;
-    private CareerSummary? _summary;
     private string? _leftShown;
     private bool _stateChanged;
     private ImmutableSortedDictionary<RecordId, double> _records = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
@@ -183,7 +182,6 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     public void Update(CareerSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        _summary = summary;
         if (!ReferenceEquals(summary.Records, _records))
         {
             _records = summary.Records;
@@ -243,7 +241,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 trial.Records = RecordValues.Of(_explanations.Context.Localizer, _techs, validation, _records);
         }
         foreach (var choice in Choices)
-            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && _summary!.HasSucceeded(tech);
+            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && _records.HasSucceeded(tech);
     }
 
     /// <summary>Makes the progress of the tech shown again, in the player's language.</summary>
@@ -432,7 +430,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 choices.Add(new InstructionChoice(tech, data is not null ? localizer[data.NameKey] : tech)
                 {
                     IsNew = NewTechs.Contains(tech),
-                    IsSucceeded = data is not null && _summary?.HasSucceeded(data) == true,
+                    IsSucceeded = data is not null && _records.HasSucceeded(data),
                 });
             }
         }

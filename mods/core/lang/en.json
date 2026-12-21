@@ -16,7 +16,7 @@
   "core.ui.career.money": "{amount}",
   "core.ui.career.tech-unlocked": "Tech unlocked: {tech}",
   "core.ui.career.tech-succeeded": "Tech succeeded: {tech}",
-  "core.ui.career.tech-succeeded-and-unlocked": "Tech succeeded: {tech}. Tech unlocked: {unlocked}",
+  "core.ui.career.tech-succeeded-and-unlocked": "Tech succeeded: {succeeded}. Tech unlocked: {unlocked}",
   "core.ui.career.drawer.left": "Left drawer",
   "core.ui.career.drawer.right": "Right drawer",
   "core.ui.career.drawer.top": "Top drawer",

@@ -23,16 +23,6 @@ public sealed record CareerSummary(
     public ImmutableSortedDictionary<RecordId, double> Records { get; init; } = Records ?? NoRecords;
 
     /// <summary>
-    /// Whether the tech has succeeded: it has validations and each has a record. Read from the records, never stored; a
-    /// tech without a validation never succeeds.
-    /// </summary>
-    public bool HasSucceeded(TechData tech)
-    {
-        ArgumentNullException.ThrowIfNull(tech);
-        return Records.HasSucceeded(tech);
-    }
-
-    /// <summary>
     /// The Editor's image, 32 KiB from chip address <c>$0000</c>: the same array from one summary to the next until a write
     /// changes it. Empty before any career is played.
     /// </summary>

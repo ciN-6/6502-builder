@@ -236,8 +236,10 @@ public sealed class CareerTechTreeTests : IDisposable
         career.TechTree.Techs[1].ChooseCommand.Execute(null);
         Assert.Equal([false, false, true], career.TechTree.Techs.Select(node => node.IsNew));
 
-        // The announcement names the last one unlocked: a click opens it, its panel at the front, and the announcement goes.
+        // The announcements come one after the other: with the first two gone, the one shown names the last one unlocked; a click opens it, its panel at the front, and the announcement goes.
         career.Drawers.OpenPanel(CorePanels.TechTree);
+        career.Announcement.Hide();
+        career.Announcement.Hide();
         career.OpenAnnouncedTechCommand.Execute(null);
 
         Assert.Equal("core.third", career.Instruction.TechId);

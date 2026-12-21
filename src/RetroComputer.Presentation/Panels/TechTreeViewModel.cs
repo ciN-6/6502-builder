@@ -10,9 +10,9 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Tech tree panel: every tech of the career's mods in the tree's order, unlocked or not, with its unlock conditions
-/// and the records of its validations with their values, as the career's summary has them, a succeeded tech marked. Choosing an unlocked tech
-/// shows its explanation in the Instruction panel. Its texts follow the language; they are made again only when the summary's
-/// version or the language changes, never per frame.
+/// and the records of its validations with their values, as the career's summary has them, a succeeded tech marked.
+/// Choosing an unlocked tech shows its explanation in the Instruction panel. Its texts follow the language; they are made
+/// again only when the summary's version or the language changes, never per frame.
 /// </summary>
 public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
 {
@@ -106,7 +106,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             node.State = _localizer[node.IsUnlocked ? UnlockedKey : LockedKey];
             node.Conditions = tech.UnlockConditions.Count == 0 ? [_localizer[NoConditionKey]] : [.. tech.UnlockConditions.Select(Condition)];
             node.Records = [.. RecordsOf(tech, records)];
-            node.IsSucceeded = _summary?.HasSucceeded(tech) == true;
+            node.IsSucceeded = records.HasSucceeded(tech);
         }
     }
 
@@ -115,7 +115,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
         PartPlaced placed => _localizer.Format(new Message(PartPlacedKey,
             _parts.TryGet(placed.PartId, out var part) ? MessageArgument.Key("part", part.Data.NameKey) : MessageArgument.Raw("part", placed.PartId))),
         RecordThreshold threshold => _localizer.Format(new Message(RecordAboveKey,
-            ValidationName(threshold.ValidationId), MessageArgument.Raw("threshold", Value(threshold.ValidationId, threshold.Metric, threshold.Threshold)))),
+            ValidationName(threshold.ValidationId), MessageArgument.Raw("threshold", RecordValues.Value(_localizer, _techs, threshold.ValidationId, threshold.Metric, threshold.Threshold)))),
         _ => condition.ToString() ?? "",
     };
 
@@ -128,7 +128,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             foreach (var metric in validation.Metrics)
             {
                 yield return records.TryGetValue(new RecordId(validationId, metric.Id), out var value)
-                    ? _localizer.Format(new Message(RecordKey, ValidationName(validationId), MessageArgument.Raw("value", Value(validationId, metric.Id, value))))
+                    ? _localizer.Format(new Message(RecordKey, ValidationName(validationId), MessageArgument.Raw("value", RecordValues.Value(_localizer, _techs, validationId, metric.Id, value))))
                     : _localizer.Format(new Message(NoRecordKey, ValidationName(validationId), MessageArgument.Raw("metric", metric.Id)));
             }
         }
@@ -139,7 +139,6 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             ? MessageArgument.Key("validation", validation.NameKey)
             : MessageArgument.Raw("validation", validationId);
 
-    private string Value(string validationId, string metricId, double value) => RecordValues.Value(_localizer, _techs, validationId, metricId, value);
 }
 
 /// <summary>A tech in the Tech tree: its name, whether it is unlocked or succeeded, its unlock conditions and its records.</summary>
