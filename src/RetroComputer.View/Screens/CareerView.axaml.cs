@@ -1,3 +1,4 @@
+using RetroComputer.Game.Drawers;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -207,11 +208,18 @@ public sealed partial class CareerView : UserControl
             _dragging = true;
             DragGhostText.Text = _pressedTab.Title.Text;
             DragGhost.IsVisible = true;
+            foreach (var drawer in DrawerViews)
+            {
+                var side = ((DrawerViewModel)drawer.DataContext!).Side;
+                var id = _pressedTab.Id;
+                drawer.LightDropZones(end => Drawers.CanMovePanel(id, side, end));
+            }
         }
 
         Canvas.SetLeft(DragGhost, position.X + 8);
         Canvas.SetTop(DragGhost, position.Y + 8);
-        MarkDropTarget(DrawerAt(position));
+        var zoneHeld = DropZoneAt(position) is not null;
+        MarkDropTarget(zoneHeld ? null : DrawerAt(position));
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -241,7 +249,12 @@ public sealed partial class CareerView : UserControl
 
         if (_dragging)
         {
-            if (DrawerAt(e.GetPosition(this))?.DataContext is DrawerViewModel target)
+            var at = e.GetPosition(this);
+            if (DropZoneAt(at) is var (zoneDrawer, end))
+                Drawers.MovePanel(tab.Id, zoneDrawer, end);
+            else if (TabBarAt(this.InputHitTest(at)) is { } group)
+                Drawers.MovePanel(tab.Id, group);
+            else if (DrawerAt(at)?.DataContext is DrawerViewModel target)
                 Drawers.MovePanel(tab.Id, target.Side);
         }
         else
@@ -268,6 +281,8 @@ public sealed partial class CareerView : UserControl
         _pressedPointer = null;
         _dragging = false;
         DragGhost.IsVisible = false;
+        foreach (var drawer in DrawerViews)
+            drawer.LightDropZones(null);
         MarkDropTarget(null);
     }
 
@@ -288,6 +303,31 @@ public sealed partial class CareerView : UserControl
         {
             if (drawer.TranslatePoint(default, this) is { } topLeft && new Rect(topLeft, drawer.Bounds.Size).Contains(position))
                 return drawer;
+        }
+
+        return null;
+    }
+
+    /// <summary>The lit drop zone under <paramref name="position"/>, heating it, as the drawer's side and the end of its body.</summary>
+    private (DrawerSide, DrawerEnd)? DropZoneAt(Point position)
+    {
+        (DrawerSide, DrawerEnd)? found = null;
+        foreach (var drawer in DrawerViews)
+        {
+            if (drawer.HeatDropZoneAt(position, this) is { } end)
+                found = (((DrawerViewModel)drawer.DataContext!).Side, end);
+        }
+
+        return found;
+    }
+
+    /// <summary>The tab group whose tab bar holds <paramref name="source"/>, if any.</summary>
+    private static TabGroupViewModel? TabBarAt(object? source)
+    {
+        for (var element = source as Visual; element is not null; element = element.GetVisualParent())
+        {
+            if (element is Control control && control.Classes.Contains("tab-bar") && control.DataContext is TabGroupViewModel group)
+                return group;
         }
 
         return null;

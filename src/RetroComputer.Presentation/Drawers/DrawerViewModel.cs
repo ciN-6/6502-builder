@@ -16,11 +16,7 @@ public sealed partial class DrawerViewModel : ObservableObject
         Side = state.Side;
         Groups = [.. state.Groups.Select(group => new TabGroupViewModel(group))];
         foreach (var group in Groups)
-            group.PropertyChanged += (_, _) =>
-            {
-                OnPropertyChanged(nameof(ActiveTab));
-                OnPropertyChanged(nameof(IsExpanded));
-            };
+            Watch(group);
         IsOpen = state.IsOpen;
         Size = Math.Clamp(state.Size, DrawerLayout.MinimumSize, DrawerLayout.MaximumSize);
     }
@@ -28,13 +24,20 @@ public sealed partial class DrawerViewModel : ObservableObject
     public DrawerSide Side { get; }
 
     /// <summary>Its tab groups, in order along its edge: at least one.</summary>
-    public IReadOnlyList<TabGroupViewModel> Groups { get; }
+    public ObservableCollection<TabGroupViewModel> Groups { get; }
 
-    /// <summary>The panels shown by its first group, in tab order (the only group until a drawer can hold several).</summary>
+    /// <summary>The panels shown by its first group, in tab order.</summary>
     public ObservableCollection<PanelViewModel> Tabs => Groups[0].Tabs;
 
-    /// <summary>The tab its first group shows.</summary>
-    public PanelViewModel? ActiveTab => Groups[0].ActiveTab;
+    /// <summary>The tab the first of its groups with a tab shows.</summary>
+    public PanelViewModel? ActiveTab => Groups.Select(group => group.ActiveTab).FirstOrDefault(tab => tab is not null);
+
+    /// <summary>
+    /// Its length along its edge, in device-independent pixels, as the view lays it out: the height of a left or right
+    /// drawer, the width of a top or bottom one. It bounds how many groups fit (see <see cref="DrawerLayout.MinimumSize"/>);
+    /// unknown (no limit) until the view sets it.
+    /// </summary>
+    public double Length { get; set; } = double.PositiveInfinity;
 
     /// <summary>Open, or folded down to its tabs. Its toggle in the top bar sets it.</summary>
     [ObservableProperty]
@@ -52,7 +55,7 @@ public sealed partial class DrawerViewModel : ObservableObject
     [RelayCommand]
     private void SelectTab(PanelViewModel tab)
     {
-        if (IsOpen && ActiveTab == tab)
+        if (IsOpen && Groups.Any(group => group.ActiveTab == tab))
         {
             IsOpen = false;
             return;
@@ -81,5 +84,91 @@ public sealed partial class DrawerViewModel : ObservableObject
 
     internal void Activate(string id) => GroupHolding(id).Activate(id);
 
-    private TabGroupViewModel GroupHolding(string id) => Groups.First(group => group.Holds(id));
+    internal TabGroupViewModel GroupHolding(string id) => Groups.First(group => group.Holds(id));
+
+    /// <summary>
+    /// Whether a tab group made at <paramref name="end"/> for panel <paramref name="id"/> would leave every group at
+    /// least <see cref="DrawerLayout.MinimumSize"/> long along the edge. A panel that is the only one of its group in
+    /// this drawer empties that group, which disappears.
+    /// </summary>
+    internal bool CanAddGroup(string id, DrawerEnd end)
+    {
+        var shares = Groups.Select(group => group.Share).ToList();
+        var index = Groups.ToList().FindIndex(group => group.Holds(id));
+        var source = index >= 0 ? Groups[index] : null;
+        InsertShare(shares, end);
+        if (source is not null && source.PlacedCount == 1)
+            RemoveShare(shares, end == DrawerEnd.Start ? index + 1 : index);
+        return shares.Min() * Length >= DrawerLayout.MinimumSize;
+    }
+
+    /// <summary>Adds an empty group at <paramref name="end"/>, with an equal share of the drawer.</summary>
+    internal TabGroupViewModel AddGroup(DrawerEnd end)
+    {
+        var shares = Groups.Select(group => group.Share).ToList();
+        InsertShare(shares, end);
+        var group = new TabGroupViewModel(new TabGroupState([], null, 1));
+        Watch(group);
+        Groups.Insert(end == DrawerEnd.Start ? 0 : Groups.Count, group);
+        ApplyShares(shares);
+        Changed();
+        return group;
+    }
+
+    /// <summary>Drops a group left without a panel, its neighbours taking its share; the only group stays.</summary>
+    internal void RemoveGroupIfEmpty(TabGroupViewModel group)
+    {
+        if (!group.IsEmpty || Groups.Count < 2 || !Groups.Contains(group))
+            return;
+
+        var shares = Groups.Select(other => other.Share).ToList();
+        RemoveShare(shares, Groups.IndexOf(group));
+        Groups.Remove(group);
+        ApplyShares(shares);
+        Changed();
+    }
+
+    /// <summary>A new group takes an equal share, 1 / (n + 1), and the others shrink to leave it room.</summary>
+    private static void InsertShare(List<double> shares, DrawerEnd end)
+    {
+        var count = shares.Count;
+        for (var i = 0; i < count; i++)
+            shares[i] = shares[i] * count / (count + 1);
+        shares.Insert(end == DrawerEnd.Start ? 0 : count, 1.0 / (count + 1));
+    }
+
+    /// <summary>The neighbours of the removed share take it, half each, or all of it for the one at an end.</summary>
+    private static void RemoveShare(List<double> shares, int index)
+    {
+        var freed = shares[index];
+        shares.RemoveAt(index);
+        var before = index - 1;
+        if (before >= 0 && index < shares.Count)
+        {
+            shares[before] += freed / 2;
+            shares[index] += freed / 2;
+        }
+        else if (before >= 0)
+        {
+            shares[before] += freed;
+        }
+        else if (shares.Count > 0)
+        {
+            shares[0] += freed;
+        }
+    }
+
+    private void ApplyShares(List<double> shares)
+    {
+        for (var i = 0; i < shares.Count; i++)
+            Groups[i].Share = shares[i];
+    }
+
+    private void Watch(TabGroupViewModel group) => group.PropertyChanged += (_, _) => Changed();
+
+    private void Changed()
+    {
+        OnPropertyChanged(nameof(ActiveTab));
+        OnPropertyChanged(nameof(IsExpanded));
+    }
 }

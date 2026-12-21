@@ -15,6 +15,10 @@ namespace RetroComputer.View.Screens;
 public sealed partial class DrawerView : UserControl
 {
     private const double GripThickness = 5;
+
+    /// <summary>How far a drop zone reaches into the body from its end, along the edge.</summary>
+    private const double DropZoneDepth = 48;
+
     private Point _gripStart;
     private double _sizeAtGripStart;
 
@@ -24,6 +28,48 @@ public sealed partial class DrawerView : UserControl
         Grip.PointerPressed += OnGripPressed;
         Grip.PointerMoved += OnGripMoved;
         Grip.PointerReleased += (_, e) => e.Pointer.Capture(null);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty && Drawer is { } drawer)
+            drawer.Length = drawer.Side is DrawerSide.Left or DrawerSide.Right ? Bounds.Height : Bounds.Width;
+    }
+
+    private Border DropZone(DrawerEnd end) => end == DrawerEnd.Start ? StartDropZone : EndDropZone;
+
+    /// <summary>
+    /// Lights the drop zone at each end of the open body for which <paramref name="allowed"/> says a group could be
+    /// made there (ADR-0015), or puts them all out when it is null, as when no tab is dragged.
+    /// </summary>
+    public void LightDropZones(Func<DrawerEnd, bool>? allowed)
+    {
+        foreach (var end in Enum.GetValues<DrawerEnd>())
+        {
+            var zone = DropZone(end);
+            zone.Classes.Set("lit", allowed is not null && Drawer?.IsExpanded == true && allowed(end));
+            if (!zone.Classes.Contains("lit"))
+                zone.Classes.Set("hot", false);
+        }
+    }
+
+    /// <summary>The lit drop zone under <paramref name="position"/> (in <paramref name="relativeTo"/>'s coordinates), which it heats; the others cool.</summary>
+    public DrawerEnd? HeatDropZoneAt(Point position, Visual relativeTo)
+    {
+        DrawerEnd? found = null;
+        foreach (var end in Enum.GetValues<DrawerEnd>())
+        {
+            var zone = DropZone(end);
+            var hot = zone.Classes.Contains("lit")
+                && zone.TranslatePoint(default, relativeTo) is { } topLeft
+                && new Rect(topLeft, zone.Bounds.Size).Contains(position);
+            zone.Classes.Set("hot", hot);
+            if (hot)
+                found = end;
+        }
+
+        return found;
     }
 
     private DrawerViewModel? Drawer => DataContext as DrawerViewModel;
@@ -63,6 +109,25 @@ public sealed partial class DrawerView : UserControl
             Dock.Bottom => new Thickness(0, 0, 0, 1),
             _ => new Thickness(0, 1, 0, 0),
         };
+
+        var along = side is DrawerSide.Left or DrawerSide.Right;
+        foreach (var end in Enum.GetValues<DrawerEnd>())
+        {
+            var zone = DropZone(end);
+            var atStart = end == DrawerEnd.Start;
+            if (along)
+            {
+                zone.Height = DropZoneDepth;
+                zone.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                zone.VerticalAlignment = atStart ? Avalonia.Layout.VerticalAlignment.Top : Avalonia.Layout.VerticalAlignment.Bottom;
+            }
+            else
+            {
+                zone.Width = DropZoneDepth;
+                zone.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+                zone.HorizontalAlignment = atStart ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+            }
+        }
 
         var size = CompiledBinding.Create<DrawerViewModel, double>(drawer => drawer.Size);
         Body.Bind(upright ? WidthProperty : HeightProperty, size);

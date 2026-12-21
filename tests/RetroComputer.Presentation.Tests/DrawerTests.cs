@@ -291,6 +291,131 @@ public sealed class DrawerTests
         Assert.Equal([0.6, 0.4], right.Groups.Select(group => group.Share));
     }
 
+    private static string[][] GroupIds(DrawerViewModel drawer) =>
+        drawer.Groups.Select(group => group.Tabs.Select(tab => tab.Id).ToArray()).ToArray();
+
+    [Theory]
+    [InlineData(DrawerSide.Left, DrawerEnd.Start)]
+    [InlineData(DrawerSide.Left, DrawerEnd.End)]
+    [InlineData(DrawerSide.Right, DrawerEnd.Start)]
+    [InlineData(DrawerSide.Right, DrawerEnd.End)]
+    [InlineData(DrawerSide.Top, DrawerEnd.Start)]
+    [InlineData(DrawerSide.Top, DrawerEnd.End)]
+    [InlineData(DrawerSide.Bottom, DrawerEnd.Start)]
+    [InlineData(DrawerSide.Bottom, DrawerEnd.End)]
+    public void Dropping_a_tab_on_an_end_of_a_drawer_makes_a_new_group_there_which_shows_it(DrawerSide side, DrawerEnd end)
+    {
+        var drawers = AllCorePanelsShown();
+        var drawer = drawers[side];
+        var before = drawer.Groups[0].Tabs.Select(tab => tab.Id).ToArray();
+        var moved = drawers.All.First(other => other != drawer).Groups[0].Tabs[0].Id;
+
+        Assert.True(drawers.MovePanel(moved, side, end));
+
+        Assert.Equal(2, drawer.Groups.Count);
+        var created = drawer.Groups[end == DrawerEnd.Start ? 0 : 1];
+        var kept = drawer.Groups[end == DrawerEnd.Start ? 1 : 0];
+        Assert.Equal([moved], created.Tabs.Select(tab => tab.Id));
+        Assert.Equal(before, kept.Tabs.Select(tab => tab.Id));
+        Assert.Equal(moved, created.ActiveTab?.Id);
+        Assert.True(created.ActiveTab!.IsActive);
+        Assert.True(drawer.IsOpen);
+        Assert.Equal(1, drawer.Groups.Sum(group => group.Share), 6);
+        Assert.Equal(0.5, created.Share, 6);
+    }
+
+    [Fact]
+    public void Dropping_a_tab_on_a_group_of_another_drawer_adds_it_to_that_group_and_shows_it()
+    {
+        var drawers = AllCorePanelsShown();
+
+        drawers.MovePanel(CorePanels.Instruction, drawers.Left.Groups[0]);
+
+        Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction], TabIds(drawers.Left));
+        Assert.Equal(CorePanels.Instruction, drawers.Left.Groups[0].ActiveTab?.Id);
+        Assert.Equal([CorePanels.TechTree, CorePanels.Editor], TabIds(drawers.Right));
+    }
+
+    [Fact]
+    public void Dropping_a_tab_on_another_group_of_the_same_drawer_moves_it_between_groups()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Shop, DrawerSide.Left, DrawerEnd.End);
+
+        drawers.MovePanel(CorePanels.Inventory, drawers.Left.Groups[1]);
+
+        Assert.Equal([[CorePanels.Shop, CorePanels.Inventory]], GroupIds(drawers.Left));
+    }
+
+    [Fact]
+    public void A_group_left_without_a_tab_disappears_and_its_neighbours_take_its_share()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Console, DrawerSide.Right, DrawerEnd.Start);
+        drawers.MovePanel(CorePanels.Shop, DrawerSide.Right, DrawerEnd.End);
+        Assert.Equal(3, drawers.Right.Groups.Count);
+        var middle = drawers.Right.Groups[1];
+        var shares = drawers.Right.Groups.Select(group => group.Share).ToArray();
+
+        drawers.MovePanel(CorePanels.Instruction, drawers.Right.Groups[0]);
+        drawers.MovePanel(CorePanels.TechTree, drawers.Right.Groups[0]);
+        drawers.MovePanel(CorePanels.Editor, drawers.Right.Groups[0]);
+
+        Assert.Equal(2, drawers.Right.Groups.Count);
+        Assert.DoesNotContain(middle, drawers.Right.Groups);
+        Assert.Equal(1, drawers.Right.Groups.Sum(group => group.Share), 6);
+        Assert.Equal(shares[0] + shares[1] / 2, drawers.Right.Groups[0].Share, 6);
+        Assert.Equal(shares[2] + shares[1] / 2, drawers.Right.Groups[1].Share, 6);
+    }
+
+    [Fact]
+    public void The_only_group_of_a_drawer_stays_when_it_loses_its_last_tab()
+    {
+        var drawers = AllCorePanelsShown();
+
+        drawers.MovePanel(CorePanels.Console, DrawerSide.Left);
+
+        Assert.Single(drawers.Bottom.Groups);
+        Assert.Empty(drawers.Bottom.Tabs);
+    }
+
+    [Fact]
+    public void A_group_cannot_be_made_where_one_would_go_under_the_minimum_size()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.Left.Length = 2 * DrawerLayout.MinimumSize - 1;
+
+        Assert.False(drawers.CanMovePanel(CorePanels.Instruction, DrawerSide.Left, DrawerEnd.Start));
+        Assert.False(drawers.MovePanel(CorePanels.Instruction, DrawerSide.Left, DrawerEnd.End));
+        Assert.Single(drawers.Left.Groups);
+        Assert.Contains(drawers.Right.Tabs, tab => tab.Id == CorePanels.Instruction);
+
+        drawers.Left.Length = 2 * DrawerLayout.MinimumSize;
+
+        Assert.True(drawers.CanMovePanel(CorePanels.Instruction, DrawerSide.Left, DrawerEnd.End));
+        Assert.True(drawers.MovePanel(CorePanels.Instruction, DrawerSide.Left, DrawerEnd.End));
+        Assert.False(drawers.CanMovePanel(CorePanels.TechTree, DrawerSide.Left, DrawerEnd.End));
+    }
+
+    [Fact]
+    public void A_layout_split_by_the_player_survives_a_round_trip_through_json()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Instruction, DrawerSide.Right, DrawerEnd.Start);
+        drawers.MovePanel(CorePanels.Console, DrawerSide.Top, DrawerEnd.End);
+        drawers.MovePanel(CorePanels.TechTree, drawers.Right.Groups[0]);
+        drawers.OpenPanel(CorePanels.Editor);
+
+        var json = JsonSerializer.Serialize(drawers.ToLayout());
+        var reloaded = AllCorePanelsShown(JsonSerializer.Deserialize<DrawerLayout>(json));
+
+        Assert.Equal(GroupIds(drawers.Right), GroupIds(reloaded.Right));
+        Assert.Equal(GroupIds(drawers.Top), GroupIds(reloaded.Top));
+        Assert.Equal(2, reloaded.Right.Groups.Count);
+        Assert.Equal(drawers.Right.Groups.Select(group => group.Share), reloaded.Right.Groups.Select(group => group.Share));
+        Assert.Equal(drawers.Right.Groups.Select(group => group.ActiveTab?.Id), reloaded.Right.Groups.Select(group => group.ActiveTab?.Id));
+    }
+
     private static string Describe(DrawerState state) =>
         $"{state.Side}: {string.Join(",", state.Groups[0].Panels)} active {state.Groups[0].ActivePanel} open {state.IsOpen} size {state.Size}";
 }
