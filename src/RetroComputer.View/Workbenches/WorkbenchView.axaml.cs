@@ -40,6 +40,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     /// <summary>Whether that press was for the first lead or end, so that letting go elsewhere is for the second.</summary>
     private bool _firstEndOnPress;
 
+    /// <summary>Where the pointer last was over the viewport, or null once it has left.</summary>
+    private Point? _pointerAt;
+
     public WorkbenchView()
     {
         InitializeComponent();
@@ -49,6 +52,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Viewport.PointerExited += (_, _) =>
         {
             Effects.Hovered = null;
+            _pointerAt = null;
+            Effects.HoveredPin = null;
             _workbench?.PointHandAt(null);
         };
         Viewport.PointerWheelChanged += OnPointerWheelChanged;
@@ -93,6 +98,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Build.Log = _workbench.Log;
         Preview.Log = _workbench.Log;
         Preview.Preview = _workbench.Preview;
+        ApplyZoom();
         ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
@@ -126,10 +132,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         switch (e.PropertyName)
         {
             case nameof(WorkbenchViewModel.Zoom) or nameof(WorkbenchViewModel.PanX) or nameof(WorkbenchViewModel.PanY):
+                if (e.PropertyName == nameof(WorkbenchViewModel.Zoom))
+                    ApplyZoom();
                 ApplyTransform();
+                UpdateHoveredPin();
                 break;
             case nameof(WorkbenchViewModel.Selected) or nameof(WorkbenchViewModel.Layout):
                 Effects.Selection = SelectionOutline();
+                if (e.PropertyName == nameof(WorkbenchViewModel.Layout))
+                    UpdateHoveredPin();
                 break;
             case nameof(WorkbenchViewModel.Preview):
                 Preview.Preview = _workbench!.Preview;
@@ -143,6 +154,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 Effects.InvalidateVisual();
                 break;
         }
+    }
+
+    private void ApplyZoom()
+    {
+        if (_workbench is not { } workbench)
+            return;
+        Build.Zoom = workbench.Zoom;
+        Preview.Zoom = workbench.Zoom;
+        Effects.Zoom = workbench.Zoom;
     }
 
     private void ApplyTransform()
@@ -218,6 +238,18 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Handled = true;
     }
 
+    /// <summary>The pin under the pointer is named whatever the hand holds; with a part in hand, its preview marks the holes instead.</summary>
+    private void UpdateHoveredPin()
+    {
+        if (_workbench is not { } workbench || _pointerAt is not { } at)
+        {
+            Effects.HoveredPin = null;
+            return;
+        }
+
+        Effects.HoveredPin = workbench.Layout.PinTagAt(workbench.ToWorkbench(at.X, at.Y));
+    }
+
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_workbench is not { } workbench)
@@ -225,7 +257,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         var at = e.GetPosition(Viewport);
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-        // With a part in hand, its preview marks the holes instead.
+        _pointerAt = at;
+        UpdateHoveredPin();
         Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
 
         if (_panningFrom is { } from)
