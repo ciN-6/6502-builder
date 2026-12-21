@@ -51,8 +51,8 @@ public sealed class SimulationEngineAllocationTests
                 new CircuitPart(shorted, ModuleData, new Clock()),
             ],
             [
-                Wire(1, CircuitPoint.AtPin(supply, 1), Hole(board, "tp1")),
-                Wire(2, CircuitPoint.AtPin(supply, 2), Hole(board, "tn1")),
+                // A cable of two conductors carries the supply's two pins to the top rails.
+                new CircuitWire(1, [CircuitPoint.AtPin(supply, 1), CircuitPoint.AtPin(supply, 2)], [Hole(board, "tp1"), Hole(board, "tn1")]),
                 Wire(3, Hole(board, "tp20"), Hole(board, "a20")),
                 Wire(4, Hole(board, "tn22"), Hole(board, "j22")),
                 Wire(5, Hole(board, "tp30"), Hole(board, "a30")),

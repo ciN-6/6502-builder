@@ -25,6 +25,10 @@ public sealed class LogicLoopAllocationTests
     private static readonly PartData WireData = new(
         "test.wire", "test.part.wire", [], new BoardPackage(), new Money(1));
 
+    /// <summary>A cable of two conductors: it joins the supply to the board's bottom rails.</summary>
+    private static readonly PartData CableData = new(
+        "test.cable", "test.part.cable", [], new WirePackage(2), new Money(1));
+
     /// <summary>A threshold no trial reaches: the judges of a tech asking it stay on the build.</summary>
     private const double Unreachable = 1e18;
 
@@ -128,6 +132,7 @@ public sealed class LogicLoopAllocationTests
         var registry = new PartRegistry();
         registry.Register(Breadboard.Data);
         registry.Register(WireData);
+        registry.Register(CableData);
         registry.Register(SupplyData, () => new Supply());
         registry.Register(ClockData, () => new Clock());
         registry.Register(InverterData, () => new Inverter());
@@ -136,6 +141,7 @@ public sealed class LogicLoopAllocationTests
         foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData, ArduinoMega.Data])
             career.Inventory.Add(part.Id);
         career.Inventory.Add(WireData.Id, 10);
+        career.Inventory.Add(CableData.Id);
 
         var clock = new SliceClock();
         // The folder is never written: the career changed, but the save interval does not pass.
@@ -154,8 +160,11 @@ public sealed class LogicLoopAllocationTests
         loop.Send(new PlacePart(++id, source, ClockData.Id, null, default));
         loop.Send(new PlacePart(++id, inverter, InverterData.Id, null, default,
             [new(1, board, "f40"), new(2, board, "f41"), new(3, board, "e41"), new(4, board, "e40")]));
-        loop.Send(Wire(++id, 10, CircuitPoint.AtPin(supply, 1), CircuitPoint.AtHole(board, "bp1")));
-        loop.Send(Wire(++id, 11, CircuitPoint.AtPin(supply, 2), CircuitPoint.AtHole(board, "bn1")));
+        // One cable of two conductors: the supply's +V and ground pins to the bottom rails, a column of two holes.
+        loop.Send(new AddWire(
+            ++id, 10, CableData.Id, null,
+            new WireEnd([CircuitPoint.AtPin(supply, 1), CircuitPoint.AtPin(supply, 2)]),
+            new WireEnd([CircuitPoint.AtHole(board, "bp1"), CircuitPoint.AtHole(board, "bn1")], Orientation.Quarter)));
         loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
         loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "j41")));
         loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "j40")));
