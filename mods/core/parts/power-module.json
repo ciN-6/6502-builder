@@ -3,11 +3,10 @@
   "nameKey": "core.part.power-module",
   "class": "RetroComputer.Mods.Core.PowerModulePart",
   "price": 3.00,
-  "package": { "kind": "module", "pins": 4 },
+  "package": { "kind": "module", "pins": 2 },
   "pins": [
     { "name": "+5V", "kind": "push-pull" },
-    { "name": "GND", "kind": "push-pull" },
-    { "name": "+5V", "kind": "push-pull" },
     { "name": "GND", "kind": "push-pull" }
-  ]
+  ],
+  "visualChannels": [ "power" ]
 }

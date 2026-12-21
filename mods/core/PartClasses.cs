@@ -25,10 +25,12 @@ public sealed class BreadboardPart : IPartClass
     public IReadOnlyList<HoleGroupData> HoleGroups => Breadboard.Data.HoleGroups;
 }
 
-/// <summary>The class of <c>core.power-module</c>: its chip.</summary>
+/// <summary>The class of <c>core.power-module</c>: its chip and its drawing.</summary>
 public sealed class PowerModulePart : IPartClass
 {
     public IChip? CreateChip() => new PowerModule();
+
+    public IPartDrawing? Drawing => PowerModule.Data.Drawing;
 }
 
 /// <summary>The class of <c>core.clock-module</c>: its chip and its drawing.</summary>

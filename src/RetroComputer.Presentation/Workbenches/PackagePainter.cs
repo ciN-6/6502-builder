@@ -35,8 +35,9 @@ public static class PackagePainter
     /// <param name="painter">The painter, in the part's coordinates.</param>
     /// <param name="data">The part's data.</param>
     /// <param name="marked">
-    /// Whether a DIP carries its name; a part whose own drawing goes over its package, such as a push-button on a
-    /// DIP's legs, carries its own markings instead.
+    /// Whether a DIP or a module carries its name; a part whose own drawing goes over its package, such as a
+    /// push-button on a DIP's legs, carries its own markings instead. A module with controls placed on it keeps its
+    /// name above them either way.
     /// </param>
     public static void Draw(IPainter painter, PartData data, bool marked = true)
     {
@@ -44,7 +45,7 @@ public static class PackagePainter
         switch (data.Package)
         {
             case DipPackage dip: Dip(painter, data, dip, body, marked); break;
-            case ModulePackage: Module(painter, data, body); break;
+            case ModulePackage: Module(painter, data, body, marked); break;
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
             case HeaderPackage headers: Headers(painter, headers, body); break;
             default: Holder(painter, data, body); break;
@@ -215,7 +216,7 @@ public static class PackagePainter
         painter.Text(PaintText.Translated(data.NameKey), body.Centre, size, ChipMarking, TextAlignment.Centre);
     }
 
-    private static void Module(IPainter painter, PartData data, PaintRectangle body)
+    private static void Module(IPainter painter, PartData data, PaintRectangle body, bool marked)
     {
         painter.Rectangle(body, ModuleBody, new PaintStroke(Darker(ModuleBody), 10), cornerRadius: 20);
         foreach (var pin in painter.Pins)
@@ -226,6 +227,8 @@ public static class PackagePainter
 
         // A module with controls on it has its name above them; any other, across its middle.
         var hasControls = data.Controls.Any(control => control.Bounds is not null);
+        if (!marked && !hasControls)
+            return;
         var at = hasControls ? new PaintPoint(body.Centre.X, body.Y + PackageGeometry.ModuleNameMargin / 2.0 + 20) : body.Centre;
         painter.Text(PaintText.Translated(data.NameKey), at, 90, ChipMarking, TextAlignment.Centre);
     }
