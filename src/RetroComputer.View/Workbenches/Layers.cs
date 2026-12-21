@@ -76,6 +76,21 @@ public sealed class BuildLayer : WorkbenchLayer
         set => _painter = new BuildPainter(value);
     }
 
+    /// <summary>
+    /// The zoom of the workbench. The layer is drawn again only when a Pin label of a part appears or goes away.
+    /// </summary>
+    public double Zoom
+    {
+        get;
+        set
+        {
+            var before = field;
+            field = value;
+            if (_layout.Parts.Any(part => PinLabels.Has(part.Part) && PinLabels.AreLegible(part.Part.Data, before) != PinLabels.AreLegible(part.Part.Data, value)))
+                InvalidateVisual();
+        }
+    } = 1;
+
     /// <summary>A new snapshot: drawn again if its build is not the one drawn.</summary>
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -90,7 +105,7 @@ public sealed class BuildLayer : WorkbenchLayer
     protected override void Draw(DrawingContext context)
     {
         // A part's drawing that threw may have drawn half: draw again, that part as its package alone.
-        if (_painter.Draw(new DrawingContextPainter(context, Localizer), _layout))
+        if (_painter.Draw(new DrawingContextPainter(context, Localizer), _layout, Zoom))
             Dispatcher.UIThread.Post(InvalidateVisual);
     }
 
@@ -150,10 +165,29 @@ public sealed class PreviewLayer : WorkbenchLayer
         }
     }
 
+    /// <summary>
+    /// The zoom of the workbench. The layer is drawn again only when a Pin label of what it shows appears or goes away.
+    /// </summary>
+    public double Zoom
+    {
+        get;
+        set
+        {
+            var before = field;
+            field = value;
+            if (Preview is { } preview && Flips(preview, before, value))
+                InvalidateVisual();
+        }
+    } = 1;
+
+    private static bool Flips(PlacementPreview preview, double before, double after) =>
+        (PinLabels.Has(preview.Data) && PinLabels.AreLegible(preview.Data, before) != PinLabels.AreLegible(preview.Data, after))
+        || preview.CarriedParts.Any(carried => Flips(carried, before, after));
+
     protected override void Draw(DrawingContext context)
     {
         // A part's drawing that threw may have drawn half: draw again, the part as its package alone.
-        if (Preview is { } preview && _painter.Draw(new DrawingContextPainter(context, Localizer), preview))
+        if (Preview is { } preview && _painter.Draw(new DrawingContextPainter(context, Localizer), preview, Zoom))
             Dispatcher.UIThread.Post(InvalidateVisual);
     }
 }
@@ -172,6 +206,12 @@ public sealed class EffectsLayer : WorkbenchLayer
 
     /// <summary>The Net under the pointer while Alt is held: its wires, holes and pin names. Independent of <see cref="Highlights"/>.</summary>
     public WorkbenchNetTrace NetTrace { get; set; } = WorkbenchNetTrace.None;
+
+    /// <summary>The zoom of the workbench, for the labels to keep one size on the screen.</summary>
+    public double Zoom { get; set; } = 1;
+
+    /// <summary>The Pin under the pointer, with its name, if any.</summary>
+    public PinTag? HoveredPin { get; set; }
 
     /// <summary>The hole or pin under the pointer, if any.</summary>
     public PaintPoint? Hovered { get; set; }
@@ -221,6 +261,11 @@ public sealed class EffectsLayer : WorkbenchLayer
             painter.Ellipse(pin, 70, 70, Referenced.WithAlpha(0x50), new PaintStroke(Referenced, 14));
             painter.Ellipse(pin, 24, 24, Referenced);
         }
+
+        foreach (var label in Highlights.Labels)
+            PinLabels.DrawTag(painter, label, Zoom);
+        if (HoveredPin is { } hoveredPin)
+            PinLabels.DrawTag(painter, hoveredPin, Zoom);
     }
 
     private void DrawNetTrace(DrawingContextPainter painter)

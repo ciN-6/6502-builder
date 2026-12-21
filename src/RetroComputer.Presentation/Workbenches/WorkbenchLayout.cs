@@ -151,6 +151,30 @@ public sealed class WorkbenchLayout
         return nearest;
     }
 
+    /// <summary>
+    /// The pin nearest <paramref name="point"/> within <see cref="ReachMils"/>, on the part on top where two meet, tagged
+    /// with its number and name (<see cref="PinLabels.Tag"/>); <see langword="null"/> where no pin is, an empty hole included.
+    /// </summary>
+    public PinTag? PinTagAt(PaintPoint point)
+    {
+        PinTag? nearest = null;
+        var best = ReachMils * ReachMils;
+        foreach (var part in Parts)
+        {
+            for (var pin = 1; pin <= part.Pins.Count; pin++)
+            {
+                var distance = SquaredDistance(part.Pins[pin - 1], point);
+                if (distance <= best)
+                {
+                    best = distance;
+                    nearest = new PinTag(part.Pins[pin - 1], PinLabels.Tag(part.Part.Data, pin));
+                }
+            }
+        }
+
+        return nearest;
+    }
+
     /// <summary>The control under <paramref name="point"/>, on a part on top of the others, if any.</summary>
     public LaidControl? ControlAt(PaintPoint point)
     {

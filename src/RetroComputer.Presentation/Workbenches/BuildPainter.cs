@@ -3,7 +3,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Presentation.Workbenches;
 
 /// <summary>
-/// Draws a build: each part's package, then the part's own drawing over it, then the wires. A part's
+/// Draws a build: each part's package, then the part's own drawing over it and its pins' names once legible
+/// (<see cref="PinLabels"/>), then the wires. A part's
 /// drawing that throws is written to the view's log, and from then on its part is drawn as its package
 /// alone; nothing else stops.
 /// </summary>
@@ -12,11 +13,14 @@ public sealed class BuildPainter(ViewLog log)
     private readonly HashSet<int> _failed = [];
 
     /// <summary>Draws the build on a painter in the workbench's coordinates.</summary>
+    /// <param name="workbench">The painter, in the workbench's coordinates.</param>
+    /// <param name="layout">Where everything of the build lies.</param>
+    /// <param name="zoom">How close the player looks, which decides whether pins' names are legible.</param>
     /// <returns>
     /// Whether a part's drawing threw this time: what it drew before throwing may be on the painter, so the
     /// caller draws again, and the part is then drawn as its package alone.
     /// </returns>
-    public bool Draw(IPainter workbench, WorkbenchLayout layout)
+    public bool Draw(IPainter workbench, WorkbenchLayout layout, double zoom = 1)
     {
         var threw = false;
         foreach (var part in layout.Parts)
@@ -26,19 +30,22 @@ public sealed class BuildPainter(ViewLog log)
             var id = part.Part.Part.Id;
             var drawsItself = data.Drawing is not null && !_failed.Contains(id);
             PackagePainter.Draw(painter, data, marked: !drawsItself);
-            if (!drawsItself)
-                continue;
+            if (drawsItself)
+            {
+                try
+                {
+                    data.Drawing!.Draw(painter);
+                }
+                catch (Exception exception)
+                {
+                    _failed.Add(id);
+                    log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
+                    threw = true;
+                }
+            }
 
-            try
-            {
-                data.Drawing!.Draw(painter);
-            }
-            catch (Exception exception)
-            {
-                _failed.Add(id);
-                log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
-                threw = true;
-            }
+            if (PinLabels.Has(part.Part))
+                PinLabels.Draw(workbench, data, part.Origin, part.Pins, part.Orientation, zoom);
         }
 
         foreach (var wire in layout.Wires)

@@ -112,6 +112,27 @@ public sealed class BuildPainterTests
     }
 
     [Fact]
+    public void The_build_writes_each_part_s_pin_names_once_legible_under_its_wires()
+    {
+        var layout = Layout(
+            Board(1), Dip(2, 2, TestParts.Chip, 10),
+            new AddWire(3, 3, TestParts.Wire.Id, null, CircuitPoint.AtHole(1, "a1"), CircuitPoint.AtHole(1, "a9")));
+        var names = TestParts.Chip.Pins.Select(pin => pin.Name).ToHashSet();
+
+        var near = new OrientedRecordingPainter();
+        new BuildPainter(new ViewLog()).Draw(near, layout, PinLabels.LegibleZoom(TestParts.Chip));
+
+        Assert.Equal(14, near.Texts.Count(text => !text.Text.IsKey && names.Contains(text.Text.Text)));
+        var lastLabel = near.Calls.Select((call, index) => (call, index)).Last(each => each.call is TextCall { Text.IsKey: false }).index;
+        var wire = near.Calls.Select((call, index) => (call, index)).Last(each => each.call is PathCall).index;
+        Assert.True(lastLabel < wire, "The wires go over the labels.");
+
+        var far = new OrientedRecordingPainter();
+        new BuildPainter(new ViewLog()).Draw(far, layout);
+        Assert.DoesNotContain(far.Texts, text => !text.Text.IsKey && names.Contains(text.Text.Text));
+    }
+
+    [Fact]
     public void A_part_s_drawing_that_throws_is_logged_and_its_package_is_then_drawn_alone()
     {
         var layout = Layout(Board(1), Dip(2, 2, Throwing, 20));

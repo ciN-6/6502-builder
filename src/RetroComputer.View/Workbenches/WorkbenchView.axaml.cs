@@ -38,13 +38,16 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _altHeld;
 
     /// <summary>The pointer over the workbench, if it is.</summary>
-    private PaintPoint? _pointerAt;
+    private PaintPoint? _tracePointAt;
 
     /// <summary>Whether the left button went down with a part in hand: the press only places it.</summary>
     private bool _placing;
 
     /// <summary>Whether that press was for the first lead or end, so that letting go elsewhere is for the second.</summary>
     private bool _firstEndOnPress;
+
+    /// <summary>Where the pointer last was over the viewport, or null once it has left.</summary>
+    private Point? _pointerAt;
 
     public WorkbenchView()
     {
@@ -56,7 +59,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             Effects.Hovered = null;
             _pointerAt = null;
+            _tracePointAt = null;
             UpdateNetTrace();
+            Effects.HoveredPin = null;
             _workbench?.PointHandAt(null);
         };
         Viewport.PointerWheelChanged += OnPointerWheelChanged;
@@ -101,6 +106,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Build.Log = _workbench.Log;
         Preview.Log = _workbench.Log;
         Preview.Preview = _workbench.Preview;
+        ApplyZoom();
         ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
@@ -145,10 +151,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         switch (e.PropertyName)
         {
             case nameof(WorkbenchViewModel.Zoom) or nameof(WorkbenchViewModel.PanX) or nameof(WorkbenchViewModel.PanY):
+                if (e.PropertyName == nameof(WorkbenchViewModel.Zoom))
+                    ApplyZoom();
                 ApplyTransform();
+                UpdateHoveredPin();
                 break;
             case nameof(WorkbenchViewModel.Selected) or nameof(WorkbenchViewModel.Layout):
                 Effects.Selection = SelectionOutline();
+                if (e.PropertyName == nameof(WorkbenchViewModel.Layout))
+                    UpdateHoveredPin();
                 break;
             case nameof(WorkbenchViewModel.Preview):
                 Preview.Preview = _workbench!.Preview;
@@ -166,6 +177,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 Effects.InvalidateVisual();
                 break;
         }
+    }
+
+    private void ApplyZoom()
+    {
+        if (_workbench is not { } workbench)
+            return;
+        Build.Zoom = workbench.Zoom;
+        Preview.Zoom = workbench.Zoom;
+        Effects.Zoom = workbench.Zoom;
     }
 
     private void ApplyTransform()
@@ -243,6 +263,18 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         UpdateNetTrace();
     }
 
+    /// <summary>The pin under the pointer is named whatever the hand holds; with a part in hand, its preview marks the holes instead.</summary>
+    private void UpdateHoveredPin()
+    {
+        if (_workbench is not { } workbench || _pointerAt is not { } at)
+        {
+            Effects.HoveredPin = null;
+            return;
+        }
+
+        Effects.HoveredPin = workbench.Layout.PinTagAt(workbench.ToWorkbench(at.X, at.Y));
+    }
+
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_workbench is not { } workbench)
@@ -250,10 +282,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         var at = e.GetPosition(Viewport);
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-        // With a part in hand, its preview marks the holes instead.
+        _pointerAt = at;
+        UpdateHoveredPin();
         Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
         _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-        _pointerAt = onWorkbench;
+        _tracePointAt = onWorkbench;
         UpdateNetTrace();
 
         if (_panningFrom is { } from)
@@ -339,8 +372,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     {
         if (_workbench is not { } workbench)
             return;
-        var active = _altHeld && !_pressed && !_placing && !_bending && !_partHeld && _pointerAt is not null;
-        workbench.TraceNetAt(active ? _pointerAt : null);
+        var active = _altHeld && !_pressed && !_placing && !_bending && !_partHeld && _tracePointAt is not null;
+        workbench.TraceNetAt(active ? _tracePointAt : null);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

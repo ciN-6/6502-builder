@@ -225,6 +225,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         var parts = new List<PaintRectangle>();
         var pins = new List<PaintPoint>();
+        var labels = new List<PinTag>();
         foreach (var part in Layout.Parts)
         {
             if (part.Part.Part.PartId != target.PartId)
@@ -232,10 +233,13 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             if (target.Pin is not { } pin)
                 parts.Add(part.Bounds);
             else if (pin >= 1 && pin <= part.Pins.Count)
+            {
                 pins.Add(part.Pins[pin - 1]);
+                labels.Add(new PinTag(part.Pins[pin - 1], part.Part.Data.Pins[pin - 1].Name));
+            }
         }
 
-        return new WorkbenchHighlights(parts, pins);
+        return new WorkbenchHighlights(parts, pins, labels);
     }
 
     // ---- The Net trace. ----
@@ -1137,10 +1141,11 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 /// <summary>What the workbench highlights for a reference hovered, in thousandths of an inch.</summary>
 /// <param name="Parts">The bounds of each part highlighted.</param>
 /// <param name="Pins">Where each pin highlighted is.</param>
-public sealed record WorkbenchHighlights(IReadOnlyList<PaintRectangle> Parts, IReadOnlyList<PaintPoint> Pins)
+/// <param name="Labels">Each pin highlighted with its name, written whatever the zoom.</param>
+public sealed record WorkbenchHighlights(IReadOnlyList<PaintRectangle> Parts, IReadOnlyList<PaintPoint> Pins, IReadOnlyList<PinTag> Labels)
 {
     /// <summary>Nothing highlighted.</summary>
-    public static WorkbenchHighlights None { get; } = new([], []);
+    public static WorkbenchHighlights None { get; } = new([], [], []);
 }
 
 
