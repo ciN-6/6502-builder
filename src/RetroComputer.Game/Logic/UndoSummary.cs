@@ -53,8 +53,11 @@ public static class UndoKeys
     /// <summary>A part removed: <c>{part}</c> (name key).</summary>
     public const string RemovePart = "core.undo.step.remove-part";
 
-    /// <summary>A part moved or turned, with what it carries: <c>{part}</c> (name key).</summary>
+    /// <summary>A part moved, with what it carries: <c>{part}</c> (name key).</summary>
     public const string MovePart = "core.undo.step.move-part";
+
+    /// <summary>A part turned where it lies, a quarter turn at a time: <c>{part}</c> (name key).</summary>
+    public const string RotatePart = "core.undo.step.rotate-part";
 
     /// <summary>A wire drawn: <c>{part}</c> (name key).</summary>
     public const string AddWire = "core.undo.step.add-wire";
@@ -73,5 +76,5 @@ public static class UndoKeys
 
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [PlacePart, RemovePart, MovePart, AddWire, BendWire, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor];
+        [PlacePart, RemovePart, MovePart, RotatePart, AddWire, BendWire, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor];
 }

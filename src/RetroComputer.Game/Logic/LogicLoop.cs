@@ -386,12 +386,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         PlacePart place => Step(UndoKeys.PlacePart, PartName(place.PartId)),
         AddWire wire => Step(UndoKeys.AddWire, PartName(wire.PartId)),
         RemovePart remove => Step(UndoKeys.RemovePart, PlacedName(remove.PlacedId)),
-        MovePart move => Step(UndoKeys.MovePart, PlacedName(move.PlacedId)),
+        MovePart move => Step(IsTurn(move) ? UndoKeys.RotatePart : UndoKeys.MovePart, PlacedName(move.PlacedId)),
         RemoveWire remove => Step(UndoKeys.RemoveWire, PlacedName(remove.PlacedId)),
         BendWire bend => Step(UndoKeys.BendWire, PlacedName(bend.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
         _ => null,
     };
+
+    /// <summary>Whether a move turns its part to another Orientation (a turn about the body's centre may shift its origin too).</summary>
+    private bool IsTurn(MovePart move) =>
+        Build.TryGetPart(move.PlacedId, out var part) && move.Orientation != part.Orientation
+        && _registry.TryGet(part.PartId, out var registered) && registered.Data.Package is not TwoLeadPackage;
 
     private static UndoStepDescription Step(string key, EventArgument part) => new(key, [part]);
 
