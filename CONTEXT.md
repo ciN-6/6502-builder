@@ -17,11 +17,11 @@ The time one career stays open, from the moment the player opens it, new or save
 _Avoid_: Run, play session
 
 **Validation**:
-A continuous check the game runs on the build whenever it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. It succeeds once it has a record, for good.
+A continuous check the game runs on the build while it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. On the main build it is a tool the techs use to tell when they succeed: it runs only while an unlocked tech has a **success condition** on it still unmet, and stops for good once none has. An order runs it on its product at delivery.
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
-A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation runs as soon as its interface part is on the running main build, with nothing to start.
+A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation a tech still needs runs as soon as its interface part is on the running main build, with nothing to start.
 _Avoid_: Probe, sensor, port
 
 **Judge**:
@@ -33,23 +33,27 @@ One correct answer the build gives to a validation.
 _Avoid_: Point, task
 
 **Trial**:
-A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. A record only counts from a complete trial.
+A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. Only a complete trial can meet a success condition.
 _Avoid_: Window, batch, packet, streak
 
 **Metric**:
 A measure of how efficiently a part of the build handles a validation, taken over simulated time: work units per second, latency of a transaction, cycles per work unit, energy lost per work unit. It measures the circuit and the program, not the computer the game runs on.
 _Avoid_: Score, stat
 
+**Success condition**:
+What a tech asks of one of its validations to succeed: one of its metrics reaching a threshold over a complete trial. It is met once, for good, and the validation stops answering to that tech from then on.
+_Avoid_: Goal, target, requirement
+
 **Record**:
-The best value a metric has reached. Records only rise when the build or its program gets better; leaving the game running earns nothing.
+The value each metric of a validation took over the trial that met a tech's success condition, kept with that tech. It never changes afterwards; leaving the game running earns nothing.
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works. It may also open part of the desktop, such as the editor or its assembly. It unlocks parts, each at a grade, which go on sale in the Shop once it is completed.
+One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the success conditions, on validations, that show whether it works. It may also open part of the desktop, such as the editor or its assembly. It unlocks parts, each at a grade, which go on sale in the Shop once it is completed.
 _Avoid_: Mission, objective, step, stage
 
 **Succeeded tech**:
-A tech whose validations all have a record. It stays so whatever becomes of the build afterwards: whether the build still answers right is what the current trial shows. The game announces it once, and marks the tech in the Instruction panel and the tech tree. A tech without a validation never succeeds, and nothing says that it has not: the game cannot tell, even when all its parts to place are there. It is not what unlocks the next tech, which waits for its own unlock conditions.
+A tech whose success conditions are all met. It stays so whatever becomes of the build afterwards, and its validations no longer judge the build for it. The game announces it once, and marks the tech in the Instruction panel and the tech tree. A tech without a validation never succeeds, and nothing says that it has not: the game cannot tell, even when all its parts to place are there.
 _Avoid_: Validated, checked, done
 
 **Completed tech**:
@@ -57,15 +61,15 @@ A tech once a tech that follows it in the tech tree has unlocked. The parts it u
 _Avoid_: Done, finished, succeeded tech
 
 **Unlock condition**:
-What a tech waits for before it unlocks: a record reaching a threshold, or, in the first steps of a career only, a given part placed on the main build. Placing a part is a tutorial that hands out parts one at a time; it judges nothing, and whether the part is wired right is still left to validations. A tech with no unlock condition is unlocked when the career starts.
+What a tech waits for before it unlocks: another tech succeeded, or, in the first steps of a career only, a given part placed on the main build. Placing a part is a tutorial that hands out parts one at a time; it judges nothing, and whether the part is wired right is still left to validations. A tech with no unlock condition is unlocked when the career starts.
 _Avoid_: Gesture, trigger, requirement, milestone
 
 **Tech tree**:
-The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances. Its panel lists every tech, unlocked or not, with its unlock conditions and the records of its validations; choosing an unlocked tech shows its explanation in the Instruction panel.
+The graph of techs and their prerequisites, which follow from their unlock conditions; it is the only way the game advances. Its panel lists every tech, unlocked or not, with its unlock conditions, its success conditions and, once met, their records; choosing an unlocked tech shows its explanation in the Instruction panel.
 _Avoid_: Campaign, stages, levels
 
 **Instruction panel**:
-The panel of the desktop that shows the explanation of one tech, its hints, and how far the player is with it: the current trial of each of its validations, a mark and the record's value on each one that succeeded, and its parts to place. It never shows the trial of another tech's validation, nor says why a trial does not grow, which only a hint does. The player chooses which tech, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. A new career shows its first tech, and nothing but the player changes what is shown: an unlock is only announced, the announcement opens the new explanation when clicked, and the tech is marked as new, in the panel's list and in the tech tree, until the player opens it. A career comes back showing the explanation the player left. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
+The panel of the desktop that shows the explanation of one tech, its hints, and how far the player is with it: the current trial of each of its success conditions still unmet, a mark and the record's value on each one met, and its parts to place. It never shows the trial of another tech's validation, nor says why a trial does not grow, which only a hint does. The player chooses which tech, among the techs unlocked, there or in the tech tree; a locked tech cannot be chosen. A new career shows its first tech, and nothing but the player changes what is shown: an unlock is only announced, the announcement opens the new explanation when clicked, and the tech is marked as new, in the panel's list and in the tech tree, until the player opens it. A career comes back showing the explanation the player left. Not to be confused with a processor's instruction, which the editor's assembly writes as a mnemonic.
 _Avoid_: Tech panel, Tech tab, lesson
 
 **Parts to place**:
@@ -73,7 +77,7 @@ The parts a tech says its explanation has the player place, each with how many t
 _Avoid_: Checklist, steps, objectives, batch
 
 **Hint**:
-Advice the player asks for, free and only on request: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last. Each time the player asks, the game says again what its judge saw and shows the next pointer; pointers already shown stay with the tech. Only techs with a validation have hints, and a succeeded tech keeps them, since its build may stop working later.
+Advice the player asks for, free and only on request: first what the game saw (what was sent, what was expected, what came back), then written pointers for the tech, each more precise than the last. Each time the player asks, the game says again what its judge saw and shows the next pointer; pointers already shown stay with the tech. Only techs with a validation have hints. A succeeded tech keeps the pointers already shown, but no judge looks at its build any more, so the game no longer says what it saw.
 _Avoid_: Tip, help, clue
 
 **Explanation**:
