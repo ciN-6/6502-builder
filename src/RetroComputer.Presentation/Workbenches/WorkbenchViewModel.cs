@@ -986,7 +986,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public bool IsGestureUnderway => _move is not null || _bend is not null || _firstEnd is not null;
 
     /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
-    public void Redo(bool buyMissing = false) => Send(id => new Redo(id, buyMissing));
+    public void Redo(bool buyMissing = false)
+    {
+        // A redo changes the build under a gesture: it waits until the gesture is over.
+        if (!buyMissing && IsGestureUnderway)
+            return;
+
+        Send(id => new Redo(id, buyMissing));
+    }
 
     private void Send(Func<long, Command> command) => _channels.Send(command);
 

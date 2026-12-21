@@ -144,7 +144,7 @@ public sealed class UndoBurntPartTests
     }
 
     [Fact]
-    public void Removing_a_burnt_part_loses_it_and_undoing_the_removal_takes_a_copy_and_puts_it_back_still_burnt()
+    public void Removing_a_burnt_part_loses_it_and_undoing_the_removal_takes_no_copy_and_puts_it_back_still_burnt()
     {
         var driver = WithLever();
         Burn(driver, Lever);
@@ -157,13 +157,36 @@ public sealed class UndoBurntPartTests
         driver.Career.Inventory.Add(TestParts.Lever.Id, "pro");
         driver.Send(id => new Undo(id));
         driver.Slice();
-        Assert.Equal(copies, Copies(driver));
+        Assert.Equal(copies + 1, Copies(driver));
         Assert.True(IsBurnt(driver, Lever));
 
         driver.Send(id => new Redo(id));
         var gone = driver.Slice();
         Assert.Empty(gone.Topology.Parts);
-        Assert.Equal(copies, Copies(driver));
+        Assert.Equal(copies + 1, Copies(driver));
+    }
+
+    [Fact]
+    public void Undoing_the_removal_of_a_burnt_part_needs_no_copy_and_each_cycle_leaves_the_inventory_as_it_is()
+    {
+        var driver = WithLever();
+        Burn(driver, Lever);
+        driver.Send(id => new RemovePart(id, Lever));
+        driver.Slice();
+        driver.Events();
+        Assert.Equal(0, Copies(driver));
+
+        for (var cycle = 0; cycle < 3; cycle++)
+        {
+            driver.Send(id => new Undo(id));
+            Assert.Single(driver.Slice().Topology.Parts);
+            Assert.True(IsBurnt(driver, Lever));
+            Assert.Equal(0, Copies(driver));
+            driver.Send(id => new Redo(id));
+            Assert.Empty(driver.Slice().Topology.Parts);
+            Assert.Equal(0, Copies(driver));
+        }
+        Assert.Empty(driver.Events().OfType<CopyNeeded>());
     }
 
     [Fact]

@@ -26,6 +26,7 @@ public sealed partial class CareerView : UserControl
     private bool _dragging;
     private DrawerView? _dropTarget;
     private InventoryItemViewModel? _pressedItem;
+    private IPointer? _pressedPointer;
     private bool _wasInHand;
     private TopLevel? _topLevel;
 
@@ -82,10 +83,12 @@ public sealed partial class CareerView : UserControl
         {
             // During a gesture (a part moved, a wire drawn or started, a drag from the Inventory) Ctrl+Z cancels it as
             // Escape does and stops there; with a part in hand and no drag it undoes, and the hand stays full.
+            // A redo during a gesture or a drag would change the build under it: it is ignored.
+            var gesture = undoing.Workbench.IsGestureUnderway || _pressedItem is not null;
             var cancelled = !redo && (CancelInventoryDrag() || Workbench.CancelGesture());
-            if (cancelled)
+            if (cancelled || (redo && gesture))
             {
-                // Nothing else to do: the gesture is over.
+                // Nothing else to do: the gesture is over, or a redo is not welcome during it.
             }
             else if (!redo && undoing.Workbench.IsGestureUnderway)
                 undoing.Workbench.Undo();
@@ -131,7 +134,12 @@ public sealed partial class CareerView : UserControl
     {
         if (_pressedItem is null)
             return false;
-        CancelHand();
+        if (!CancelHand())
+        {
+            // Nothing in hand any more: the drag still ends here, and the pointer is let go.
+            _pressedPointer?.Capture(null);
+            EndDrag();
+        }
         return true;
     }
 
@@ -152,6 +160,7 @@ public sealed partial class CareerView : UserControl
         if (InventoryItemAt(e.Source) is { } item)
         {
             _pressedItem = item;
+            _pressedPointer = e.Pointer;
             _wasInHand = item.IsInHand;
             if (!_wasInHand)
                 Inventory.TakeCommand.Execute(item);
@@ -256,6 +265,7 @@ public sealed partial class CareerView : UserControl
         _pressedTab = null;
         _pressedIn = null;
         _pressedItem = null;
+        _pressedPointer = null;
         _dragging = false;
         DragGhost.IsVisible = false;
         MarkDropTarget(null);

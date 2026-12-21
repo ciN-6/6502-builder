@@ -75,6 +75,63 @@ public sealed class UndoGestureViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private void CtrlShiftZ()
+    {
+        _window.KeyPress(Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_Shift_Z_during_a_drag_from_the_inventory_sends_no_Redo()
+    {
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+        _window.MouseDown(Centre(_window, ChipLine()), MouseButton.Left);
+        _window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+
+        CtrlShiftZ();
+        _window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain(_channels.Sent, command => command is Redo);
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_Shift_Z_while_a_part_is_moved_sends_no_Redo_and_keeps_the_gesture()
+    {
+        var chipAt = Hole("f10") + ChipMiddle;
+        Workbench.DropPart(TestParts.Chip.Id, chipAt);
+        Until(() =>
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            return Workbench.Layout.Parts.Count == 2;
+        });
+        _channels.Sent.Clear();
+        _window.MouseDown(OnScreen(chipAt), MouseButton.Left);
+        _window.MouseMove(OnScreen(chipAt + new PaintPoint(600, 0)), RawInputModifiers.LeftMouseButton);
+        Assert.True(Workbench.IsMoving);
+
+        CtrlShiftZ();
+
+        Assert.True(Workbench.IsMoving);
+        Assert.DoesNotContain(_channels.Sent, command => command is Redo);
+    }
+
+    [AvaloniaFact]
+    public void A_drag_whose_hand_was_emptied_otherwise_ends_with_Ctrl_Z_and_the_next_one_undoes()
+    {
+        var at = OnScreen(Hole("f30") + ChipMiddle);
+        _window.MouseDown(Centre(_window, ChipLine()), MouseButton.Left);
+        _window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+        Workbench.Inventory.EmptyHand();
+
+        CtrlZ();
+        Assert.DoesNotContain(_channels.Sent, command => command is Undo);
+        CtrlZ();
+
+        Assert.Contains(_channels.Sent, command => command is Undo);
+    }
+
     [AvaloniaFact]
     public void Ctrl_Z_during_a_drag_from_the_inventory_empties_the_hand_and_sends_nothing()
     {

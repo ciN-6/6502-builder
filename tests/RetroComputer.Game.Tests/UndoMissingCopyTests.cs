@@ -182,4 +182,53 @@ public sealed class UndoMissingCopyTests
         Assert.Empty(driver.Events());
         Assert.Equal(before.Career.Money, after.Career.Money);
     }
+
+    /// <summary>A pro lever placed and removed, its copy gone, and no tech sells the pro grade.</summary>
+    private static LoopDriver LeverNotOnSale()
+    {
+        var career = TestParts.Career();
+        career.Money = new Money(10_000);
+        career.Inventory.Add(TestParts.Lever.Id, "pro");
+        var driver = new LoopDriver(career, techs: TestTechs.Tree());
+        driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, "pro", default));
+        driver.Send(id => new RemovePart(id, Lever));
+        driver.Slice();
+        Assert.True(driver.Career.Inventory.TryTake(TestParts.Lever.Id, "pro"));
+        driver.Events();
+        return driver;
+    }
+
+    [Fact]
+    public void A_copy_the_shop_does_not_sell_yet_is_asked_with_the_reason_it_cannot_be_bought()
+    {
+        var driver = LeverNotOnSale();
+
+        driver.Send(id => new Undo(id));
+        driver.Slice();
+
+        var needed = Assert.IsType<CopyNeeded>(Assert.Single(driver.Events()));
+        Assert.Equal(RejectionKeys.PartNotAvailable, needed.RefusalKey);
+    }
+
+    [Fact]
+    public void A_copy_the_shop_sells_is_asked_without_a_refusal_key()
+    {
+        var driver = LeverToUndo(10_000);
+
+        driver.Send(id => new Undo(id));
+        driver.Slice();
+
+        Assert.Null(Assert.IsType<CopyNeeded>(Assert.Single(driver.Events())).RefusalKey);
+    }
+
+    [Fact]
+    public void A_missing_copy_of_a_balance_alone_is_not_a_refusal_key_the_view_follows_the_money()
+    {
+        var driver = LeverToUndo(0);
+
+        driver.Send(id => new Undo(id));
+        driver.Slice();
+
+        Assert.Null(Assert.IsType<CopyNeeded>(Assert.Single(driver.Events())).RefusalKey);
+    }
 }

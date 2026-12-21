@@ -45,13 +45,18 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
         BuyLabel = new MessageText(localizer, new Message("core.ui.copy-needed.buy", MessageArgument.Message("price", price)));
         RefuseLabel = new MessageText(localizer, new Message("core.ui.copy-needed.refuse"));
         _equipmentGrade = part is { IsEquipment: true } && needed.Grade is not null && IndexOfGrade(part, needed.Grade) > 0;
-        _reasonMessage = new Message(RejectionKeys.MoneyNotPositive, partName);
+        // The logic thread's refusal (not for sale yet) holds whatever the money; short of it, the balance decides.
+        _refusal = needed.RefusalKey is { } key
+            ? new Message(key, needed.Grade is null ? [partName] : [partName, part?.Grade(needed.Grade)?.NameKey is { } gradeKey ? MessageArgument.Key("grade", gradeKey) : MessageArgument.Raw("grade", needed.Grade)])
+            : null;
+        _reasonMessage = _refusal ?? new Message(RejectionKeys.MoneyNotPositive, partName);
         _localizer = localizer;
         OnMoney(money);
     }
 
     private readonly Localizer _localizer;
     private readonly Message _reasonMessage;
+    private readonly Message? _refusal;
     private bool _moneyKnown;
 
     /// <summary>What the logic thread told.</summary>
@@ -78,7 +83,7 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
     /// <summary>The refuse button's text.</summary>
     public MessageText RefuseLabel { get; }
 
-    /// <summary>Whether a copy can be bought: not a better grade of equipment out of a balance of zero or less.</summary>
+    /// <summary>Whether a copy can be bought: the Shop sells it, and not a better grade of equipment out of a balance of zero or less.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BuyCommand))]
     public partial bool CanBuy { get; private set; }
@@ -90,7 +95,7 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
     /// <summary>Follows the career's money: the buy button is greyed, with its reason, while it is short.</summary>
     public void OnMoney(Money money)
     {
-        var canBuy = !_equipmentGrade || money.Cents > 0;
+        var canBuy = _refusal is null && (!_equipmentGrade || money.Cents > 0);
         if (_moneyKnown && canBuy == CanBuy)
             return;
         _moneyKnown = true;

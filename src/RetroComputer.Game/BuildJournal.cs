@@ -203,7 +203,9 @@ public sealed partial class Build
             else Take(build);
         }
 
-        public override PartAtGrade? CopyTaken(bool forward) => forward == added ? new PartAtGrade(part.PartId, part.Grade) : null;
+        // Removing a burnt part returned no copy, so undoing that removal takes none: the part comes back burnt.
+        public override PartAtGrade? CopyTaken(bool forward) =>
+            forward == added && (added || !_belongings.Burnt) ? new PartAtGrade(part.PartId, part.Grade) : null;
 
         public override PartAtGrade? CopyReturned(bool forward, Build? build = null) =>
             forward != added && !(build?.IsBurnt(part.Id) ?? false) ? new PartAtGrade(part.PartId, part.Grade) : null;

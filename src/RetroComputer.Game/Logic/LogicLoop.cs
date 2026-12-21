@@ -62,6 +62,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private readonly TimeProvider _time;
     private readonly Func<ulong> _newSeed;
     private readonly Dictionary<int, IChip?> _chips = [];
+    private readonly List<int> _staleChips = [];
 
     private long _lastCommandId;
     private long _sequence;
@@ -341,13 +342,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         {
             ApplyToCareer(command);
         }
-        finally
+        catch
         {
-            if (step is not null && Build.CloseJournal(step) is { } taken)
-            {
-                Workbench.Changed(taken);
-                _stepsChanged = true;
-            }
+            // A command that threw leaves a partial change: close the journal, but stack no step and keep the redo.
+            if (step is not null)
+                Build.CloseJournal(step);
+            throw;
+        }
+        if (step is not null && Build.CloseJournal(step) is { } taken)
+        {
+            Workbench.Changed(taken);
+            _stepsChanged = true;
         }
     }
 
@@ -422,8 +427,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         {
             if (!buyMissing)
             {
-                if (_shop.PriceOf(missing.PartId, missing.Grade) is { } price)
-                    _events.Enqueue(new CopyNeeded(forward ? UndoDirection.Redo : UndoDirection.Undo, step.Description, missing.PartId, missing.Grade, price));
+                var refusal = _shop.CanBuy(PlayedCareer, missing.PartId, missing.Grade);
+                if (_shop.PriceOf(missing.PartId, missing.Grade) is not { } price)
+                {
+                    // No price at all (an unknown part or grade): nothing to offer, so say why.
+                    refusal ??= new Refusal(RejectionKeys.UnknownPart, EventArgument.Raw("part", missing.PartId));
+                    Reject(command, refusal.Key, refusal.Arguments);
+                    return;
+                }
+                // The balance is the view's to follow, so a refusal for money alone is not carried.
+                var key = refusal is null || refusal.Key == RejectionKeys.MoneyNotPositive ? null : refusal.Key;
+                _events.Enqueue(new CopyNeeded(forward ? UndoDirection.Redo : UndoDirection.Undo, step.Description, missing.PartId, missing.Grade, price, key));
                 return;
             }
             if (!BuyMissingCopies(command, step, forward)) return;
@@ -473,11 +487,14 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             if (!_chips.ContainsKey(part.Id))
                 _chips[part.Id] = _registry.TryGet(part.PartId, out var registered) ? registered.CreateChip() : null;
         }
-        foreach (var id in _chips.Keys.ToList())
+        _staleChips.Clear();
+        foreach (var id in _chips.Keys)
         {
             if (!Build.TryGetPart(id, out _))
-                _chips.Remove(id);
+                _staleChips.Add(id);
         }
+        foreach (var id in _staleChips)
+            _chips.Remove(id);
     }
 
     private void Place(PlacePart command)
@@ -962,7 +979,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     /// <summary>
     /// Burns a part out: a change to the build outside the journal. It stacks no undo step and keeps both stacks, and no
-    /// undo repairs it. The simulation calls it when a part's energy passes its limit.
+    /// undo repairs it. The simulation's burn-out will call it when a part's energy passes its limit (no caller yet).
     /// </summary>
     internal void BurnOut(int placedId)
     {

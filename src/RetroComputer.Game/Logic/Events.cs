@@ -180,4 +180,10 @@ public enum UndoDirection
 /// <param name="PartId">The part of the missing copy.</param>
 /// <param name="Grade">Its grade; <see langword="null"/> for a part without grades.</param>
 /// <param name="Price">What a copy costs now.</param>
-public sealed record CopyNeeded(UndoDirection Direction, UndoStepDescription Step, string PartId, string? Grade, Money Price) : GameEvent;
+/// <param name="RefusalKey">
+/// The Shop's message key for why a copy cannot be bought now (the part or the grade is not for sale yet); the view greys
+/// its Buy with it. <see langword="null"/> when the Shop would sell. The balance is not part of it: the view follows the
+/// money itself.
+/// </param>
+public sealed record CopyNeeded(
+    UndoDirection Direction, UndoStepDescription Step, string PartId, string? Grade, Money Price, string? RefusalKey = null) : GameEvent;

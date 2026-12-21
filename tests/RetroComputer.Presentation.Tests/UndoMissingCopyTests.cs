@@ -40,6 +40,7 @@ public sealed class UndoMissingCopyTests
           "core.ui.copy-needed.price": "Price now: {price}",
           "core.ui.copy-needed.buy": "Buy for {price}",
           "core.ui.copy-needed.refuse": "Cancel",
+          "core.rejected.part-not-available": "{part} is not for sale yet.",
           "core.rejected.money-not-positive": "A better grade of {part} is bought only out of a positive balance."
         }
         """;
@@ -181,6 +182,21 @@ public sealed class UndoMissingCopyTests
         Assert.False(popup.CanBuy);
         Assert.False(popup.BuyCommand.CanExecute(null));
         Assert.Equal("A better grade of Lever is bought only out of a positive balance.", popup.Reason?.Text);
+    }
+
+    [Fact]
+    public void A_refusal_key_of_the_logic_thread_greys_the_buy_button_whatever_the_money()
+    {
+        ChipToRedo();
+        var needed = (CopyNeeded)_career.CopyPopup!.Needed with { RefusalKey = RejectionKeys.PartNotAvailable };
+
+        using var popup = new CopyNeededViewModel(needed, TestParts.Chip, _localizer, new Money(10_000), _ => { }, _ => { });
+
+        Assert.False(popup.CanBuy);
+        Assert.False(popup.BuyCommand.CanExecute(null));
+        Assert.Equal("74HC00 is not for sale yet.", popup.Reason?.Text);
+        popup.OnMoney(new Money(50_000));
+        Assert.False(popup.CanBuy);
     }
 
     [Fact]
