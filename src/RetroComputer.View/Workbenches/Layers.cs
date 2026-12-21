@@ -170,7 +170,7 @@ public sealed class EffectsLayer : WorkbenchLayer
     /// <summary>The parts and pins a reference hovered in an explanation points at.</summary>
     public WorkbenchHighlights Highlights { get; set; } = WorkbenchHighlights.None;
 
-    /// <summary>The Net under the pointer while Shift is held: its wires, holes and pin names. Independent of <see cref="Highlights"/>.</summary>
+    /// <summary>The Net under the pointer while Alt is held: its wires, holes and pin names. Independent of <see cref="Highlights"/>.</summary>
     public WorkbenchNetTrace NetTrace { get; set; } = WorkbenchNetTrace.None;
 
     /// <summary>The hole or pin under the pointer, if any.</summary>

@@ -205,7 +205,7 @@ A point the player makes a wire pass through between its two ends, to choose the
 _Avoid_: Anchor, waypoint, control point
 
 **Net trace**:
-A mode of the workbench: while the player holds Shift with the pointer on a wire, a hole or a pin, the whole net it is on is highlighted (its wires, its holes, the pins joined to it) and the names of those pins are written. It shows the structure of the build, never levels, switched on or off, and a closed switch joins its two sides in it. Off while a part is in hand or a gesture is under way; it is neither an undo step nor part of the build.
+A mode of the workbench: while the player holds Alt with the pointer on a wire, a hole or a pin, the whole net it is on is highlighted (its wires, its holes, the pins joined to it) and the names of those pins are written. It shows the structure of the build, never levels, switched on or off, and a closed switch joins its two sides in it. Off while a part is in hand or a gesture is under way; it is neither an undo step nor part of the build.
 _Avoid_: Trace alone (reserved for a Circuit board's tracks), highlight, probe
 
 **Circuit board**:

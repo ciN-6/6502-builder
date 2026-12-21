@@ -18,7 +18,7 @@ using static RetroComputer.View.Tests.Ui;
 
 namespace RetroComputer.View.Tests;
 
-/// <summary>The Net trace: Shift held with the pointer on a wire, a hole or a pin highlights the whole Net and names its pins.</summary>
+/// <summary>The Net trace: Alt held with the pointer on a wire, a hole or a pin highlights the whole Net and names its pins.</summary>
 public sealed class NetTraceViewTests
 {
     private const int BoardId = 1;
@@ -98,15 +98,15 @@ public sealed class NetTraceViewTests
         return new PaintPoint(hole.XMils, hole.YMils);
     }
 
-    /// <summary>The pointer at a point of the workbench with Shift held.</summary>
-    private void ShiftOn(PaintPoint point)
+    /// <summary>The pointer at a point of the workbench with Alt held.</summary>
+    private void AltOn(PaintPoint point)
     {
-        _window.MouseMove(OnScreen(point), RawInputModifiers.Shift);
+        _window.MouseMove(OnScreen(point), RawInputModifiers.Alt);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
     }
 
-    private void ShiftOff(PaintPoint point)
+    private void AltOff(PaintPoint point)
     {
         _window.MouseMove(OnScreen(point));
         Dispatcher.UIThread.RunJobs();
@@ -148,12 +148,12 @@ public sealed class NetTraceViewTests
     }
 
     [AvaloniaFact]
-    public void Shift_on_a_wire_highlights_the_whole_net_with_its_wires_holes_and_pin_names()
+    public void Alt_on_a_wire_highlights_the_whole_net_with_its_wires_holes_and_pin_names()
     {
         ChipAndWire();
         var wire = Workbench.Layout.Wires.Single();
 
-        ShiftOn(wire.Curve.Samples[wire.Curve.Samples.Count / 2].At);
+        AltOn(wire.Curve.Samples[wire.Curve.Samples.Count / 2].At);
 
         Assert.Equal(wire.Curve.Samples.Select(sample => sample.At), Assert.Single(Trace.Wires));
         Assert.Equal(["a30", "b30", "c30", "d30", "e30", "f10", "g10", "h10", "i10", "j10"], HoleNames(Trace).Order());
@@ -166,11 +166,11 @@ public sealed class NetTraceViewTests
         trace.Holes.Select(at => Breadboard.Data.Holes.Single(hole => Hole(hole.Name) == at).Name);
 
     [AvaloniaFact]
-    public void Shift_on_a_hole_of_a_strip_shows_everything_joined_to_it()
+    public void Alt_on_a_hole_of_a_strip_shows_everything_joined_to_it()
     {
         ChipAndWire();
 
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
 
         Assert.Single(Trace.Wires);
         Assert.Equal(10, Trace.Holes.Count);
@@ -178,20 +178,20 @@ public sealed class NetTraceViewTests
     }
 
     [AvaloniaFact]
-    public void Shift_on_a_hole_of_the_other_end_of_the_wire_shows_the_same_net()
+    public void Alt_on_a_hole_of_the_other_end_of_the_wire_shows_the_same_net()
     {
         ChipAndWire();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         var first = Trace;
 
-        ShiftOn(Hole("c30"));
+        AltOn(Hole("c30"));
 
         Assert.Equal(Sorted(first.Holes), Sorted(Trace.Holes));
         Assert.Equal(first.Pins.OrderBy(pin => pin.Name), Trace.Pins.OrderBy(pin => pin.Name));
     }
 
     [AvaloniaFact]
-    public void Shift_on_a_pin_not_planted_shows_its_net_and_names_every_pin_on_it()
+    public void Alt_on_a_pin_not_planted_shows_its_net_and_names_every_pin_on_it()
     {
         PlaceChip("f10");
         Workbench.DropPart(TestParts.Module.Id, new PaintPoint(150, 2600));
@@ -202,30 +202,30 @@ public sealed class NetTraceViewTests
         Settle(() => Workbench.Layout.Wires.Count == count + 1);
 
         Assert.Single(Workbench.Layout.Wires);
-        ShiftOn(module.Pins[1]);
+        AltOn(module.Pins[1]);
         Assert.Equal(["P14", "P2"], Names(Trace));
         Assert.Single(Trace.Wires);
         Assert.Contains(module.Pins[1], Trace.Pins.Select(pin => pin.At));
     }
 
     [AvaloniaFact]
-    public void Shift_on_a_part_body_shows_nothing()
+    public void Alt_on_a_part_body_shows_nothing()
     {
         ChipAndWire();
         var chip = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
 
-        ShiftOn(Hole("f10") + new PaintPoint(300, -150));
+        AltOn(Hole("f10") + new PaintPoint(300, -150));
 
         Assert.True(chip.Bounds.Contains(Hole("f10") + new PaintPoint(300, -150)));
         Assert.True(Trace.IsEmpty);
     }
 
     [AvaloniaFact]
-    public void Shift_on_a_hole_with_no_pin_on_its_net_shows_nothing()
+    public void Alt_on_a_hole_with_no_pin_on_its_net_shows_nothing()
     {
         ChipAndWire();
 
-        ShiftOn(Hole("h20"));
+        AltOn(Hole("h20"));
 
         Assert.True(Trace.IsEmpty);
     }
@@ -235,7 +235,7 @@ public sealed class NetTraceViewTests
     {
         PlaceLeads(Resistor.Data.Id, "c20", "c24");
 
-        ShiftOn(Hole("a20"));
+        AltOn(Hole("a20"));
 
         // The resistor's pins are known by number alone: marked, but not named.
         Assert.Equal([""], Names(Trace));
@@ -250,17 +250,17 @@ public sealed class NetTraceViewTests
         Place(PushButton.Data.Id, "f6", body.Centre);
         var button = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == PushButton.Data.Id);
 
-        ShiftOn(Hole("h6"));
+        AltOn(Hole("h6"));
         Assert.Equal(["", ""], Names(Trace));
 
         Assert.True(Workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
         Settle(() => Workbench.Layout.Part(button.Part.Part.Id)!.Part.ControlValues[PushButton.Press] == 1);
-        ShiftOn(Hole("h6"));
+        AltOn(Hole("h6"));
         Assert.Equal(["", "", "", ""], Names(Trace));
 
         Workbench.ReleaseControl();
         Settle(() => Workbench.Layout.Part(button.Part.Part.Id)!.Part.ControlValues[PushButton.Press] == 0);
-        ShiftOn(Hole("h6"));
+        AltOn(Hole("h6"));
         Assert.Equal(["", ""], Names(Trace));
     }
 
@@ -268,13 +268,13 @@ public sealed class NetTraceViewTests
     public void The_trace_is_the_same_switched_off_and_switched_on()
     {
         ChipAndWire();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         var off = Trace;
 
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
         Until(() => _channels.Sent.Any(command => command is SetPower { On: true }));
         Frames(3);
-        ShiftOn(Hole("i10"));
+        AltOn(Hole("i10"));
 
         Assert.False(Trace.IsEmpty);
         Assert.Equal(Sorted(off.Holes), Sorted(Trace.Holes));
@@ -283,30 +283,30 @@ public sealed class NetTraceViewTests
     }
 
     [AvaloniaFact]
-    public void Letting_go_of_Shift_clears_the_trace_and_the_pointer_leaving_does_too()
+    public void Letting_go_of_Alt_clears_the_trace_and_the_pointer_leaving_does_too()
     {
         ChipAndWire();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         Assert.False(Trace.IsEmpty);
 
-        ShiftOff(Hole("h10"));
+        AltOff(Hole("h10"));
         Assert.True(Trace.IsEmpty);
 
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         Assert.False(Trace.IsEmpty);
-        _window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        _window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
         Assert.True(Trace.IsEmpty);
     }
 
     [AvaloniaFact]
-    public void Pressing_Shift_with_the_pointer_already_still_on_a_point_starts_the_trace()
+    public void Pressing_Alt_with_the_pointer_already_still_on_a_point_starts_the_trace()
     {
         ChipAndWire();
-        ShiftOff(Hole("h10"));
+        AltOff(Hole("h10"));
 
-        _window.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+        _window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
 
@@ -318,10 +318,10 @@ public sealed class NetTraceViewTests
     {
         ChipAndWire();
         PlaceChip("f40");
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         Assert.Equal(10, Trace.Holes.Count);
 
-        ShiftOn(Hole("h40"));
+        AltOn(Hole("h40"));
 
         Assert.Equal(5, Trace.Holes.Count);
         Assert.Empty(Trace.Wires);
@@ -333,11 +333,11 @@ public sealed class NetTraceViewTests
         ChipAndWire();
         Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == TestParts.Inverter.Id));
 
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
 
         Assert.True(Trace.IsEmpty);
         Workbench.Inventory.EmptyHand();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         Assert.False(Trace.IsEmpty);
     }
 
@@ -345,30 +345,30 @@ public sealed class NetTraceViewTests
     public void Pulling_a_wire_shows_no_trace()
     {
         ChipAndWire();
-        _window.MouseMove(OnScreen(Hole("h10")), RawInputModifiers.Shift);
-        _window.MouseDown(OnScreen(Hole("h10")), MouseButton.Left, RawInputModifiers.Shift);
-        _window.MouseMove(OnScreen(Hole("h14")), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+        _window.MouseMove(OnScreen(Hole("h10")), RawInputModifiers.Alt);
+        _window.MouseDown(OnScreen(Hole("h10")), MouseButton.Left, RawInputModifiers.Alt);
+        _window.MouseMove(OnScreen(Hole("h14")), RawInputModifiers.Alt | RawInputModifiers.LeftMouseButton);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
 
         Assert.True(Trace.IsEmpty);
 
-        _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Shift);
+        _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Alt);
         Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
-    public void The_trace_comes_back_at_the_end_of_a_gesture_while_Shift_is_still_held()
+    public void The_trace_comes_back_at_the_end_of_a_gesture_while_Alt_is_still_held()
     {
         ChipAndWire();
-        _window.MouseMove(OnScreen(Hole("h10")), RawInputModifiers.Shift);
-        _window.MouseDown(OnScreen(Hole("h10")), MouseButton.Left, RawInputModifiers.Shift);
-        _window.MouseMove(OnScreen(Hole("h14")), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+        _window.MouseMove(OnScreen(Hole("h10")), RawInputModifiers.Alt);
+        _window.MouseDown(OnScreen(Hole("h10")), MouseButton.Left, RawInputModifiers.Alt);
+        _window.MouseMove(OnScreen(Hole("h14")), RawInputModifiers.Alt | RawInputModifiers.LeftMouseButton);
         Frames(1);
-        _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Shift);
+        _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Alt);
         Dispatcher.UIThread.RunJobs();
         Frames(2);
-        ShiftOn(Hole("j10"));
+        AltOn(Hole("j10"));
 
         Assert.False(Trace.IsEmpty);
     }
@@ -378,8 +378,8 @@ public sealed class NetTraceViewTests
     {
         ChipAndWire();
         var grab = Hole("f10") + new PaintPoint(300, -150);
-        _window.MouseDown(OnScreen(grab), MouseButton.Left, RawInputModifiers.Shift);
-        _window.MouseMove(OnScreen(grab + new PaintPoint(600, 0)), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+        _window.MouseDown(OnScreen(grab), MouseButton.Left, RawInputModifiers.Alt);
+        _window.MouseMove(OnScreen(grab + new PaintPoint(600, 0)), RawInputModifiers.Alt | RawInputModifiers.LeftMouseButton);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
 
@@ -397,8 +397,8 @@ public sealed class NetTraceViewTests
         var wire = Workbench.Layout.Wires.Single();
         var middle = wire.Curve.Samples[wire.Curve.Samples.Count / 2].At;
         Workbench.Select(middle);
-        _window.MouseDown(OnScreen(middle), MouseButton.Left, RawInputModifiers.Shift);
-        _window.MouseMove(OnScreen(middle + new PaintPoint(0, 400)), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+        _window.MouseDown(OnScreen(middle), MouseButton.Left, RawInputModifiers.Alt);
+        _window.MouseMove(OnScreen(middle + new PaintPoint(0, 400)), RawInputModifiers.Alt | RawInputModifiers.LeftMouseButton);
         Dispatcher.UIThread.RunJobs();
         Frames(1);
 
@@ -413,7 +413,7 @@ public sealed class NetTraceViewTests
     public void The_trace_is_recomputed_when_the_build_changes()
     {
         ChipAndWire();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         Assert.Equal(10, Trace.Holes.Count);
 
         // A second wire joins another strip to the net, under the pointer that does not move.
@@ -435,7 +435,7 @@ public sealed class NetTraceViewTests
         ChipAndWire();
         Workbench.Highlight(new ReferenceTarget(TestParts.Chip.Id, 3));
 
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
 
         Assert.Single(Effects.Highlights.Pins);
         Assert.False(Trace.IsEmpty);
@@ -447,17 +447,17 @@ public sealed class NetTraceViewTests
         ChipAndWire();
         _channels.Sent.Clear();
 
-        ShiftOn(Hole("h10"));
-        ShiftOff(Hole("h10"));
+        AltOn(Hole("h10"));
+        AltOff(Hole("h10"));
 
         Assert.Empty(_channels.Sent);
     }
 
     [AvaloniaFact]
-    public void Shift_and_Ctrl_Z_still_undo_with_the_trace_shown()
+    public void Ctrl_Shift_Z_still_redoes_with_the_trace_shown()
     {
         ChipAndWire();
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
         _channels.Sent.Clear();
 
         _window.KeyPress(Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z, null);
@@ -476,7 +476,7 @@ public sealed class NetTraceViewTests
         Render();
         Frames(2);
 
-        ShiftOn(Hole("h10"));
+        AltOn(Hole("h10"));
 
         Assert.Equal(10, Trace.Holes.Count);
         Assert.Equal(["P1"], Names(Trace));

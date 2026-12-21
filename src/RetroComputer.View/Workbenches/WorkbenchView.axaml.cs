@@ -34,8 +34,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private bool _bending;
     private bool _dragged;
 
-    /// <summary>Whether Shift is held, which turns the Net trace on while the pointer is over the workbench.</summary>
-    private bool _shiftHeld;
+    /// <summary>Whether Alt is held, which turns the Net trace on while the pointer is over the workbench.</summary>
+    private bool _altHeld;
 
     /// <summary>The pointer over the workbench, if it is.</summary>
     private PaintPoint? _pointerAt;
@@ -110,11 +110,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         base.OnAttachedToVisualTree(e);
         _frameLoop = (TopLevel.GetTopLevel(this) as MainWindow)?.FrameLoop;
         _frameLoop?.Add(this);
-        // Shift is followed whatever has the focus.
+        // Alt is followed whatever has the focus.
         if (TopLevel.GetTopLevel(this) is { } top)
         {
-            top.AddHandler(KeyDownEvent, OnShiftChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
-            top.AddHandler(KeyUpEvent, OnShiftChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            top.AddHandler(KeyDownEvent, OnAltChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            top.AddHandler(KeyUpEvent, OnAltChanged, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         }
     }
 
@@ -125,8 +125,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         _frameLoop = null;
         if (TopLevel.GetTopLevel(this) is { } top)
         {
-            top.RemoveHandler(KeyDownEvent, OnShiftChanged);
-            top.RemoveHandler(KeyUpEvent, OnShiftChanged);
+            top.RemoveHandler(KeyDownEvent, OnAltChanged);
+            top.RemoveHandler(KeyUpEvent, OnAltChanged);
         }
     }
 
@@ -180,7 +180,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             return;
 
         Viewport.Focus();
-        _shiftHeld = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         var point = e.GetCurrentPoint(Viewport);
         var at = point.Position;
         if (point.Properties.IsMiddleButtonPressed || (point.Properties.IsLeftButtonPressed && _spaceHeld))
@@ -252,7 +252,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
         // With a part in hand, its preview marks the holes instead.
         Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
-        _shiftHeld = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         _pointerAt = onWorkbench;
         UpdateNetTrace();
 
@@ -309,7 +309,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Pointer.Capture(null);
         EndGesture();
         e.Handled = true;
-        _shiftHeld = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         UpdateNetTrace();
     }
 
@@ -323,23 +323,23 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Handled = true;
     }
 
-    private void OnShiftChanged(object? sender, KeyEventArgs e)
+    private void OnAltChanged(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.LeftShift or Key.RightShift))
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt))
             return;
-        _shiftHeld = e.RoutedEvent == KeyDownEvent;
+        _altHeld = e.RoutedEvent == KeyDownEvent;
         UpdateNetTrace();
     }
 
     /// <summary>
-    /// The Net trace follows Shift and the pointer, and is off while a button is down (a wire pulled, a part moved or
+    /// The Net trace follows Alt and the pointer, and is off while a button is down (a wire pulled, a part moved or
     /// dragged, a Bend dragged, a part placed) or a part is in hand.
     /// </summary>
     private void UpdateNetTrace()
     {
         if (_workbench is not { } workbench)
             return;
-        var active = _shiftHeld && !_pressed && !_placing && !_bending && !_partHeld && _pointerAt is not null;
+        var active = _altHeld && !_pressed && !_placing && !_bending && !_partHeld && _pointerAt is not null;
         workbench.TraceNetAt(active ? _pointerAt : null);
     }
 

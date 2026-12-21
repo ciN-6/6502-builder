@@ -240,12 +240,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     // ---- The Net trace. ----
 
-    /// <summary>The Net under the pointer while Shift is held; empty when the mode is off. Never part of the build, never an Undo step.</summary>
+    /// <summary>The Net under the pointer while Alt is held; empty when the mode is off. Never part of the build, never an Undo step.</summary>
     [ObservableProperty]
     public partial WorkbenchNetTrace NetTrace { get; private set; } = WorkbenchNetTrace.None;
 
     /// <summary>
-    /// The Net trace's point: where the pointer is while Shift is held, or <see langword="null"/> when Shift is not held or the
+    /// The Net trace's point: where the pointer is while Alt is held, or <see langword="null"/> when Alt is not held or the
     /// pointer is away. The trace is empty with a part in hand and during a gesture, and follows the build when it changes.
     /// </summary>
     public void TraceNetAt(PaintPoint? at)
