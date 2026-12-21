@@ -133,24 +133,67 @@ public sealed class DrawersViewModel
     }
 
     /// <summary>
-    /// A tab dropped on a drawer: the panel moves to the end of that drawer's tabs, which opens on it. Dropped on
-    /// the drawer that already holds it, it only becomes the tab shown.
+    /// A tab dropped on a drawer: the panel moves to the end of that drawer's first group, which opens on it. Dropped
+    /// on the group that already holds it, it only becomes the tab shown.
     /// </summary>
-    public void MovePanel(string id, DrawerSide to)
+    public void MovePanel(string id, DrawerSide to) => MovePanel(id, this[to].Groups[0]);
+
+    /// <summary>
+    /// A tab dropped on the tab bar of a group: the panel moves to the end of its tabs, and the drawer opens on it.
+    /// A group left without a tab disappears, its neighbours taking its share.
+    /// </summary>
+    public void MovePanel(string id, TabGroupViewModel to)
     {
         if (!_known.ContainsKey(id))
             throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
 
-        var target = this[to];
-        var source = Holding(id);
-        if (source != target)
+        var targetDrawer = All.First(drawer => drawer.Groups.Contains(to));
+        var sourceDrawer = Holding(id);
+        var source = sourceDrawer.GroupHolding(id);
+        if (source != to)
         {
             source.Remove(id);
-            target.Append(id, _shown.GetValueOrDefault(id));
+            to.Append(id, _shown.GetValueOrDefault(id));
+            sourceDrawer.RemoveGroupIfEmpty(source);
         }
 
-        target.Activate(id);
+        to.Activate(id);
+        targetDrawer.IsOpen = true;
+    }
+
+    /// <summary>
+    /// A tab dropped on an end of a drawer's body: the panel goes to a new group made there, which shows it, and
+    /// the drawer opens. Refused, with nothing changed, when a group would go under
+    /// <see cref="DrawerLayout.MinimumSize"/> (see <see cref="CanMovePanel"/>).
+    /// </summary>
+    /// <returns>Whether the group was made.</returns>
+    public bool MovePanel(string id, DrawerSide drawer, DrawerEnd end)
+    {
+        if (!CanMovePanel(id, drawer, end))
+            return false;
+
+        var target = this[drawer];
+        var sourceDrawer = Holding(id);
+        var source = sourceDrawer.GroupHolding(id);
+        source.Remove(id);
+        var group = target.AddGroup(end);
+        group.Append(id, _shown.GetValueOrDefault(id));
+        sourceDrawer.RemoveGroupIfEmpty(source);
+        group.Activate(id);
         target.IsOpen = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether <see cref="MovePanel(string, DrawerSide, DrawerEnd)"/> would make its group: false when a group of the
+    /// drawer would then be shorter than <see cref="DrawerLayout.MinimumSize"/>, which is when the drop zone stays dark.
+    /// </summary>
+    public bool CanMovePanel(string id, DrawerSide drawer, DrawerEnd end)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        return this[drawer].CanAddGroup(id, end);
     }
 
     /// <summary>The layout as it stands, to save with the career.</summary>
@@ -171,9 +214,18 @@ public sealed class DrawersViewModel
 
         foreach (var side in Enum.GetValues<DrawerSide>())
         {
-            var state = layout.Drawers.FirstOrDefault(drawer => drawer.Side == side) ?? defaults[side] with { Panels = [] };
-            var ids = state.Panels.Where(id => known.Contains(id) && placed.Add(id)).ToList();
-            states[side] = state with { Panels = ids };
+            var state = layout.Drawers.FirstOrDefault(drawer => drawer.Side == side) ?? defaults[side] with { Groups = [] };
+            var groups = new List<TabGroupState>();
+            foreach (var group in state.Groups)
+            {
+                var ids = group.Panels.Where(id => known.Contains(id) && placed.Add(id)).ToList();
+                if (ids.Count > 0 || state.Groups.Count == 1)
+                    groups.Add(group with { Panels = ids });
+            }
+
+            if (groups.Count == 0)
+                groups.Add(new TabGroupState([], null, 1));
+            states[side] = state with { Groups = Proportioned(groups) };
         }
 
         foreach (var panel in panels)
@@ -181,10 +233,20 @@ public sealed class DrawersViewModel
             if (placed.Add(panel.Id))
             {
                 var state = states[panel.DefaultDrawer];
-                states[panel.DefaultDrawer] = state with { Panels = [.. state.Panels, panel.Id] };
+                var first = state.Groups[0];
+                states[panel.DefaultDrawer] = state with { Groups = [first with { Panels = [.. first.Panels, panel.Id] }, .. state.Groups.Skip(1)] };
             }
         }
 
         return states;
+    }
+
+    /// <summary>The groups with their shares as proportions of one; a share that is not a positive number becomes an equal one.</summary>
+    private static List<TabGroupState> Proportioned(List<TabGroupState> groups)
+    {
+        var valid = groups.All(group => double.IsFinite(group.Share) && group.Share > 0);
+        var weights = groups.Select(group => valid ? group.Share : 1).ToArray();
+        var total = weights.Sum();
+        return [.. groups.Select((group, index) => group with { Share = weights[index] / total })];
     }
 }

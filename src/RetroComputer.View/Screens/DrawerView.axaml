@@ -28,6 +28,25 @@
     <Style Selector="Border#Frame.expanded Border.tab.active TextBlock">
       <Setter Property="Foreground" Value="White" />
     </Style>
+    <Style Selector="ContentPresenter:nth-child(1) Border.group-separator">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ContentPresenter:nth-child(1) views|GroupHandle">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="views|GroupHandle:pointerover">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+    </Style>
+    <Style Selector="Border.drop-zone">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.drop-zone.lit">
+      <Setter Property="Opacity" Value="0.25" />
+    </Style>
+    <Style Selector="Border.drop-zone.lit.hot">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
     <Style Selector="Border#Grip:pointerover">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
     </Style>
@@ -37,56 +56,96 @@
     <DockPanel>
       <Border x:Name="Strip" Background="{StaticResource StripBrush}" MinWidth="30" MinHeight="30">
         <LayoutTransformControl x:Name="StripTransform">
-          <ItemsControl ItemsSource="{Binding Tabs}">
+          <ItemsControl ItemsSource="{Binding Groups}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="drawers:PanelViewModel">
-                <Border Classes="tab" Classes.active="{Binding IsActive}" BorderThickness="0,0,0,2">
-                  <TextBlock Text="{Binding Title.Text}" />
+              <DataTemplate x:DataType="drawers:TabGroupViewModel">
+                <!-- The tab bar of one group: a tab dropped here joins the group. -->
+                <StackPanel Orientation="Horizontal">
+                <!-- The line between this group and the one before it; the first group has none. -->
+                <Border Classes="group-separator" Width="1" Background="{StaticResource EdgeBrush}" />
+                <Border Classes="tab-bar" Background="Transparent">
+                  <ItemsControl ItemsSource="{Binding Tabs}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="drawers:PanelViewModel">
+                        <Border Classes="tab" Classes.active="{Binding IsActive}" BorderThickness="0,0,0,2">
+                          <TextBlock Text="{Binding Title.Text}" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </Border>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </LayoutTransformControl>
       </Border>
       <Border x:Name="Grip" Background="Transparent" IsVisible="{Binding IsExpanded}" />
-      <Border x:Name="Body" IsVisible="{Binding IsExpanded}" Padding="12,10" ClipToBounds="True">
-        <!-- A panel shows its content; one still empty shows its title until its own issue fills it. -->
+      <Border x:Name="Body" IsVisible="{Binding IsExpanded}" ClipToBounds="True">
         <Panel>
-          <TextBlock Text="{Binding ActiveTab.Title.Text}" FontSize="15" FontWeight="SemiBold"
-                     IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
-          <ContentControl Content="{Binding ActiveTab.Content}">
-            <ContentControl.DataTemplates>
-              <DataTemplate DataType="panels:InventoryViewModel">
-                <views:InventoryView />
+          <ItemsControl x:Name="GroupsHost" ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <views:GroupsPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="drawers:TabGroupViewModel">
+                <Panel>
+                <Border Padding="12,10" ClipToBounds="True">
+                  <!-- A panel shows its content; one still empty shows its title until its own issue fills it. -->
+                  <Panel>
+                    <TextBlock Text="{Binding ActiveTab.Title.Text}" FontSize="15" FontWeight="SemiBold"
+                               IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <ContentControl Content="{Binding ActiveTab.Content}">
+                      <ContentControl.DataTemplates>
+                        <DataTemplate DataType="panels:InventoryViewModel">
+                          <views:InventoryView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:ShopViewModel">
+                          <views:ShopView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:InstructionPanelViewModel">
+                          <views:InstructionPanelView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:TechTreeViewModel">
+                          <views:TechTreeView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:EditorViewModel">
+                          <views:EditorView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:ConsoleViewModel">
+                          <views:ConsoleView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:ArduinoFaceViewModel">
+                          <views:ArduinoFaceView />
+                        </DataTemplate>
+                        <DataTemplate DataType="panels:ProgrammerFaceViewModel">
+                          <views:ProgrammerFaceView />
+                        </DataTemplate>
+                      </ContentControl.DataTemplates>
+                    </ContentControl>
+                  </Panel>
+                </Border>
+                <!-- The handle between this group and the one before it; the first group has none. -->
+                <views:GroupHandle Classes="group-handle" />
+                </Panel>
               </DataTemplate>
-              <DataTemplate DataType="panels:ShopViewModel">
-                <views:ShopView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:InstructionPanelViewModel">
-                <views:InstructionPanelView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:TechTreeViewModel">
-                <views:TechTreeView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:EditorViewModel">
-                <views:EditorView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:ConsoleViewModel">
-                <views:ConsoleView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:ArduinoFaceViewModel">
-                <views:ArduinoFaceView />
-              </DataTemplate>
-              <DataTemplate DataType="panels:ProgrammerFaceViewModel">
-                <views:ProgrammerFaceView />
-              </DataTemplate>
-            </ContentControl.DataTemplates>
-          </ContentControl>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Drop zones at the ends of the body: lit while a tab is dragged and a group could be made there. -->
+          <Border x:Name="StartDropZone" Classes="drop-zone" IsHitTestVisible="False" />
+          <Border x:Name="EndDropZone" Classes="drop-zone" IsHitTestVisible="False" />
         </Panel>
       </Border>
     </DockPanel>

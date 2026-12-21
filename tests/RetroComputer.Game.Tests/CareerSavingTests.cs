@@ -98,9 +98,9 @@ public sealed class CareerSavingTests : IDisposable
     public void The_logic_thread_saves_the_career_when_it_stops()
     {
         using (var thread = new LogicThread(TestParts.Registry(), TestParts.Career(), data: _data))
-            thread.Send(new SetDrawerLayout(1, new DrawerLayout([new DrawerState(DrawerSide.Left, ["core.shop"], "core.shop", true, 300)])));
+            thread.Send(new SetDrawerLayout(1, new DrawerLayout([DrawerState.Single(DrawerSide.Left, ["core.shop"], "core.shop", true, 300)])));
 
-        Assert.Equal("core.shop", _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout?.Drawers[0].ActivePanel);
+        Assert.Equal("core.shop", _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout?.Drawers[0].Groups[0].ActivePanel);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class CareerSavingTests : IDisposable
     [Fact]
     public void An_opened_career_comes_back_switched_off_with_its_build_its_layout_and_its_seed_to_replay()
     {
-        var layout = new DrawerLayout([new DrawerState(DrawerSide.Right, ["core.tech"], "core.tech", false, 500)]);
+        var layout = new DrawerLayout([DrawerState.Single(DrawerSide.Right, ["core.tech"], "core.tech", false, 500)]);
         var first = new LoopDriver(newSeed: () => 77, data: _data);
         first.PlaceInverterCircuit();
         first.Send(id => new SetPower(id, On: true));
@@ -142,7 +142,7 @@ public sealed class CareerSavingTests : IDisposable
         var events = driver.Events();
         var careerOpened = Assert.IsType<CareerOpened>(Assert.Single(events));
         Assert.Equal((open, "career-1"), (careerOpened.CommandId, careerOpened.CareerId));
-        Assert.Equal("core.tech", careerOpened.DrawerLayout?.Drawers[0].ActivePanel);
+        Assert.Equal("core.tech", careerOpened.DrawerLayout?.Drawers[0].Groups[0].ActivePanel);
         Assert.Equal("core.clock", careerOpened.InstructionPanel?.ShownTech);
         Assert.Equal(["core.reset"], careerOpened.InstructionPanel!.NewTechs);
 
