@@ -293,6 +293,45 @@ public sealed class DrawerTests
     }
 
     [Fact]
+    public void A_panel_not_yet_shown_appears_in_the_group_the_player_left_it_at_its_rank_among_the_tabs()
+    {
+        var layout = new DrawerLayout([
+            new DrawerState(DrawerSide.Right,
+            [
+                new TabGroupState([CorePanels.Instruction], CorePanels.Instruction, 1),
+                new TabGroupState([CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor], CorePanels.Shop, 1),
+            ], true, 300),
+        ]);
+        var drawers = new DrawersViewModel(new Localizer(), CorePanels.All, layout);
+        drawers.ShowPanel(CorePanels.Shop);
+        drawers.ShowPanel(CorePanels.Editor);
+
+        drawers.ShowPanel(CorePanels.TechTree);
+
+        Assert.Empty(drawers.Right.Groups[0].Tabs);
+        Assert.Equal([CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor], drawers.Right.Groups[1].Tabs.Select(tab => tab.Id));
+    }
+
+    [Fact]
+    public void A_panel_never_placed_and_not_yet_shown_appears_at_the_end_of_the_first_group_of_its_default_drawer()
+    {
+        var layout = new DrawerLayout([
+            new DrawerState(DrawerSide.Left,
+            [
+                new TabGroupState([CorePanels.Shop], CorePanels.Shop, 1),
+                new TabGroupState(["some-mod.retired"], null, 1),
+            ], true, 300),
+        ]);
+        var drawers = new DrawersViewModel(new Localizer(), CorePanels.All, layout);
+        drawers.ShowPanel(CorePanels.Shop);
+
+        drawers.ShowPanel(CorePanels.Inventory);
+
+        var group = Assert.Single(drawers.Left.Groups);
+        Assert.Equal([CorePanels.Shop, CorePanels.Inventory], group.Tabs.Select(tab => tab.Id));
+    }
+
+    [Fact]
     public void A_saved_layout_with_several_groups_keeps_them_in_order_with_their_shares_as_proportions()
     {
         var layout = new DrawerLayout([
