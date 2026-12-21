@@ -390,6 +390,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         RemoveWire remove => Step(UndoKeys.RemoveWire, PlacedName(remove.PlacedId)),
         BendWire bend => Step(UndoKeys.BendWire, PlacedName(bend.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
+        WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, Build.TryGetSocketed(write.ProgrammerId, out var chip) ? PartName(chip.PartId) : PlacedName(write.ProgrammerId)),
         _ => null,
     };
 
@@ -745,7 +746,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     /// <summary>
     /// "Write from Editor": the Editor's image from <c>$0000</c> into the chip, as many bytes as it holds, an image shorter
-    /// than the chip leaving the rest erased. The chip is out of the circuit, so the trial runs on.
+    /// than the chip leaving the rest erased. A change to the build like any other: it breaks the trial and recompiles, and
+    /// bytes and source identical to the chip's change nothing.
     /// </summary>
     private void Write(WriteChipFromEditor command)
     {
@@ -755,9 +757,15 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var bytes = memory.NewErased();
         var image = PlayedCareer.Editor.Bytes;
         image[..Math.Min(image.Length, bytes.Length)].CopyTo(bytes);
-        Build.SetContent(chip.Id, bytes);
-        Build.SetSource(chip.Id, PlayedCareer.EditorSource.Length == 0 ? null : new ChipSource(PlayedCareer.EditorSource, PlayedCareer.IsEditorOutOfDate));
-        _unsaved = true;
+        var source = PlayedCareer.EditorSource.Length == 0 ? null : new ChipSource(PlayedCareer.EditorSource, PlayedCareer.IsEditorOutOfDate);
+        var old = Build.Content(chip.Id);
+        var sameBytes = old.IsEmpty ? bytes.AsSpan().SequenceEqual(memory.NewErased()) : old.Span.SequenceEqual(bytes);
+        var sameSource = Equals(Build.Source(chip.Id), source);
+        if (sameBytes && sameSource) return;
+
+        if (!sameBytes) Build.SetContent(chip.Id, bytes);
+        if (!sameSource) Build.SetSource(chip.Id, source);
+        _buildChanged = _careerChanged = true;
     }
 
     /// <summary>The socket of a part of the build, or a refusal.</summary>
