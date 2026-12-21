@@ -56,7 +56,7 @@ public sealed class TechData
         SuccessConditions = [.. successConditions ?? []];
         foreach (var condition in SuccessConditions)
         {
-            if (SuccessConditions.Count(other => other.Key == condition.Key) > 1)
+            if (SuccessConditions.Count(other => other.Id == condition.Id) > 1)
                 throw new ArgumentException($"'{id}' has two success conditions on the metric '{condition.Metric}' of '{condition.ValidationId}'.", nameof(successConditions));
         }
         Validations = [.. SuccessConditions.Select(condition => condition.ValidationId).Distinct(StringComparer.Ordinal)];
@@ -95,8 +95,49 @@ public sealed class TechData
     /// </summary>
     public IReadOnlyList<SuccessCondition> SuccessConditions { get; }
 
-    /// <summary>The ids of the validations its success conditions name, each once, in the order they first appear.</summary>
+    /// <summary>
+    /// The ids of the validations its success conditions name, each once, in the order they first appear. Read once here
+    /// because hints, the Instruction panel and the tech tree all walk the validations, not the conditions.
+    /// </summary>
     public IReadOnlyList<string> Validations { get; }
+
+    /// <summary>Whether the tech has succeeded: it has success conditions, and all are met.</summary>
+    public bool HasSucceeded(IMetConditions met)
+    {
+        ArgumentNullException.ThrowIfNull(met);
+        if (SuccessConditions.Count == 0)
+            return false;
+        for (var i = 0; i < SuccessConditions.Count; i++)
+        {
+            if (!met.IsMet(SuccessConditions[i].Id))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether the tech has a success condition on the validation that is not met.</summary>
+    public bool HasUnmetConditionOn(string validationId, IMetConditions met)
+    {
+        ArgumentNullException.ThrowIfNull(met);
+        for (var i = 0; i < SuccessConditions.Count; i++)
+        {
+            if (SuccessConditions[i].ValidationId == validationId && !met.IsMet(SuccessConditions[i].Id))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the tech has a success condition on the validation that is met.</summary>
+    public bool HasMetConditionOn(string validationId, IMetConditions met)
+    {
+        ArgumentNullException.ThrowIfNull(met);
+        for (var i = 0; i < SuccessConditions.Count; i++)
+        {
+            if (SuccessConditions[i].ValidationId == validationId && met.IsMet(SuccessConditions[i].Id))
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// The keys of its hints' written pointers, in the order the player asks for them, each more precise than the last:
@@ -156,8 +197,8 @@ public sealed record UnlockedPart(string PartId, string? Grade = null);
 /// <param name="Threshold">The value the metric must reach.</param>
 public sealed record SuccessCondition(string ValidationId, string Metric, double Threshold)
 {
-    /// <summary>The validation's metric it is on, which names it among its tech's conditions.</summary>
-    public RecordId Key => new(ValidationId, Metric);
+    /// <summary>Which condition it is among its tech's: the metric of the validation it is on.</summary>
+    public SuccessConditionId Id => new(ValidationId, Metric);
 
     /// <summary>Whether a metric's value over a complete trial meets it.</summary>
     public bool IsReachedBy(double value) => value >= Threshold;

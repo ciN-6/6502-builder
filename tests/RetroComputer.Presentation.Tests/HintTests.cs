@@ -96,7 +96,7 @@ public sealed class HintTests : IDisposable
             ? null
             : ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Validated, new TechRecords(
                 ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record, 5.0))),
-                ImmutableSortedSet.CreateRange(RecordId.Comparer, records))));
+                ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, records.Select(record => new SuccessConditionId(record.Validation, record.Metric))))));
 
     [Fact]
     public void Hints_come_in_order_what_the_judge_saw_then_each_pointer_and_stay_shown()

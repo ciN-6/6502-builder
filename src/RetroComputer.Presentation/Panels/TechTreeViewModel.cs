@@ -112,7 +112,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             var kept = summary?.RecordsOf(tech.Id) ?? TechRecords.None;
             node.SuccessConditions = [.. tech.SuccessConditions.Select(SuccessCondition)];
             node.Records = [.. RecordsOf(tech, kept.Values)];
-            node.IsSucceeded = kept.HasSucceeded(tech);
+            node.IsSucceeded = tech.HasSucceeded(kept);
         }
     }
 
@@ -121,7 +121,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
         PartPlaced placed => _localizer.Format(new Message(PartPlacedKey,
             _parts.TryGet(placed.PartId, out var part) ? MessageArgument.Key("part", part.Data.NameKey) : MessageArgument.Raw("part", placed.PartId))),
         SucceededTech succeeded => _localizer.Format(new Message(TechSucceededKey,
-            _techs.TryGet(succeeded.TechId, out var awaited) ? MessageArgument.Key("tech", awaited.NameKey) : MessageArgument.Raw("tech", succeeded.TechId))),
+            MessageArgument.Key("tech", (_techs.TryGet(succeeded.TechId, out var awaited) ? awaited : throw new InvalidOperationException($"No tech {succeeded.TechId}.")).NameKey))),
         _ => condition.ToString() ?? "",
     };
 

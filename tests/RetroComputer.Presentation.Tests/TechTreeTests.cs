@@ -77,7 +77,7 @@ public sealed class TechTreeTests : IDisposable
             ? null
             : ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Monitor, new TechRecords(
                 ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record.Id, record.Value))),
-                ImmutableSortedSet.CreateRange(RecordId.Comparer, records.Select(record => record.Id).Where(id => id == Nop)))));
+                ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, records.Select(record => record.Id).Where(id => id == Nop).Select(id => new SuccessConditionId(id.Validation, id.Metric))))));
 
     private TechNodeViewModel Node(string id) => _tree.Techs.Single(node => node.TechId == id);
 

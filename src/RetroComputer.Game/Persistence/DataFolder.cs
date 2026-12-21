@@ -182,24 +182,8 @@ public sealed class DataFolder
     private static SortedDictionary<string, TechRecordsFile>? RecordsFile(Career career)
     {
         var records = new SortedDictionary<string, TechRecordsFile>(StringComparer.Ordinal);
-        foreach (var (techId, kept) in career.RecordsByTech)
-        {
-            var met = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach (var condition in kept.Met)
-            {
-                if (!met.TryGetValue(condition.Validation, out var metrics))
-                    met[condition.Validation] = metrics = [];
-                metrics.Add(condition.Metric);
-            }
-            var values = new SortedDictionary<string, SortedDictionary<string, double>>(StringComparer.Ordinal);
-            foreach (var (record, value) in kept.Values)
-            {
-                if (!values.TryGetValue(record.Validation, out var metrics))
-                    values[record.Validation] = metrics = new SortedDictionary<string, double>(StringComparer.Ordinal);
-                metrics[record.Metric] = value;
-            }
-            records[techId] = new TechRecordsFile { Met = met, Values = values };
-        }
+        foreach (var (techId, kept) in career.RecordsByTech())
+            records[techId] = TechRecordsFile.Of(kept);
         return records.Count > 0 ? records : null;
     }
 
@@ -238,18 +222,7 @@ public sealed class DataFolder
                     career.RestorePartPlaced(tech, part);
             }
             foreach (var (techId, kept) in file.Records ?? [])
-            {
-                foreach (var (validation, metrics) in kept.Met ?? [])
-                {
-                    foreach (var metric in metrics)
-                        career.RestoreConditionMet(techId, new RecordId(validation, metric));
-                }
-                foreach (var (validation, metrics) in kept.Values ?? [])
-                {
-                    foreach (var (metric, value) in metrics)
-                        career.RestoreRecord(techId, new RecordId(validation, metric), value);
-                }
-            }
+                kept.RestoreTo(career, techId);
         }
         catch (ArgumentException exception)
         {

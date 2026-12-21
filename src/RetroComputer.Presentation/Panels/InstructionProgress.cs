@@ -4,7 +4,7 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The progress of the tech the Instruction panel shows on one of its validations: the current trial, while a success
-/// condition of the tech on it is unmet, and a mark and the records once all are met. With no trial open it stands at 0,
+/// condition of the tech on it is unmet, and a mark and the records for each one met, even while another is still open. With no trial open it stands at 0,
 /// whatever the reason: only a hint says why.
 /// </summary>
 public sealed partial class TrialProgressViewModel(string validationId, string name, int length, int progress) : ObservableObject
@@ -34,15 +34,15 @@ public sealed partial class TrialProgressViewModel(string validationId, string n
     public bool HasRecord => Records.Count > 0;
 
     /// <summary>
-    /// Whether every success condition of the tech on the validation is met, for good: marked, with no trial shown, whatever
-    /// the build does afterwards.
+    /// Whether some success condition of the tech on the validation is met, for good: marked, whatever the build does
+    /// afterwards.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen))]
     public partial bool IsMet { get; internal set; }
 
     /// <summary>Whether a trial is shown: some success condition of the tech on the validation is still unmet.</summary>
-    public bool IsOpen => !IsMet;
+    [ObservableProperty]
+    public partial bool IsOpen { get; internal set; } = true;
 }
 
 /// <summary>One of the parts to place of the tech the Instruction panel shows.</summary>

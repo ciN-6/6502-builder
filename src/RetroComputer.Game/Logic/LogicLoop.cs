@@ -75,6 +75,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     /// whenever the validations start or are refreshed, never in the simulation loop; a condition met there is only marked.
     /// </summary>
     private ActiveCondition[] _active = [];
+
+    /// <summary>Where a completing trial's metrics are measured, once each; as wide as the widest validation judged. Made at refresh.</summary>
+    private KeyValuePair<string, double>[] _trialValues = [];
+
+    /// <summary>The techs whose last success condition a trial just met; emptied and filled in the loop, never reallocated there.</summary>
+    private readonly List<TechData> _succeededTechs = [];
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
     private bool _stepsChanged;
@@ -1353,38 +1359,48 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     /// <summary>
     /// The ids of the validations some unlocked tech of the career still has a success condition on, not yet met: the only
-    /// ones a judge runs for. Makes the list of those conditions the trials are checked against.
+    /// ones a judge runs for. Makes the list of those conditions the trials are checked against, and everything meeting
+    /// one will need: the career's room for it and the buffers, so that nothing allocates when a trial meets a condition.
     /// </summary>
     private HashSet<string> JudgedValidations()
     {
         var judged = new HashSet<string>();
         var active = new List<ActiveCondition>();
+        var widest = 0;
         if (_career is not null)
         {
             foreach (var tech in _techs.Techs)
             {
                 if (!_career.IsUnlocked(tech.Id)) continue;
+                var unmet = 0;
+                var records = 0;
                 foreach (var condition in tech.SuccessConditions)
                 {
                     if (_career.IsConditionMet(tech.Id, condition)) continue;
                     judged.Add(condition.ValidationId);
                     active.Add(new ActiveCondition(tech, condition));
+                    var metrics = _techs.TryGetValidation(condition.ValidationId, out var validation) ? validation.Metrics.Count : 0;
+                    unmet++;
+                    records += metrics;
+                    widest = Math.Max(widest, metrics);
                 }
+                if (unmet > 0)
+                    _career.MakeRoomToMeet(tech.Id, unmet, records);
             }
         }
         _active = [.. active];
+        if (_trialValues.Length < widest)
+            _trialValues = new KeyValuePair<string, double>[widest];
+        _succeededTechs.EnsureCapacity(active.Count);
         return judged;
     }
 
-    /// <summary>A success condition of an unlocked tech, still to meet.</summary>
+    /// <summary>A success condition of an unlocked tech, still to meet when the judges were last refreshed.</summary>
     private sealed class ActiveCondition(TechData tech, SuccessCondition condition)
     {
         public TechData Tech { get; } = tech;
 
         public SuccessCondition Condition { get; } = condition;
-
-        /// <summary>Set in the simulation loop when a trial meets it; the judge goes at the next refresh.</summary>
-        public bool Met { get; set; }
     }
 
     /// <summary>
@@ -1438,7 +1454,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         foreach (var validationId in tech.Validations)
         {
             // A judge that no longer looks at the build for this tech says no more of what it saw.
-            if (!_techs.TryGetValidation(validationId, out var validation) || !StillToMeet(tech, validationId))
+            if (!_techs.TryGetValidation(validationId, out var validation) || !PlayedCareer.HasUnmetConditionOn(tech, validationId))
                 continue;
             var watching = false;
             var trialOpen = false;
@@ -1455,62 +1471,56 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _events.Enqueue(new HintGiven(command.Id, tech.Id, seen));
     }
 
-    /// <summary>Whether the tech has a success condition on the validation not yet met.</summary>
-    private bool StillToMeet(TechData tech, string validationId)
-    {
-        foreach (var condition in tech.SuccessConditions)
-        {
-            if (condition.ValidationId == validationId && !PlayedCareer.IsConditionMet(tech.Id, condition))
-                return true;
-        }
-        return false;
-    }
-
     /// <summary>A trial completed: it may meet success conditions, which keep its metrics as their tech's records.</summary>
     void ITrialListener.TrialCompleted(ValidationRun run, TrialMeasure trial)
     {
-        // Nothing here allocates until a condition is met: a trial may complete every few hundred cycles.
+        // Nothing here allocates unless a tech succeeds, which tells the view: a trial may complete every few hundred cycles.
+        var career = PlayedCareer;
         var active = _active;
         var metrics = run.Validation.Metrics;
         var validationId = run.Validation.Id;
-        List<TechData>? succeeded = null;
+        var values = _trialValues;
+        var measured = 0;
         var anyMet = false;
+        _succeededTechs.Clear();
         for (var a = 0; a < active.Length; a++)
         {
             var candidate = active[a];
-            if (candidate.Met || candidate.Condition.ValidationId != validationId) continue;
+            if (candidate.Condition.ValidationId != validationId || career.IsConditionMet(candidate.Tech.Id, candidate.Condition)) continue;
 
-            var measured = double.NaN;
-            for (var m = 0; m < metrics.Count; m++)
+            if (measured == 0)
             {
-                if (metrics[m].Id == candidate.Condition.Metric)
-                    measured = metrics[m].Measure(trial);
+                // Each metric is measured once, whatever the number of conditions on the validation.
+                for (var m = 0; m < metrics.Count; m++)
+                    values[m] = new(metrics[m].Id, metrics[m].Measure(trial));
+                measured = metrics.Count;
             }
-            if (double.IsNaN(measured) || !candidate.Condition.IsReachedBy(measured)) continue;
-
-            candidate.Met = true;
-            var values = new List<KeyValuePair<string, double>>(metrics.Count);
-            for (var m = 0; m < metrics.Count; m++)
-                values.Add(new(metrics[m].Id, metrics[m].Measure(trial)));
-            if (!PlayedCareer.MeetCondition(candidate.Tech, candidate.Condition, values)) continue;
+            var value = double.NaN;
+            for (var m = 0; m < measured; m++)
+            {
+                if (values[m].Key == candidate.Condition.Metric)
+                    value = values[m].Value;
+            }
+            if (double.IsNaN(value) || !candidate.Condition.IsReachedBy(value)) continue;
+            if (!career.MeetCondition(candidate.Tech, candidate.Condition, values.AsSpan(0, measured))) continue;
 
             anyMet = true;
             _careerChanged = _unsaved = true;
             // The judge leaves the main build at the next refresh, between two slices, if no condition still needs it.
             _validationsStale = true;
-            if (PlayedCareer.HasSucceeded(candidate.Tech))
-                (succeeded ??= []).Add(candidate.Tech);
+            if (career.HasSucceeded(candidate.Tech))
+                _succeededTechs.Add(candidate.Tech);
         }
-        if (anyMet)
-            ConditionsMet(succeeded ?? []);
+        if (anyMet && _succeededTechs.Count > 0)
+            TechsSucceeded(_succeededTechs);
     }
 
     /// <summary>
-    /// Success conditions were just met: the techs that succeeded with them are announced, and the techs that unlock on
-    /// it unlock. The last tech unlocked tells the first that succeeded, so one announcement says both; the others tell
-    /// their own.
+    /// Techs just succeeded: they are announced, and the techs that unlock on it unlock. The last tech unlocked tells the
+    /// first that succeeded, so one announcement says both; the others tell their own. Allocates, for the messages to the
+    /// view and what an unlock hands out: once per tech, never while a trial merely completes.
     /// </summary>
-    private void ConditionsMet(List<TechData> succeededTechs)
+    private void TechsSucceeded(List<TechData> succeededTechs)
     {
         var career = PlayedCareer;
         var succeeded = new List<TechSucceeded>(succeededTechs.Count);

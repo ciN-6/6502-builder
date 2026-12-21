@@ -39,7 +39,7 @@ public sealed class LogicLoopAllocationTests
     [Fact]
     public void The_logic_loop_powered_on_without_commands_does_not_allocate()
     {
-        var (loop, clock, data, arduino, _) = PoweredLoop(
+        var (loop, clock, data, arduino, _, _) = PoweredLoop(
             new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", Unreachable),
             new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable),
             new SuccessCondition(QuickCount.ValidationId, "work-units-per-second", Unreachable));
@@ -75,7 +75,7 @@ public sealed class LogicLoopAllocationTests
     [Fact]
     public void A_judge_that_left_the_build_once_its_success_condition_was_met_leaves_a_loop_that_does_not_allocate()
     {
-        var (loop, clock, _, _, career) = PoweredLoop(
+        var (loop, clock, _, _, career, _) = PoweredLoop(
             new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable),
             new SuccessCondition(QuickCount.ValidationId, "work-units-per-second", 0));
         // The first complete trial of the quick validation meets its condition, and its judge goes.
@@ -99,11 +99,31 @@ public sealed class LogicLoopAllocationTests
     }
 
     /// <summary>
+    /// A complete trial that meets a success condition, the tech still short of another, allocates nothing in the logic
+    /// loop: the career's room for it was made when the judges were refreshed. The allocations of a tech that succeeds,
+    /// its announcement and what it unlocks, are one-shot messages and not counted here.
+    /// </summary>
+    [Fact]
+    public void A_trial_that_meets_a_success_condition_does_not_allocate()
+    {
+        var (loop, clock, _, _, career, quick) = PoweredLoop(
+            new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable),
+            new SuccessCondition(QuickCount.ValidationId, "work-units-per-second", 0));
+        for (var slice = 0; slice < 10; slice++)
+            Slice(loop, clock);
+
+        var tech = Assert.Single(career.UnlockedTechs);
+        Assert.NotEmpty(career.RecordsOf(tech));
+        Assert.NotEmpty(quick.CompletionAllocations);
+        Assert.Equal(0, quick.CompletionAllocations[0]);
+    }
+
+    /// <summary>
     /// A loop switched on over a clock and an inverter watched by an Arduino Mega, its one tech, unlocked, asking
     /// <paramref name="conditions"/> of the validations <see cref="NopValidation"/>, <see cref="CycleCount"/> and
     /// <see cref="QuickCount"/>.
     /// </summary>
-    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career) PoweredLoop(params SuccessCondition[] conditions)
+    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career, QuickCount Quick) PoweredLoop(params SuccessCondition[] conditions)
     {
         var registry = new PartRegistry();
         registry.Register(Breadboard.Data);
@@ -120,9 +140,10 @@ public sealed class LogicLoopAllocationTests
         var clock = new SliceClock();
         // The folder is never written: the career changed, but the save interval does not pass.
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
+        var quick = new QuickCount();
         var techs = new TechTree(
             [new TechData("test.nop", "test.tech.nop", [], successConditions: conditions)],
-            registry, [new NopValidation(), new CycleCount(), new QuickCount()]);
+            registry, [new NopValidation(), new CycleCount(), quick]);
         // The tech that asks for the validations is already unlocked: only then do their judges run.
         career.UnlockReadyTechs(techs);
         var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
@@ -143,7 +164,7 @@ public sealed class LogicLoopAllocationTests
         loop.Send(Wire(++id, 16, CircuitPoint.AtHole(board, "bn2"), CircuitPoint.AtPin(arduino, ArduinoMega.GroundPins[0])));
         loop.Send(Wire(++id, 17, CircuitPoint.AtHole(board, "f41"), CircuitPoint.AtPin(arduino, 53)));
         loop.Send(new SetPower(++id, On: true));
-        return (loop, clock, data, arduino, career);
+        return (loop, clock, data, arduino, career, quick);
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>
@@ -185,9 +206,10 @@ public sealed class LogicLoopAllocationTests
 
         public IJudge CreateJudge() => new Judge();
 
-        internal sealed class Judge : IJudge
+        internal sealed class Judge(int length = int.MaxValue, List<long>? completions = null) : IJudge
         {
             private double _seen;
+            private int _units;
 
             public void Begin(IJudgeContext context)
             {
@@ -199,7 +221,18 @@ public sealed class LogicLoopAllocationTests
             {
                 if (context.Reading[0] == _seen) return;
                 _seen = context.Reading[0];
+                if (completions is null)
+                {
+                    context.WorkUnit();
+                    return;
+                }
+                // What the loop allocates while this work unit completes a trial, which no xUnit call may muddy: noted after.
+                var before = GC.GetAllocatedBytesForCurrentThread();
                 context.WorkUnit();
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                // Only the room made for them: a list that grows would allocate in the loop it measures.
+                if (++_units % length == 0 && completions.Count < completions.Capacity)
+                    completions.Add(allocated);
             }
         }
     }
@@ -222,7 +255,10 @@ public sealed class LogicLoopAllocationTests
 
         public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 
-        public IJudge CreateJudge() => new CycleCount.Judge();
+        /// <summary>What the loop allocated during the work unit that completed each trial, in bytes, in order.</summary>
+        public List<long> CompletionAllocations { get; } = new(64);
+
+        public IJudge CreateJudge() => new CycleCount.Judge(Length, CompletionAllocations);
     }
 
     private sealed class Supply : IChip

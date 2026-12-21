@@ -26,7 +26,7 @@ public sealed record CareerSummary(
     public TechRecords RecordsOf(string techId) => Records.GetValueOrDefault(techId) ?? TechRecords.None;
 
     /// <summary>Whether the tech has succeeded: it has success conditions, and all are met.</summary>
-    public bool HasSucceeded(TechData tech) => RecordsOf(tech.Id).HasSucceeded(tech);
+    public bool HasSucceeded(TechData tech) => tech.HasSucceeded(RecordsOf(tech.Id));
 
     /// <summary>
     /// The Editor's image, 32 KiB from chip address <c>$0000</c>: the same array from one summary to the next until a write
@@ -64,7 +64,7 @@ public sealed record CareerSummary(
         career.Money,
         ImmutableSortedDictionary.CreateRange(career.Inventory.Copies),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs),
-        ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, career.RecordsByTech))
+        career.RecordsByTech())
     {
         Editor = career.Editor.Published,
         EditorSource = career.EditorSource,

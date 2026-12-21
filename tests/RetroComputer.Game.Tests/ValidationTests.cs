@@ -221,7 +221,7 @@ public sealed class ValidationTests : IDisposable
         // 3000 work units, the first at 1 µs, the last at 3 ms, over a trial started at power-on.
         Assert.Equal(1e6, after.Career.RecordsOf(Validated.Id).Values[record], 6);
         Assert.Equal(1e6, driver.Career.RecordsOf(Validated.Id)[record], 6);
-        Assert.True(after.Career.RecordsOf(Validated.Id).IsMet(Validated.SuccessConditions[0]));
+        Assert.True(after.Career.RecordsOf(Validated.Id).IsMet(Validated.SuccessConditions[0].Id));
         Assert.True(after.Career.HasSucceeded(Validated));
         Assert.Contains(Recorded.Id, after.Career.UnlockedTechs);
         Assert.Contains(driver.Events(), told => told is TechUnlocked { TechId: var id } && id == Recorded.Id);

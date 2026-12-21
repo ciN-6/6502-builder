@@ -243,7 +243,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 Mark(trial, shownTech);
         }
         foreach (var choice in Choices)
-            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && RecordsOf(tech.Id).HasSucceeded(tech);
+            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && tech.HasSucceeded(RecordsOf(tech.Id));
         // What a judge saw is no longer said for a condition met.
         var met = _records.Values.Sum(kept => kept.Met.Count);
         if (met != _metConditions)
@@ -255,11 +255,15 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 
     private TechRecords RecordsOf(string techId) => _records.GetValueOrDefault(techId) ?? TechRecords.None;
 
-    /// <summary>A trial's mark and records, read from what the career kept for the tech's conditions on its validation.</summary>
+    /// <summary>
+    /// A trial's mark, records and whether it is shown, read from what the career kept for the tech's conditions on its
+    /// validation: the mark and records come with each condition met, the trial stays while one is still open.
+    /// </summary>
     private void Mark(TrialProgressViewModel trial, TechData tech)
     {
         var kept = RecordsOf(tech.Id);
-        trial.IsMet = tech.SuccessConditions.Where(condition => condition.ValidationId == trial.ValidationId).All(kept.IsMet);
+        trial.IsMet = tech.HasMetConditionOn(trial.ValidationId, kept);
+        trial.IsOpen = tech.HasUnmetConditionOn(trial.ValidationId, kept);
         trial.Records = _techs!.TryGetValidation(trial.ValidationId, out var validation)
             ? RecordValues.Of(_explanations!.Context.Localizer, _techs, validation, kept.Values)
             : [];
@@ -397,8 +401,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     {
         if (_techs is null || !_techs.TryGet(techId, out var tech))
             return true;
-        var kept = RecordsOf(techId);
-        return tech.SuccessConditions.Any(condition => condition.ValidationId == validationId && !kept.IsMet(condition));
+        return tech.HasUnmetConditionOn(validationId, RecordsOf(techId));
     }
 
     /// <summary>Whether the tech has anything to hint: validations a judge watches, or written pointers.</summary>
@@ -465,7 +468,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 choices.Add(new InstructionChoice(tech, data is not null ? localizer[data.NameKey] : tech)
                 {
                     IsNew = NewTechs.Contains(tech),
-                    IsSucceeded = data is not null && RecordsOf(data.Id).HasSucceeded(data),
+                    IsSucceeded = data is not null && data.HasSucceeded(RecordsOf(data.Id)),
                 });
             }
         }

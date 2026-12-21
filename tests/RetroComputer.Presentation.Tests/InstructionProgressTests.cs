@@ -17,7 +17,7 @@ namespace RetroComputer.Presentation.Tests;
 /// </summary>
 public sealed class InstructionProgressTests : IDisposable
 {
-    private const string Wiring = "core.wiring", Running = "core.running", Reading = "core.reading", Checking = "core.checking";
+    private const string Twice = "core.twice", Wiring = "core.wiring", Running = "core.running", Reading = "core.reading", Checking = "core.checking";
     private const string Blink = "test.blink", Nop = "test.nop", Elsewhere = "test.elsewhere";
     private const string Led = "core.led", Resistor = "core.resistor-1k";
     private const string Speed = "work-units-per-second", Score = "score";
@@ -36,6 +36,7 @@ public sealed class InstructionProgressTests : IDisposable
                 new TechData(Wiring, "core.tech.wiring", [], partsToPlace: [new(Resistor, 1), new(Led, 2)]),
                 new TechData(Running, "core.tech.running", [], successConditions: [new SuccessCondition(Blink, "work-units-per-second", 0), new SuccessCondition(Nop, "work-units-per-second", 0), new SuccessCondition("test.no-mod-gives", "work-units-per-second", 0)]),
                 new TechData(Reading, "core.tech.reading", []),
+                new TechData(Twice, "core.tech.twice", [], successConditions: [new SuccessCondition(Nop, "work-units-per-second", 0), new SuccessCondition(Nop, "score", 0)]),
                 new TechData(Checking, "core.tech.checking", [], successConditions: [new SuccessCondition(Blink, "work-units-per-second", 0), new SuccessCondition(Nop, "work-units-per-second", 0)]),
             ],
             parts,
@@ -80,7 +81,7 @@ public sealed class InstructionProgressTests : IDisposable
         var values = ImmutableSortedDictionary.CreateRange(
             RecordId.Comparer, records.Select(record => KeyValuePair.Create(new RecordId(record.Validation, record.Metric), record.Value)));
         TechRecords Kept(RecordId[] conditions) =>
-            new(values, ImmutableSortedSet.CreateRange(RecordId.Comparer, conditions.Where(values.ContainsKey)));
+            new(values, ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, conditions.Where(values.ContainsKey).Select(id => new SuccessConditionId(id.Validation, id.Metric))));
         return new(
             1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
             ImmutableSortedSet.Create(StringComparer.Ordinal, Wiring, Running, Reading, Checking),
@@ -208,6 +209,24 @@ public sealed class InstructionProgressTests : IDisposable
         Assert.Equal(["5 work units per second"], blink.Records);
         Assert.False(nop.HasRecord);
         Assert.Equal((false, true), (nop.IsMet, nop.IsOpen));
+    }
+
+    [Fact]
+    public void A_met_success_condition_shows_its_mark_and_record_while_another_on_the_same_validation_keeps_the_trial()
+    {
+        _panel.OnTechUnlocked(Twice);
+        _panel.Choose(Twice);
+        var nop = Assert.Single(_panel.Trials);
+        Assert.Equal((false, true), (nop.IsMet, nop.IsOpen));
+
+        var values = ImmutableSortedDictionary.CreateRange(RecordId.Comparer, [KeyValuePair.Create(new RecordId(Nop, Speed), 120d)]);
+        var kept = new TechRecords(values, ImmutableSortedSet.Create(SuccessConditionId.Comparer, new SuccessConditionId(Nop, Speed)));
+        _panel.Update(new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, Twice), ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Twice, kept)));
+
+        Assert.Equal((true, true), (nop.IsMet, nop.IsOpen));
+        Assert.Equal(["120 work units per second"], nop.Records);
     }
 
     [Fact]
