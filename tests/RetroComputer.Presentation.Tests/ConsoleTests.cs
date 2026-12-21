@@ -126,4 +126,21 @@ public sealed class ConsoleTests : IDisposable
         Assert.Equal(6, _console.Lines.Count);
         Assert.Equal("1111111111111100   00000000   fffc  r 00", _console.Lines[^1].Text);
     }
+
+    [Fact]
+    public void Clearing_empties_the_lines_and_only_the_cycles_after_it_print()
+    {
+        Run(3);
+        Snapshot();
+
+        _console.ClearCommand.Execute(null);
+
+        Assert.Empty(_console.Lines);
+        Snapshot();
+        Assert.Empty(_console.Lines);
+        Run(2);
+        Snapshot();
+        Assert.Equal(_cycles.Skip(3).Select(cycle => cycle.Line), Texts);
+        Assert.All(_console.Lines, line => Assert.False(line.IsNote));
+    }
 }

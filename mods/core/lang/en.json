@@ -78,6 +78,7 @@
   "core.ui.face.programmer.none": "No programmer on the workbench.",
   "core.ui.face.programmer.read": "Read chip → Editor",
   "core.ui.face.programmer.write": "Write from Editor",
+  "core.ui.console.clear": "Clear",
   "core.ui.console.missed": "… {count, plural, one {# cycle} other {# cycles}} missed",
   "core.ui.face.arduino-mega.title": "ARDUINO MEGA · bus monitor",
   "core.ui.face.arduino-mega.sketch": "Sketch (read only)",
