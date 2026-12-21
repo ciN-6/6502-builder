@@ -237,7 +237,8 @@ public sealed class NetTraceViewTests
 
         ShiftOn(Hole("a20"));
 
-        Assert.Equal(["1"], Names(Trace));
+        // The resistor's pins are known by number alone: marked, but not named.
+        Assert.Equal([""], Names(Trace));
         Assert.DoesNotContain(Hole("c24"), Trace.Holes);
         Assert.Contains(Hole("c20"), Trace.Holes);
     }
@@ -250,17 +251,17 @@ public sealed class NetTraceViewTests
         var button = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == PushButton.Data.Id);
 
         ShiftOn(Hole("h6"));
-        Assert.Equal(["1", "4"], Names(Trace));
+        Assert.Equal(["", ""], Names(Trace));
 
         Assert.True(Workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
         Settle(() => Workbench.Layout.Part(button.Part.Part.Id)!.Part.ControlValues[PushButton.Press] == 1);
         ShiftOn(Hole("h6"));
-        Assert.Equal(["1", "2", "3", "4"], Names(Trace));
+        Assert.Equal(["", "", "", ""], Names(Trace));
 
         Workbench.ReleaseControl();
         Settle(() => Workbench.Layout.Part(button.Part.Part.Id)!.Part.ControlValues[PushButton.Press] == 0);
         ShiftOn(Hole("h6"));
-        Assert.Equal(["1", "4"], Names(Trace));
+        Assert.Equal(["", ""], Names(Trace));
     }
 
     [AvaloniaFact]
@@ -354,6 +355,22 @@ public sealed class NetTraceViewTests
 
         _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Shift);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void The_trace_comes_back_at_the_end_of_a_gesture_while_Shift_is_still_held()
+    {
+        ChipAndWire();
+        _window.MouseMove(OnScreen(Hole("h10")), RawInputModifiers.Shift);
+        _window.MouseDown(OnScreen(Hole("h10")), MouseButton.Left, RawInputModifiers.Shift);
+        _window.MouseMove(OnScreen(Hole("h14")), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+        Frames(1);
+        _window.MouseUp(OnScreen(Hole("h14")), MouseButton.Left, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+        Frames(2);
+        ShiftOn(Hole("j10"));
+
+        Assert.False(Trace.IsEmpty);
     }
 
     [AvaloniaFact]

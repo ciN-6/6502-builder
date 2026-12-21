@@ -242,6 +242,8 @@ public sealed class EffectsLayer : WorkbenchLayer
         {
             // The pin's ring, then its name on a plate, at a size that reads on a part drawn small.
             painter.Ellipse(pin.At, 44, 44, null, new PaintStroke(Highlight, 12));
+            if (pin.Name.Length == 0)
+                continue;
             var width = 40 + 46 * pin.Name.Length;
             var plate = new PaintRectangle(pin.At.X - width / 2.0, pin.At.Y - 190, width, 110);
             painter.Rectangle(plate, new PaintColor(0x10, 0x20, 0x40), new PaintStroke(Highlight, 8), cornerRadius: 20);

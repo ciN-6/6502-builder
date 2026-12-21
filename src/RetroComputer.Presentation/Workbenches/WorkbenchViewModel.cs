@@ -303,8 +303,11 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         {
             for (var pin = 0; pin < part.Pins.Count && pin < part.Part.NetOfPin.Length; pin++)
             {
-                if (nets.Contains(part.Part.NetOfPin[pin]))
-                    pins.Add(new NetTracePin(part.Pins[pin], part.Part.Data.Pins[pin].Name));
+                if (!nets.Contains(part.Part.NetOfPin[pin]))
+                    continue;
+                // A pin known by its number alone (a resistor's) has no name worth showing.
+                var name = part.Part.Data.Pins[pin].Name;
+                pins.Add(new NetTracePin(part.Pins[pin], name == part.Part.Data.Pins[pin].Number.ToString() ? "" : name));
             }
         }
 
