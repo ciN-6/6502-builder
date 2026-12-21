@@ -25,7 +25,7 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
             ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"],
@@ -46,6 +46,9 @@ public sealed class CoreModTests
         Assert.Equal("5.00", Price("core.breadboard"));
         Assert.Equal("3.00", Price("core.power-module"));
         Assert.Equal("0.05", Price("core.wire"));
+        Assert.Equal("0.50", Price("core.cable-2"));
+        Assert.Equal("0.75", Price("core.cable-4"));
+        Assert.Equal("1.00", Price("core.cable-8"));
         Assert.Equal("10.00", Price("core.clock-module"));
         Assert.Equal("10.00", Price("core.clock-module", "slow"));
         Assert.Equal("30.00", Price("core.clock-module", "fast"));
@@ -60,6 +63,42 @@ public sealed class CoreModTests
         Assert.Equal("7.00", Price("core.w65c22"));
         Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
         Assert.Equal(new Money(3000), fast.Amount);
+    }
+
+    [Theory]
+    [InlineData("core.wire", 1)]
+    [InlineData("core.cable-2", 2)]
+    [InlineData("core.cable-4", 4)]
+    [InlineData("core.cable-8", 8)]
+    public void Wires_and_cables_are_wire_packages_with_one_two_four_or_eight_conductors(string part, int conductors)
+    {
+        Assert.True(Loaded.Parts.TryGet(part, out var registered));
+
+        Assert.Equal(new WirePackage(conductors), registered.Data.Package);
+        Assert.Equal(PartData.StandardGradeId, registered.Data.LowestGrade.Id);
+    }
+
+    [Fact]
+    public void The_cables_go_on_sale_once_Bus_monitor_is_completed_which_is_when_A_ROM_full_of_instructions_unlocks_and_hand_out_nothing()
+    {
+        string[] cables = ["core.cable-2", "core.cable-4", "core.cable-8"];
+        Assert.True(Loaded.Techs.TryGet("core.bus-monitor", out var busMonitor));
+        Assert.Equal([.. cables.Select(cable => new UnlockedPart(cable))], busMonitor.UnlockedParts);
+        Assert.DoesNotContain(busMonitor.Batch, batch => cables.Contains(batch.PartId));
+
+        var shop = new Shop(Loaded.Parts, Loaded.Techs);
+        string[] untilBusMonitor = ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor"];
+
+        Assert.DoesNotContain(shop.Offers(untilBusMonitor), offer => cables.Contains(offer.PartId));
+        var offers = shop.Offers([.. untilBusMonitor, "core.rom-full-of-instructions"]);
+        foreach (var (cable, price) in cables.Zip(new long[] { 50, 75, 100 }))
+            Assert.Contains(new ShopOffer(cable, PartData.StandardGradeId, new Money(price), ShopOfferKind.Copies), offers);
+    }
+
+    [Fact]
+    public void The_cables_are_not_parts_to_place_like_the_wire()
+    {
+        Assert.DoesNotContain(Loaded.Techs.Techs.SelectMany(tech => tech.PartsToPlace), entry => entry.PartId.StartsWith("core.cable-", StringComparison.Ordinal));
     }
 
     [Fact]

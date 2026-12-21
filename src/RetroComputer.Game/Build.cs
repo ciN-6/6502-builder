@@ -99,7 +99,7 @@ public sealed partial class Build
         if (TryGetSocketed(partId, out _)) return false;
         foreach (var wire in _wires.Values)
         {
-            if (wire.From.PartId == partId || wire.To.PartId == partId) return false;
+            if (wire.From.Plugs.Concat(wire.To.Plugs).Any(plug => plug.PartId == partId)) return false;
         }
         return true;
     }
@@ -144,11 +144,13 @@ public sealed partial class Build
     }
 
     /// <summary>Gives a wire other bends, keeping its id, its grade and its ends.</summary>
-    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends)
+    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends) => Reshape(_wires[wireId] with { Bends = [.. bends] });
+
+    /// <summary>Puts a wire in another shape, keeping its id and its grade: other bends, or ends turned with their part.</summary>
+    internal void Reshape(PlacedWire after)
     {
-        var before = _wires[wireId];
-        var after = before with { Bends = [.. bends] };
-        _wires[wireId] = after;
+        var before = _wires[after.Id];
+        _wires[after.Id] = after;
         NoteBent(before, after);
     }
 
@@ -207,13 +209,18 @@ public sealed record PlacedPart(
 }
 
 /// <summary>
-/// A wire placed in a build: a path of points from one end to the other, each end plugged into a hole or
-/// onto a pin. It is a part, taken from the inventory like the others.
+/// A wire placed in a build, or a cable (ADR-0012; a wire is a cable of one conductor): a path of points from one end to the
+/// other, each end a row of plugs, one per conductor, plugged into holes or onto pins. Conductor <c>i</c> joins plug
+/// <c>i</c> of one end to plug <c>i</c> of the other. It is a part, taken from the inventory like the others.
 /// </summary>
 /// <param name="Id">Its id in the build, chosen by the view.</param>
 /// <param name="PartId">The id of the part it is, such as a jumper wire.</param>
 /// <param name="Grade">The id of its grade, or <see langword="null"/> for a part without grades.</param>
 /// <param name="From">Where one end plugs in.</param>
 /// <param name="To">Where the other end plugs in.</param>
-/// <param name="Bends">The points it passes through between its ends, on the workbench.</param>
-public sealed record PlacedWire(int Id, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint> Bends);
+/// <param name="Bends">The points it passes through between its ends, on the workbench, shared by all its conductors.</param>
+public sealed record PlacedWire(int Id, string PartId, string? Grade, WireEnd From, WireEnd To, IReadOnlyList<WorkbenchPoint> Bends)
+{
+    /// <summary>How many conductors it has: the plugs of each end.</summary>
+    public int Conductors => From.Plugs.Count;
+}

@@ -485,12 +485,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "j17"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "j17"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bp2"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp2"
+          }
+        ]
       }
     },
     {
@@ -498,12 +506,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a29"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a29"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "tn2"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tn2"
+          }
+        ]
       }
     },
     {
@@ -511,12 +527,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "j11"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "j11"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bp3"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp3"
+          }
+        ]
       }
     },
     {
@@ -524,12 +548,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "j13"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "j13"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bp4"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp4"
+          }
+        ]
       }
     },
     {
@@ -537,12 +569,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "j15"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "j15"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bp5"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp5"
+          }
+        ]
       }
     },
     {
@@ -550,12 +590,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a14"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a14"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "tp2"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tp2"
+          }
+        ]
       }
     },
     {
@@ -563,12 +611,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a12"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a12"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "tp3"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tp3"
+          }
+        ]
       }
     },
     {
@@ -576,12 +632,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "i40"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "i40"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bn10"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bn10"
+          }
+        ]
       }
     },
     {
@@ -589,12 +653,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "i41"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "i41"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "bp10"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp10"
+          }
+        ]
       }
     },
     {
@@ -602,12 +674,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "i42"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "i42"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "a13"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a13"
+          }
+        ]
       }
     },
     {
@@ -615,12 +695,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a5"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a5"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "tp5"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tp5"
+          }
+        ]
       }
     },
     {
@@ -628,12 +716,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "c10"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "c10"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "c6"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "c6"
+          }
+        ]
       }
     },
     {
@@ -641,12 +737,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a7"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a7"
+          }
+        ]
       },
       "to": {
-        "part": 1,
-        "hole": "tn7"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tn7"
+          }
+        ]
       }
     },
     {
@@ -654,12 +758,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a25"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a25"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 22
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 22
+          }
+        ]
       }
     },
     {
@@ -667,12 +779,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a26"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a26"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 24
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 24
+          }
+        ]
       }
     },
     {
@@ -680,12 +800,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a27"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a27"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 26
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 26
+          }
+        ]
       }
     },
     {
@@ -693,12 +821,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a28"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a28"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 28
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 28
+          }
+        ]
       }
     },
     {
@@ -706,12 +842,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h29"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h29"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 30
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 30
+          }
+        ]
       }
     },
     {
@@ -719,12 +863,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h28"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h28"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 32
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 32
+          }
+        ]
       }
     },
     {
@@ -732,12 +884,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h27"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h27"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 34
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 34
+          }
+        ]
       }
     },
     {
@@ -745,12 +905,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h26"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h26"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 36
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 36
+          }
+        ]
       }
     },
     {
@@ -758,12 +926,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h25"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h25"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 38
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 38
+          }
+        ]
       }
     },
     {
@@ -771,12 +947,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h24"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h24"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 40
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 40
+          }
+        ]
       }
     },
     {
@@ -784,12 +968,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h23"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h23"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 42
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 42
+          }
+        ]
       }
     },
     {
@@ -797,12 +989,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h22"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h22"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 44
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 44
+          }
+        ]
       }
     },
     {
@@ -810,12 +1010,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h21"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h21"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 46
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 46
+          }
+        ]
       }
     },
     {
@@ -823,12 +1031,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h20"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h20"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 48
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 48
+          }
+        ]
       }
     },
     {
@@ -836,12 +1052,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h19"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h19"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 50
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 50
+          }
+        ]
       }
     },
     {
@@ -849,12 +1073,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "h18"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "h18"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 52
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 52
+          }
+        ]
       }
     },
     {
@@ -862,12 +1094,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "b13"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "b13"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 2
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 2
+          }
+        ]
       }
     },
     {
@@ -875,12 +1115,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "tn20"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tn20"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 74
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 74
+          }
+        ]
       }
     },
     {
@@ -888,12 +1136,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a24"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a24"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 39
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 39
+          }
+        ]
       }
     },
     {
@@ -901,12 +1157,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a23"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a23"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 41
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 41
+          }
+        ]
       }
     },
     {
@@ -914,12 +1178,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a22"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a22"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 43
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 43
+          }
+        ]
       }
     },
     {
@@ -927,12 +1199,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a21"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a21"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 45
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 45
+          }
+        ]
       }
     },
     {
@@ -940,12 +1220,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a20"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a20"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 47
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 47
+          }
+        ]
       }
     },
     {
@@ -953,12 +1241,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a19"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a19"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 49
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 49
+          }
+        ]
       }
     },
     {
@@ -966,12 +1262,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a18"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a18"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 51
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 51
+          }
+        ]
       }
     },
     {
@@ -979,12 +1283,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a17"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a17"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 53
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 53
+          }
+        ]
       }
     },
     {
@@ -992,12 +1304,20 @@
       "part": "core.wire",
       "shape": "078fbfbd9be8ae49",
       "from": {
-        "part": 1,
-        "hole": "a16"
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "a16"
+          }
+        ]
       },
       "to": {
-        "part": 7,
-        "pin": 3
+        "plugs": [
+          {
+            "part": 7,
+            "pin": 3
+          }
+        ]
       }
     }
   ],

@@ -76,14 +76,35 @@ public sealed record CircuitPart(
 public readonly record struct PlantedPin(int Pin, int HolderId, string Hole);
 
 /// <summary>
-/// A wire: a path of points from one end to the other. Each end plugs into a hole or onto a pin; the
-/// points between them are where it bends, which its length (and later its inductance) follows.
+/// A wire, or a cable (ADR-0012): a path of points from one end to the other, with one conductor for each plug of an
+/// end. Each plug is plugged into a hole or onto a pin; conductor <c>i</c> joins plug <c>i</c> of one end to plug <c>i</c> of
+/// the other, each in its own net, and never to its neighbours. The points between the ends are where it bends, shared by all
+/// its conductors, which its length (and later its inductance) follows.
 /// </summary>
 /// <param name="Id">Its id in the build, chosen by the view.</param>
-/// <param name="From">Where one end plugs in.</param>
-/// <param name="To">Where the other end plugs in.</param>
+/// <param name="From">The plugs of one end, from plug 1; at least one.</param>
+/// <param name="To">The plugs of the other end, as many as the first.</param>
 /// <param name="Bends">The points it passes through between its ends, on the workbench, in thousandths of an inch; none by default.</param>
-public sealed record CircuitWire(int Id, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null);
+/// <exception cref="ArgumentException">The ends have no plug, or different numbers of them.</exception>
+public sealed record CircuitWire(int Id, IReadOnlyList<CircuitPoint> From, IReadOnlyList<CircuitPoint> To, IReadOnlyList<WorkbenchPoint>? Bends = null)
+{
+    /// <summary>The plugs of one end, from plug 1.</summary>
+    public IReadOnlyList<CircuitPoint> From { get; } = From is { Count: > 0 } ? [.. From] : throw new ArgumentException("An end has a plug at least.", nameof(From));
+
+    /// <summary>The plugs of the other end.</summary>
+    public IReadOnlyList<CircuitPoint> To { get; } = To is { Count: > 0 } && To.Count == From.Count
+        ? [.. To]
+        : throw new ArgumentException("The two ends of a wire have as many plugs as it has conductors.", nameof(To));
+
+    /// <summary>A wire of one conductor.</summary>
+    public CircuitWire(int id, CircuitPoint from, CircuitPoint to, IReadOnlyList<WorkbenchPoint>? bends = null)
+        : this(id, [from], [to], bends)
+    {
+    }
+
+    /// <summary>How many conductors it has.</summary>
+    public int Conductors => From.Count;
+}
 
 /// <summary>A point on the workbench, in thousandths of an inch.</summary>
 public readonly record struct WorkbenchPoint(int XMils, int YMils);

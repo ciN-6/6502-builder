@@ -14,36 +14,10 @@ public static class PackageGeometry
     private const int Pitch = Package.PinPitchMils;
 
     /// <summary>How far apart the two leads of a part are drawn while they are planted nowhere.</summary>
-    public const int UnplantedLeadSpan = 4 * Pitch;
+    public const int UnplantedLeadSpan = PinLayout.UnplantedLeadSpan;
 
     /// <summary>Where each pin is, pin <c>n</c> at index <c>n − 1</c>, when it is planted nowhere.</summary>
-    public static PaintPoint[] PinOffsets(PartData data)
-    {
-        var pins = new PaintPoint[data.Pins.Count];
-        switch (data.Package)
-        {
-            case DipPackage dip:
-                var half = dip.PinCount / 2;
-                var rows = dip.Width.RowSpacingMils();
-                for (var pin = 1; pin <= dip.PinCount; pin++)
-                    pins[pin - 1] = pin <= half ? new PaintPoint((pin - 1) * Pitch, 0) : new PaintPoint((dip.PinCount - pin) * Pitch, -rows);
-                break;
-            case ModulePackage:
-                for (var pin = 1; pin <= pins.Length; pin++)
-                    pins[pin - 1] = new PaintPoint((pin - 1) * Pitch, 0);
-                break;
-            case HeaderPackage headers:
-                for (var pin = 1; pin <= pins.Length; pin++)
-                    pins[pin - 1] = headers.PinOffset(pin);
-                break;
-            case TwoLeadPackage:
-                pins[0] = new PaintPoint(0, 0);
-                pins[1] = new PaintPoint(UnplantedLeadSpan, 0);
-                break;
-        }
-
-        return pins;
-    }
+    public static PaintPoint[] PinOffsets(PartData data) => PinLayout.Offsets(data);
 
     /// <summary>How much higher than its controls a module's board goes, for its name.</summary>
     public const int ModuleNameMargin = 160;

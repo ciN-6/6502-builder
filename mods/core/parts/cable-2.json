@@ -1,0 +1,6 @@
+{
+  "id": "core.cable-2",
+  "nameKey": "core.part.cable-2",
+  "price": 0.50,
+  "package": { "kind": "wire", "conductors": 2 }
+}

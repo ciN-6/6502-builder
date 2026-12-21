@@ -41,7 +41,7 @@ public sealed class MovePartTests : IDisposable
         Assert.Equal(new PlacedPart(Knob, TestParts.Knob.Id, "good", new WorkbenchPoint(3000, 700), []), knob with { PlantedPins = [] });
         Assert.Equal(2, build.ControlValue(Knob, "mode"));
         Assert.True(build.TryGetWire(WireId, out var wire));
-        Assert.Equal((CircuitPoint.AtPin(Knob, 1), Hole("a1")), (wire.From, wire.To));
+        Assert.Equal((CircuitPoint.AtPin(Knob, 1), Hole("a1")), (wire.From.First, wire.To.First));
         Assert.Equal([new WorkbenchPoint(1000, 500)], wire.Bends);
         Assert.Equal([1, 2, 3, 4], build.Content(Moved).ToArray());
         Assert.Equal(inventory, driver.Career.Inventory.Count(TestParts.Knob.Id));

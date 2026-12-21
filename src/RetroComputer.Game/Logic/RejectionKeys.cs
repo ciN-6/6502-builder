@@ -47,6 +47,18 @@ public static class RejectionKeys
     /// <summary>Both ends of a wire are at the same place.</summary>
     public const string WireEndsTogether = "core.rejected.wire-ends-together";
 
+    /// <summary>The ends of a cable do not have as many plugs as it has conductors: <c>{part}</c> (name key), <c>{conductors}</c>.</summary>
+    public const string CableWrongPlugCount = "core.rejected.cable-wrong-plug-count";
+
+    /// <summary>An end of a cable has plugs in holes and plugs on pins.</summary>
+    public const string CableEndMixed = "core.rejected.cable-end-mixed";
+
+    /// <summary>An end of a cable has plugs on two parts.</summary>
+    public const string CableEndStraddles = "core.rejected.cable-end-straddles";
+
+    /// <summary>An end of a cable is not a straight row one pin pitch apart, from plug 1 along its Orientation.</summary>
+    public const string CableEndNotARow = "core.rejected.cable-end-not-a-row";
+
     /// <summary>The leads of a part with two leads are planted further apart than they reach: <c>{part}</c> (name key), <c>{span}</c>, in holes.</summary>
     public const string LeadsTooFar = "core.rejected.leads-too-far";
 
@@ -126,6 +138,7 @@ public static class RejectionKeys
         PinPlantedTwice, NoSuchPart, NoSuchWire, PartNotFree, WireEndsTogether, LeadsTooFar, PartStraddles, NoSeedToReplay, NoSuchControl,
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, OutsideEditorImage,
+        CableWrongPlugCount, CableEndMixed, CableEndStraddles, CableEndNotARow,
         NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit, NoAssembler,
     ];
 }

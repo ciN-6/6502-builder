@@ -123,7 +123,7 @@ Ticket: [Balisage de l'explication d'une Tech](https://github.com/ciN-6/6502-bui
 
 Three layers, each derived from the one before:
 
-1. The **Build**, owned by the rules layer: parts, wires (a wire is a path of points, since its length and distance to ground set its inductance), control values, chip contents.
+1. The **Build**, owned by the rules layer: parts, wires (a wire is a path of points, since its length and distance to ground set its inductance; each end is a row of plugs, one per conductor, with an Orientation, a wire being a cable of one conductor, ADR-0012), control values, chip contents.
 2. The **compiled circuit**: nets found by union-find over breadboard strips, rails, wires and circuit-board traces; each net's lumped RLC and each driver's edge shape, computed here once. Recompiled whenever the build changes, including while it runs; chips that stay in place keep their state.
 3. The **simulation state**: net values, chip internal state, temperatures, simulated time.
 
