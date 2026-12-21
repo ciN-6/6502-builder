@@ -17,7 +17,6 @@ public sealed class UndoBurntPartTests
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening",
         unlockConditions: [],
-        batch: [],
         successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)],
         unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");

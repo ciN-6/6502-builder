@@ -5,19 +5,19 @@ namespace RetroComputer.Game.Tests;
 /// <summary>Small techs written for the rules layer's tests, over the test parts.</summary>
 internal static class TestTechs
 {
-    /// <summary>No unlock condition: a board and two wires, and 20.00.</summary>
+    /// <summary>No unlock condition: a board and a wire on sale as soon as it unlocks, and 20.00.</summary>
     public static readonly TechData Start = new(
         "test.start", "test.tech.start",
         unlockConditions: [],
-        batch: [new(TestParts.Board.Id, 1), new(TestParts.Wire.Id, 2)],
+        unlockedParts: [new(TestParts.Board.Id, Sale: SaleMoment.Unlock), new(TestParts.Wire.Id, Sale: SaleMoment.Unlock)],
         money: new Money(2000),
         source: "test/techs/start.json");
 
-    /// <summary>Unlocked once a High and a Low part have both been placed: an inverter and 5.00.</summary>
+    /// <summary>Unlocked once a High and a Low part have both been placed: an inverter on sale and 5.00.</summary>
     public static readonly TechData HighAndLow = new(
         "test.high-and-low", "test.tech.high-and-low",
         unlockConditions: [new PartPlaced(TestParts.High.Id), new PartPlaced(TestParts.Low.Id)],
-        batch: [new(TestParts.Inverter.Id, 1)],
+        unlockedParts: [new(TestParts.Inverter.Id, Sale: SaleMoment.Unlock)],
         money: new Money(500),
         source: "test/techs/high-and-low.json");
 

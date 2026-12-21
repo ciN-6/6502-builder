@@ -21,14 +21,16 @@ public sealed class InstrumentPanelTests
     public InstrumentPanelTests()
     {
         var registry = TestParts.Registry();
-        // Placing the 74HC00 unlocks the tech that hands out the Arduino and opens the Console.
+        // Placing the 74HC00 unlocks the tech that puts the Arduino on sale and opens the Console.
         var techs = new TechTree(
             [
                 new TechData(BusMonitor, "test.tech.bus-monitor", [new PartPlaced(TestParts.Chip.Id)],
-                    batch: [new BatchPart(ArduinoMega.Data.Id, 1)], panels: [CorePanels.Console, "test.unknown-panel"]),
+                    unlockedParts: [new UnlockedPart(ArduinoMega.Data.Id, Sale: SaleMoment.Unlock)], panels: [CorePanels.Console, "test.unknown-panel"]),
             ],
             registry);
-        _channels = new LoopChannels(registry, TestParts.Career(), techs: techs);
+        var career = TestParts.Career();
+        career.Inventory.Add(ArduinoMega.Data.Id);
+        _channels = new LoopChannels(registry, career, techs: techs);
         var localizer = new Localizer();
         localizer.AddTable("en", TestParts.Names);
         _career = new CareerViewModel(localizer, mainMenu: () => { }, channels: _channels, parts: registry, techs: techs);

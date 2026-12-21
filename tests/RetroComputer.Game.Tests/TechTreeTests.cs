@@ -31,9 +31,9 @@ public sealed class TechTreeTests
     public void A_cycle_is_an_error_that_names_the_file()
     {
         var chicken = new TechData("test.chicken", "test.tech.chicken", [new PartPlaced(TestParts.High.Id)],
-            batch: [new(TestParts.Low.Id, 1)], source: "mods/test/techs/chicken.json");
+            unlockedParts: [new(TestParts.Low.Id, Sale: SaleMoment.Unlock)], source: "mods/test/techs/chicken.json");
         var egg = new TechData("test.egg", "test.tech.egg", [new PartPlaced(TestParts.Low.Id)],
-            batch: [new(TestParts.High.Id, 1)], source: "mods/test/techs/egg.json");
+            unlockedParts: [new(TestParts.High.Id, Sale: SaleMoment.Unlock)], source: "mods/test/techs/egg.json");
 
         var error = Assert.Throws<ModLoadException>(() => TestTechs.Tree(chicken, egg));
 
@@ -46,14 +46,28 @@ public sealed class TechTreeTests
     public void A_tech_placing_a_part_only_it_gives_is_a_cycle()
     {
         var self = new TechData("test.self", "test.tech.self", [new PartPlaced(TestParts.High.Id)],
-            batch: [new(TestParts.High.Id, 1)], source: "self.json");
+            unlockedParts: [new(TestParts.High.Id, Sale: SaleMoment.Unlock)], source: "self.json");
 
         Assert.Equal("self.json", Assert.Throws<ModLoadException>(() => TestTechs.Tree(self)).File);
     }
 
+    [Fact]
+    public void A_part_placed_needs_the_techs_that_put_it_on_sale_at_unlock_and_not_those_that_do_at_completion()
+    {
+        var atUnlock = new TechData("test.at-unlock", "test.tech.at-unlock", [],
+            unlockedParts: [new(TestParts.High.Id, Sale: SaleMoment.Unlock)], source: "unlock.json");
+        var atCompletion = new TechData("test.at-completion", "test.tech.at-completion", [],
+            unlockedParts: [new(TestParts.High.Id, Sale: SaleMoment.Completion)], source: "completion.json");
+        var placing = new TechData("test.placing", "test.tech.placing", [new PartPlaced(TestParts.High.Id)], source: "placing.json");
+
+        var tree = TestTechs.Tree(atUnlock, atCompletion, placing);
+
+        Assert.Equal(["test.at-unlock"], tree.PrerequisitesOf("test.placing"));
+    }
+
     [Theory]
     [InlineData("unknown-placed")]
-    [InlineData("unknown-batch")]
+    [InlineData("unknown-unlocked")]
     [InlineData("unknown-validation")]
     [InlineData("unknown-to-place")]
     public void An_unknown_id_is_an_error_that_names_the_file(string which)
@@ -61,7 +75,7 @@ public sealed class TechTreeTests
         var tech = which switch
         {
             "unknown-placed" => new TechData("test.bad", "test.tech.bad", [new PartPlaced("test.nothing")], source: "bad.json"),
-            "unknown-batch" => new TechData("test.bad", "test.tech.bad", [], batch: [new("test.nothing", 1)], source: "bad.json"),
+            "unknown-unlocked" => new TechData("test.bad", "test.tech.bad", [], unlockedParts: [new("test.nothing", Sale: SaleMoment.Unlock)], source: "bad.json"),
             "unknown-to-place" => new TechData("test.bad", "test.tech.bad", [], partsToPlace: [new("test.nothing", 1)], source: "bad.json"),
             _ => new TechData("test.bad", "test.tech.bad", [new SucceededTech("test.nothing")], source: "bad.json"),
         };
@@ -83,5 +97,5 @@ public sealed class TechTreeTests
     }
 
     private static TechData Giver(string partId) =>
-        new($"test.give-{partId}", "test.tech.give", [], batch: [new(partId, 1)], source: "give.json");
+        new($"test.give-{partId}", "test.tech.give", [], unlockedParts: [new(partId, Sale: SaleMoment.Unlock)], source: "give.json");
 }

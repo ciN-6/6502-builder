@@ -155,13 +155,14 @@ public sealed class CareerSavingTests : IDisposable
     public void A_debt_and_the_copies_at_each_grade_come_back_with_the_career()
     {
         var shop = new TechData(
-            "test.shop", "test.tech.shop", [], [new(TestParts.Lever.Id, 1)],
+            "test.shop", "test.tech.shop", [],
             successConditions: [new SuccessCondition("test.shop.validation", "work-units-per-second", 0)],
             unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "shop.json");
         var follower = TestTechs.Follower(shop);
         var techs = TestTechs.Tree(shop, follower);
         var firstCareer = new Career(new Money(100));
         firstCareer.RestoreUnlocked(follower.Id);
+        firstCareer.Inventory.Add(TestParts.Lever.Id, "basic");
         var first = new LoopDriver(firstCareer, techs: techs, data: _data);
         first.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
         var before = first.Slice();

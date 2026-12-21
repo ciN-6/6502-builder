@@ -20,7 +20,7 @@ public sealed class ResetTests
     private const long Pulse = 20 * Millisecond;
 
     [Fact]
-    public void Placing_the_clock_module_unlocks_Reset_which_hands_out_ten_resistors_a_push_button_and_20()
+    public void Placing_the_clock_module_unlocks_Reset_which_puts_resistors_and_a_push_button_on_sale_and_pays_20()
     {
         using var client = new FakeClient(CoreMod.Loaded, new Career());
         client.WaitFor(_ => true);
@@ -31,9 +31,9 @@ public sealed class ResetTests
 
         Assert.Contains(new TechUnlocked("core.reset", "core.tech.reset"), client.Events);
         Assert.Equal(["core.clock", "core.reset", "core.the-bare-processor"], built.Career.UnlockedTechs);
-        Assert.Equal(new Money(6000), built.Career.Money);
-        Assert.Equal(10, built.Career.Copies("core.resistor-1k"));
-        Assert.Equal(1, built.Career.Copies("core.push-button"));
+        Assert.Equal(new Money(6000 - TheBareProcessorTests.MainBuildCost - ClockCost), built.Career.Money);
+        Assert.Equal(0, built.Career.Copies("core.resistor-1k"));
+        Assert.Equal(0, built.Career.Copies("core.push-button"));
     }
 
     [Fact]
@@ -105,10 +105,18 @@ public sealed class ResetTests
         return Address(client.WaitFor(snapshot => snapshot.SimulatedTime > pressedAt + Pulse + 5 * Millisecond));
     }
 
+    /// <summary>What <see cref="PlaceClock"/> buys, in cents: the clock module and ten wires.</summary>
+    internal static long ClockCost => TheBareProcessorTests.Price("core.clock-module") + 10 * TheBareProcessorTests.Price("core.wire");
+
+    /// <summary>What <see cref="PlaceReset"/> buys, in cents: a 1k resistor, the push button and ten wires.</summary>
+    internal static long ResetCost => TheBareProcessorTests.Price("core.resistor-1k") + TheBareProcessorTests.Price("core.push-button") + 10 * TheBareProcessorTests.Price("core.wire");
+
     /// <summary>Plugs the clock module into row j from column 40 and wires GND, +5 V and CLK, the last to PHI2's strip; RESB is left to the reset circuit.</summary>
     internal static void PlaceClock(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.clock-module") > 0);
+        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.clock"));
+        TheBareProcessorTests.Buy(client, "core.clock-module");
+        TheBareProcessorTests.Buy(client, "core.wire", 10);
         client.Send(id => new PlacePart(id, Clock, "core.clock-module", "slow", new WorkbenchPoint(3900, 1400),
             [new(1, Board, "j40"), new(2, Board, "j41"), new(3, Board, "j42")]));
         Wire(client, 30, "i40", "bn10");
@@ -119,7 +127,10 @@ public sealed class ResetTests
     /// <summary>The reset circuit: the pull-up from RESB's strip to column 5, wired to +5 V, and the button to ground.</summary>
     internal static void PlaceReset(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.push-button") > 0);
+        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.reset"));
+        TheBareProcessorTests.Buy(client, "core.resistor-1k");
+        TheBareProcessorTests.Buy(client, "core.push-button");
+        TheBareProcessorTests.Buy(client, "core.wire", 10);
         client.Send(id => new PlacePart(id, Pull, "core.resistor-1k", null, default, [new(1, Board, "b10"), new(2, Board, "b5")]));
         Wire(client, 40, "a5", "tp5");
         client.Send(id => new PlacePart(id, Button, "core.push-button", null, default,

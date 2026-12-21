@@ -65,7 +65,7 @@ public sealed class TechTreeTests : IDisposable
         [
             new TechData(Next, "core.tech.next", [new SucceededTech(Monitor)]),
             new TechData(Monitor, "core.tech.monitor", [new PartPlaced("core.breadboard")], successConditions: [new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", 2.5)]),
-            new TechData(Start, "core.tech.start", [], batch: [new BatchPart("core.breadboard", 1)]),
+            new TechData(Start, "core.tech.start", [], unlockedParts: [new UnlockedPart("core.breadboard", Sale: SaleMoment.Unlock)]),
         ],
         Parts(), [new NopValidation()]);
 

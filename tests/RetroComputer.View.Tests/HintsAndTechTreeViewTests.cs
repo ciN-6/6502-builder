@@ -124,7 +124,8 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
     public void The_tab_is_named_Instruction_and_choosing_a_tech_in_it_changes_the_explanation()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        BuyMainBuild(Career);
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Cpu, Hole("f10") + new PaintPoint(950, -300));
         Until(() => Career.Instruction.Choices.Count == 2 && Career.Announcement.IsShown);
@@ -187,15 +188,16 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
     private void UnlockBusMonitorWithTheArduinoLooseAndPowered()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        BuyMainBuild(Career);
 
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Cpu, Hole("f10") + new PaintPoint(950, -300));
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Clock));
+        Buy(Career, Clock);
         Drop(Clock, Hole("j40") + PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data)).Centre);
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Button));
+        Buy(Career, Button);
         Drop(Button, Hole("f6") + PackageGeometry.Body(PushButton.Data, PackageGeometry.PinOffsets(PushButton.Data)).Centre);
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
+        Buy(Career, Arduino);
         Drop(Arduino, new PaintPoint(3100, -1700));
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
         // The seed comes with the first snapshot of the running build, its judges made.

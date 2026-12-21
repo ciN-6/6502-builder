@@ -11,7 +11,8 @@ namespace RetroComputer.Presentation.Tests;
 public sealed class ShopTests
 {
     private static readonly TechData Start = new(
-        "test.start", "test.tech.start", [], [new(TestParts.Wire.Id, 1), new(TestParts.WideChip.Id, 1)], source: "start.json");
+        "test.start", "test.tech.start", [],
+        unlockedParts: [new(TestParts.Wire.Id, Sale: SaleMoment.Unlock), new(TestParts.WideChip.Id, Sale: SaleMoment.Unlock)], source: "start.json");
 
     private static Localizer NewLocalizer()
     {
@@ -77,7 +78,7 @@ public sealed class ShopTests
         var after = snapshots.Next();
 
         Assert.Equal(new Buy(1, TestParts.Wire.Id, "standard", 4), Assert.Single(channels.Sent));
-        Assert.Equal(5, after.Career.Copies(TestParts.Wire.Id));
+        Assert.Equal(4, after.Career.Copies(TestParts.Wire.Id));
         Assert.Equal(new Money(-20), after.Career.Money);
     }
 

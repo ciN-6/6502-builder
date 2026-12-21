@@ -70,13 +70,14 @@ public sealed class InstructionPanelViewTests : IDisposable
         var explanations = TechExplanations.Load(CurrentApp.Mods with { Mods = [.. CurrentApp.Mods.Mods, manifest] }, CurrentApp.Localizer);
         Assert.Empty(explanations.Errors);
 
-        var shell = new ShellViewModel(CurrentApp.Localizer, quit: () => { }, _logic, CurrentApp.Mods.Parts, explanations: explanations);
+        var shell = new ShellViewModel(CurrentApp.Localizer, quit: () => { }, _logic, CurrentApp.Mods.Parts, explanations: explanations, techs: CurrentApp.Mods.Techs);
         _window = new MainWindow { DataContext = shell };
         _window.Show();
         Click(_window, Find<Button>(_window, "NewCareerButton"));
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1)
             && !_window.GetVisualDescendants().OfType<MainMenuView>().Any()
             && Explanation.Blocks.Count > 0);
+        Buy(Career, Cpu);
         Render();
     }
 

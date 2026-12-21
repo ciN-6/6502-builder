@@ -378,13 +378,12 @@ public static class ModLoader
                 read.Id,
                 read.NameKey,
                 conditions,
-                read.Batch?.Select(part => new BatchPart(part.Part, part.Count)).ToList(),
                 MoneyOf(file, read.Money),
                 read.Panels,
                 read.SimulationSpeedCeiling ?? 1,
                 read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold)).ToList(),
                 read.Hints,
-                read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade)).ToList(),
+                read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade, ParseKind<SaleMoment>(file, unlocked.Sale, "sale moment"))).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
                 file);
         }

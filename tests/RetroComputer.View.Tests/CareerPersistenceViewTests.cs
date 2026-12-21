@@ -36,7 +36,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
             Assert.False(Find<Button>(window, "ContinueButton").IsVisible);
             Click(window, Find<Button>(window, "NewCareerButton"));
             var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
-            Until(() => career.Workbench.Inventory.Items.Count == 4);
+            Buy(career, "core.breadboard");
             career.Workbench.DropPart("core.breadboard", new PaintPoint(3100, 850));
             Until(() => career.Workbench.Layout.Parts.Count == 1);
             window.Close();
@@ -60,7 +60,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
             Until(() => career.Workbench.Layout.Parts.Count == 1);
             Assert.Equal("core.breadboard", career.Workbench.Layout.Parts[0].Part.Part.PartId);
             Assert.DoesNotContain(career.Workbench.Inventory.Items, item => item.PartId == "core.breadboard");
-            Assert.Equal("$20.00", Find<TextBlock>(window, "Money").Text);
+            Assert.Equal("$15.00", Find<TextBlock>(window, "Money").Text);
             Assert.False(career.IsPowered);
             Assert.False(Find<ToggleSwitch>(window, "PowerSwitch").IsChecked);
             window.Close();

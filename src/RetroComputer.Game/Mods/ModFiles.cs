@@ -223,8 +223,6 @@ internal sealed class TechFile
 
     public List<UnlockConditionFile>? UnlockConditions { get; init; }
 
-    public List<PartCountFile>? Batch { get; init; }
-
     public decimal Money { get; init; }
 
     public List<string>? Panels { get; init; }
@@ -263,9 +261,11 @@ internal sealed class UnlockedPartFile
     public required string Part { get; init; }
 
     public string? Grade { get; init; }
+
+    public required string Sale { get; init; }
 }
 
-/// <summary>A part and how many of it, in a tech's batch or among its parts to place.</summary>
+/// <summary>A part and how many of it, among a tech's parts to place.</summary>
 internal sealed class PartCountFile
 {
     public required string Part { get; init; }

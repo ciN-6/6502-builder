@@ -1,4 +1,5 @@
 {
+  "core.ui.tech.buy-missing": "Acheter ce qui manque",
   "core.ui.career.undo": "Annuler : {step} ({shortcut})",
   "core.ui.career.redo": "Rétablir : {step} ({shortcut})",
   "core.ui.career.nothing-to-undo": "Rien à annuler ({shortcut})",

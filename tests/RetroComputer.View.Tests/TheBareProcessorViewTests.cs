@@ -69,13 +69,14 @@ public sealed class TheBareProcessorViewTests : IDisposable
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1)
             && !_window.GetVisualDescendants().OfType<MainMenuView>().Any());
 
-        // The Inventory shows what the bare processor hands out, and the announcement says it unlocked.
-        Until(() => Workbench.Inventory.Items.Count == 4);
+        // The Inventory starts empty and the announcement says the tech unlocked; the Shop sells what the explanation has the player place.
+        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: The bare processor");
+        Assert.Empty(Workbench.Inventory.Items);
+        Assert.Equal("$20.00", Find<TextBlock>(_window, "Money").Text);
+        BuyMainBuild(Career);
         Assert.Equal(
             [(Board, "Breadboard", 1), (Module, "5 V power module", 1), (Cpu, "W65C02S microprocessor", 1), (Wire, "Jumper wire", 60)],
             Workbench.Inventory.Items.Select(item => (item.PartId, item.Name.Text, item.Count)));
-        Assert.Equal("Tech unlocked: The bare processor", Career.Announcement.Text?.Text);
-        Assert.Equal("$20.00", Find<TextBlock>(_window, "Money").Text);
 
         // The breadboard, its holes from the workbench's origin; the module below it.
         DragFromInventory(Board, new PaintPoint(3100, 850));

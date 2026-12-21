@@ -20,7 +20,7 @@ public sealed class BusMonitorTests
     private const int Column = 10;
 
     [Fact]
-    public void Placing_the_push_button_unlocks_Bus_monitor_which_hands_out_the_Arduino_Mega_and_20()
+    public void Placing_the_push_button_unlocks_Bus_monitor_which_puts_the_Arduino_Mega_on_sale_and_pays_20()
     {
         using var client = new FakeClient(CoreMod.Loaded, new Career());
         client.WaitFor(_ => true);
@@ -31,8 +31,8 @@ public sealed class BusMonitorTests
         var built = client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.bus-monitor"));
 
         Assert.Contains(new TechUnlocked("core.bus-monitor", "core.tech.bus-monitor"), client.Events);
-        Assert.Equal(1, built.Career.Copies("core.arduino-mega"));
-        Assert.Equal(new Money(8000), built.Career.Money);
+        Assert.Equal(0, built.Career.Copies("core.arduino-mega"));
+        Assert.Equal(new Money(8000 - TheBareProcessorTests.MainBuildCost - ResetTests.ClockCost - ResetTests.ResetCost), built.Career.Money);
     }
 
     [Fact]
@@ -112,7 +112,9 @@ public sealed class BusMonitorTests
     /// </summary>
     internal static void PlaceArduino(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.arduino-mega") > 0);
+        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.bus-monitor"));
+        TheBareProcessorTests.Buy(client, "core.arduino-mega");
+        TheBareProcessorTests.Buy(client, "core.wire", 40);
         client.Send(id => new PlacePart(id, Arduino, "core.arduino-mega", null, new WorkbenchPoint(1000, -3000)));
 
         var wire = 50;
@@ -142,6 +144,7 @@ public sealed class BusMonitorTests
     internal static void HardWireEA(FakeClient client)
     {
         (int Bit, string Rail)[] ties = [(7, "tp19"), (6, "tp18"), (5, "tp17"), (4, "tn16"), (3, "tp16"), (2, "tn15"), (1, "tp14"), (0, "tn13")];
+        TheBareProcessorTests.Buy(client, "core.resistor-1k", 8);
         var placed = 80;
         foreach (var (bit, rail) in ties)
         {
