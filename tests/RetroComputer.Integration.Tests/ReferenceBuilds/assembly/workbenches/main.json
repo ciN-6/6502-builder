@@ -11,31 +11,9 @@
     {
       "id": 2,
       "part": "core.power-module",
-      "shape": "d57a438b3385379c",
+      "shape": "976828efdff7d797",
       "x": -300,
-      "y": 0,
-      "pins": [
-        {
-          "pin": 1,
-          "holder": 1,
-          "hole": "tp1"
-        },
-        {
-          "pin": 2,
-          "holder": 1,
-          "hole": "tn1"
-        },
-        {
-          "pin": 3,
-          "holder": 1,
-          "hole": "bp1"
-        },
-        {
-          "pin": 4,
-          "holder": 1,
-          "hole": "bn1"
-        }
-      ]
+      "y": 0
     },
     {
       "id": 3,
@@ -3237,6 +3215,90 @@
           {
             "part": 93,
             "hole": "j56"
+          }
+        ]
+      }
+    },
+    {
+      "id": 508,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "plugs": [
+          {
+            "part": 2,
+            "pin": 1
+          }
+        ]
+      },
+      "to": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp1"
+          }
+        ]
+      }
+    },
+    {
+      "id": 509,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "plugs": [
+          {
+            "part": 2,
+            "pin": 2
+          }
+        ]
+      },
+      "to": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bn1"
+          }
+        ]
+      }
+    },
+    {
+      "id": 510,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bp50"
+          }
+        ]
+      },
+      "to": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tp50"
+          }
+        ]
+      }
+    },
+    {
+      "id": 511,
+      "part": "core.wire",
+      "shape": "078fbfbd9be8ae49",
+      "from": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "bn50"
+          }
+        ]
+      },
+      "to": {
+        "plugs": [
+          {
+            "part": 1,
+            "hole": "tn50"
           }
         ]
       }

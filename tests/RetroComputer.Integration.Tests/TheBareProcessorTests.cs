@@ -33,8 +33,8 @@ public sealed class TheBareProcessorTests
         PlaceMainBuild(client);
         var built = client.WaitForAllCommands();
         Assert.Equal(3, built.Topology.Parts.Length);
-        Assert.Equal(7, built.Topology.Wires.Length);
-        Assert.Equal(53, built.Career.Copies("core.wire"));
+        Assert.Equal(11, built.Topology.Wires.Length);
+        Assert.Equal(49, built.Career.Copies("core.wire"));
 
         client.Send(id => new SetPower(id, On: true));
         var on = client.WaitForAllCommands(snapshot => snapshot.SimulatedTime > 0);
@@ -47,14 +47,14 @@ public sealed class TheBareProcessorTests
     }
 
     /// <summary>
-    /// Sends the main build of <em>The bare processor</em>: the breadboard, the power module and the CPU, and seven
-    /// wires from the CPU's supply and inputs to the rails. Ids: board 1, power 2, CPU 3, wires 10 to 16.
+    /// Sends the main build of <em>The bare processor</em>: the breadboard, the power module lying beside it and the CPU;
+    /// two wires from the module to the bottom rails, two joining those to the top rails, and seven from the CPU's supply
+    /// and inputs to the rails. Ids: board 1, power 2, CPU 3, the CPU's wires 10 to 16, the power's 90 to 93.
     /// </summary>
     internal static void PlaceMainBuild(FakeClient client)
     {
         client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
-        client.Send(id => new PlacePart(id, Power, "core.power-module", null, new WorkbenchPoint(-300, 0),
-            [new(1, Board, "tp1"), new(2, Board, "tn1"), new(3, Board, "bp1"), new(4, Board, "bn1")]));
+        client.Send(id => new PlacePart(id, Power, "core.power-module", null, new WorkbenchPoint(-300, 0)));
         client.Send(id => new PlacePart(id, Cpu, "core.w65c02s", null, default,
             [.. Enumerable.Range(1, 40).Select(pin => new PlantedPin(pin, Board, pin <= 20 ? $"f{Column + pin - 1}" : $"e{Column + 40 - pin}"))]));
 
@@ -66,6 +66,13 @@ public sealed class TheBareProcessorTests
             var placed = wire++;
             client.Send(id => new AddWire(id, placed, "core.wire", null, CircuitPoint.AtHole(Board, hole), CircuitPoint.AtHole(Board, rail)));
         }
+        void PowerWire(int placed, CircuitPoint from, string rail) =>
+            client.Send(id => new AddWire(id, placed, "core.wire", null, from, CircuitPoint.AtHole(Board, rail)));
+        PowerWire(90, CircuitPoint.AtPin(Power, 1), "bp1");
+        PowerWire(91, CircuitPoint.AtPin(Power, 2), "bn1");
+        PowerWire(92, CircuitPoint.AtHole(Board, "bp50"), "tp50");
+        PowerWire(93, CircuitPoint.AtHole(Board, "bn50"), "tn50");
+
         Wire("VDD", "bp2");
         Wire("VSS", "tn2");
         Wire("RDY", "bp3");

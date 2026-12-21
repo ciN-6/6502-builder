@@ -62,6 +62,28 @@ public sealed class BuildPainterTests
         Assert.Equal(PaintText.Translated("test.part.chip"), name.Text);
     }
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public void A_module_with_its_own_drawing_and_no_control_on_it_carries_no_name(bool marked, int names)
+    {
+        var painter = new RecordingPainter(PackageGeometry.PinOffsets(PowerModule.Data));
+
+        PackagePainter.Draw(painter, PowerModule.Data, marked);
+
+        Assert.Equal(names, painter.Calls.OfType<TextCall>().Count(call => call.Text == PaintText.Translated(PowerModule.Data.NameKey)));
+    }
+
+    [Fact]
+    public void A_module_with_controls_on_it_keeps_its_name_whatever_draws_over_it()
+    {
+        var painter = new RecordingPainter(PackageGeometry.PinOffsets(ClockModule.Data));
+
+        PackagePainter.Draw(painter, ClockModule.Data, marked: false);
+
+        Assert.Equal(PaintText.Translated(ClockModule.Data.NameKey), Assert.Single(painter.Calls.OfType<TextCall>()).Text);
+    }
+
     [Fact]
     public void A_breadboard_is_drawn_from_its_data_every_hole_and_the_groove()
     {
