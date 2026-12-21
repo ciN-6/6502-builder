@@ -106,6 +106,64 @@ public sealed class DrawerTests
         Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
     }
 
+    private static DrawersViewModel LeftSplitInTwoGroups()
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Shop, DrawerSide.Left, DrawerEnd.End);
+        drawers.MovePanel(CorePanels.Instruction, drawers.Left.Groups[1]);
+        return drawers;
+    }
+
+    [Fact]
+    public void A_click_on_the_active_tab_of_any_group_folds_the_whole_drawer()
+    {
+        var drawers = LeftSplitInTwoGroups();
+        var left = drawers.Left;
+        Assert.Equal(2, left.Groups.Count);
+        Assert.True(left.IsExpanded);
+
+        left.SelectTabCommand.Execute(left.Groups[1].ActiveTab);
+
+        Assert.False(left.IsOpen);
+        Assert.False(left.IsExpanded);
+
+        left.IsOpen = true;
+        left.SelectTabCommand.Execute(left.Groups[0].ActiveTab);
+
+        Assert.False(left.IsOpen);
+    }
+
+    [Fact]
+    public void A_click_on_a_tab_of_the_folded_drawer_opens_it_on_that_tab_in_its_group()
+    {
+        var drawers = LeftSplitInTwoGroups();
+        var left = drawers.Left;
+        var firstGroupTab = left.Groups[0].ActiveTab;
+        var shop = left.Groups[1].Tabs.Single(tab => tab.Id == CorePanels.Shop);
+        left.IsOpen = false;
+
+        left.SelectTabCommand.Execute(shop);
+
+        Assert.True(left.IsExpanded);
+        Assert.Equal(shop, left.Groups[1].ActiveTab);
+        Assert.Equal(firstGroupTab, left.Groups[0].ActiveTab);
+        Assert.Equal(2, left.Groups.Count);
+    }
+
+    [Fact]
+    public void The_toggle_folds_and_opens_a_drawer_with_all_its_groups()
+    {
+        var left = LeftSplitInTwoGroups().Left;
+        var active = left.Groups.Select(group => group.ActiveTab).ToList();
+
+        left.IsOpen = false;
+        Assert.False(left.IsExpanded);
+        left.IsOpen = true;
+
+        Assert.True(left.IsExpanded);
+        Assert.Equal(active, left.Groups.Select(group => group.ActiveTab));
+    }
+
     [Fact]
     public void A_drawer_resized_by_its_inner_edge_stays_within_bounds()
     {

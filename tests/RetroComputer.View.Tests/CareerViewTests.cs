@@ -187,6 +187,49 @@ public sealed class CareerViewTests
     }
 
     [AvaloniaFact]
+    public void A_folded_drawer_shows_one_strip_with_the_tabs_of_all_its_groups_and_a_separator_between_them()
+    {
+        var (window, career) = OpenCareer();
+        career.Drawers.MovePanel(CorePanels.Shop, DrawerSide.Left, DrawerEnd.End);
+        career.Drawers.Left.IsOpen = false;
+        Render();
+        var left = Find<DrawerView>(window, "LeftDrawer");
+
+        Assert.False(career.Drawers.Left.IsExpanded);
+        Assert.NotNull(Tab(left, CorePanels.Inventory));
+        Assert.NotNull(Tab(left, CorePanels.Shop));
+        var separators = left.GetVisualDescendants().OfType<Border>()
+            .Where(border => border.Classes.Contains("group-separator") && border.IsEffectivelyVisible)
+            .ToList();
+        Assert.Single(separators);
+        var inventory = Centre(window, Tab(left, CorePanels.Inventory)!);
+        var separator = Centre(window, separators[0]);
+        var shop = Centre(window, Tab(left, CorePanels.Shop)!);
+        var onX = Math.Abs(shop.X - inventory.X) > Math.Abs(shop.Y - inventory.Y);
+        var (from, at, to) = onX ? (inventory.X, separator.X, shop.X) : (inventory.Y, separator.Y, shop.Y);
+        Assert.InRange(at, Math.Min(from, to), Math.Max(from, to));
+    }
+
+    [AvaloniaFact]
+    public void Clicking_the_active_tab_of_the_second_group_folds_the_drawer_and_a_tab_of_the_strip_reopens_it()
+    {
+        var (window, career) = OpenCareer();
+        career.Drawers.MovePanel(CorePanels.Shop, DrawerSide.Left, DrawerEnd.End);
+        Render();
+        var left = Find<DrawerView>(window, "LeftDrawer");
+
+        Click(window, Tab(left, CorePanels.Shop)!);
+        Render();
+        Assert.False(career.Drawers.Left.IsExpanded);
+
+        Click(window, Tab(left, CorePanels.Inventory)!);
+        Render();
+        Assert.True(career.Drawers.Left.IsExpanded);
+        Assert.Equal(CorePanels.Inventory, career.Drawers.Left.Groups[0].ActiveTab?.Id);
+        Assert.Equal(CorePanels.Shop, career.Drawers.Left.Groups[1].ActiveTab?.Id);
+    }
+
+    [AvaloniaFact]
     public void The_drop_zones_stay_dark_when_a_group_would_go_under_the_minimum_size()
     {
         var (window, career) = OpenCareer();
