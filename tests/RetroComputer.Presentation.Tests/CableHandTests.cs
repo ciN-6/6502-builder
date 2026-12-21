@@ -1,6 +1,7 @@
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
+using RetroComputer.Modding.Testing;
 using RetroComputer.Simulation;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation.Localization;
@@ -14,9 +15,16 @@ public sealed class CableHandTests
     private const int BoardId = 1;
 
     private readonly Localizer _localizer = new();
-    private readonly LoopChannels _channels = new(TestParts.Registry(), TestParts.Career());
+    private readonly LoopChannels _channels = new(TestParts.Registry(), CareerWithCables());
     private readonly List<Message> _refusals = [];
     private readonly WorkbenchViewModel _workbench;
+
+    private static Career CareerWithCables()
+    {
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Cable.Id, 3);
+        return career;
+    }
 
     public CableHandTests()
     {
@@ -214,5 +222,23 @@ public sealed class CableHandTests
 
         Assert.IsType<RemoveWire>(_channels.Sent[^1]);
         Assert.Empty(_workbench.Layout.Wires);
+    }
+
+    [Fact]
+    public void The_preview_draws_the_housing_over_the_row_and_marks_each_hole_it_goes_in_taken_ones_included()
+    {
+        Take(TestParts.Wire.Id);
+        _workbench.PlaceInHand(Hole("a7"));
+        _workbench.PlaceInHand(Hole("a30"));
+        Frame();
+        Take(TestParts.Cable.Id);
+        _workbench.PointHandAt(Hole("a5"));
+        var painter = new RecordingPainter();
+
+        new PreviewPainter(new ViewLog()).Draw(painter, _workbench.Preview!);
+
+        var housing = Assert.Single(painter.Calls.OfType<RectangleCall>(), call => call.Fill == PackagePainter.PlugHousing);
+        Assert.All(new[] { "a5", "a6", "a7", "a8" }, name => Assert.True(housing.Rectangle.Contains(Hole(name))));
+        Assert.Equal(4, painter.Calls.OfType<EllipseCall>().Count(call => call.Stroke is not null));
     }
 }

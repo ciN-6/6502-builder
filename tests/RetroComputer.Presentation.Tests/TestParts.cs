@@ -60,7 +60,6 @@ internal static class TestParts
         career.Inventory.Add(Chip.Id, 3);
         career.Inventory.Add(WideChip.Id);
         career.Inventory.Add(Wire.Id, 20);
-        career.Inventory.Add(Cable.Id, 3);
         career.Inventory.Add(Resistor.Id, 4);
         career.Inventory.Add(Module.Id);
         return career;

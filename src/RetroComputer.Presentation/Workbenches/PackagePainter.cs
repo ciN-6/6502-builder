@@ -90,6 +90,84 @@ public static class PackagePainter
         painter.Path(Shifted(path, new PaintPoint(-3, -4)), null, new PaintStroke(Lighter(colour).WithAlpha(0xA0), 5, RoundCaps: true));
     }
 
+    /// <summary>The flat ribbon of a cable: grey, its width growing with its conductors, as a wire's sheath is at 1.</summary>
+    public static readonly PaintColor RibbonBody = new(0xA8, 0xA8, 0xA0);
+
+    /// <summary>The housing of a cable's plugs.</summary>
+    public static readonly PaintColor PlugHousing = new(0x2A, 0x2A, 0x2E);
+
+    /// <summary>How wide the ribbon of a cable of <paramref name="conductors"/> is, in thousandths of an inch.</summary>
+    public static double RibbonWidth(int conductors) => 24 + 8 * (conductors - 1);
+
+    /// <summary>
+    /// Draws a cable along its curve, shared by all its conductors: a shadow and a flat grey ribbon whose width grows with
+    /// <paramref name="conductors"/>, a stripe in the colour its id gives it along conductor 1's edge, and at each end a
+    /// housing over the row of plugs, one metal plug in each hole or on each pin.
+    /// </summary>
+    /// <param name="painter">The painter, in the workbench's coordinates.</param>
+    /// <param name="curve">The curve it follows, from plug 1 of its first end to plug 1 of its other end.</param>
+    /// <param name="placedId">Its id, which gives its stripe its colour.</param>
+    /// <param name="conductors">How many conductors it has.</param>
+    /// <param name="from">Where the plugs of its first end are, plug 1 first.</param>
+    /// <param name="to">Where the plugs of its other end are.</param>
+    public static void Cable(IPainter painter, WireCurve curve, int placedId, int conductors, IReadOnlyList<PaintPoint> from, IReadOnlyList<PaintPoint> to)
+    {
+        if (curve.Segments.Count == 0)
+            return;
+
+        var width = RibbonWidth(conductors);
+        var path = curve.ToPath();
+        painter.Path(Shifted(path, new PaintPoint(6, 10)), null, new PaintStroke(new PaintColor(0, 0, 0, 0x50), width, RoundCaps: true));
+        painter.Path(path, null, new PaintStroke(Darker(RibbonBody), width, RoundCaps: true));
+        painter.Path(path, null, new PaintStroke(RibbonBody, width - 8, RoundCaps: true));
+
+        var stripe = Offset(curve, -(width / 2 - 8));
+        if (stripe is not null)
+            painter.Path(stripe, null, new PaintStroke(WireColours[placedId % WireColours.Count], 8));
+
+        // A preview has no plugs for an end not placed yet.
+        if (from.Count > 0)
+            Plugs(painter, from);
+        if (to.Count > 0)
+            Plugs(painter, to);
+    }
+
+    /// <summary>A housing over a straight row of plugs, with a metal plug in each.</summary>
+    private static void Plugs(IPainter painter, IReadOnlyList<PaintPoint> row)
+    {
+        double left = row.Min(plug => plug.X), top = row.Min(plug => plug.Y);
+        double right = row.Max(plug => plug.X), bottom = row.Max(plug => plug.Y);
+        painter.Rectangle(
+            new PaintRectangle(left - 42, top - 42, right - left + 84, bottom - top + 84), PlugHousing, new PaintStroke(Lighter(PlugHousing), 6), cornerRadius: 10);
+        foreach (var plug in row)
+            painter.Ellipse(plug, 12, 12, Metal);
+    }
+
+    /// <summary>The curve moved sideways by <paramref name="distance"/> along its normal, as a polyline; none if it is too short.</summary>
+    private static PaintPath? Offset(WireCurve curve, double distance)
+    {
+        var samples = curve.Samples;
+        if (samples.Count < 2)
+            return null;
+        PaintPathBuilder? builder = null;
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var before = samples[Math.Max(0, i - 1)].At;
+            var after = samples[Math.Min(samples.Count - 1, i + 1)].At;
+            var (dx, dy) = (after.X - before.X, after.Y - before.Y);
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < 1e-6)
+                continue;
+            var point = new PaintPoint(samples[i].At.X + dy / length * distance, samples[i].At.Y - dx / length * distance);
+            if (builder is null)
+                builder = new PaintPathBuilder(point);
+            else
+                builder.LineTo(point);
+        }
+
+        return builder?.Build();
+    }
+
     private static PaintPath Shifted(PaintPath path, PaintPoint by)
     {
         PaintPathBuilder? builder = null;
