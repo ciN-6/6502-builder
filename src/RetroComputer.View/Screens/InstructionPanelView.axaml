@@ -82,8 +82,11 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource MutedBrush}"
-                       IsVisible="{Binding PartsToPlace.Count}" />
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasPartsToPlace}">
+              <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+              <Button Grid.Column="1" x:Name="BuyMissingPartsButton" Content="{l:T core.ui.tech.buy-missing}"
+                      Command="{Binding BuyMissingPartsCommand}" FontSize="11" Padding="8,2" />
+            </Grid>
             <ItemsControl ItemsSource="{Binding PartsToPlace}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

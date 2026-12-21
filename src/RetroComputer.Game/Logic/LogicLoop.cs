@@ -384,6 +384,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetInstructionPanel panel: SetInstructionPanel(panel); break;
             case AskHint hint: Answer(hint); break;
             case Buy buy: Buy(buy); break;
+            case BuyMissingParts missing: BuyMissing(missing); break;
             case WriteEditorBytes write: Write(write); break;
             case FillEditorImage fill: Fill(fill); break;
             case SetEditorSource source: Set(source); break;
@@ -541,6 +542,40 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
         _careerChanged = true;
+    }
+
+    /// <summary>
+    /// Buys what the main build lacks of a tech's parts to place, at the lowest grade on sale, all or nothing: a refusal
+    /// puts back what was bought and the money, and rejects the command with the Shop's reason.
+    /// </summary>
+    private void BuyMissing(BuyMissingParts command)
+    {
+        var career = PlayedCareer;
+        if (!_techs.TryGet(command.TechId, out var tech) || !career.IsUnlocked(tech.Id))
+        {
+            Reject(command, RejectionKeys.NoSuchTech, EventArgument.Raw("tech", command.TechId));
+            return;
+        }
+
+        var money = career.Money;
+        var bought = new List<PartAtGrade>();
+        foreach (var wanted in tech.PartsToPlace)
+        {
+            var missing = wanted.Count - Build.Parts.Count(part => part.PartId == wanted.PartId) - career.Inventory.Count(wanted.PartId);
+            for (; missing > 0; missing--)
+            {
+                if (_shop.BuyAtLowestGrade(career, wanted.PartId, out var grade) is { } refusal)
+                {
+                    foreach (var undone in bought)
+                        career.Inventory.TryTake(undone.PartId, undone.Grade);
+                    career.Money = money;
+                    Reject(command, refusal.Key, refusal.Arguments);
+                    return;
+                }
+                bought.Add(new PartAtGrade(wanted.PartId, grade));
+            }
+        }
+        _careerChanged |= bought.Count > 0;
     }
 
     /// <summary>Writes bytes into the Editor's image; the build is untouched, so the trial runs on.</summary>

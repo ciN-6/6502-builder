@@ -75,6 +75,23 @@ public sealed class Shop
     /// <returns>Why it would be refused; <see langword="null"/> when it would sell.</returns>
     internal Refusal? CanBuy(Career career, string partId, string? grade) => Check(career, partId, grade, 1, out _);
 
+    /// <summary>
+    /// Buys one copy of a part at the lowest grade on sale to the career, as <see cref="Buy"/> does.
+    /// </summary>
+    /// <param name="grade">The grade bought; <see langword="null"/> when refused.</param>
+    /// <returns>Why it is refused, with nothing changed (a part on sale at no grade is not available); <see langword="null"/> once bought.</returns>
+    internal Refusal? BuyAtLowestGrade(Career career, string partId, out string? grade)
+    {
+        grade = null;
+        if (!_parts.TryGet(partId, out var part))
+            return new(RejectionKeys.UnknownPart, EventArgument.Raw("part", partId));
+        var onSale = OnSale(career.UnlockedTechs);
+        grade = part.Data.Grades.Select(each => each.Id).FirstOrDefault(each => onSale.Contains((partId, each)));
+        if (grade is null)
+            return new(RejectionKeys.PartNotAvailable, EventArgument.Key("part", part.Data.NameKey));
+        return Buy(career, partId, grade, 1);
+    }
+
     /// <summary>The Shop's rules, without changing anything: why a purchase is refused, or its unit price.</summary>
     private Refusal? Check(Career career, string partId, string? grade, int quantity, out Money price)
     {

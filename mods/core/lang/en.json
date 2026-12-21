@@ -88,6 +88,7 @@
   "core.ui.tech.copy": "Copy",
   "core.ui.tech.trial": "Trial",
   "core.ui.tech.parts-to-place": "Parts to place",
+  "core.ui.tech.buy-missing": "Buy what is missing",
   "core.ui.tech.hints": "Hints",
   "core.ui.tech.hint": "Hint",
   "core.ui.hint.seen": "**What the judge of {validation} saw:** {seen}",
