@@ -951,10 +951,24 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
+        var burnt = Build.IsBurnt(part.Id);
         Build.RemovePart(part.Id);
         _chips.Remove(part.Id);
-        // Every part is intact until parts can burn out: it goes back to the inventory, at its grade.
-        PlayedCareer.Inventory.Add(part.PartId, part.Grade);
+        // An intact part goes back to the inventory, at its grade; a burnt-out one is lost.
+        if (!burnt)
+            PlayedCareer.Inventory.Add(part.PartId, part.Grade);
+        _buildChanged = _careerChanged = true;
+    }
+
+    /// <summary>
+    /// Burns a part out: a change to the build outside the journal. It stacks no undo step and keeps both stacks, and no
+    /// undo repairs it. The simulation calls it when a part's energy passes its limit.
+    /// </summary>
+    internal void BurnOut(int placedId)
+    {
+        if (!Build.TryGetPart(placedId, out _) || Build.IsBurnt(placedId))
+            return;
+        Build.Burn(placedId);
         _buildChanged = _careerChanged = true;
     }
 

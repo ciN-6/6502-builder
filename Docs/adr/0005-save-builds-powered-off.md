@@ -8,7 +8,7 @@ The rules state (records, unlocked techs, money, inventory, bought grades of equ
 
 - **A full snapshot of the simulation**, resuming to the nanosecond: the save format would follow the simulator's internals, which will keep changing, and every change would need a migration. It would also let a run carry on across a closed game, which ADR-0003 rules out.
 - **Saving after every action**: no loss on a crash, but a write for every wire placed; the periodic save is lighter and what it can lose is earned again by running the build.
-- **A burnt part clears the undo**, so it can never be taken back: chosen first, then dropped, since undo never brings a burnt part back intact anyway (burning out is not an undo step and the part stays burnt), so the player loses nothing by keeping the rest of the session's steps.
+- **A burnt part does not clear the undo**: burning out is no undo step and no undo repairs a part (it stays burnt wherever an undo moves it, and is lost if an undo takes it off), so the player loses nothing by keeping the rest of the session's steps. Clearing the steps was chosen first, then dropped.
 - **Manual saves to go back to**: reloading would only serve to undo a burnt part or a bad purchase, which would empty money of its meaning.
 
 ## Consequences

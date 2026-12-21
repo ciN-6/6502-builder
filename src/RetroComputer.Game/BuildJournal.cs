@@ -34,6 +34,24 @@ public sealed partial class Build
 
     private void Note(JournalEntry entry) => _journal?.Add(entry);
 
+    // ---- Burning out: a change to the build the journal never notes. ----
+
+    private readonly HashSet<int> _burnt = [];
+
+    /// <summary>Whether a part placed has burnt out.</summary>
+    public bool IsBurnt(int partId) => _burnt.Contains(partId);
+
+    /// <summary>
+    /// Burns a part out. Outside the journal: it is no undo step, and no undo repairs it, since a step never plays the
+    /// burnt state of a part that stays on the build.
+    /// </summary>
+    internal void Burn(int partId)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        _burnt.Add(partId);
+    }
+
     // ---- Changes as they are played, never noted. ----
 
     private void PutPart(PlacedPart part)
@@ -62,6 +80,7 @@ public sealed partial class Build
         }
         _contents.Remove(id);
         _sources.Remove(id);
+        _burnt.Remove(id);
     }
 
     private void PutWire(PlacedWire wire)
@@ -120,7 +139,7 @@ public sealed partial class Build
             if (id == partId)
                 (controls ??= []).Add(new(control, value));
         }
-        return new PartBelongings(controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId));
+        return new PartBelongings(controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.Contains(partId));
     }
 
     private void Restore(int partId, PartBelongings belongings)
@@ -132,9 +151,9 @@ public sealed partial class Build
     }
 
     /// <summary>What goes with a part when it leaves the build, kept by reference: bytes are never changed in place.</summary>
-    private sealed record PartBelongings(IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source)
+    private sealed record PartBelongings(IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, bool Burnt)
     {
-        public static PartBelongings None { get; } = new([], null, null);
+        public static PartBelongings None { get; } = new([], null, null, false);
     }
 
     // ---- The entries. ----
@@ -154,13 +173,19 @@ public sealed partial class Build
         /// </summary>
         public virtual PartAtGrade? CopyTaken(bool forward) => null;
 
-        /// <summary>The copy that leaves the build, back to the inventory, when the change is played this way.</summary>
-        public virtual PartAtGrade? CopyReturned(bool forward) => null;
+        /// <summary>
+        /// The copy that leaves the build, back to the inventory, when the change is played this way, on the build as it
+        /// stands; none when no copy leaves, or when the part that leaves is burnt out: it is lost. Without a build, the
+        /// copy that would leave if the part were intact.
+        /// </summary>
+        public virtual PartAtGrade? CopyReturned(bool forward, Build? build = null) => null;
     }
 
     /// <summary>
     /// A part put on the build, or taken off it. Off the build, it keeps where its controls were set, its bytes and its
-    /// source, as they were when it left: they come back with it, and are taken again whenever it leaves again.
+    /// source, as they were when it left: they come back with it, and are taken again whenever it leaves again. Whether it
+    /// was burnt out comes back only for a part the step took off (an undo of a removal): burning out is never repaired.
+    /// A part the step put on, taken off again by an undo, is lost if burnt, and a redo puts back a fresh, intact one.
     /// </summary>
     private sealed class PartPresence(PlacedPart part, bool added, PartBelongings belongings) : JournalEntry
     {
@@ -180,12 +205,15 @@ public sealed partial class Build
 
         public override PartAtGrade? CopyTaken(bool forward) => forward == added ? new PartAtGrade(part.PartId, part.Grade) : null;
 
-        public override PartAtGrade? CopyReturned(bool forward) => forward != added ? new PartAtGrade(part.PartId, part.Grade) : null;
+        public override PartAtGrade? CopyReturned(bool forward, Build? build = null) =>
+            forward != added && !(build?.IsBurnt(part.Id) ?? false) ? new PartAtGrade(part.PartId, part.Grade) : null;
 
         private void Put(Build build)
         {
             build.PutPart(part);
             build.Restore(part.Id, _belongings);
+            if (!added && _belongings.Burnt)
+                build._burnt.Add(part.Id);
         }
 
         private void Take(Build build)
@@ -212,7 +240,7 @@ public sealed partial class Build
 
         public override PartAtGrade? CopyTaken(bool forward) => forward == added ? new PartAtGrade(wire.PartId, wire.Grade) : null;
 
-        public override PartAtGrade? CopyReturned(bool forward) => forward != added ? new PartAtGrade(wire.PartId, wire.Grade) : null;
+        public override PartAtGrade? CopyReturned(bool forward, Build? build = null) => forward != added ? new PartAtGrade(wire.PartId, wire.Grade) : null;
     }
 
     /// <summary>A part put somewhere else: other holes, a socket, another Orientation.</summary>
@@ -333,10 +361,11 @@ public sealed class UndoStep
             var entry = _entries[forward ? i : _entries.Count - 1 - i];
             if (entry.CopyTaken(forward) is { } taken && !inventory.TryTake(taken.PartId, taken.Grade))
                 throw new InvalidOperationException($"No copy of {taken.PartId} left in the inventory to play the step.");
+            var returned = entry.CopyReturned(forward, build);
             if (forward) entry.Forward(build);
             else entry.Backward(build);
-            if (entry.CopyReturned(forward) is { } returned)
-                inventory.Add(returned.PartId, returned.Grade);
+            if (returned is { } returnedCopy)
+                inventory.Add(returnedCopy.PartId, returnedCopy.Grade);
         }
     }
 }
