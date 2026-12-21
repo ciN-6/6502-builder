@@ -151,6 +151,21 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
+    public void The_pin_name_goes_when_the_part_is_removed_under_a_still_pointer()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        MoveTo(OnScreen(Hole("e10")));
+        Frames(2);
+        Assert.NotNull(Effects.HoveredPin);
+
+        Workbench.RemoveAt(Hole("f10") + ChipMiddle);
+        Settle();
+
+        Assert.Null(Effects.HoveredPin);
+    }
+
+    [AvaloniaFact]
     public void A_pin_is_named_with_a_part_in_hand()
     {
         PlaceBoard();
