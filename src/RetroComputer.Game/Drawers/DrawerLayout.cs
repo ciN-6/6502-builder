@@ -14,10 +14,23 @@ public sealed record DrawerLayout(IReadOnlyList<DrawerState> Drawers)
     public const double MaximumSize = 1200;
 }
 
-/// <summary>One drawer of a <see cref="DrawerLayout"/>.</summary>
+/// <summary>One drawer of a <see cref="DrawerLayout"/> (ADR-0015).</summary>
 /// <param name="Side">The edge it sits on.</param>
-/// <param name="Panels">The ids of the panels it holds, in tab order, shown or not yet.</param>
-/// <param name="ActivePanel">The id of the tab it shows, if any.</param>
+/// <param name="Groups">Its tab groups, in order along the drawer's edge: at least one.</param>
 /// <param name="IsOpen">Open, or folded down to its tabs.</param>
 /// <param name="Size">Its open body's width (left, right) or height (top, bottom).</param>
-public sealed record DrawerState(DrawerSide Side, IReadOnlyList<string> Panels, string? ActivePanel, bool IsOpen, double Size);
+public sealed record DrawerState(DrawerSide Side, IReadOnlyList<TabGroupState> Groups, bool IsOpen, double Size)
+{
+    /// <summary>A drawer with a single tab group, which is what a new career starts with.</summary>
+    public static DrawerState Single(DrawerSide side, IReadOnlyList<string> panels, string? activePanel, bool isOpen, double size) =>
+        new(side, [new TabGroupState(panels, activePanel, 1)], isOpen, size);
+}
+
+/// <summary>One tab group of a <see cref="DrawerState"/>: panels as tabs, one shown at a time.</summary>
+/// <param name="Panels">The ids of the panels it holds, in tab order, shown or not yet.</param>
+/// <param name="ActivePanel">The id of the tab it shows, if any.</param>
+/// <param name="Share">
+/// Its proportion of the drawer's length along its edge. Only the ratios between the groups of a drawer matter;
+/// they are never pixels.
+/// </param>
+public sealed record TabGroupState(IReadOnlyList<string> Panels, string? ActivePanel, double Share);

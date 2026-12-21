@@ -171,9 +171,18 @@ public sealed class DrawersViewModel
 
         foreach (var side in Enum.GetValues<DrawerSide>())
         {
-            var state = layout.Drawers.FirstOrDefault(drawer => drawer.Side == side) ?? defaults[side] with { Panels = [] };
-            var ids = state.Panels.Where(id => known.Contains(id) && placed.Add(id)).ToList();
-            states[side] = state with { Panels = ids };
+            var state = layout.Drawers.FirstOrDefault(drawer => drawer.Side == side) ?? defaults[side] with { Groups = [] };
+            var groups = new List<TabGroupState>();
+            foreach (var group in state.Groups)
+            {
+                var ids = group.Panels.Where(id => known.Contains(id) && placed.Add(id)).ToList();
+                if (ids.Count > 0 || state.Groups.Count == 1)
+                    groups.Add(group with { Panels = ids });
+            }
+
+            if (groups.Count == 0)
+                groups.Add(new TabGroupState([], null, 1));
+            states[side] = state with { Groups = Proportioned(groups) };
         }
 
         foreach (var panel in panels)
@@ -181,10 +190,20 @@ public sealed class DrawersViewModel
             if (placed.Add(panel.Id))
             {
                 var state = states[panel.DefaultDrawer];
-                states[panel.DefaultDrawer] = state with { Panels = [.. state.Panels, panel.Id] };
+                var first = state.Groups[0];
+                states[panel.DefaultDrawer] = state with { Groups = [first with { Panels = [.. first.Panels, panel.Id] }, .. state.Groups.Skip(1)] };
             }
         }
 
         return states;
+    }
+
+    /// <summary>The groups with their shares as proportions of one; a share that is not a positive number becomes an equal one.</summary>
+    private static List<TabGroupState> Proportioned(List<TabGroupState> groups)
+    {
+        var valid = groups.All(group => double.IsFinite(group.Share) && group.Share > 0);
+        var weights = groups.Select(group => valid ? group.Share : 1).ToArray();
+        var total = weights.Sum();
+        return [.. groups.Select((group, index) => group with { Share = weights[index] / total })];
     }
 }

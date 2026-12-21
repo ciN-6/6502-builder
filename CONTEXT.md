@@ -129,8 +129,12 @@ The player's computer, where they deal with everything that is not built: the ed
 _Avoid_: Workstation, desk, menu, PC
 
 **Drawer**:
-One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs and shows one of them at a time: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
+One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more **tab groups**: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized, as a block with all its groups, and the player drags a tab from one drawer or group to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
+
+**Tab group**:
+A row or column of tabs inside a **drawer**, showing one of its panels at a time. A drawer holds one or several, side by side (top and bottom drawers) or stacked (left and right), each with its share of the drawer's length, kept as a proportion. The player creates one by dropping a tab on an end of the open drawer; one left with no tab disappears.
+_Avoid_: Split, pane, column, stack
 
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.

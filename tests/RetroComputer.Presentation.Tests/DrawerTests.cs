@@ -157,8 +157,8 @@ public sealed class DrawerTests
     public void A_layout_with_an_unknown_panel_id_loads_without_it_and_the_default_fills_the_gap()
     {
         var layout = new DrawerLayout([
-            new DrawerState(DrawerSide.Left, ["some-mod.retired", CorePanels.Instruction], "some-mod.retired", true, 300),
-            new DrawerState(DrawerSide.Right, [CorePanels.Shop, CorePanels.Instruction], CorePanels.Shop, false, 500),
+            DrawerState.Single(DrawerSide.Left, ["some-mod.retired", CorePanels.Instruction], "some-mod.retired", true, 300),
+            DrawerState.Single(DrawerSide.Right, [CorePanels.Shop, CorePanels.Instruction], CorePanels.Shop, false, 500),
         ]);
 
         var drawers = AllCorePanelsShown(layout);
@@ -170,7 +170,7 @@ public sealed class DrawerTests
         Assert.Equal(500, drawers.Right.Size);
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
         Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
-        Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Panels.Contains("some-mod.retired"));
+        Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Groups[0].Panels.Contains("some-mod.retired"));
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public sealed class DrawerTests
 
         Assert.Equal(CorePanels.ProgrammerFace, drawers.Top.ActiveTab?.Id);
         var top = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top);
-        Assert.Equal(CorePanels.ProgrammerFace, top.ActivePanel);
+        Assert.Equal(CorePanels.ProgrammerFace, top.Groups[0].ActivePanel);
 
         drawers.HidePanel(CorePanels.ProgrammerFace);
         drawers.HidePanel(CorePanels.ProgrammerFace);
@@ -219,10 +219,78 @@ public sealed class DrawerTests
         Assert.Empty(drawers.Top.Tabs);
         Assert.Null(drawers.Top.ActiveTab);
         Assert.False(drawers.Top.IsExpanded);
-        Assert.Null(drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top).ActivePanel);
+        Assert.Null(drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top).Groups[0].ActivePanel);
         Assert.Throws<ArgumentException>(() => drawers.HidePanel("some-mod.unknown"));
     }
 
+    [Fact]
+    public void A_new_career_has_one_tab_group_per_drawer_with_the_whole_share()
+    {
+        var drawers = AllCorePanelsShown();
+
+        Assert.All(drawers.All, drawer => Assert.Single(drawer.Groups));
+        Assert.All(drawers.ToLayout().Drawers, drawer => Assert.Equal(1, Assert.Single(drawer.Groups).Share));
+        Assert.Same(drawers.Left.Groups[0].Tabs, drawers.Left.Tabs);
+        Assert.Same(drawers.Left.Groups[0].ActiveTab, drawers.Left.ActiveTab);
+    }
+
+    [Fact]
+    public void A_saved_layout_with_several_groups_keeps_them_in_order_with_their_shares_as_proportions()
+    {
+        var layout = new DrawerLayout([
+            new DrawerState(DrawerSide.Bottom,
+            [
+                new TabGroupState([CorePanels.Console], CorePanels.Console, 3),
+                new TabGroupState([CorePanels.Editor], CorePanels.Editor, 1),
+            ], true, 200),
+        ]);
+
+        var bottom = AllCorePanelsShown(layout).Bottom;
+
+        Assert.Equal(2, bottom.Groups.Count);
+        Assert.Equal([CorePanels.Console], bottom.Groups[0].Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.Editor], bottom.Groups[1].Tabs.Select(tab => tab.Id));
+        Assert.Equal([0.75, 0.25], bottom.Groups.Select(group => group.Share));
+    }
+
+    [Fact]
+    public void A_group_left_empty_by_an_unknown_id_is_dropped_and_a_panel_never_placed_goes_to_the_end_of_the_first_group()
+    {
+        var layout = new DrawerLayout([
+            new DrawerState(DrawerSide.Left,
+            [
+                new TabGroupState([CorePanels.Shop], CorePanels.Shop, 1),
+                new TabGroupState(["some-mod.retired"], null, 1),
+            ], true, 300),
+        ]);
+
+        var left = AllCorePanelsShown(layout).Left;
+
+        var group = Assert.Single(left.Groups);
+        Assert.Equal([CorePanels.Shop, CorePanels.Inventory], group.Tabs.Select(tab => tab.Id));
+        Assert.Equal(1, group.Share);
+    }
+
+    [Fact]
+    public void A_split_layout_survives_a_round_trip_through_json()
+    {
+        var layout = new DrawerLayout([
+            new DrawerState(DrawerSide.Right,
+            [
+                new TabGroupState([CorePanels.Shop, CorePanels.TechTree], CorePanels.TechTree, 0.6),
+                new TabGroupState([CorePanels.Instruction], CorePanels.Instruction, 0.4),
+            ], true, 350),
+        ]);
+
+        var reloaded = JsonSerializer.Deserialize<DrawerLayout>(JsonSerializer.Serialize(layout));
+        var drawers = AllCorePanelsShown(reloaded);
+
+        var right = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Right);
+        Assert.Equal([[CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor], [CorePanels.Instruction]], right.Groups.Select(group => group.Panels));
+        Assert.Equal([CorePanels.TechTree, CorePanels.Instruction], right.Groups.Select(group => group.ActivePanel));
+        Assert.Equal([0.6, 0.4], right.Groups.Select(group => group.Share));
+    }
+
     private static string Describe(DrawerState state) =>
-        $"{state.Side}: {string.Join(",", state.Panels)} active {state.ActivePanel} open {state.IsOpen} size {state.Size}";
+        $"{state.Side}: {string.Join(",", state.Groups[0].Panels)} active {state.Groups[0].ActivePanel} open {state.IsOpen} size {state.Size}";
 }

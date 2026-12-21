@@ -120,13 +120,20 @@ internal sealed class DrawerFile
 {
     public required DrawerSide Side { get; init; }
 
-    public List<string>? Panels { get; init; }
-
-    public string? ActivePanel { get; init; }
+    public List<TabGroupFile>? Groups { get; init; }
 
     public bool IsOpen { get; init; }
 
     public double Size { get; init; }
+}
+
+internal sealed class TabGroupFile
+{
+    public List<string>? Panels { get; init; }
+
+    public string? ActivePanel { get; init; }
+
+    public double Share { get; init; }
 }
 
 /// <summary>

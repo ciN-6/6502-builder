@@ -11,37 +11,30 @@ namespace RetroComputer.Presentation.Drawers;
 /// </summary>
 public sealed partial class DrawerViewModel : ObservableObject
 {
-    private readonly List<string> _placed;
-    private string? _activeId;
-
     internal DrawerViewModel(DrawerState state)
     {
         Side = state.Side;
-        _placed = [.. state.Panels];
-        _activeId = state.ActivePanel;
+        Groups = [.. state.Groups.Select(group => new TabGroupViewModel(group))];
+        foreach (var group in Groups)
+            group.PropertyChanged += (_, _) =>
+            {
+                OnPropertyChanged(nameof(ActiveTab));
+                OnPropertyChanged(nameof(IsExpanded));
+            };
         IsOpen = state.IsOpen;
         Size = Math.Clamp(state.Size, DrawerLayout.MinimumSize, DrawerLayout.MaximumSize);
     }
 
     public DrawerSide Side { get; }
 
-    /// <summary>The panels shown, in tab order.</summary>
-    public ObservableCollection<PanelViewModel> Tabs { get; } = [];
+    /// <summary>Its tab groups, in order along its edge: at least one.</summary>
+    public IReadOnlyList<TabGroupViewModel> Groups { get; }
 
-    /// <summary>The tab it shows: the last one chosen if it is shown, else its first tab.</summary>
-    public PanelViewModel? ActiveTab
-    {
-        get
-        {
-            foreach (var tab in Tabs)
-            {
-                if (tab.Id == _activeId)
-                    return tab;
-            }
+    /// <summary>The panels shown by its first group, in tab order (the only group until a drawer can hold several).</summary>
+    public ObservableCollection<PanelViewModel> Tabs => Groups[0].Tabs;
 
-            return Tabs.Count > 0 ? Tabs[0] : null;
-        }
-    }
+    /// <summary>The tab its first group shows.</summary>
+    public PanelViewModel? ActiveTab => Groups[0].ActiveTab;
 
     /// <summary>Open, or folded down to its tabs. Its toggle in the top bar sets it.</summary>
     [ObservableProperty]
@@ -73,73 +66,20 @@ public sealed partial class DrawerViewModel : ObservableObject
     public void Resize(double size) =>
         Size = Math.Clamp(size, DrawerLayout.MinimumSize, DrawerLayout.MaximumSize);
 
-    internal bool Holds(string id) => _placed.Contains(id);
+    internal bool Holds(string id) => Groups.Any(group => group.Holds(id));
 
-    internal DrawerState ToState()
-    {
-        var active = _activeId is not null && _placed.Contains(_activeId) ? _activeId : ActiveTab?.Id;
-        return new DrawerState(Side, [.. _placed], active, IsOpen, Size);
-    }
+    internal DrawerState ToState() => new(Side, [.. Groups.Select(group => group.ToState())], IsOpen, Size);
 
-    /// <summary>Adds a panel at the end of its tabs; <paramref name="shown"/> is null while it is not shown yet.</summary>
-    internal void Append(string id, PanelViewModel? shown)
-    {
-        _placed.Add(id);
-        if (shown is not null)
-            Tabs.Add(shown);
-        Changed();
-    }
+    /// <summary>Adds a panel at the end of the tabs of its first group; <paramref name="shown"/> is null while it is not shown yet.</summary>
+    internal void Append(string id, PanelViewModel? shown) => Groups[0].Append(id, shown);
 
-    /// <summary>Shows a panel it holds, among its tabs in the order it holds them.</summary>
-    internal void Show(PanelViewModel panel)
-    {
-        var index = 0;
-        foreach (var id in _placed)
-        {
-            if (id == panel.Id)
-                break;
-            if (Tabs.Any(tab => tab.Id == id))
-                index++;
-        }
+    internal void Show(PanelViewModel panel) => GroupHolding(panel.Id).Show(panel);
 
-        Tabs.Insert(index, panel);
-        Changed();
-    }
+    internal void Hide(string id) => GroupHolding(id).Hide(id);
 
-    /// <summary>Takes a panel's tab away but keeps its place among the panels it holds, and shows another tab if it was the one shown.</summary>
-    internal void Hide(string id)
-    {
-        var tab = Tabs.FirstOrDefault(tab => tab.Id == id);
-        if (tab is not null)
-            Tabs.Remove(tab);
-        if (_activeId == id)
-            _activeId = null;
-        Changed();
-    }
+    internal void Remove(string id) => GroupHolding(id).Remove(id);
 
-    internal void Remove(string id)
-    {
-        _placed.Remove(id);
-        var tab = Tabs.FirstOrDefault(tab => tab.Id == id);
-        if (tab is not null)
-            Tabs.Remove(tab);
-        if (_activeId == id)
-            _activeId = null;
-        Changed();
-    }
+    internal void Activate(string id) => GroupHolding(id).Activate(id);
 
-    internal void Activate(string id)
-    {
-        _activeId = id;
-        Changed();
-    }
-
-    private void Changed()
-    {
-        var active = ActiveTab;
-        foreach (var tab in Tabs)
-            tab.IsActive = tab == active;
-        OnPropertyChanged(nameof(ActiveTab));
-        OnPropertyChanged(nameof(IsExpanded));
-    }
+    private TabGroupViewModel GroupHolding(string id) => Groups.First(group => group.Holds(id));
 }

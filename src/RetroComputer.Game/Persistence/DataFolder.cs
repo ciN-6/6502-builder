@@ -162,8 +162,12 @@ public sealed class DataFolder
                 ? [.. layout.Drawers.Select(drawer => new DrawerFile
                 {
                     Side = drawer.Side,
-                    Panels = [.. drawer.Panels],
-                    ActivePanel = drawer.ActivePanel,
+                    Groups = [.. drawer.Groups.Select(group => new TabGroupFile
+                    {
+                        Panels = [.. group.Panels],
+                        ActivePanel = group.ActivePanel,
+                        Share = group.Share,
+                    })],
                     IsOpen = drawer.IsOpen,
                     Size = drawer.Size,
                 })]
@@ -232,7 +236,11 @@ public sealed class DataFolder
         if (file.Drawers is { } drawers)
         {
             career.DrawerLayout = new DrawerLayout([.. drawers.Select(drawer =>
-                new DrawerState(drawer.Side, [.. drawer.Panels ?? []], drawer.ActivePanel, drawer.IsOpen, drawer.Size))]);
+                new DrawerState(
+                    drawer.Side,
+                    [.. (drawer.Groups ?? []).Select(group => new TabGroupState([.. group.Panels ?? []], group.ActivePanel, group.Share))],
+                    drawer.IsOpen,
+                    drawer.Size))]);
         }
 
         if (file.InstructionPanel is { } panel)

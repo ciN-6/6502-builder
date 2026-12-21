@@ -37,8 +37,8 @@ public sealed class SaveFileTests : IDisposable
         career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
         career.PartPlaced(career.MainWorkbench, TestParts.High.Id, TestTechs.Tree(TestTechs.HighAndLow));
         career.DrawerLayout = new DrawerLayout([
-            new DrawerState(DrawerSide.Left, ["core.tech", "core.inventory"], "core.tech", false, 333),
-            new DrawerState(DrawerSide.Bottom, ["core.console"], null, true, 180),
+            DrawerState.Single(DrawerSide.Left, ["core.tech", "core.inventory"], "core.tech", false, 333),
+            DrawerState.Single(DrawerSide.Bottom, ["core.console"], null, true, 180),
         ]);
         return career;
     }
@@ -53,7 +53,7 @@ public sealed class SaveFileTests : IDisposable
         var controls = workbench.Build.Controls.OrderBy(control => control.Key.PartId).Select(control => $"{control.Key} = {control.Value}");
         var placed = career.PartsPlaced.Select(entry => $"{entry.Key}: {string.Join(",", entry.Value)}");
         var layout = career.DrawerLayout?.Drawers.Select(drawer =>
-            $"{drawer.Side} {string.Join(",", drawer.Panels)} {drawer.ActivePanel} {drawer.IsOpen} {drawer.Size}");
+            $"{drawer.Side} {string.Join(",", drawer.Groups[0].Panels)} {drawer.Groups[0].ActivePanel} {drawer.IsOpen} {drawer.Size}");
         return string.Join("\n", [
             $"money {career.Money}", $"seed {workbench.LastSeed}",
             .. career.Inventory.Copies.Select(copies => $"inventory {copies.Key} {copies.Value}"),
@@ -115,15 +115,32 @@ public sealed class SaveFileTests : IDisposable
     {
         var career = new Career
         {
-            DrawerLayout = new DrawerLayout([new DrawerState(DrawerSide.Top, ["some-mod.retired", "core.console"], "some-mod.retired", true, 250)]),
+            DrawerLayout = new DrawerLayout([DrawerState.Single(DrawerSide.Top, ["some-mod.retired", "core.console"], "some-mod.retired", true, 250)]),
         };
 
         _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
         var loaded = _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout;
 
         var top = Assert.Single(loaded!.Drawers);
-        Assert.Equal((DrawerSide.Top, "some-mod.retired", true, 250.0), (top.Side, top.ActivePanel, top.IsOpen, top.Size));
-        Assert.Equal(["some-mod.retired", "core.console"], top.Panels);
+        Assert.Equal((DrawerSide.Top, "some-mod.retired", true, 250.0), (top.Side, top.Groups[0].ActivePanel, top.IsOpen, top.Size));
+        Assert.Equal(["some-mod.retired", "core.console"], top.Groups[0].Panels);
+    }
+
+    [Fact]
+    public void A_drawer_with_several_tab_groups_makes_the_round_trip_with_their_order_and_shares()
+    {
+        var groups = new[]
+        {
+            new TabGroupState(["core.console", "core.editor"], "core.editor", 0.7),
+            new TabGroupState(["core.tech"], null, 0.3),
+        };
+        var career = new Career { DrawerLayout = new DrawerLayout([new DrawerState(DrawerSide.Bottom, groups, false, 210)]) };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var bottom = Assert.Single(_data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout!.Drawers);
+
+        Assert.Equal((DrawerSide.Bottom, false, 210.0), (bottom.Side, bottom.IsOpen, bottom.Size));
+        Assert.Equal(groups.Select(group => (group.Panels, group.ActivePanel, group.Share)), bottom.Groups.Select(group => (group.Panels, group.ActivePanel, group.Share)));
     }
 
     [Fact]
