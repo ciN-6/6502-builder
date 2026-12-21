@@ -157,15 +157,15 @@ Where the machine writes: the live stream of characters an instrument sends out,
 _Avoid_: Terminal, serial monitor, log
 
 **Calculator**:
-A panel of the desktop, there from the first tech, that shows a value in binary, hex and decimal at once, 8 or 16 bits wide, unsigned or signed as two's complement, and lets the player type it in any of them or compute it from two values. It touches nothing of the build or the career.
+A panel of the desktop, there from the start of a career, that shows a value in binary, hex and decimal at once, 8 or 16 bits wide, unsigned or signed as two's complement, and lets the player type it in any of them. It also computes a value from two others (adding, subtracting, the logical operations, shifts and rotations) at that width, and shows the carry, zero, negative and overflow flags a 6502 would set for it. It touches nothing of the build, and nothing it holds is kept.
 _Avoid_: Converter, tool
 
 **Opcode sheet**:
-A panel of the desktop that shows a processor's instruction set as its datasheet would: each instruction with its mnemonic, its addressing modes, the opcode, bytes and cycles of each. It shows only processors the player knows in this career. Not to be confused with the Instruction panel, which shows a tech's explanation.
+A panel of the desktop that shows the instruction set of one processor the player knows (see Datasheet): each instruction with a short description and the flags it changes, and each of its addressing modes with its opcode, bytes and cycles, plus the cycles a page crossed or a branch taken adds. The player reads it by mnemonic, or as a grid of the 256 opcodes, undefined ones included, to decode raw bytes. The processor and the way it is read are kept with the career. Not to be confused with the Instruction panel, which shows a tech's explanation.
 _Avoid_: Opcode table, instruction reference, cheat sheet
 
 **Datasheet**:
-A panel of the desktop that shows one part, which the player picks among the parts they know in this career: what the game draws from the part's data (its pinout, its pins, its grades and what sets them apart) and, when the part's mod wrote one, a text per language like an explanation's. Every part has one, even with no text.
+A panel of the desktop that shows one part the player knows, which they pick there or open from the part wherever it appears: what the game draws from the part's data (its pinout, its pins, its grades and what sets them apart) and, when the part's mod wrote one, a text per language like an explanation's. Every part has one, even with no text. The parts the player knows are those a tech of the career put on sale and those in one of its builds or its inventory; in the sandbox, every part. The part shown is kept with the career.
 _Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:
