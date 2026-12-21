@@ -80,7 +80,17 @@ public sealed partial class CareerView : UserControl
         // is, as R does: a text box, the hex view or a source editor keeps its own undo. Each repeat of the key sends one.
         else if (UndoShortcut(e) is { } redo && !IsTyping() && DataContext is CareerViewModel undoing)
         {
-            (redo ? undoing.RedoCommand : undoing.UndoCommand).Execute(null);
+            // During a gesture (a part moved, a wire drawn or started, a drag from the Inventory) Ctrl+Z cancels it as
+            // Escape does and stops there; with a part in hand and no drag it undoes, and the hand stays full.
+            var cancelled = !redo && (CancelInventoryDrag() || Workbench.CancelGesture());
+            if (cancelled)
+            {
+                // Nothing else to do: the gesture is over.
+            }
+            else if (!redo && undoing.Workbench.IsGestureUnderway)
+                undoing.Workbench.Undo();
+            else
+                (redo ? undoing.RedoCommand : undoing.UndoCommand).Execute(null);
             e.Handled = true;
         }
     }
@@ -112,6 +122,16 @@ public sealed partial class CareerView : UserControl
         inventory.EmptyHand();
         _pressedItem = null;
         _dragging = false;
+        return true;
+    }
+
+    /// <summary>Empties the hand when a part of the Inventory is being dragged, as Escape does.</summary>
+    /// <returns>Whether such a drag was under way.</returns>
+    private bool CancelInventoryDrag()
+    {
+        if (_pressedItem is null)
+            return false;
+        CancelHand();
         return true;
     }
 
