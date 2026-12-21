@@ -11,7 +11,7 @@ The layout (each panel's drawer, the active tab, folded or open, sizes) is part 
 - **Two screens, the workbench and the desktop, swapped by a key**: keeps the desktop a place apart, as first written, but every round trip between the Editor, the programmer and the workbench changes screen, and the Console cannot be watched while wiring.
 - **The desktop as a monitor beside the workbench, always visible**: everything in sight, but the workbench loses a third of the screen for good, and the arrangement is fixed.
 - **The workbench full screen, desktop apps as overlays on keys**: the workbench keeps all the room, but each overlay hides it, and the arrangement is fixed too.
-- **Several stacked groups of tabs in a drawer**: more panels in sight at once, a bigger model to build and save. Not in the first milestone; the model of tabs in drawers stays the same when it comes.
+- **Several stacked groups of tabs in a drawer**: more panels in sight at once, a bigger model to build and save. Not in the first milestone; the model of tabs in drawers stays the same when it comes. Refined by ADR-0015.
 - **The layout as a player setting, shared by every career**: kept out of the save format, but the author wants each career to keep its own arrangement.
 
 ## Consequences
