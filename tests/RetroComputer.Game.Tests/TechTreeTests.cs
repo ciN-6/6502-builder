@@ -63,7 +63,7 @@ public sealed class TechTreeTests
             "unknown-placed" => new TechData("test.bad", "test.tech.bad", [new PartPlaced("test.nothing")], source: "bad.json"),
             "unknown-batch" => new TechData("test.bad", "test.tech.bad", [], batch: [new("test.nothing", 1)], source: "bad.json"),
             "unknown-to-place" => new TechData("test.bad", "test.tech.bad", [], partsToPlace: [new("test.nothing", 1)], source: "bad.json"),
-            _ => new TechData("test.bad", "test.tech.bad", [new RecordThreshold("test.nothing", "work-units-per-second", 0)], source: "bad.json"),
+            _ => new TechData("test.bad", "test.tech.bad", [new SucceededTech("test.nothing")], source: "bad.json"),
         };
 
         var error = Assert.Throws<ModLoadException>(() => TestTechs.Tree(TestTechs.Start, tech));

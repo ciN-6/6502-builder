@@ -18,7 +18,7 @@ public sealed class UndoBurntPartTests
         "test.opening", "test.tech.opening",
         unlockConditions: [],
         batch: [],
-        validations: ["test.opening.validation"],
+        successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)],
         unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 

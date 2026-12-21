@@ -1,7 +1,7 @@
 {
   "id": "core.rom-full-of-instructions",
   "nameKey": "core.tech.rom-full-of-instructions",
-  "unlockConditions": [ { "record": { "validation": "core.nop", "metric": "work-units-per-second", "threshold": 0 } } ],
+  "unlockConditions": [ { "succeeded": "core.bus-monitor" } ],
   "batch": [
     { "part": "core.at28c256", "count": 1 },
     { "part": "core.74hc00", "count": 1 },
@@ -15,7 +15,7 @@
   "money": 50,
   "panels": ["core.editor"],
   "simulationSpeedCeiling": 1,
-  "validations": [ "core.blink" ],
+  "successConditions": [ { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } ],
   "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3" ],
   "partsToPlace": [
     { "part": "core.breadboard", "count": 2 },

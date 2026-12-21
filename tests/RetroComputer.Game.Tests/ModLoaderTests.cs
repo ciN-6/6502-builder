@@ -238,7 +238,8 @@ public sealed class ModLoaderTests
         mods.Part("full", "cpu.json", "full.cpu");
         mods.Part("full", "clock.json", "full.clock");
         mods.Write("full", "techs/start.json", """
-            { "id": "full.start", "nameKey": "full.tech.start", "batch": [ { "part": "full.cpu", "count": 2 } ], "validations": [ "full.nop" ] }
+            { "id": "full.start", "nameKey": "full.tech.start", "batch": [ { "part": "full.cpu", "count": 2 } ],
+              "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0.5 } ] }
             """);
         mods.Write("full", "techs/clock.json", """
             {
@@ -246,13 +247,13 @@ public sealed class ModLoaderTests
               "nameKey": "full.tech.clock",
               "unlockConditions": [
                 { "partPlaced": "full.cpu" },
-                { "record": { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0.5 } }
+                { "succeeded": "full.start" }
               ],
               "batch": [ { "part": "full.clock", "count": 1 } ],
               "money": 20,
               "panels": [ "editor" ],
               "simulationSpeedCeiling": 2,
-              "validations": [ "full.blink" ],
+              "successConditions": [ { "validation": "full.blink", "metric": "work-units-per-second", "threshold": 3 }, { "validation": "full.nop", "metric": "latency", "threshold": 0 } ],
               "hints": [ "full.hint.clock.1", "full.hint.clock.2" ],
               "partsToPlace": [ { "part": "full.cpu", "count": 1 }, { "part": "full.clock", "count": 2 } ]
             }
@@ -264,12 +265,15 @@ public sealed class ModLoaderTests
         Assert.Equal(["full.start", "full.clock"], techs.Techs.Select(tech => tech.Id));
         var clock = techs.Techs[1];
         Assert.Equal("full.tech.clock", clock.NameKey);
-        Assert.Equal([new PartPlaced("full.cpu"), new RecordThreshold("full.nop", "work-units-per-second", 0.5)], clock.UnlockConditions);
+        Assert.Equal([new PartPlaced("full.cpu"), new SucceededTech("full.start")], clock.UnlockConditions);
         Assert.Equal([new BatchPart("full.clock", 1)], clock.Batch);
         Assert.Equal(new Money(2000), clock.Money);
         Assert.Equal(["editor"], clock.Panels);
         Assert.Equal(2, clock.SimulationSpeedCeiling);
-        Assert.Equal(["full.blink"], clock.Validations);
+        Assert.Equal(
+            [new SuccessCondition("full.blink", "work-units-per-second", 3), new SuccessCondition("full.nop", "latency", 0)], clock.SuccessConditions);
+        Assert.Equal(["full.blink", "full.nop"], clock.Validations);
+        Assert.Equal([new SuccessCondition("full.nop", "work-units-per-second", 0.5)], techs.Techs[0].SuccessConditions);
         Assert.Equal(["full.hint.clock.1", "full.hint.clock.2"], clock.Hints);
         Assert.Empty(techs.Techs[0].Hints);
         Assert.Equal([new PartToPlace("full.cpu", 1), new PartToPlace("full.clock", 2)], clock.PartsToPlace);

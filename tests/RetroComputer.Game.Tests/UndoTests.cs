@@ -201,7 +201,7 @@ public sealed class UndoTests : IDisposable
     public void Operating_a_control_buying_and_the_editor_are_no_steps_and_keep_the_redo()
     {
         var shop = new TechData(
-            "test.shop", "test.tech.shop", [], validations: ["test.shop.validation"],
+            "test.shop", "test.tech.shop", [], successConditions: [new SuccessCondition("test.shop.validation", "work-units-per-second", 0)],
             unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "shop.json");
         var follower = TestTechs.Follower(shop);
         var driver = new LoopDriver(techs: TestTechs.Tree(shop, follower));
@@ -231,7 +231,7 @@ public sealed class UndoTests : IDisposable
     {
         var career = TestParts.Career();
         var record = new RecordId("test.count", "work-units-per-second");
-        career.Measured(record, 12.5);
+        career.MeetCondition(TestTechs.Validated, TestTechs.Validated.SuccessConditions[0], [new("work-units-per-second", 12.5)]);
         var driver = new LoopDriver(career, techs: TestTechs.Tree(TestTechs.HighAndLow));
         driver.Send(id => new PlacePart(id, Board, TestParts.Board.Id, null, default));
         driver.Send(PlaceLow(7, "a3"));
@@ -246,7 +246,7 @@ public sealed class UndoTests : IDisposable
 
         Assert.Equal(placed.Money, undone.Career.Money);
         Assert.Contains(TestTechs.HighAndLow.Id, undone.Career.UnlockedTechs);
-        Assert.Equal(12.5, undone.Career.Records[record]);
+        Assert.Equal(12.5, undone.Career.RecordsOf(TestTechs.Validated.Id).Values[record]);
         Assert.Equal(placed.Copies(TestParts.Inverter.Id), undone.Career.Copies(TestParts.Inverter.Id));
         Assert.DoesNotContain(driver.Events(), each => each is TechUnlocked);
 

@@ -25,9 +25,15 @@ public sealed class NopValidationTests : IDisposable
 
     private static readonly RecordId NopRecord = new("core.nop", "work-units-per-second");
 
-    /// <summary>A tech of the test waiting for a record of NOP over 0, as <em>A ROM full of instructions</em> will.</summary>
+    private const string TechId = "core.bus-monitor";
+
+    /// <summary>A tech of the test waiting for <em>Bus monitor</em> to succeed, as <em>A ROM full of instructions</em> does.</summary>
     private static readonly TechData NopPassed = new(
-        "test.nop-passed", "test.tech.nop-passed", [new RecordThreshold("core.nop", "work-units-per-second", 0)], money: new Money(5000));
+        "test.nop-passed", "test.tech.nop-passed", [new SucceededTech(TechId)], money: new Money(5000));
+
+    /// <summary>A tech of the test no trial satisfies, so that the NOP judge never leaves the build.</summary>
+    private static readonly TechData Keeper = new(
+        "test.keeper", "test.tech.keeper", [], successConditions: [new SuccessCondition("core.nop", "work-units-per-second", 1e18)]);
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
     private readonly DataFolder _data;
@@ -50,6 +56,12 @@ public sealed class NopValidationTests : IDisposable
         Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, NopPassed], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations),
     };
 
+    /// <summary>The core mod with a tech of the test that keeps the NOP judge on the build, to see more than one trial.</summary>
+    private static LoadedMods WithKeeper() => CoreMod.Loaded with
+    {
+        Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, Keeper], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations),
+    };
+
     /// <summary>Copies the reference build's career into the data folder, as if it had been saved there.</summary>
     private static void CopyReference(DataFolder data)
     {
@@ -63,7 +75,7 @@ public sealed class NopValidationTests : IDisposable
     }
 
     [Fact]
-    public void At_10_Hz_after_a_reset_the_reference_build_completes_a_trial_whose_record_is_saved_and_unlocks_a_tech_waiting_for_it()
+    public void At_10_Hz_after_a_reset_the_reference_build_completes_a_trial_which_meets_the_success_condition_of_Bus_monitor_keeps_its_records_and_unlocks_a_tech_waiting_for_it()
     {
         var progress = new List<int>();
         using (var client = new FakeClient(WithNopPassed(), career: null, _data))
@@ -78,11 +90,12 @@ public sealed class NopValidationTests : IDisposable
             var recorded = client.WaitFor(snapshot =>
             {
                 progress.Add(snapshot.TrialOf(NopRecord.Validation).Progress);
-                return snapshot.Career.Records.ContainsKey(NopRecord);
+                return snapshot.Career.RecordsOf(TechId).Values.ContainsKey(NopRecord);
             });
 
             // 16 NOPs of two cycles at 10 Hz: 3.2 simulated seconds.
-            Assert.Equal(5, recorded.Career.Records[NopRecord], 6);
+            Assert.Equal(5, recorded.Career.RecordsOf(TechId).Values[NopRecord], 6);
+            Assert.True(recorded.Career.HasSucceeded(CoreMod.Loaded.Techs.Techs.Single(tech => tech.Id == TechId)));
             Assert.Contains(NopPassed.Id, recorded.Career.UnlockedTechs);
             Assert.Contains(client.Events, told => told is TechUnlocked unlocked && unlocked.TechId == NopPassed.Id);
             Assert.Contains(progress, each => each > 1 && each < TrialLength);
@@ -90,7 +103,7 @@ public sealed class NopValidationTests : IDisposable
         }
 
         var saved = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
-        Assert.Equal(5, saved.Records[NopRecord], 6);
+        Assert.Equal(5, saved.RecordsOf(TechId)[NopRecord], 6);
         Assert.Contains(NopPassed.Id, saved.UnlockedTechs);
     }
 
@@ -150,7 +163,7 @@ public sealed class NopValidationTests : IDisposable
     {
         var clock = new HandClock();
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
-        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, WithKeeper().Techs);
         loop.Send(new SetPower(1, On: true));
         var slice = TimeSpan.FromMilliseconds(sliceMilliseconds);
 
@@ -172,7 +185,7 @@ public sealed class NopValidationTests : IDisposable
             if (snapshot.TrialOf(NopRecord.Validation).Start > 0 && !trials.Contains(snapshot.TrialOf(NopRecord.Validation).Start))
                 trials.Add(snapshot.TrialOf(NopRecord.Validation).Start);
         }
-        Assert.True(career.Records.TryGetValue(NopRecord, out var record));
+        Assert.True(career.RecordsOf(TechId).TryGetValue(NopRecord, out var record));
         return (progress, trials, record);
     }
 

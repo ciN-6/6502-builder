@@ -57,7 +57,7 @@ public class ReferenceBuildBenchmark
     public void Setup()
     {
         _rig = new ReferenceBuildRig();
-        if (!_rig.Career.Records.ContainsKey(new RetroComputer.Game.RecordId("core.rotation", "work-units-per-second")))
+        if (!_rig.Career.RecordsOf("core.assembly").ContainsKey(new RetroComputer.Game.RecordId("core.rotation", "work-units-per-second")))
             throw new InvalidOperationException("The reference build did not complete a Rotation trial while warming up: it is not running its program.");
     }
 

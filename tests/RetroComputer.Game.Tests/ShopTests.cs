@@ -16,7 +16,7 @@ public sealed class ShopTests
         unlockConditions: [],
         batch: [new(TestParts.Wire.Id, 2), new(TestParts.Lever.Id, 1)],
         money: new Money(300),
-        validations: ["test.opening.validation"],
+        successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)],
         unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 
@@ -233,7 +233,7 @@ public sealed class ShopTests
     /// <summary>Lists the wire and, at its grade, the lever, but hands out nothing.</summary>
     private static readonly TechData Listing = new(
         "test.listing", "test.tech.listing", [],
-        validations: ["test.listing.validation"],
+        successConditions: [new SuccessCondition("test.listing.validation", "work-units-per-second", 0)],
         unlockedParts: [new UnlockedPart(TestParts.Wire.Id), new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/listing.json");
 
@@ -276,8 +276,8 @@ public sealed class ShopTests
     {
         var middle = new TechData(
             "test.middle", "test.tech.middle",
-            unlockConditions: [new RecordThreshold("test.listing.validation", "work-units-per-second", 0)],
-            validations: ["test.middle.validation"],
+            unlockConditions: [new SucceededTech(Listing.Id)],
+            successConditions: [new SuccessCondition("test.middle.validation", "work-units-per-second", 0)],
             unlockedParts: [new UnlockedPart(TestParts.Inverter.Id)],
             source: "test/techs/middle.json");
         var last = TestTechs.Follower(middle);
@@ -314,7 +314,7 @@ public sealed class ShopTests
     public void A_grade_unlocked_without_its_lowest_leaves_the_lowest_off_sale()
     {
         var tech = new TechData(
-            "test.pro-only", "test.tech.pro-only", [], validations: ["test.pro-only.validation"],
+            "test.pro-only", "test.tech.pro-only", [], successConditions: [new SuccessCondition("test.pro-only.validation", "work-units-per-second", 0)],
             unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "pro-only.json");
         var career = new Career(new Money(10_000));
         var follower = TestTechs.Follower(tech);

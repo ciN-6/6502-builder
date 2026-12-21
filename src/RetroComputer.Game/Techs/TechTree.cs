@@ -6,9 +6,9 @@ namespace RetroComputer.Game;
 
 /// <summary>
 /// The techs and their prerequisites, which follow from their unlock conditions: a part placed needs the
-/// techs whose batch holds it, a record threshold the tech that carries its validation. Computed and
+/// techs whose batch holds it, a succeeded tech that tech. Computed and
 /// checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
-/// It also holds the validations the mods give, which the techs carry by id. Only read once built.
+/// It also holds the validations the mods give, which the techs' success conditions name by id. Only read once built.
 /// </summary>
 public sealed class TechTree
 {
@@ -23,10 +23,10 @@ public sealed class TechTree
     /// <param name="techs">The techs, in load order; ids are unique.</param>
     /// <param name="parts">The parts their batches and conditions may name.</param>
     /// <param name="validations">
-    /// The validations the mods give, ids unique; none unless given. A tech may carry the id of a validation no mod gives,
-    /// which never runs; a record threshold naming a validation given must name one of its metrics.
+    /// The validations the mods give, ids unique; none unless given. A success condition may name a validation no mod gives,
+    /// which never runs; one naming a validation given must name one of its metrics.
     /// </param>
-    /// <exception cref="ModLoadException">A tech names an unknown part, validation or metric, or the prerequisites make a cycle.</exception>
+    /// <exception cref="ModLoadException">A tech names an unknown part, tech or metric, or the prerequisites make a cycle.</exception>
     public TechTree(IEnumerable<TechData> techs, PartRegistry parts, IEnumerable<IValidation>? validations = null)
     {
         ArgumentNullException.ThrowIfNull(techs);
@@ -142,17 +142,20 @@ public sealed class TechTree
                     }
                     break;
 
-                case RecordThreshold threshold:
-                    var carriers = techs.Where(other => other.Validations.Contains(threshold.ValidationId)).ToList();
-                    if (carriers.Count == 0)
-                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for a record of the unknown validation '{threshold.ValidationId}'.");
-                    if (validations.TryGetValue(threshold.ValidationId, out var validation)
-                        && !validation.Metrics.Any(metric => metric.Id == threshold.Metric))
-                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for a record of the metric '{threshold.Metric}', which the validation '{threshold.ValidationId}' does not take.");
-                    foreach (var carrier in carriers)
-                        prerequisites.Add(carrier.Id);
+                case SucceededTech succeeded:
+                    var awaited = techs.FirstOrDefault(other => other.Id == succeeded.TechId)
+                        ?? throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown tech '{succeeded.TechId}' to succeed.");
+                    if (awaited.SuccessConditions.Count == 0)
+                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for '{awaited.Id}' to succeed, which has no success condition and never does.");
+                    prerequisites.Add(succeeded.TechId);
                     break;
             }
+        }
+        foreach (var condition in tech.SuccessConditions)
+        {
+            if (validations.TryGetValue(condition.ValidationId, out var validation)
+                && !validation.Metrics.Any(metric => metric.Id == condition.Metric))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' succeeds on the metric '{condition.Metric}', which the validation '{condition.ValidationId}' does not take.");
         }
         return [.. prerequisites];
     }

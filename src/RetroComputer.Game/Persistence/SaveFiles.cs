@@ -25,8 +25,8 @@ internal sealed class CareerFile
 
     public List<string>? UnlockedTechs { get; init; }
 
-    /// <summary>The records: for each validation, the best value of each of its metrics.</summary>
-    public SortedDictionary<string, SortedDictionary<string, double>>? Records { get; init; }
+    /// <summary>For each tech with a success condition met, what it kept of its conditions.</summary>
+    public SortedDictionary<string, TechRecordsFile>? Records { get; init; }
 
     /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
     public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
@@ -48,6 +48,16 @@ internal sealed class CareerFile
 
     /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
     public List<string>? Workbenches { get; init; }
+}
+
+/// <summary>What a career kept of one tech's success conditions.</summary>
+internal sealed class TechRecordsFile
+{
+    /// <summary>The success conditions met: for each validation, the metrics.</summary>
+    public SortedDictionary<string, List<string>>? Met { get; init; }
+
+    /// <summary>The records: for each validation, the value of each of its metrics over the trial that met a condition.</summary>
+    public SortedDictionary<string, SortedDictionary<string, double>>? Values { get; init; }
 }
 
 /// <summary>The copies of a part at one grade in the inventory.</summary>

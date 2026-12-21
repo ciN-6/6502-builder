@@ -79,9 +79,23 @@ public sealed class RotationValidationTests : IDisposable
         Assert.True(rotating.Count > 18, string.Join(" ", patterns.Select(pattern => pattern.ToString("X2"))));
         Assert.Contains(progress, each => each > 9 && each < 18);
         // Eighteen steps of nine cycles each (ror 2, sta 4, jmp 3) at 10 Hz: 16.2 simulated seconds.
-        Assert.Equal(18 / 16.2, career.Records[RotationRecord], 6);
+        Assert.Equal(18 / 16.2, career.RecordsOf("core.assembly")[RotationRecord], 6);
         // Its first record makes Assembly succeed, which unlocks nothing: told on its own.
         Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
+    }
+
+    [Fact]
+    public void While_Rotation_is_judged_the_validations_of_the_techs_that_already_succeeded_no_longer_judge_the_build()
+    {
+        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
+        var lengths = new List<(int Nop, int Blink, int Rotation)>();
+
+        Run(career, 3_000 * Millisecond, snapshot =>
+            lengths.Add((snapshot.TrialOf("core.nop").Length, snapshot.TrialOf("core.blink").Length, snapshot.TrialOf("core.rotation").Length)));
+
+        // Bus monitor and A ROM full of instructions succeeded: their judges are not on the build, only Rotation's is.
+        Assert.NotEmpty(lengths);
+        Assert.All(lengths, length => Assert.Equal((0, 0, 18), length));
     }
 
     [Fact]
@@ -98,7 +112,7 @@ public sealed class RotationValidationTests : IDisposable
 
         Run(career, 30_000 * Millisecond);
 
-        Assert.False(career.Records.ContainsKey(RotationRecord));
+        Assert.False(career.RecordsOf("core.assembly").ContainsKey(RotationRecord));
         Assert.DoesNotContain("core.assembly", career.UnlockedTechs);
     }
 
@@ -167,7 +181,7 @@ public sealed class RotationValidationTests : IDisposable
         var events = Run(loop, clock, 2_000 * Millisecond);
         Assert.Empty(events.OfType<Rejected>());
         // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
-        Assert.Equal(18 / 0.324, career.Records[RotationRecord], 6);
+        Assert.Equal(18 / 0.324, career.RecordsOf("core.assembly")[RotationRecord], 6);
         // Several trials complete; only the first, which made Assembly succeed, is told.
         Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
     }

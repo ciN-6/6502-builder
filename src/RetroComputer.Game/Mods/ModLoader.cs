@@ -362,11 +362,11 @@ public static class ModLoader
         var conditions = new List<UnlockCondition>();
         foreach (var condition in read.UnlockConditions ?? [])
         {
-            conditions.Add((condition.PartPlaced, condition.Record) switch
+            conditions.Add((condition.PartPlaced, condition.Succeeded) switch
             {
                 ({ } part, null) => new PartPlaced(part),
-                (null, { } record) => new RecordThreshold(record.Validation, record.Metric, record.Threshold),
-                _ => throw new ModLoadException(file, "an unlock condition is either a part placed (partPlaced) or a record threshold (record)."),
+                (null, { } tech) => new SucceededTech(tech),
+                _ => throw new ModLoadException(file, "an unlock condition is either a part placed (partPlaced) or a tech succeeded (succeeded)."),
             });
         }
 
@@ -380,7 +380,7 @@ public static class ModLoader
                 MoneyOf(file, read.Money),
                 read.Panels,
                 read.SimulationSpeedCeiling ?? 1,
-                read.Validations,
+                read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold)).ToList(),
                 read.Hints,
                 read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade)).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),

@@ -8,7 +8,7 @@
   "money": 20,
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,
-  "validations": [ "core.nop" ],
+  "successConditions": [ { "validation": "core.nop", "metric": "work-units-per-second", "threshold": 0 } ],
   "hints": [ "core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3" ],
   "partsToPlace": [
     { "part": "core.arduino-mega", "count": 1 },

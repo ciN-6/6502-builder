@@ -15,7 +15,7 @@ public sealed class TechData
     /// <param name="money">The money it pays when it unlocks; nothing by default.</param>
     /// <param name="panels">The ids of the desktop's panels it opens; none by default.</param>
     /// <param name="simulationSpeedCeiling">The highest simulation speed it allows; real time by default.</param>
-    /// <param name="validations">The ids of its validations; none by default.</param>
+    /// <param name="successConditions">Its success conditions, all required for it to succeed; none by default.</param>
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
     /// <param name="unlockedParts">The parts it unlocks, each at a grade, which go on sale in the Shop once it completes; none by default.</param>
     /// <param name="partsToPlace">Its parts to place, and how many the main build should hold in all; none by default.</param>
@@ -29,7 +29,7 @@ public sealed class TechData
         Money money = default,
         IReadOnlyList<string>? panels = null,
         double simulationSpeedCeiling = 1,
-        IReadOnlyList<string>? validations = null,
+        IReadOnlyList<SuccessCondition>? successConditions = null,
         IReadOnlyList<string>? hints = null,
         IReadOnlyList<UnlockedPart>? unlockedParts = null,
         IReadOnlyList<PartToPlace>? partsToPlace = null,
@@ -53,7 +53,13 @@ public sealed class TechData
         Money = money;
         Panels = [.. panels ?? []];
         SimulationSpeedCeiling = simulationSpeedCeiling;
-        Validations = [.. validations ?? []];
+        SuccessConditions = [.. successConditions ?? []];
+        foreach (var condition in SuccessConditions)
+        {
+            if (SuccessConditions.Count(other => other.Key == condition.Key) > 1)
+                throw new ArgumentException($"'{id}' has two success conditions on the metric '{condition.Metric}' of '{condition.ValidationId}'.", nameof(successConditions));
+        }
+        Validations = [.. SuccessConditions.Select(condition => condition.ValidationId).Distinct(StringComparer.Ordinal)];
         Hints = [.. hints ?? []];
         if (Hints.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
@@ -83,7 +89,13 @@ public sealed class TechData
     /// <summary>The highest simulation speed it allows.</summary>
     public double SimulationSpeedCeiling { get; }
 
-    /// <summary>The ids of its validations, which show whether what it explains works.</summary>
+    /// <summary>
+    /// Its success conditions, all required for it to succeed: for one of its validations, one metric reaching a
+    /// threshold over a complete trial. A tech with none never succeeds.
+    /// </summary>
+    public IReadOnlyList<SuccessCondition> SuccessConditions { get; }
+
+    /// <summary>The ids of the validations its success conditions name, each once, in the order they first appear.</summary>
     public IReadOnlyList<string> Validations { get; }
 
     /// <summary>
@@ -135,20 +147,31 @@ public sealed record PartToPlace(string PartId, int Count)
 /// <param name="Grade">The grade's id: <c>fast</c>; <see langword="null"/> for the part's lowest.</param>
 public sealed record UnlockedPart(string PartId, string? Grade = null);
 
-/// <summary>What a tech waits for before it unlocks: a record reaching a threshold, or a part placed on the main build.</summary>
+/// <summary>
+/// What a tech asks of one of its validations to succeed: a metric reaching a threshold over a complete trial. It is met
+/// once, for good.
+/// </summary>
+/// <param name="ValidationId">The validation's id.</param>
+/// <param name="Metric">The metric's id, such as <c>work-units-per-second</c>.</param>
+/// <param name="Threshold">The value the metric must reach.</param>
+public sealed record SuccessCondition(string ValidationId, string Metric, double Threshold)
+{
+    /// <summary>The validation's metric it is on, which names it among its tech's conditions.</summary>
+    public RecordId Key => new(ValidationId, Metric);
+
+    /// <summary>Whether a metric's value over a complete trial meets it.</summary>
+    public bool IsReachedBy(double value) => value >= Threshold;
+}
+
+/// <summary>What a tech waits for before it unlocks: another tech succeeded, or a part placed on the main build.</summary>
 public abstract record UnlockCondition
 {
     private protected UnlockCondition() { }
 }
 
-/// <summary>
-/// An unlock condition met once the record of a metric of a validation passes a threshold. The tech that
-/// carries the validation is a prerequisite.
-/// </summary>
-/// <param name="ValidationId">The validation's id.</param>
-/// <param name="Metric">The metric's id, such as <c>work-units-per-second</c>.</param>
-/// <param name="Threshold">The value the record must pass.</param>
-public sealed record RecordThreshold(string ValidationId, string Metric, double Threshold) : UnlockCondition;
+/// <summary>An unlock condition met once the tech has succeeded. That tech is a prerequisite.</summary>
+/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+public sealed record SucceededTech(string TechId) : UnlockCondition;
 
 /// <summary>
 /// An unlock condition met for good when the part is placed on the main build, whatever its grade, even

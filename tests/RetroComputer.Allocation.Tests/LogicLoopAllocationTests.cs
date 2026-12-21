@@ -25,54 +25,24 @@ public sealed class LogicLoopAllocationTests
     private static readonly PartData WireData = new(
         "test.wire", "test.part.wire", [], new BoardPackage(), new Money(1));
 
+    /// <summary>A threshold no trial reaches: the judges of a tech asking it stay on the build.</summary>
+    private const double Unreachable = 1e18;
+
     /// <summary>
     /// The logic loop, switched on and sent no command, allocates nothing: on a breadboard, a clock
     /// through an inverter powered from the rails, watched by an Arduino Mega
-    /// whose reading each snapshot carries and the judges of two validations read, the trial of one growing all along, runs for many slices, each publishing the snapshot asked
-    /// for, which is taken, with the allocation counter unchanged. Its career is saved to a data folder, and
-    /// waiting for the next save allocates nothing either.
+    /// whose reading each snapshot carries and the judges of three validations read, the trial of one growing all along
+    /// and those of another completing again and again without reaching its success condition, runs for many slices,
+    /// each publishing the snapshot asked for, which is taken, with the allocation counter unchanged. Its career is saved
+    /// to a data folder, and waiting for the next save allocates nothing either.
     /// </summary>
     [Fact]
     public void The_logic_loop_powered_on_without_commands_does_not_allocate()
     {
-        var registry = new PartRegistry();
-        registry.Register(Breadboard.Data);
-        registry.Register(WireData);
-        registry.Register(SupplyData, () => new Supply());
-        registry.Register(ClockData, () => new Clock());
-        registry.Register(InverterData, () => new Inverter());
-        registry.Register(ArduinoMega.Data, () => new ArduinoMega());
-        var career = new Career();
-        foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData, ArduinoMega.Data])
-            career.Inventory.Add(part.Id);
-        career.Inventory.Add(WireData.Id, 10);
-
-        var clock = new SliceClock();
-        // The folder is never written: the career changed, but the save interval does not pass.
-        var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
-        var techs = new TechTree(
-            [new TechData("test.nop", "test.tech.nop", [], validations: [NopValidation.ValidationId, CycleCount.ValidationId])],
-            registry, [new NopValidation(), new CycleCount()]);
-        // The tech that names the validations is already unlocked: only then do their judges run.
-        career.UnlockReadyTechs(techs);
-        var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
-        const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
-        var id = 0L;
-        loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
-        loop.Send(new PlacePart(++id, supply, SupplyData.Id, null, default));
-        loop.Send(new PlacePart(++id, source, ClockData.Id, null, default));
-        loop.Send(new PlacePart(++id, inverter, InverterData.Id, null, default,
-            [new(1, board, "f40"), new(2, board, "f41"), new(3, board, "e41"), new(4, board, "e40")]));
-        loop.Send(Wire(++id, 10, CircuitPoint.AtPin(supply, 1), CircuitPoint.AtHole(board, "bp1")));
-        loop.Send(Wire(++id, 11, CircuitPoint.AtPin(supply, 2), CircuitPoint.AtHole(board, "bn1")));
-        loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
-        loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "j41")));
-        loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "j40")));
-        loop.Send(new PlacePart(++id, arduino, ArduinoMega.Data.Id, null, new WorkbenchPoint(0, -3000)));
-        loop.Send(Wire(++id, 15, CircuitPoint.AtPin(source, 1), CircuitPoint.AtPin(arduino, ArduinoMega.Clock)));
-        loop.Send(Wire(++id, 16, CircuitPoint.AtHole(board, "bn2"), CircuitPoint.AtPin(arduino, ArduinoMega.GroundPins[0])));
-        loop.Send(Wire(++id, 17, CircuitPoint.AtHole(board, "f41"), CircuitPoint.AtPin(arduino, 53)));
-        loop.Send(new SetPower(++id, On: true));
+        var (loop, clock, data, arduino, _) = PoweredLoop(
+            new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", Unreachable),
+            new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable),
+            new SuccessCondition(QuickCount.ValidationId, "work-units-per-second", Unreachable));
         for (var slice = 0; slice < 10; slice++)
             Slice(loop, clock);
         while (loop.TryTakeEvent(out _)) { }
@@ -94,6 +64,86 @@ public sealed class LogicLoopAllocationTests
         Assert.Equal(NopValidation.Length, last.TrialOf(NopValidation.ValidationId).Length);
         Assert.Equal(int.MaxValue, last.TrialOf(CycleCount.ValidationId).Length);
         Assert.True(last.TrialOf(CycleCount.ValidationId).Progress > 1000);
+        Assert.Equal(QuickCount.Length, last.TrialOf(QuickCount.ValidationId).Length);
+    }
+
+    /// <summary>
+    /// A judge whose last success condition was met leaves the build between two slices, and the loop then runs without
+    /// allocating, the other validations' trials untouched. The condition itself was met while the loop ran, which only
+    /// ever allocates then, not while trials complete without reaching it.
+    /// </summary>
+    [Fact]
+    public void A_judge_that_left_the_build_once_its_success_condition_was_met_leaves_a_loop_that_does_not_allocate()
+    {
+        var (loop, clock, _, _, career) = PoweredLoop(
+            new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable),
+            new SuccessCondition(QuickCount.ValidationId, "work-units-per-second", 0));
+        // The first complete trial of the quick validation meets its condition, and its judge goes.
+        for (var slice = 0; slice < 10; slice++)
+            Slice(loop, clock);
+        var tech = Assert.Single(career.UnlockedTechs);
+        while (loop.TryTakeEvent(out _)) { }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Snapshot? last = null;
+        for (var slice = 0; slice < 100; slice++)
+            last = Slice(loop, clock);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.NotNull(last);
+        Assert.Equal(0, after - before);
+        Assert.Equal(0, last.TrialOf(QuickCount.ValidationId).Length);
+        Assert.True(last.TrialOf(CycleCount.ValidationId).Progress > 1000);
+        Assert.False(loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
+        Assert.NotEmpty(career.RecordsOf(tech));
+    }
+
+    /// <summary>
+    /// A loop switched on over a clock and an inverter watched by an Arduino Mega, its one tech, unlocked, asking
+    /// <paramref name="conditions"/> of the validations <see cref="NopValidation"/>, <see cref="CycleCount"/> and
+    /// <see cref="QuickCount"/>.
+    /// </summary>
+    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career) PoweredLoop(params SuccessCondition[] conditions)
+    {
+        var registry = new PartRegistry();
+        registry.Register(Breadboard.Data);
+        registry.Register(WireData);
+        registry.Register(SupplyData, () => new Supply());
+        registry.Register(ClockData, () => new Clock());
+        registry.Register(InverterData, () => new Inverter());
+        registry.Register(ArduinoMega.Data, () => new ArduinoMega());
+        var career = new Career();
+        foreach (var part in (PartData[])[Breadboard.Data, SupplyData, ClockData, InverterData, ArduinoMega.Data])
+            career.Inventory.Add(part.Id);
+        career.Inventory.Add(WireData.Id, 10);
+
+        var clock = new SliceClock();
+        // The folder is never written: the career changed, but the save interval does not pass.
+        var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
+        var techs = new TechTree(
+            [new TechData("test.nop", "test.tech.nop", [], successConditions: conditions)],
+            registry, [new NopValidation(), new CycleCount(), new QuickCount()]);
+        // The tech that asks for the validations is already unlocked: only then do their judges run.
+        career.UnlockReadyTechs(techs);
+        var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
+        const int board = 1, supply = 2, source = 3, inverter = 4, arduino = 5;
+        var id = 0L;
+        loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, null, default));
+        loop.Send(new PlacePart(++id, supply, SupplyData.Id, null, default));
+        loop.Send(new PlacePart(++id, source, ClockData.Id, null, default));
+        loop.Send(new PlacePart(++id, inverter, InverterData.Id, null, default,
+            [new(1, board, "f40"), new(2, board, "f41"), new(3, board, "e41"), new(4, board, "e40")]));
+        loop.Send(Wire(++id, 10, CircuitPoint.AtPin(supply, 1), CircuitPoint.AtHole(board, "bp1")));
+        loop.Send(Wire(++id, 11, CircuitPoint.AtPin(supply, 2), CircuitPoint.AtHole(board, "bn1")));
+        loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
+        loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "j41")));
+        loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "j40")));
+        loop.Send(new PlacePart(++id, arduino, ArduinoMega.Data.Id, null, new WorkbenchPoint(0, -3000)));
+        loop.Send(Wire(++id, 15, CircuitPoint.AtPin(source, 1), CircuitPoint.AtPin(arduino, ArduinoMega.Clock)));
+        loop.Send(Wire(++id, 16, CircuitPoint.AtHole(board, "bn2"), CircuitPoint.AtPin(arduino, ArduinoMega.GroundPins[0])));
+        loop.Send(Wire(++id, 17, CircuitPoint.AtHole(board, "f41"), CircuitPoint.AtPin(arduino, 53)));
+        loop.Send(new SetPower(++id, On: true));
+        return (loop, clock, data, arduino, career);
     }
 
     /// <summary>One slice as the logic thread runs it, its snapshot asked for and taken. No xUnit assertion here: they allocate.</summary>
@@ -135,7 +185,7 @@ public sealed class LogicLoopAllocationTests
 
         public IJudge CreateJudge() => new Judge();
 
-        private sealed class Judge : IJudge
+        internal sealed class Judge : IJudge
         {
             private double _seen;
 
@@ -152,6 +202,27 @@ public sealed class LogicLoopAllocationTests
                 context.WorkUnit();
             }
         }
+    }
+
+    /// <summary>
+    /// A work unit each time the Arduino's count of cycles moves, in trials of a few hundred work units: they complete again
+    /// and again.
+    /// </summary>
+    private sealed class QuickCount : IValidation
+    {
+        public const string ValidationId = "test.quick-count";
+
+        public const int Length = 200;
+
+        public string Id => ValidationId;
+
+        public string InterfacePart => ArduinoMega.Data.Id;
+
+        public int TrialLength => Length;
+
+        public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
+
+        public IJudge CreateJudge() => new CycleCount.Judge();
     }
 
     private sealed class Supply : IChip

@@ -17,7 +17,7 @@ public sealed class UndoMissingCopyTests
         "test.opening", "test.tech.opening",
         unlockConditions: [],
         batch: [new(TestParts.Lever.Id, 1)],
-        validations: ["test.opening.validation"],
+        successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)],
         unlockedParts: [new UnlockedPart(TestParts.Knob.Id, "good"), new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 

@@ -234,21 +234,21 @@ public sealed class CoreModTests
         Assert.Equal([new PartPlaced("core.push-button")], tech.UnlockConditions);
         Assert.Equal([new BatchPart("core.arduino-mega", 1)], tech.Batch);
         Assert.Equal(new Money(2000), tech.Money);
-        Assert.Equal(["core.nop"], tech.Validations);
+        Assert.Equal([new SuccessCondition("core.nop", "work-units-per-second", 0)], tech.SuccessConditions);
         Assert.Equal(["core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3"], tech.Hints);
     }
 
     [Fact]
-    public void A_ROM_full_of_instructions_unlocks_on_a_record_of_NOP_and_hands_out_the_EEPROM_a_74HC00_a_65C22_eight_LEDs_and_220_resistors_60_wires_a_breadboard_the_programmer_and_50()
+    public void A_ROM_full_of_instructions_unlocks_once_Bus_monitor_succeeded_and_hands_out_the_EEPROM_a_74HC00_a_65C22_eight_LEDs_and_220_resistors_60_wires_a_breadboard_the_programmer_and_50()
     {
         Assert.True(Loaded.Techs.TryGet("core.rom-full-of-instructions", out var tech));
 
-        Assert.Equal([new RecordThreshold("core.nop", "work-units-per-second", 0)], tech.UnlockConditions);
+        Assert.Equal([new SucceededTech("core.bus-monitor")], tech.UnlockConditions);
         Assert.Equal([new("core.at28c256", 1), new("core.74hc00", 1), new("core.w65c22", 1), new("core.led", 8), new("core.resistor-220", 8), new("core.wire", 60), new("core.breadboard", 1), new("core.programmer", 1)], tech.Batch);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor"], tech.Panels);
         Assert.Equal(1, tech.SimulationSpeedCeiling);
-        Assert.Equal(["core.blink"], tech.Validations);
+        Assert.Equal([new SuccessCondition("core.blink", "work-units-per-second", 0)], tech.SuccessConditions);
         Assert.Equal(
             ["core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3"],
             tech.Hints);

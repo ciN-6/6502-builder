@@ -57,14 +57,14 @@ public sealed class AssemblyTests : IDisposable
     }
 
     [Fact]
-    public void Assembly_unlocks_on_a_record_of_Blink_pays_50_hands_out_no_part_opens_the_Editor_s_assembly_and_carries_Rotation_and_the_500_Hz_grade()
+    public void Assembly_unlocks_once_A_ROM_full_of_instructions_succeeded_pays_50_hands_out_no_part_opens_the_Editor_s_assembly_and_carries_Rotation_and_the_500_Hz_grade()
     {
         Assert.True(CoreMod.Loaded.Techs.TryGet(TechId, out var tech));
-        Assert.Equal([new RecordThreshold("core.blink", "work-units-per-second", 0)], tech.UnlockConditions);
+        Assert.Equal([new SucceededTech("core.rom-full-of-instructions")], tech.UnlockConditions);
         Assert.Empty(tech.Batch);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor.assembly"], tech.Panels);
-        Assert.Equal(["core.rotation"], tech.Validations);
+        Assert.Equal([new SuccessCondition("core.rotation", "work-units-per-second", 0)], tech.SuccessConditions);
         Assert.Equal([new UnlockedPart("core.clock-module", "fast")], tech.UnlockedParts);
     }
 
@@ -102,7 +102,7 @@ public sealed class AssemblyTests : IDisposable
         var ran = Run(career);
 
         Assert.Empty(ran.OfType<Rejected>());
-        Assert.True(career.Records[BlinkRecord] > 0);
+        Assert.True(career.RecordsOf("core.rom-full-of-instructions")[BlinkRecord] > 0);
         Assert.Contains(
             new TechUnlocked(TechId, "core.tech.assembly", new TechSucceeded("core.rom-full-of-instructions", "core.tech.rom-full-of-instructions")), ran);
         Assert.Contains(TechId, career.UnlockedTechs);

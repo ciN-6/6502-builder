@@ -38,7 +38,7 @@ public sealed class VisualAndEveryCopyTests
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Flag.Id, 3);
         var validation = new EveryFlag();
-        var tech = new TechData("test.flags", "test.tech.flags", [], validations: [validation.Id], source: "flags.json");
+        var tech = new TechData("test.flags", "test.tech.flags", [], successConditions: [new SuccessCondition(validation.Id, "work-units-per-second", 0)], source: "flags.json");
         var driver = new LoopDriver(career, techs: new TechTree([tech], TestParts.Registry(), [validation]));
         driver.Send(id => new PlacePart(id, 11, TestParts.Flag.Id, null, new WorkbenchPoint(900, 0)));
         driver.Send(id => new PlacePart(id, 12, TestParts.Flag.Id, null, new WorkbenchPoint(100, 300)));

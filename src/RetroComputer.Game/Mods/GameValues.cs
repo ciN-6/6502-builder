@@ -44,11 +44,8 @@ public static class GameValues
             values.Set(NamedValue.Number($"{tech.Id}.simulation-speed-ceiling", tech.SimulationSpeedCeiling, Decimals(tech.SimulationSpeedCeiling)));
             foreach (var batch in tech.Batch)
                 values.Set(NamedValue.Number($"{tech.Id}.batch.{batch.PartId}", batch.Count));
-            foreach (var condition in tech.UnlockConditions)
-            {
-                if (condition is RecordThreshold record)
-                    values.Set(NamedValue.Number($"{tech.Id}.threshold.{record.ValidationId}.{record.Metric}", record.Threshold, Decimals(record.Threshold)));
-            }
+            foreach (var condition in tech.SuccessConditions)
+                values.Set(NamedValue.Number($"{tech.Id}.threshold.{condition.ValidationId}.{condition.Metric}", condition.Threshold, Decimals(condition.Threshold)));
         }
     }
 
