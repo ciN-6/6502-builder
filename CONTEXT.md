@@ -45,12 +45,16 @@ The best value a metric has reached. Records only rise when the build or its pro
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works. It may also open part of the desktop, such as the editor or its assembly.
+One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the validations that show whether it works. It may also open part of the desktop, such as the editor or its assembly. It unlocks parts, each at a grade, which go on sale in the Shop once it is completed.
 _Avoid_: Mission, objective, step, stage
 
 **Succeeded tech**:
 A tech whose validations all have a record. It stays so whatever becomes of the build afterwards: whether the build still answers right is what the current trial shows. The game announces it once, and marks the tech in the Instruction panel and the tech tree. A tech without a validation never succeeds, and nothing says that it has not: the game cannot tell, even when all its parts to place are there. It is not what unlocks the next tech, which waits for its own unlock conditions.
-_Avoid_: Completed, validated, checked, done
+_Avoid_: Validated, checked, done
+
+**Completed tech**:
+A tech once a tech that follows it in the tech tree has unlocked. The parts it unlocks, each at its grade, then go on sale in the Shop. It is not a succeeded tech: a tech without a validation completes too, and the last tech of the tree never does.
+_Avoid_: Done, finished, succeeded tech
 
 **Unlock condition**:
 What a tech waits for before it unlocks: a record reaching a threshold, or, in the first steps of a career only, a given part placed on the main build. Placing a part is a tutorial that hands out parts one at a time; it judges nothing, and whether the part is wired right is still left to validations. A tech with no unlock condition is unlocked when the career starts.
@@ -85,7 +89,7 @@ The number the game draws a validation's inputs and the build's noise from; the 
 _Avoid_: Random seed, graine
 
 **Part**:
-Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
+Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
 _Avoid_: Component, item, piece
 
 **Ghost part**:
@@ -105,7 +109,7 @@ The part in the player's hand, or a placed part they are dragging to move it, sh
 _Avoid_: Ghost part, ghost, pending part
 
 **Orientation**:
-Which way a part is turned on the workbench, in quarter turns. It is part of the build. A part with two leads has none of its own: the two holes its leads are in say which way it lies.
+Which way a part is turned on the workbench, in quarter turns. It is part of the build. A part with two leads has none of its own: the two holes its leads are in say which way it lies. Each end of a cable has its own, which says where its plug 1 lies.
 _Avoid_: Rotation, direction, angle
 
 **Inventory**:
@@ -153,7 +157,7 @@ The enlarged front of an instrument or of the programmer, shown as a panel in a 
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
-A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A tech makes a grade available; each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
+A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. Every part has at least one; a part that declares none has a single standard grade. What a completed tech puts on sale is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
 _Avoid_: Quality, tier, level, rarity
 
 **Instrument**:
@@ -204,6 +208,10 @@ _Avoid_: Port, broche
 A point the player makes a wire pass through between its two ends, to choose the path it takes. A wire with none goes from one end to the other with a little slack. Bends are part of the build.
 _Avoid_: Anchor, waypoint, control point
 
+**Cable**:
+A part like a wire with several conductors side by side, whose two ends are each a row of plugs; conductor *i* joins plug *i* of one end to plug *i* of the other, each into its own net, and never to its neighbours. It is drawn, bent and removed as one wire is, and its bends are shared by all its conductors.
+_Avoid_: Ribbon, bus, harness, connector, multi-wire
+
 **Circuit board**:
 A part made from a board design: its parts soldered on, its nets turned into traces, and a connector with one pin for each net that leaves it. Programmable chips on it can still go to the programmer; a soldered part that burns out is repaired for its price. Its grade (layers, ground plane) sets how cleanly its traces carry signals.
 _Avoid_: PCB, module, card
@@ -237,7 +245,7 @@ What parts cost: those put into a product, those that replace a burnt-out part, 
 _Avoid_: Credits, coins, gold
 
 **Shop**:
-Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its first grade, and the better grades the unlocked techs make available. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
+Where the player buys with money, a panel beside the inventory. It sells each part, at each grade, that a completed tech of the career unlocked; a part a tech hands out in its batch is not on sale for that. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
 
 **Sandbox**:
