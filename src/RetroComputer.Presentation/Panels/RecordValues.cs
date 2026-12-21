@@ -18,7 +18,7 @@ internal static class RecordValues
             : localizer.Format(new Message(metric.ValueKey, MessageArgument.Number("value", value, decimals)));
     }
 
-    /// <summary>The records of a validation, one per metric that has one, in the order the validation lists its metrics.</summary>
+    /// <summary>The records of a tech on a validation, one per metric that has one, in the order the validation lists its metrics.</summary>
     public static IReadOnlyList<string> Of(Localizer localizer, TechTree techs, IValidation validation, ImmutableSortedDictionary<RecordId, double> records)
     {
         var values = new List<string>();

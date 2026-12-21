@@ -228,7 +228,7 @@ internal sealed class TechFile
 
     public double? SimulationSpeedCeiling { get; init; }
 
-    public List<string>? Validations { get; init; }
+    public List<SuccessConditionFile>? SuccessConditions { get; init; }
 
     public List<string>? Hints { get; init; }
 
@@ -242,10 +242,11 @@ internal sealed class UnlockConditionFile
 {
     public string? PartPlaced { get; init; }
 
-    public RecordThresholdFile? Record { get; init; }
+    public string? Succeeded { get; init; }
 }
 
-internal sealed class RecordThresholdFile
+/// <summary>A success condition: a metric of a validation reaching a threshold.</summary>
+internal sealed class SuccessConditionFile
 {
     public required string Validation { get; init; }
 

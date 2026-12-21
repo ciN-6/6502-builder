@@ -3,7 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
-/// The current trial of one validation of the tech the Instruction panel shows. With no trial open it stands at 0,
+/// The progress of the tech the Instruction panel shows on one of its validations: the current trial, while a success
+/// condition of the tech on it is unmet, and a mark and the records for each one met, even while another is still open. With no trial open it stands at 0,
 /// whatever the reason: only a hint says why.
 /// </summary>
 public sealed partial class TrialProgressViewModel(string validationId, string name, int length, int progress) : ObservableObject
@@ -22,15 +23,26 @@ public sealed partial class TrialProgressViewModel(string validationId, string n
     public partial int Progress { get; internal set; } = progress;
 
     /// <summary>
-    /// The validation's records, one per metric that has one, written in the player's language; none until a trial
-    /// completes.
+    /// The tech's records on the validation, one per metric that has one, written in the player's language; none until a
+    /// success condition is met.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecord))]
     public partial IReadOnlyList<string> Records { get; internal set; } = [];
 
-    /// <summary>Whether the validation has a record, which marks it as succeeded, for good, whatever its trial does.</summary>
+    /// <summary>Whether the tech has records on the validation.</summary>
     public bool HasRecord => Records.Count > 0;
+
+    /// <summary>
+    /// Whether some success condition of the tech on the validation is met, for good: marked, whatever the build does
+    /// afterwards.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsMet { get; internal set; }
+
+    /// <summary>Whether a trial is shown: some success condition of the tech on the validation is still unmet.</summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; internal set; } = true;
 }
 
 /// <summary>One of the parts to place of the tech the Instruction panel shows.</summary>

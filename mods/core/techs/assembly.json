@@ -1,11 +1,11 @@
 {
   "id": "core.assembly",
   "nameKey": "core.tech.assembly",
-  "unlockConditions": [ { "record": { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } } ],
+  "unlockConditions": [ { "succeeded": "core.rom-full-of-instructions" } ],
   "money": 50,
   "panels": ["core.editor.assembly"],
   "simulationSpeedCeiling": 1,
-  "validations": [ "core.rotation" ],
+  "successConditions": [ { "validation": "core.rotation", "metric": "work-units-per-second", "threshold": 0 } ],
   "unlockedParts": [ { "part": "core.clock-module", "grade": "fast" } ],
   "hints": [ "core.tech.assembly.hint.1", "core.tech.assembly.hint.2", "core.tech.assembly.hint.3" ]
 }

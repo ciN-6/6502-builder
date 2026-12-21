@@ -25,8 +25,8 @@ internal sealed class CareerFile
 
     public List<string>? UnlockedTechs { get; init; }
 
-    /// <summary>The records: for each validation, the best value of each of its metrics.</summary>
-    public SortedDictionary<string, SortedDictionary<string, double>>? Records { get; init; }
+    /// <summary>For each tech with a success condition met, what it kept of its conditions.</summary>
+    public SortedDictionary<string, TechRecordsFile>? Records { get; init; }
 
     /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
     public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
@@ -48,6 +48,51 @@ internal sealed class CareerFile
 
     /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
     public List<string>? Workbenches { get; init; }
+}
+
+/// <summary>What a career kept of one tech's success conditions.</summary>
+internal sealed class TechRecordsFile
+{
+    /// <summary>The success conditions met: for each validation, the metrics.</summary>
+    public SortedDictionary<string, List<string>>? Met { get; init; }
+
+    /// <summary>The records: for each validation, the value of each of its metrics over the trial that met a condition.</summary>
+    public SortedDictionary<string, SortedDictionary<string, double>>? Values { get; init; }
+
+    /// <summary>What a career kept of a tech, written by validation.</summary>
+    public static TechRecordsFile Of(TechRecords kept)
+    {
+        var met = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var condition in kept.Met)
+        {
+            if (!met.TryGetValue(condition.Validation, out var metrics))
+                met[condition.Validation] = metrics = [];
+            metrics.Add(condition.Metric);
+        }
+        var values = new SortedDictionary<string, SortedDictionary<string, double>>(StringComparer.Ordinal);
+        foreach (var (record, value) in kept.Values)
+        {
+            if (!values.TryGetValue(record.Validation, out var metrics))
+                values[record.Validation] = metrics = new SortedDictionary<string, double>(StringComparer.Ordinal);
+            metrics[record.Metric] = value;
+        }
+        return new TechRecordsFile { Met = met, Values = values };
+    }
+
+    /// <summary>Gives the career back what it kept of the tech.</summary>
+    public void RestoreTo(Career career, string techId)
+    {
+        foreach (var (validation, metrics) in Met ?? [])
+        {
+            foreach (var metric in metrics)
+                career.RestoreConditionMet(techId, new SuccessConditionId(validation, metric));
+        }
+        foreach (var (validation, metrics) in Values ?? [])
+        {
+            foreach (var (metric, value) in metrics)
+                career.RestoreRecord(techId, new RecordId(validation, metric), value);
+        }
+    }
 }
 
 /// <summary>The copies of a part at one grade in the inventory.</summary>

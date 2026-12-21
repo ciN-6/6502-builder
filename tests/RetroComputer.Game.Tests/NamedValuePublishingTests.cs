@@ -36,11 +36,12 @@ public sealed class NamedValuePublishingTests
         using var mods = new TestMods();
         mods.Mod("full");
         mods.Part("full", "cpu.json", "full.cpu");
-        mods.Write("full", "techs/start.json", """{ "id": "full.start", "nameKey": "full.tech.start", "validations": [ "full.nop" ] }""");
+        mods.Write("full", "techs/start.json", """{ "id": "full.start", "nameKey": "full.tech.start", "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0 } ] }""");
         mods.Write("full", "techs/fast.json", """
             {
               "id": "full.fast", "nameKey": "full.tech.fast",
-              "unlockConditions": [ { "record": { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 1500 } } ],
+              "unlockConditions": [ { "succeeded": "full.start" } ],
+              "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 1500 } ],
               "batch": [ { "part": "full.cpu", "count": 3 } ],
               "money": 20,
               "simulationSpeedCeiling": 4

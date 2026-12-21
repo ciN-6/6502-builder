@@ -7,8 +7,9 @@ namespace RetroComputer.Game.Tests;
 
 /// <summary>
 /// Validations on the main build: they run live once their interface part is on the running build; their judge's work
-/// units make a trial, which breaks on a gap or a change to the build; a complete trial takes the metrics, which may
-/// raise a record, kept and saved with the career, and a record past a threshold unlocks a tech.
+/// units make a trial, which breaks on a gap or a change to the build; a complete trial that reaches a success condition
+/// of an unlocked tech meets it for good and keeps its metrics as the tech's records, saved with the career; once the
+/// last condition on a validation is met its judge leaves the build, and a tech that succeeded unlocks the next.
 /// </summary>
 public sealed class ValidationTests : IDisposable
 {
@@ -18,11 +19,15 @@ public sealed class ValidationTests : IDisposable
     private static readonly TestValidation Ticks = new("test.count", TestParts.Meter.Id, 3000);
 
     private static readonly TechData Validated = new(
-        "test.validated", "test.tech.validated", [], validations: [Ticks.Id], source: "validated.json");
+        "test.validated", "test.tech.validated", [], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0)], source: "validated.json");
+
+    /// <summary>The same validation, and a threshold no trial reaches: its judge never leaves.</summary>
+    private static readonly TechData Demanding = new(
+        "test.demanding", "test.tech.demanding", [], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 1e9)], source: "demanding.json");
 
     private static readonly TechData Recorded = new(
         "test.recorded", "test.tech.recorded",
-        [new RecordThreshold(Ticks.Id, Metric.WorkUnitsPerSecond.Id, 0)], money: new Money(700), source: "recorded.json");
+        [new SucceededTech(Validated.Id)], money: new Money(700), source: "recorded.json");
 
     private readonly TemporaryFolder _folder = new();
 
@@ -47,7 +52,7 @@ public sealed class ValidationTests : IDisposable
 
     /// <summary>A tech that carries the count validation and waits for a part to be placed: locked until then.</summary>
     private static readonly TechData Locked = new(
-        "test.locked", "test.tech.locked", [new PartPlaced(TestParts.High.Id)], validations: [Ticks.Id], source: "locked.json");
+        "test.locked", "test.tech.locked", [new PartPlaced(TestParts.High.Id)], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0)], source: "locked.json");
 
     [Fact]
     public void A_validation_whose_tech_is_locked_judges_nothing_and_records_nothing()
@@ -60,7 +65,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Empty(driver.Loop.Runs);
         Assert.Equal((0, 0), Trial(running));
         Assert.Empty(running.Career.Records);
-        Assert.Empty(driver.Career.Records);
+        Assert.Empty(driver.Career.RecordsOf(Locked.Id));
     }
 
     [Fact]
@@ -84,22 +89,82 @@ public sealed class ValidationTests : IDisposable
     {
         var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
         var later = new TechData(
-            "test.later", "test.tech.later", [new RecordThreshold(Ticks.Id, Metric.WorkUnitsPerSecond.Id, 0)], validations: [other.Id],
+            "test.later", "test.tech.later", [new SucceededTech(Validated.Id)], successConditions: [new SuccessCondition(other.Id, "work-units-per-second", 0)],
             source: "later.json");
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id, 1);
-        var driver = new LoopDriver(career, techs: new TechTree([Validated, later], TestParts.Registry(), [Ticks, other]));
+        var driver = new LoopDriver(career, techs: new TechTree([Validated, Demanding, later], TestParts.Registry(), [Ticks, other]));
         PlaceMeterAndPowerOn(driver);
 
-        // The first trial of 3000 completes at 3 ms and its record unlocks the tech.
+        // The first trial of 3000 completes at 3 ms: Validated succeeds, which unlocks the tech that names the second validation.
         var unlocked = driver.Slice(TimeSpan.FromMilliseconds(4));
         Assert.Contains(later.Id, unlocked.Career.UnlockedTechs);
         driver.Slice(TimeSpan.FromMilliseconds(1));
 
+        // Demanding still needs the first validation: its judge goes on, its trial unbroken.
         Assert.Equal(2, driver.Loop.Runs.Count);
         var ticks = driver.Loop.Runs.Single(run => run.Validation.Id == Ticks.Id);
         Assert.Equal((1, 2000), (ticks.CompleteTrials, ticks.Progress));
         Assert.Equal(1000, driver.Loop.Runs.Single(run => run.Validation.Id == other.Id).Progress);
+    }
+
+    [Fact]
+    public void A_validation_leaves_the_build_once_the_last_success_condition_on_it_is_met()
+    {
+        var driver = Driver();
+        PlaceMeterAndPowerOn(driver);
+        Assert.Single(driver.Loop.Runs);
+
+        var met = driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        Assert.Empty(driver.Loop.Runs);
+        Assert.Equal((0, 0), Trial(met));
+        // Nothing judges any more: more time changes neither a trial nor the career.
+        var later = driver.Slice(TimeSpan.FromMilliseconds(8));
+        Assert.Equal((0, 0), Trial(later));
+        Assert.Same(met.Career, later.Career);
+    }
+
+    [Fact]
+    public void A_judge_leaves_without_breaking_the_trial_of_another_validation()
+    {
+        var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
+        var both = new TechData(
+            "test.both", "test.tech.both", [],
+            successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0), new SuccessCondition(other.Id, "work-units-per-second", 0)], source: "both.json");
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id, 1);
+        var driver = new LoopDriver(career, techs: new TechTree([both], TestParts.Registry(), [Ticks, other]));
+        PlaceMeterAndPowerOn(driver);
+
+        var snapshot = driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        // Ticks reached its condition at 3 ms and left; the trial of the other, 4000 work units along, was not touched.
+        var run = Assert.Single(driver.Loop.Runs);
+        Assert.Equal((other.Id, 0, 4000), (run.Validation.Id, run.CompleteTrials, run.Progress));
+        Assert.Equal((4000, 5000), (snapshot.TrialOf(other.Id).Progress, snapshot.TrialOf(other.Id).Length));
+        Assert.Empty(driver.Events().OfType<TechSucceeded>());
+        Assert.False(driver.Career.HasSucceeded(both));
+
+        driver.Slice(TimeSpan.FromMilliseconds(2));
+        Assert.Empty(driver.Loop.Runs);
+        Assert.Equal([new TechSucceeded(both.Id, both.NameKey)], driver.Events().OfType<TechSucceeded>());
+    }
+
+    [Fact]
+    public void A_trial_that_stays_under_the_threshold_meets_nothing_and_the_judge_goes_on()
+    {
+        var driver = Driver(techs: Demanding);
+        PlaceMeterAndPowerOn(driver);
+
+        var after = driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        // One trial completed at 3 ms, under 1e9 work units per second: the next has 1000.
+        Assert.Equal((1000, 3000), Trial(after));
+        Assert.Single(driver.Loop.Runs);
+        Assert.Empty(after.Career.Records);
+        Assert.False(driver.Career.HasSucceeded(Demanding));
+        Assert.Empty(driver.Events().OfType<TechSucceeded>());
     }
 
     [Fact]
@@ -117,7 +182,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void No_trial_shows_until_the_interface_part_is_on_the_running_build()
     {
-        var driver = Driver();
+        var driver = Driver(techs: Demanding);
         driver.Send(id => new SetPower(id, On: true));
         Assert.Equal((0, 0), Trial(driver.Slice()));
 
@@ -130,7 +195,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void Work_units_grow_the_trial_and_a_complete_one_starts_the_next()
     {
-        var driver = Driver();
+        var driver = Driver(techs: Demanding);
         PlaceMeterAndPowerOn(driver);
         var first = driver.Slice(TimeSpan.FromMilliseconds(2));
         Assert.Equal((2000, 3000), Trial(first));
@@ -143,7 +208,7 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
-    public void A_complete_trial_sets_the_record_of_its_metric_and_a_tech_waiting_for_it_unlocks()
+    public void A_complete_trial_that_reaches_a_success_condition_keeps_its_metrics_as_the_techs_records_and_a_tech_waiting_for_it_unlocks()
     {
         var driver = Driver(techs: [Validated, Recorded]);
         PlaceMeterAndPowerOn(driver);
@@ -154,14 +219,34 @@ public sealed class ValidationTests : IDisposable
 
         var record = new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id);
         // 3000 work units, the first at 1 µs, the last at 3 ms, over a trial started at power-on.
-        Assert.Equal(1e6, after.Career.Records[record], 6);
-        Assert.Equal(1e6, driver.Career.Records[record], 6);
+        Assert.Equal(1e6, after.Career.RecordsOf(Validated.Id).Values[record], 6);
+        Assert.Equal(1e6, driver.Career.RecordsOf(Validated.Id)[record], 6);
+        Assert.True(after.Career.RecordsOf(Validated.Id).IsMet(Validated.SuccessConditions[0].Id));
+        Assert.True(after.Career.HasSucceeded(Validated));
         Assert.Contains(Recorded.Id, after.Career.UnlockedTechs);
         Assert.Contains(driver.Events(), told => told is TechUnlocked { TechId: var id } && id == Recorded.Id);
     }
 
     [Fact]
-    public void A_tech_whose_validations_all_get_a_record_succeeds_and_says_so_once()
+    public void A_trial_that_reaches_the_threshold_of_a_tech_leaves_the_records_of_the_others_alone()
+    {
+        var reached = new TechData(
+            "test.reached", "test.tech.reached", [], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 1e6)], source: "reached.json");
+        var driver = Driver(techs: [Demanding, reached]);
+        PlaceMeterAndPowerOn(driver);
+
+        var after = driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        // 1e6 work units per second reaches 1e6, not 1e9.
+        Assert.True(after.Career.HasSucceeded(reached));
+        Assert.False(after.Career.HasSucceeded(Demanding));
+        Assert.Empty(after.Career.RecordsOf(Demanding.Id).Values);
+        // The judge stays for Demanding.
+        Assert.Single(driver.Loop.Runs);
+    }
+
+    [Fact]
+    public void A_tech_whose_success_conditions_are_all_met_succeeds_and_says_so_once()
     {
         var driver = Driver();
         PlaceMeterAndPowerOn(driver);
@@ -170,23 +255,25 @@ public sealed class ValidationTests : IDisposable
         driver.Slice(TimeSpan.FromMilliseconds(4));
         Assert.Equal([new TechSucceeded(Validated.Id, Validated.NameKey)], driver.Events().OfType<TechSucceeded>());
 
-        // The trials after the first leave the record or raise it: the tech already succeeded.
+        // Its judge has left: the tech already succeeded.
         driver.Slice(TimeSpan.FromMilliseconds(8));
         Assert.Empty(driver.Events().OfType<TechSucceeded>());
     }
 
     [Fact]
-    public void A_record_raised_on_a_validation_that_already_had_one_says_nothing()
+    public void A_condition_met_in_an_earlier_session_keeps_its_records_and_no_judge_comes_back()
     {
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id, 1);
-        career.Measured(new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id), 1);
+        career.UnlockReadyTechs(new TechTree([Validated], TestParts.Registry(), [Ticks]));
+        career.MeetCondition(Validated, Validated.SuccessConditions[0], [new("work-units-per-second", 1)]);
         var driver = new LoopDriver(career, techs: new TechTree([Validated], TestParts.Registry(), [Ticks]));
         PlaceMeterAndPowerOn(driver);
 
         var after = driver.Slice(TimeSpan.FromMilliseconds(4));
 
-        Assert.Equal(1e6, after.Career.Records[new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id)], 6);
+        Assert.Empty(driver.Loop.Runs);
+        Assert.Equal(1, after.Career.RecordsOf(Validated.Id).Values[new RecordId(Ticks.Id, Metric.WorkUnitsPerSecond.Id)]);
         Assert.Empty(driver.Events().OfType<TechSucceeded>());
     }
 
@@ -204,13 +291,14 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
-    public void A_tech_whose_validations_already_had_a_record_when_it_unlocks_is_not_announced_as_succeeded()
+    public void A_tech_unlocking_after_another_succeeded_on_the_same_validation_needs_a_trial_of_its_own()
     {
         var driver = Driver(techs: [Locked, Validated]);
         PlaceMeterAndPowerOn(driver);
         driver.Slice(TimeSpan.FromMilliseconds(4));
-        // Only the unlocked tech succeeds with the record; the locked one is not told.
+        // Only the unlocked tech succeeds with the trial; the locked one is not told.
         Assert.Equal([new TechSucceeded(Validated.Id, Validated.NameKey)], driver.Events().OfType<TechSucceeded>());
+        Assert.Empty(driver.Loop.Runs);
 
         driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
         driver.Slice(TimeSpan.FromMilliseconds(1));
@@ -218,6 +306,10 @@ public sealed class ValidationTests : IDisposable
         var events = driver.Events();
         Assert.Contains(new TechUnlocked(Locked.Id, Locked.NameKey), events);
         Assert.Empty(events.OfType<TechSucceeded>());
+        Assert.Single(driver.Loop.Runs);
+
+        driver.Slice(TimeSpan.FromMilliseconds(3));
+        Assert.Equal([new TechSucceeded(Locked.Id, Locked.NameKey)], driver.Events().OfType<TechSucceeded>());
     }
 
     [Fact]
@@ -247,7 +339,7 @@ public sealed class ValidationTests : IDisposable
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id);
         career.Inventory.Add(TestParts.Lever.Id, "pro");
-        var driver = new LoopDriver(career, techs: new TechTree([Validated], TestParts.Registry(), [Ticks]));
+        var driver = new LoopDriver(career, techs: new TechTree([Demanding], TestParts.Registry(), [Ticks]));
         driver.Send(id => new PlacePart(id, 5, TestParts.Lever.Id, "pro", default));
         PlaceMeterAndPowerOn(driver);
         var running = driver.Slice(TimeSpan.FromMilliseconds(1));
@@ -287,7 +379,7 @@ public sealed class ValidationTests : IDisposable
         var other = new TestValidation("test.other", TestParts.Meter.Id, 5000, startAt: [500, 1800], breakAt: 1500);
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Meter.Id);
-        var both = new TechData("test.both", "test.tech.both", [], validations: [Ticks.Id, other.Id], source: "both.json");
+        var both = new TechData("test.both", "test.tech.both", [], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0), new SuccessCondition(other.Id, "work-units-per-second", 0)], source: "both.json");
         var driver = new LoopDriver(career, techs: new TechTree([both], TestParts.Registry(), [Ticks, other]));
         PlaceMeterAndPowerOn(driver);
 
@@ -303,57 +395,108 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
-    public void A_record_only_rises()
+    public void A_success_condition_is_met_once_and_its_records_never_change()
     {
         var career = new Career();
-        var record = new RecordId("test.count", "work-units-per-second");
+        var condition = Validated.SuccessConditions[0];
 
-        Assert.True(career.Measured(record, 5));
-        Assert.False(career.Measured(record, 5));
-        Assert.False(career.Measured(record, 4));
-        Assert.False(career.Measured(record, double.NaN));
-        Assert.True(career.Measured(record, 6));
+        Assert.True(career.MeetCondition(Validated, condition, [new("work-units-per-second", 5), new("latency", 2)]));
+        Assert.False(career.MeetCondition(Validated, condition, [new("work-units-per-second", 9)]));
 
-        Assert.Equal(6, career.Records[record]);
+        Assert.True(career.IsConditionMet(Validated.Id, condition));
+        Assert.True(career.HasSucceeded(Validated));
+        Assert.Equal(5, career.RecordsOf(Validated.Id)[new RecordId("test.count", "work-units-per-second")]);
+        Assert.Equal(2, career.RecordsOf(Validated.Id)[new RecordId("test.count", "latency")]);
     }
 
     [Fact]
-    public void A_record_threshold_is_met_once_the_record_passes_it()
+    public void A_success_condition_is_reached_at_its_threshold_and_above()
+    {
+        var condition = new SuccessCondition("test.count", "work-units-per-second", 5);
+
+        Assert.False(condition.IsReachedBy(4.9));
+        Assert.True(condition.IsReachedBy(5));
+        Assert.True(condition.IsReachedBy(5.1));
+    }
+
+    [Fact]
+    public void A_tech_succeeds_only_when_all_its_success_conditions_are_met_and_a_tech_without_one_never_does()
     {
         var career = new Career();
-        var halfway = new TechData("test.halfway", "test.tech.halfway", [new RecordThreshold("test.count", "work-units-per-second", 5)]);
-        var techs = new TechTree([Validated, halfway], new PartRegistry(), [Ticks]);
+        var first = new SuccessCondition("test.count", "work-units-per-second", 0);
+        var second = new SuccessCondition("test.other", "work-units-per-second", 0);
+        var both = new TechData("test.both", "test.tech.both", [], successConditions: [first, second]);
+
+        career.MeetCondition(both, first, [new("work-units-per-second", 1)]);
+        Assert.False(career.HasSucceeded(both));
+
+        career.MeetCondition(both, second, [new("work-units-per-second", 1)]);
+        Assert.True(career.HasSucceeded(both));
+        Assert.False(career.HasSucceeded(new TechData("test.bare", "test.tech.bare", [])));
+    }
+
+    [Fact]
+    public void An_unlock_condition_naming_a_tech_is_met_once_that_tech_succeeded()
+    {
+        var career = new Career();
+        var techs = new TechTree([Validated, Recorded], new PartRegistry(), [Ticks]);
         career.UnlockReadyTechs(techs);
+        Assert.DoesNotContain(Recorded.Id, career.UnlockedTechs);
 
-        career.Measured(new RecordId("test.count", "work-units-per-second"), 5);
-        Assert.Empty(career.UnlockReadyTechs(techs));
+        career.MeetCondition(Validated, Validated.SuccessConditions[0], [new("work-units-per-second", 1)]);
 
-        career.Measured(new RecordId("test.count", "work-units-per-second"), 5.5);
-        Assert.Equal([halfway], career.UnlockReadyTechs(techs));
+        Assert.Equal([Recorded], career.UnlockReadyTechs(techs));
     }
 
     [Fact]
-    public void Records_are_saved_with_the_career_and_come_back()
+    public void Success_conditions_and_records_are_saved_with_the_career_and_come_back()
     {
         var data = new DataFolder(_folder.Path);
         var career = TestParts.Career();
-        career.Measured(new RecordId("test.count", "work-units-per-second"), 1234.5);
-        career.Measured(new RecordId("test.count", "latency"), 2);
-        career.Measured(new RecordId("other.blink", "work-units-per-second"), 3);
+        var count = new SuccessCondition("test.count", "work-units-per-second", 0);
+        var blink = new SuccessCondition("other.blink", "work-units-per-second", 0);
+        var tech = new TechData("test.saved", "test.tech.saved", [], successConditions: [count, blink, new SuccessCondition("other.blink", "latency", 100)]);
+        career.MeetCondition(tech, count, [new("work-units-per-second", 1234.5), new("latency", 2)]);
+        career.MeetCondition(tech, blink, [new("work-units-per-second", 3)]);
 
         data.SaveCareer("career-1", career, TestParts.Registry(), DateTimeOffset.UnixEpoch);
         var loaded = data.LoadCareer("career-1", TestParts.Registry());
 
-        Assert.Equal(career.Records.OrderBy(pair => pair.Key, RecordId.Comparer), loaded.Records.OrderBy(pair => pair.Key, RecordId.Comparer));
+        Assert.Equal(
+            career.RecordsOf(tech.Id).OrderBy(pair => pair.Key, RecordId.Comparer),
+            loaded.RecordsOf(tech.Id).OrderBy(pair => pair.Key, RecordId.Comparer));
+        Assert.True(loaded.IsConditionMet(tech.Id, count));
+        Assert.True(loaded.IsConditionMet(tech.Id, blink));
+        Assert.False(loaded.IsConditionMet(tech.Id, tech.SuccessConditions[2]));
+        Assert.False(loaded.HasSucceeded(tech));
     }
 
     [Fact]
-    public void A_threshold_on_a_metric_its_validation_does_not_take_is_a_load_error()
+    public void A_success_condition_on_a_metric_its_validation_does_not_take_is_a_load_error()
     {
-        var wrong = new TechData("test.wrong", "test.tech.wrong", [new RecordThreshold("test.count", "latency", 1)], source: "wrong.json");
+        var wrong = new TechData("test.wrong", "test.tech.wrong", [], successConditions: [new SuccessCondition("test.count", "latency", 1)], source: "wrong.json");
 
         var error = Assert.Throws<Mods.ModLoadException>(() => new TechTree([Validated, wrong], new PartRegistry(), [Ticks]));
         Assert.Contains("latency", error.Message);
+    }
+
+    [Fact]
+    public void An_unlock_condition_naming_an_unknown_tech_or_one_that_can_never_succeed_is_a_load_error()
+    {
+        var unknown = new TechData("test.unknown", "test.tech.unknown", [new SucceededTech("test.nothing")], source: "unknown.json");
+        var bare = new TechData("test.bare", "test.tech.bare", [], source: "bare.json");
+        var waiting = new TechData("test.waiting", "test.tech.waiting", [new SucceededTech(bare.Id)], source: "waiting.json");
+
+        Assert.Contains("test.nothing", Assert.Throws<Mods.ModLoadException>(() => new TechTree([unknown], new PartRegistry())).Message);
+        Assert.Contains("never does", Assert.Throws<Mods.ModLoadException>(() => new TechTree([bare, waiting], new PartRegistry())).Message);
+    }
+
+    [Fact]
+    public void Two_success_conditions_of_a_tech_on_the_same_metric_are_refused()
+    {
+        var condition = new SuccessCondition("test.count", "work-units-per-second", 0);
+
+        Assert.Throws<ArgumentException>(() => new TechData("test.twice", "test.tech.twice", [], successConditions: [condition, condition with { Threshold = 5 }]));
     }
 
     private static HintGiven Hint(LoopDriver driver, string techId = "test.validated")
@@ -395,13 +538,41 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
-    public void A_hint_changes_nothing_and_a_tech_the_game_does_not_know_is_refused()
+    public void A_hint_says_nothing_of_a_judge_once_the_tech_succeeded_and_still_gives_the_pointers()
     {
         var driver = Driver();
         PlaceMeterAndPowerOn(driver);
+        driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        Assert.Empty(Hint(driver).Seen);
+    }
+
+    [Fact]
+    public void A_hint_still_says_what_the_judge_saw_for_a_validation_another_condition_of_the_tech_waits_on()
+    {
+        var other = new TestValidation("test.other", TestParts.Meter.Id, 5000);
+        var both = new TechData(
+            "test.validated", "test.tech.validated", [],
+            successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0), new SuccessCondition(other.Id, "work-units-per-second", 0)], source: "both.json");
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id, 1);
+        var driver = new LoopDriver(career, techs: new TechTree([both], TestParts.Registry(), [Ticks, other]));
+        PlaceMeterAndPowerOn(driver);
+        driver.Slice(TimeSpan.FromMilliseconds(4));
+
+        var seen = Assert.Single(Hint(driver).Seen);
+
+        Assert.Equal(other.Id, seen.ValidationId);
+    }
+
+    [Fact]
+    public void A_hint_changes_nothing_and_a_tech_the_game_does_not_know_is_refused()
+    {
+        var driver = Driver(techs: Demanding);
+        PlaceMeterAndPowerOn(driver);
         var before = driver.Slice(TimeSpan.FromMilliseconds(1));
 
-        Hint(driver);
+        Hint(driver, Demanding.Id);
         var after = driver.Slice(TimeSpan.FromMilliseconds(1));
         var refused = driver.Send(id => new AskHint(id, "test.nothing"));
         driver.Slice(TimeSpan.Zero);

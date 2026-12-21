@@ -35,7 +35,8 @@ public sealed class TechTreeTests : IDisposable
               "core.ui.tech-tree.locked": "Locked",
               "core.ui.tech-tree.no-condition": "Unlocked when the career starts",
               "core.ui.tech-tree.part-placed": "Place on the main build: {part}",
-              "core.ui.tech-tree.record-above": "A record of {validation} above {threshold}",
+              "core.ui.tech-tree.tech-succeeded": "Succeed at {tech}",
+              "core.ui.tech-tree.success-condition": "Succeeds when {validation} reaches {threshold}",
               "core.ui.tech-tree.record": "Record of {validation}: {value}",
               "core.ui.tech-tree.no-record": "Record of {validation}: none yet",
               "core.validation.nop": "NOP",
@@ -62,16 +63,21 @@ public sealed class TechTreeTests : IDisposable
 
     private static TechTree Tree() => new(
         [
-            new TechData(Next, "core.tech.next", [new RecordThreshold(NopValidation.ValidationId, Metric.WorkUnitsPerSecond.Id, 2.5)]),
-            new TechData(Monitor, "core.tech.monitor", [new PartPlaced("core.breadboard")], validations: [NopValidation.ValidationId]),
+            new TechData(Next, "core.tech.next", [new SucceededTech(Monitor)]),
+            new TechData(Monitor, "core.tech.monitor", [new PartPlaced("core.breadboard")], successConditions: [new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", 2.5)]),
             new TechData(Start, "core.tech.start", [], batch: [new BatchPart("core.breadboard", 1)]),
         ],
         Parts(), [new NopValidation()]);
 
+    /// <summary>A career whose <see cref="Monitor"/> kept these records, its success condition met by them.</summary>
     private static CareerSummary Summary(long version, string[] unlocked, params (RecordId Id, double Value)[] records) => new(
         version, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked),
-        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record.Id, record.Value))));
+        records.Length == 0
+            ? null
+            : ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Monitor, new TechRecords(
+                ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record.Id, record.Value))),
+                ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, records.Select(record => record.Id).Where(id => id == Nop).Select(id => new SuccessConditionId(id.Validation, id.Metric))))));
 
     private TechNodeViewModel Node(string id) => _tree.Techs.Single(node => node.TechId == id);
 
@@ -83,7 +89,9 @@ public sealed class TechTreeTests : IDisposable
         Assert.All(_tree.Techs, node => Assert.Equal(("Locked", false), (node.State, node.IsUnlocked)));
         Assert.Equal(["Unlocked when the career starts"], Node(Start).Conditions);
         Assert.Equal(["Place on the main build: Breadboard"], Node(Monitor).Conditions);
-        Assert.Equal(["A record of NOP above 2.50 work units per second"], Node(Next).Conditions);
+        Assert.Equal(["Succeed at Monitor"], Node(Next).Conditions);
+        Assert.Empty(Node(Start).SuccessConditions);
+        Assert.Equal(["Succeeds when NOP reaches 2.50 work units per second"], Node(Monitor).SuccessConditions);
 
         _tree.Update(Summary(1, [Start, Monitor]));
 

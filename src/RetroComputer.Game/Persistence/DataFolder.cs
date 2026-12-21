@@ -155,7 +155,7 @@ public sealed class DataFolder
             Inventory = [.. career.Inventory.Copies.Select(copies =>
                 new InventoryCopiesFile { Part = copies.Key.PartId, Grade = copies.Key.Grade, Count = copies.Value })],
             UnlockedTechs = [.. career.UnlockedTechs],
-            Records = career.Records.Count > 0 ? RecordsFile(career) : null,
+            Records = RecordsFile(career),
             PartsPlaced = new SortedDictionary<string, List<string>>(
                 career.PartsPlaced.ToDictionary(entry => entry.Key, entry => entry.Value.ToList()), StringComparer.Ordinal),
             Drawers = career.DrawerLayout is { } layout
@@ -179,16 +179,12 @@ public sealed class DataFolder
         VersionedFile.Write(CareerFile(careerId), file, Schemas.Career, SaveFilesContext.Default.CareerFile);
     }
 
-    private static SortedDictionary<string, SortedDictionary<string, double>> RecordsFile(Career career)
+    private static SortedDictionary<string, TechRecordsFile>? RecordsFile(Career career)
     {
-        var records = new SortedDictionary<string, SortedDictionary<string, double>>(StringComparer.Ordinal);
-        foreach (var (record, value) in career.Records)
-        {
-            if (!records.TryGetValue(record.Validation, out var metrics))
-                records[record.Validation] = metrics = new SortedDictionary<string, double>(StringComparer.Ordinal);
-            metrics[record.Metric] = value;
-        }
-        return records;
+        var records = new SortedDictionary<string, TechRecordsFile>(StringComparer.Ordinal);
+        foreach (var (techId, kept) in career.RecordsByTech())
+            records[techId] = TechRecordsFile.Of(kept);
+        return records.Count > 0 ? records : null;
     }
 
     /// <summary>
@@ -225,11 +221,8 @@ public sealed class DataFolder
                 foreach (var part in parts)
                     career.RestorePartPlaced(tech, part);
             }
-            foreach (var (validation, metrics) in file.Records ?? [])
-            {
-                foreach (var (metric, value) in metrics)
-                    career.RestoreRecord(new RecordId(validation, metric), value);
-            }
+            foreach (var (techId, kept) in file.Records ?? [])
+                kept.RestoreTo(career, techId);
         }
         catch (ArgumentException exception)
         {

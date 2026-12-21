@@ -83,7 +83,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     [Fact]
-    public void The_first_record_of_NOP_unlocks_the_tech_which_pays_50_and_hands_out_a_28C256_60_wires_and_a_breadboard()
+    public void The_success_of_Bus_monitor_unlocks_the_tech_which_pays_50_and_hands_out_a_28C256_60_wires_and_a_breadboard()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var before = (career.Money, Wires: career.Inventory.Count("core.wire"), Boards: career.Inventory.Count("core.breadboard"));
@@ -91,8 +91,8 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         var events = RunAfterReset(career);
 
-        Assert.True(career.Records[NopRecord] > 0);
-        // The same record makes Bus monitor succeed: one event says both, for one announcement.
+        Assert.True(career.RecordsOf("core.bus-monitor")[NopRecord] > 0);
+        // The same trial makes Bus monitor succeed: one event says both, for one announcement.
         Assert.Contains(
             new TechUnlocked(TechId, "core.tech.rom-full-of-instructions", new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor")), events);
         Assert.Empty(events.OfType<TechSucceeded>());
@@ -113,7 +113,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         // The judge saw the reset read the vector at $FFFC and $FFFD, jump to it, and fetch $EA every two cycles: 16 NOPs
         // of two cycles at 10 Hz, 3.2 simulated seconds.
-        Assert.Equal(5, career.Records[NopRecord], 6);
+        Assert.Equal(5, career.RecordsOf("core.bus-monitor")[NopRecord], 6);
         Assert.Empty(events.OfType<Rejected>());
         Assert.Empty(events.OfType<ShortCircuit>());
     }
@@ -126,7 +126,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         RunAfterReset(career);
 
-        Assert.False(career.Records.ContainsKey(NopRecord));
+        Assert.False(career.RecordsOf("core.bus-monitor").ContainsKey(NopRecord));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Contains(0x8000, addresses);
         Assert.Contains(0x8001, addresses);
         Assert.DoesNotContain(0xEAEA, addresses);
-        Assert.True(career.Records[NopRecord] > 0);
+        Assert.True(career.RecordsOf("core.bus-monitor")[NopRecord] > 0);
     }
 
     [Fact]

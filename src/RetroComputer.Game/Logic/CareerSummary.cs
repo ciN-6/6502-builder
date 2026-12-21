@@ -12,15 +12,21 @@ namespace RetroComputer.Game.Logic;
 /// <param name="Money">The money.</param>
 /// <param name="Inventory">The copies in the inventory, by part and grade; a part and grade with none is absent.</param>
 /// <param name="UnlockedTechs">The ids of the unlocked techs.</param>
-/// <param name="Records">The best value each metric of each validation reached over a complete trial; none unless given.</param>
+/// <param name="Records">For each tech with a success condition met, the conditions met and its records; none unless given.</param>
 public sealed record CareerSummary(
     long Version, Money Money, ImmutableSortedDictionary<PartAtGrade, int> Inventory, ImmutableSortedSet<string> UnlockedTechs,
-    ImmutableSortedDictionary<RecordId, double>? Records = null)
+    ImmutableSortedDictionary<string, TechRecords>? Records = null)
 {
-    private static readonly ImmutableSortedDictionary<RecordId, double> NoRecords = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
+    private static readonly ImmutableSortedDictionary<string, TechRecords> NoRecords = ImmutableSortedDictionary.Create<string, TechRecords>(StringComparer.Ordinal);
 
-    /// <summary>The best value each metric of each validation reached over a complete trial.</summary>
-    public ImmutableSortedDictionary<RecordId, double> Records { get; init; } = Records ?? NoRecords;
+    /// <summary>For each tech with a success condition met, the conditions met and its records.</summary>
+    public ImmutableSortedDictionary<string, TechRecords> Records { get; init; } = Records ?? NoRecords;
+
+    /// <summary>What the career kept of a tech's success conditions; nothing met and no record for a tech with none yet.</summary>
+    public TechRecords RecordsOf(string techId) => Records.GetValueOrDefault(techId) ?? TechRecords.None;
+
+    /// <summary>Whether the tech has succeeded: it has success conditions, and all are met.</summary>
+    public bool HasSucceeded(TechData tech) => tech.HasSucceeded(RecordsOf(tech.Id));
 
     /// <summary>
     /// The Editor's image, 32 KiB from chip address <c>$0000</c>: the same array from one summary to the next until a write
@@ -58,7 +64,7 @@ public sealed record CareerSummary(
         career.Money,
         ImmutableSortedDictionary.CreateRange(career.Inventory.Copies),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, career.UnlockedTechs),
-        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, career.Records))
+        career.RecordsByTech())
     {
         Editor = career.Editor.Published,
         EditorSource = career.EditorSource,

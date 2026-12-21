@@ -13,8 +13,9 @@ using static RetroComputer.Presentation.Tests.ExplanationFixture;
 namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
-/// Hints in the Instruction panel, on request, for a tech with a validation, succeeded or not: first what the judge saw, then
-/// each written pointer, more precise than the last, in the player's language.
+/// Hints in the Instruction panel, on request, for a tech with a validation, succeeded or not: first what the judge saw, while
+/// the tech has a success condition on it unmet, then each written pointer, more precise than the last, in the player's
+/// language.
 /// </summary>
 public sealed class HintTests : IDisposable
 {
@@ -56,7 +57,7 @@ public sealed class HintTests : IDisposable
         var techs = new TechTree(
             [
                 new TechData(Tutorial, "core.tech.tutorial", []),
-                new TechData(Validated, "core.tech.validated", [], validations: [Count],
+                new TechData(Validated, "core.tech.validated", [], successConditions: [new SuccessCondition(Count, "work-units-per-second", 0)],
                     hints: ["core.validated.hint.1", "core.validated.hint.2", "core.validated.hint.3"]),
             ],
             parts, [new CountValidation()]);
@@ -87,10 +88,15 @@ public sealed class HintTests : IDisposable
         _panel.OnHintGiven(new HintGiven(asked.Id, Validated, [new WhatTheJudgeSaw(Count, "test.part.meter", watching, trialOpen, gap)]));
     }
 
+    /// <summary>A career whose <see cref="Validated"/> tech has met the success conditions on these records.</summary>
     private static CareerSummary Summary(params RecordId[] records) => new(
         1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
         ImmutableSortedSet.Create(StringComparer.Ordinal, Tutorial, Validated),
-        ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record, 5.0))));
+        records.Length == 0
+            ? null
+            : ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Validated, new TechRecords(
+                ImmutableSortedDictionary.CreateRange(RecordId.Comparer, records.Select(record => KeyValuePair.Create(record, 5.0))),
+                ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, records.Select(record => new SuccessConditionId(record.Validation, record.Metric))))));
 
     [Fact]
     public void Hints_come_in_order_what_the_judge_saw_then_each_pointer_and_stay_shown()
@@ -175,18 +181,24 @@ public sealed class HintTests : IDisposable
     }
 
     [Fact]
-    public void A_succeeded_tech_keeps_its_hints_and_asking_says_what_the_judge_saw()
+    public void A_succeeded_tech_keeps_the_pointers_already_shown_and_no_longer_says_what_the_judge_saw()
     {
         Ask(Opcode);
+        Ask(Opcode);
+        Assert.Equal(["What the judge of Count saw: Expected `$EA`, saw `$00`.", "Seat the W65C02S."], Shown());
+
         _panel.Update(Summary(new RecordId(Count, "work-units-per-second")));
 
-        // Its build may stop working later: the hints stay as they were before it succeeded.
+        // The judge no longer looks at the build: what it saw is gone, the pointer stays.
         Assert.True(_panel.HasHints);
         Assert.True(_panel.CanAskHint);
-        Assert.Single(Shown());
+        Assert.Equal(["Seat the W65C02S."], Shown());
 
-        Ask(new Gap("test.gap.opcode", 0xEA, 0xFF));
-        Assert.Equal(["What the judge of Count saw: Expected `$EA`, saw `$FF`.", "Seat the W65C02S."], Shown());
+        // The game answers a hint for a succeeded tech with no judge: the next pointer shows, nothing more of the judge.
+        _panel.AskHintCommand.Execute(null);
+        var asked = Assert.IsType<AskHint>(_channels.Sent[^1]);
+        _panel.OnHintGiven(new HintGiven(asked.Id, Validated, []));
+        Assert.Equal(["Seat the W65C02S.", "It costs $8.00."], Shown());
     }
 
     [Fact]

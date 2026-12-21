@@ -138,7 +138,7 @@ public sealed class RotationViewTests : IDisposable
         public void OnSnapshot(Snapshot snapshot)
         {
             SimulatedTime = snapshot.SimulatedTime;
-            if (snapshot.Career?.Records is { } records && records.TryGetValue(RotationRecord, out var record))
+            if (snapshot.Career?.RecordsOf("core.assembly").Values is { } records && records.TryGetValue(RotationRecord, out var record))
                 Record = record;
         }
 

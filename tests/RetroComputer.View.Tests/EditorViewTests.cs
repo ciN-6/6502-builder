@@ -123,7 +123,14 @@ public sealed class EditorViewTests : IDisposable
             ["inventory"] = new JsonObject { ["core.wire"] = 20 },
             ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", "core.the-bare-processor"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
-            ["records"] = new JsonObject { ["core.nop"] = new JsonObject { ["work-units-per-second"] = 2.5 } },
+            ["records"] = new JsonObject
+            {
+                ["core.bus-monitor"] = new JsonObject
+                {
+                    ["met"] = new JsonObject { ["core.nop"] = new JsonArray("work-units-per-second") },
+                    ["values"] = new JsonObject { ["core.nop"] = new JsonObject { ["work-units-per-second"] = 2.5 } },
+                },
+            },
             ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
         };

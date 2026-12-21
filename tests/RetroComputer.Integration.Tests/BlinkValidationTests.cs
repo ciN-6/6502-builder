@@ -64,7 +64,7 @@ public sealed class BlinkValidationTests : IDisposable
         Assert.All(alternating, pattern => Assert.True(pattern is 0x55 or 0xAA));
         Assert.Contains(progress, each => each > 1 && each < 8);
         // Eight alternations, 60 cycles at 10 Hz from the first $55: 6 simulated seconds.
-        Assert.Equal(8 / 6.0, career.Records[BlinkRecord], 6);
+        Assert.Equal(8 / 6.0, career.RecordsOf("core.rom-full-of-instructions")[BlinkRecord], 6);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class BlinkValidationTests : IDisposable
         while (loop.TryTakeEvent(out var gameEvent))
             events.Add(gameEvent);
 
-        Assert.False(career.Records.ContainsKey(BlinkRecord));
+        Assert.False(career.RecordsOf("core.rom-full-of-instructions").ContainsKey(BlinkRecord));
         var seen = Assert.Single(Assert.Single(events.OfType<HintGiven>()).Seen);
         Assert.Equal(new WhatTheJudgeSaw("core.blink", "core.part.led", true, false, new Gap("core.blink.gap.leds", 8, 7)), seen);
     }

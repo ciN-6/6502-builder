@@ -156,7 +156,7 @@ public sealed class CareerSavingTests : IDisposable
     {
         var shop = new TechData(
             "test.shop", "test.tech.shop", [], [new(TestParts.Lever.Id, 1)],
-            validations: ["test.shop.validation"],
+            successConditions: [new SuccessCondition("test.shop.validation", "work-units-per-second", 0)],
             unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "shop.json");
         var follower = TestTechs.Follower(shop);
         var techs = TestTechs.Tree(shop, follower);

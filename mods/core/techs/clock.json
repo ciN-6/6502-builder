@@ -6,7 +6,6 @@
   "money": 20,
   "panels": [],
   "simulationSpeedCeiling": 1,
-  "validations": [],
   "partsToPlace": [
     { "part": "core.clock-module", "count": 1 }
   ]

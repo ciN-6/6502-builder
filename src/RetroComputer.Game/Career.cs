@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RetroComputer.Game.Drawers;
 using RetroComputer.Modding;
 
@@ -12,7 +13,8 @@ public sealed class Career
 {
     private readonly SortedSet<string> _unlockedTechs = new(StringComparer.Ordinal);
 
-    private readonly SortedDictionary<RecordId, double> _records = new(RecordId.Comparer);
+    /// <summary>For each tech, the success conditions met and the records of the trials that met them.</summary>
+    private readonly Dictionary<string, TechState> _records = new(StringComparer.Ordinal);
 
     /// <summary>For each locked tech, the parts of its "part placed" unlock conditions placed so far.</summary>
     private readonly SortedDictionary<string, SortedSet<string>> _partsPlaced = new(StringComparer.Ordinal);
@@ -84,10 +86,22 @@ public sealed class Career
     }
 
     /// <summary>
-    /// Its records: the best value each metric of each validation reached over a complete trial on the main build.
-    /// A metric with no complete trial yet has none.
+    /// The records of a tech: the value each metric took over the complete trial that met one of its success conditions,
+    /// kept once and never changed. A metric with none has none.
     /// </summary>
-    public IReadOnlyDictionary<RecordId, double> Records => _records;
+    public IReadOnlyDictionary<RecordId, double> RecordsOf(string techId) => StateOf(techId).Values;
+
+    /// <summary>The techs that have a success condition met, with what the career kept of them, as a summary shows it.</summary>
+    internal ImmutableSortedDictionary<string, TechRecords> RecordsByTech()
+    {
+        var records = ImmutableSortedDictionary.CreateBuilder<string, TechRecords>(StringComparer.Ordinal);
+        foreach (var (techId, state) in _records)
+        {
+            if (state.Met.Count > 0 || state.Values.Count > 0)
+                records.Add(techId, state.ToRecords());
+        }
+        return records.ToImmutable();
+    }
 
     /// <summary>Where the panels of its drawers sit; <see langword="null"/> for the default arrangement.</summary>
     public DrawerLayout? DrawerLayout { get; set; }
@@ -135,7 +149,7 @@ public sealed class Career
         var unlocked = new List<TechData>();
         foreach (var tech in techs.Techs)
         {
-            if (_unlockedTechs.Contains(tech.Id) || !AreMet(tech)) continue;
+            if (_unlockedTechs.Contains(tech.Id) || !AreMet(tech, techs)) continue;
 
             _unlockedTechs.Add(tech.Id);
             _partsPlaced.Remove(tech.Id);
@@ -148,28 +162,110 @@ public sealed class Career
     }
 
     /// <summary>
-    /// A complete trial on the main build measured a metric: its record rises if the value beats it, or is set if there
-    /// was none. Record thresholds are not checked here: <see cref="UnlockReadyTechs"/> does.
+    /// Makes room, in the career, for the success conditions of a tech to be met later: <see cref="MeetCondition"/> then
+    /// allocates nothing. Done when the judges are refreshed, never while a trial completes.
     /// </summary>
-    /// <param name="record">The validation and the metric.</param>
-    /// <param name="value">What the metric measured over the trial.</param>
-    /// <returns>Whether the record changed.</returns>
-    public bool Measured(RecordId record, double value)
+    /// <param name="techId">The tech's id.</param>
+    /// <param name="conditions">How many of its success conditions may be met.</param>
+    /// <param name="records">How many records those may keep, at most.</param>
+    internal void MakeRoomToMeet(string techId, int conditions, int records)
     {
-        if (!double.IsFinite(value)) return false;
-        if (_records.TryGetValue(record, out var best) && best >= value) return false;
-        _records[record] = value;
+        var state = EnsureStateOf(techId);
+        state.Met.EnsureCapacity(state.Met.Count + conditions);
+        state.Values.EnsureCapacity(state.Values.Count + records);
+    }
+
+    /// <summary>
+    /// A complete trial on the main build reached a success condition of an unlocked tech: it is met for good, and the
+    /// trial's metrics become the tech's records, each kept as first written. Does nothing for a condition already met.
+    /// Whether this unlocks techs is for <see cref="UnlockReadyTechs"/>. Allocates nothing once
+    /// <see cref="MakeRoomToMeet"/> made room for it, which the logic loop does when the judges are refreshed.
+    /// </summary>
+    /// <param name="tech">The tech whose condition it is.</param>
+    /// <param name="condition">The condition, one of the tech's.</param>
+    /// <param name="trial">What each metric of the condition's validation measured over the trial.</param>
+    /// <returns>Whether the condition was met just now.</returns>
+    public bool MeetCondition(TechData tech, SuccessCondition condition, ReadOnlySpan<KeyValuePair<string, double>> trial)
+    {
+        ArgumentNullException.ThrowIfNull(tech);
+        ArgumentNullException.ThrowIfNull(condition);
+        if (!HasCondition(tech, condition) || IsConditionMet(tech.Id, condition))
+            return false;
+
+        var state = EnsureStateOf(tech.Id);
+        state.Met.Add(condition.Id);
+        foreach (var (metric, value) in trial)
+        {
+            if (double.IsFinite(value))
+                state.Values.TryAdd(new RecordId(condition.ValidationId, metric), value);
+        }
         return true;
+    }
+
+    private static bool HasCondition(TechData tech, SuccessCondition condition)
+    {
+        for (var i = 0; i < tech.SuccessConditions.Count; i++)
+        {
+            if (tech.SuccessConditions[i] == condition)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the tech's success condition is met.</summary>
+    public bool IsConditionMet(string techId, SuccessCondition condition) => StateOf(techId).IsMet(condition.Id);
+
+    /// <summary>Whether the tech has succeeded: it has success conditions, and all are met. Read from them, never stored.</summary>
+    public bool HasSucceeded(TechData tech)
+    {
+        ArgumentNullException.ThrowIfNull(tech);
+        return tech.HasSucceeded(StateOf(tech.Id));
+    }
+
+    /// <summary>Whether the tech has a success condition on the validation that is not met.</summary>
+    public bool HasUnmetConditionOn(TechData tech, string validationId)
+    {
+        ArgumentNullException.ThrowIfNull(tech);
+        return tech.HasUnmetConditionOn(validationId, StateOf(tech.Id));
     }
 
     /// <summary>Whether the tech is unlocked.</summary>
     public bool IsUnlocked(string techId) => _unlockedTechs.Contains(techId);
 
-    /// <summary>Whether the metric of the validation has a record.</summary>
-    public bool HasRecord(RecordId record) => _records.ContainsKey(record);
+    /// <summary>A record kept earlier, as a saved career brings it back.</summary>
+    internal void RestoreRecord(string techId, RecordId record, double value) => EnsureStateOf(techId).Values[record] = value;
 
-    /// <summary>A record reached earlier, as a saved career brings it back.</summary>
-    internal void RestoreRecord(RecordId record, double value) => _records[record] = value;
+    /// <summary>A success condition met earlier, as a saved career brings it back.</summary>
+    internal void RestoreConditionMet(string techId, SuccessConditionId condition) => EnsureStateOf(techId).Met.Add(condition);
+
+    /// <summary>What the career kept of a tech; nothing met and no record for a tech with none yet.</summary>
+    private TechState StateOf(string techId) => _records.TryGetValue(techId, out var state) ? state : NoState;
+
+    private TechState EnsureStateOf(string techId)
+    {
+        if (!_records.TryGetValue(techId, out var state))
+            _records[techId] = state = new TechState();
+        return state;
+    }
+
+    private static readonly TechState NoState = new();
+
+    /// <summary>
+    /// The conditions met and the records of one tech. Hash-based, so that room made at refresh is enough for what is
+    /// kept while a trial completes.
+    /// </summary>
+    private sealed class TechState : IMetConditions
+    {
+        public Dictionary<RecordId, double> Values { get; } = [];
+
+        public HashSet<SuccessConditionId> Met { get; } = [];
+
+        public bool IsMet(SuccessConditionId condition) => Met.Contains(condition);
+
+        public TechRecords ToRecords() => new(
+            ImmutableSortedDictionary.CreateRange(RecordId.Comparer, Values),
+            ImmutableSortedSet.CreateRange(SuccessConditionId.Comparer, Met));
+    }
 
     /// <summary>A tech unlocked earlier, as a saved career brings it back: nothing is handed out again.</summary>
     internal void RestoreUnlocked(string techId) => _unlockedTechs.Add(techId);
@@ -182,15 +278,14 @@ public sealed class Career
         parts.Add(partId);
     }
 
-    private bool AreMet(TechData tech)
+    private bool AreMet(TechData tech, TechTree techs)
     {
         foreach (var condition in tech.UnlockConditions)
         {
             var met = condition switch
             {
                 PartPlaced placed => _partsPlaced.TryGetValue(tech.Id, out var parts) && parts.Contains(placed.PartId),
-                RecordThreshold threshold => _records.TryGetValue(new RecordId(threshold.ValidationId, threshold.Metric), out var record)
-                    && record > threshold.Threshold,
+                SucceededTech succeeded => techs.TryGet(succeeded.TechId, out var awaited) && HasSucceeded(awaited),
                 _ => false,
             };
             if (!met) return false;
