@@ -117,7 +117,7 @@ public sealed class RotationValidationTests : IDisposable
         loop.RunSlice();
 
         Assert.Equal(RejectionKeys.GradeNotAvailable, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
-        Assert.Equal("slow", career.EquipmentGrades["core.clock-module"]);
+        Assert.Equal(0, career.Inventory.Count("core.clock-module"));
     }
 
     [Fact]
@@ -135,29 +135,42 @@ public sealed class RotationValidationTests : IDisposable
         loop.RunSlice();
 
         Assert.Equal(RejectionKeys.MoneyNotPositive, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
-        Assert.Equal("slow", career.EquipmentGrades["core.clock-module"]);
+        Assert.Equal(0, career.Inventory.Count("core.clock-module"));
     }
 
     [Fact]
-    public void Bought_after_Assembly_the_500_Hz_grade_takes_the_clock_module_on_the_build_up_to_500_Hz_and_the_trial_runs_faster()
+    public void Bought_after_Assembly_a_500_Hz_clock_module_in_place_of_the_slow_one_makes_the_trial_run_faster()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var clock = new HandClock();
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
         var money = career.Money.Cents;
+        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var slow));
+        var controls = career.MainWorkbench.Build.Controls.Where(control => control.Key.PartId == Clock).ToList();
 
+        // The copy bought comes at its grade; the one on the build keeps its own until it is swapped for it.
         loop.Send(new Buy(10, "core.clock-module", "fast", 1));
-        loop.Send(new SetControl(11, Clock, "frequency", 8));
         loop.RunSlice();
-        var events = Events(loop);
-
-        Assert.Empty(events.OfType<Rejected>());
-        Assert.Equal("fast", career.EquipmentGrades["core.clock-module"]);
-        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var module));
-        Assert.Equal("fast", module.Grade);
+        Assert.Empty(Events(loop).OfType<Rejected>());
+        Assert.Equal(1, career.Inventory.Count("core.clock-module", "fast"));
+        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var kept));
+        Assert.Equal("slow", kept.Grade);
         Assert.Equal(money - 3000, career.Money.Cents);
 
-        events = Run(loop, clock, 2_000 * Millisecond);
+        loop.Send(new RemovePart(11, Clock));
+        loop.Send(new PlacePart(12, Clock, "core.clock-module", "fast", slow.Position, slow.PlantedPins, slow.Orientation));
+        var command = 13L;
+        foreach (var ((_, control), value) in controls)
+            loop.Send(new SetControl(command++, Clock, control, value));
+        loop.Send(new SetControl(command, Clock, "frequency", 8));
+        loop.RunSlice();
+        Assert.Empty(Events(loop).OfType<Rejected>());
+        Assert.True(career.MainWorkbench.Build.TryGetPart(Clock, out var module));
+        Assert.Equal("fast", module.Grade);
+        Assert.Equal(1, career.Inventory.Count("core.clock-module", "slow"));
+        Assert.Equal(0, career.Inventory.Count("core.clock-module", "fast"));
+
+        var events = Run(loop, clock, 2_000 * Millisecond);
         Assert.Empty(events.OfType<Rejected>());
         // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
         Assert.Equal(18 / 0.324, career.Records[RotationRecord], 6);

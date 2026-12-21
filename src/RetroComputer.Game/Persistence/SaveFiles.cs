@@ -20,12 +20,10 @@ internal sealed class CareerFile
     /// <summary>In cents.</summary>
     public long Money { get; init; }
 
-    public SortedDictionary<string, int>? Inventory { get; init; }
+    /// <summary>The copies in the inventory, by part then grade.</summary>
+    public List<InventoryCopiesFile>? Inventory { get; init; }
 
     public List<string>? UnlockedTechs { get; init; }
-
-    /// <summary>The grade of each piece of equipment owned, by part id.</summary>
-    public SortedDictionary<string, string>? EquipmentGrades { get; init; }
 
     /// <summary>The records: for each validation, the best value of each of its metrics.</summary>
     public SortedDictionary<string, SortedDictionary<string, double>>? Records { get; init; }
@@ -50,6 +48,18 @@ internal sealed class CareerFile
 
     /// <summary>The ids of its workbenches, each saved in <c>workbenches/&lt;id&gt;.json</c>.</summary>
     public List<string>? Workbenches { get; init; }
+}
+
+/// <summary>The copies of a part at one grade in the inventory.</summary>
+internal sealed class InventoryCopiesFile
+{
+    /// <summary>The part's namespaced id: <c>core.clock-module</c>.</summary>
+    public required string Part { get; init; }
+
+    /// <summary>The grade's id; none for a part without grades.</summary>
+    public string? Grade { get; init; }
+
+    public int Count { get; init; }
 }
 
 internal sealed class InstructionPanelFile

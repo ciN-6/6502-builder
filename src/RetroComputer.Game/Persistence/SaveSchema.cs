@@ -39,6 +39,7 @@ public sealed class SaveSchema
 /// <param name="Settings">Of <c>settings.json</c>.</param>
 public sealed record SaveSchemas(SaveSchema Career, SaveSchema Workbench, SaveSchema Settings)
 {
-    /// <summary>The game's own: no migration yet, every file at version 1.</summary>
-    public static SaveSchemas Current { get; } = new(new SaveSchema(), new SaveSchema(), new SaveSchema());
+    /// <summary>The game's own.</summary>
+    public static SaveSchemas Current { get; } = new(
+        new SaveSchema([CareerMigrations.OneGradePerCopy]), new SaveSchema(), new SaveSchema());
 }

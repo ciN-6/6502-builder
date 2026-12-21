@@ -151,7 +151,7 @@ internal static class TestParts
         career.Inventory.Add(Inverter.Id, 2);
         career.Inventory.Add(Noise.Id, 1);
         career.Inventory.Add(Thrower.Id, 1);
-        career.Inventory.Add(Knob.Id, 1);
+        career.Inventory.Add(Knob.Id, "good", 1);
         career.Inventory.Add(Resistor.Id, 2);
         return career;
     }

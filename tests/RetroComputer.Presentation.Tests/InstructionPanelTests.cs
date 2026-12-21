@@ -54,8 +54,8 @@ public sealed class InstructionPanelTests : IDisposable
     private string ShownText() => Text(Assert.IsType<Paragraph>(Assert.Single(_panel.Document!.Blocks)).Inlines);
 
     private static CareerSummary Summary(long version, params string[] unlocked) => new(
-        version, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal));
+        version, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+        ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked));
 
     [Fact]
     public void Before_any_tech_unlocks_the_panel_shows_no_explanation()

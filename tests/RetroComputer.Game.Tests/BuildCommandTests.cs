@@ -23,8 +23,8 @@ public sealed class BuildCommandTests
         var part = Assert.Single(snapshot.Topology.Parts);
         Assert.Equal(new PlacedPart(Board, TestParts.Board.Id, null, new WorkbenchPoint(1000, 2000), []), part.Part with { PlantedPins = [] });
         Assert.True(snapshot.Topology.Version > topologyBefore);
-        Assert.Equal(1, snapshot.Career.Inventory[TestParts.Board.Id]);
-        Assert.Equal(2, careerBefore.Inventory[TestParts.Board.Id]);
+        Assert.Equal(1, snapshot.Career.Copies(TestParts.Board.Id));
+        Assert.Equal(2, careerBefore.Copies(TestParts.Board.Id));
         Assert.True(snapshot.Career.Version > careerBefore.Version);
         Assert.Empty(driver.Events());
     }
@@ -40,13 +40,13 @@ public sealed class BuildCommandTests
         var wire = Assert.Single(placed.Topology.Wires);
         Assert.Equal(10, wire.Wire.Id);
         Assert.Equal([new WorkbenchPoint(50, 50)], wire.Wire.Bends);
-        Assert.Equal(9, placed.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(9, placed.Career.Copies(TestParts.Wire.Id));
 
         driver.Send(id => new RemoveWire(id, 10));
         var removed = driver.Slice();
 
         Assert.Empty(removed.Topology.Wires);
-        Assert.Equal(10, removed.Career.Inventory[TestParts.Wire.Id]);
+        Assert.Equal(10, removed.Career.Copies(TestParts.Wire.Id));
         Assert.Empty(driver.Events());
     }
 
@@ -59,7 +59,7 @@ public sealed class BuildCommandTests
         var snapshot = driver.Slice();
 
         Assert.Equal([Board, 2], snapshot.Topology.Parts.Select(part => part.Part.Id));
-        Assert.Equal(2, snapshot.Career.Inventory[TestParts.Inverter.Id]);
+        Assert.Equal(2, snapshot.Career.Copies(TestParts.Inverter.Id));
         Assert.True(driver.Career.MainWorkbench.Build.IsFree(Board, "a2"));
         Assert.Empty(driver.Events());
     }
@@ -113,7 +113,7 @@ public sealed class BuildCommandTests
     {
         // One inverter only, which the circuit uses up.
         var career = TestParts.Career();
-        career.Inventory.TryTake(TestParts.Inverter.Id);
+        career.Inventory.TryTake(TestParts.Inverter.Id, null);
         var driver = new LoopDriver(career);
         driver.PlaceInverterCircuit();
         driver.Send(id => new AddWire(id, 10, TestParts.Wire.Id, null, Hole("a3"), Hole("b2")));

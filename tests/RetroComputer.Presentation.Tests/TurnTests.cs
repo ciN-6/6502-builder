@@ -33,8 +33,7 @@ public sealed class TurnTests
     private static Career CareerWithAClock()
     {
         var career = TestParts.Career();
-        career.Inventory.Add(ClockModule.Data.Id);
-        career.OwnGrade(ClockModule.Data.Id, ClockModule.Fast);
+        career.Inventory.Add(ClockModule.Data.Id, ClockModule.Fast);
         return career;
     }
 

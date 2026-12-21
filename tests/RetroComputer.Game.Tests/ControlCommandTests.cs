@@ -15,7 +15,7 @@ public sealed class ControlCommandTests
     private static LoopDriver PoweredLever(string grade = "pro")
     {
         var career = TestParts.Career();
-        career.Inventory.Add(TestParts.Lever.Id);
+        career.Inventory.Add(TestParts.Lever.Id, grade);
         var driver = new LoopDriver(career);
         driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, grade, default));
         driver.Send(id => new SetPower(id, On: true));
@@ -71,7 +71,7 @@ public sealed class ControlCommandTests
     public void A_control_operated_switched_off_is_kept_and_the_chip_starts_from_it_at_power_on()
     {
         var career = TestParts.Career();
-        career.Inventory.Add(TestParts.Lever.Id);
+        career.Inventory.Add(TestParts.Lever.Id, "pro");
         var driver = new LoopDriver(career);
         driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, "pro", default));
         driver.Send(id => new SetControl(id, Lever, "level", 2));
@@ -101,7 +101,7 @@ public sealed class ControlCommandTests
     public void A_control_set_in_the_same_batch_as_its_part_is_placed_reaches_the_running_chip()
     {
         var driver = PoweredLever();
-        driver.Career.Inventory.Add(TestParts.Lever.Id);
+        driver.Career.Inventory.Add(TestParts.Lever.Id, "pro");
 
         driver.Send(id => new PlacePart(id, 6, TestParts.Lever.Id, "pro", new WorkbenchPoint(500, 0)));
         driver.Send(id => new SetControl(id, 6, "push", 1));
@@ -120,15 +120,15 @@ public sealed class ControlCommandTests
         var driver = new LoopDriver(career, techs: new TechTree([tech], TestParts.Registry()));
 
         var start = driver.Slice();
-        Assert.Equal("basic", career.EquipmentGrades[TestParts.Lever.Id]);
-        Assert.Equal("basic", start.Career.EquipmentGrades[TestParts.Lever.Id]);
+        Assert.Equal(1, career.Inventory.Count(TestParts.Lever.Id, "basic"));
+        Assert.Equal([new KeyValuePair<PartAtGrade, int>(new(TestParts.Lever.Id, "basic"), 1)], start.Career.Inventory);
 
         var refused = driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, "pro", default));
         driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, "basic", default));
         var placed = driver.Slice();
 
         var rejected = Assert.IsType<Rejected>(Assert.Single(driver.Events().OfType<Rejected>()));
-        Assert.Equal((refused, RejectionKeys.GradeNotOwned), (rejected.CommandId, rejected.MessageKey));
+        Assert.Equal((refused, RejectionKeys.NotInInventory), (rejected.CommandId, rejected.MessageKey));
         Assert.Equal("basic", Assert.Single(placed.Topology.Parts).Part.Grade);
     }
 }

@@ -75,8 +75,8 @@ public sealed class CareerTests
 
         career.OnEvent(new TechUnlocked("core.reset", "core.tech.reset.name"));
         career.Instruction.Update(new CareerSummary(
-            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
-            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.reset"), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, "core.reset")));
 
         Assert.Equal("core.reset", career.Instruction.TechId);
         Assert.Same(career.Instruction, career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Instruction).Content);

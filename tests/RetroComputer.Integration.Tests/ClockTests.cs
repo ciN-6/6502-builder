@@ -39,8 +39,8 @@ public sealed class ClockTests : IDisposable
         Assert.Contains(new TechUnlocked("core.clock", "core.tech.clock"), client.Events);
         Assert.Equal(["core.clock", "core.the-bare-processor"], built.Career.UnlockedTechs);
         Assert.Equal(new Money(4000), built.Career.Money);
-        Assert.Equal(1, built.Career.Inventory["core.clock-module"]);
-        Assert.Equal("slow", built.Career.EquipmentGrades["core.clock-module"]);
+        Assert.Equal(1, built.Career.Copies("core.clock-module", "slow"));
+        Assert.Equal(1, built.Career.Copies("core.clock-module"));
     }
 
     [Fact]
@@ -110,13 +110,12 @@ public sealed class ClockTests : IDisposable
         var clock = opened.Topology.Parts.Single(part => part.Part.Id == Clock);
         Assert.Equal([2, 1, 0], clock.ControlValues);
         Assert.Equal("slow", clock.Part.Grade);
-        Assert.Equal("slow", opened.Career.EquipmentGrades["core.clock-module"]);
     }
 
     /// <summary>Plugs the clock module into row j from column 40 and wires GND, +5 V and CLK, the last to PHI2's strip; RESB is tied high.</summary>
     private static void PlaceClock(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.Inventory.ContainsKey("core.clock-module"));
+        client.WaitForAllCommands(snapshot => snapshot.Career.Copies("core.clock-module") > 0);
         client.Send(id => new PlacePart(id, Clock, "core.clock-module", "slow", new WorkbenchPoint(3900, 1400),
             [new(1, Board, "j40"), new(2, Board, "j41"), new(3, Board, "j42")]));
         var wire = 30;

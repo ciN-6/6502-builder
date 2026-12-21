@@ -152,7 +152,7 @@ public sealed class CareerSavingTests : IDisposable
     }
 
     [Fact]
-    public void A_debt_and_a_better_grade_of_equipment_bought_come_back_with_the_career()
+    public void A_debt_and_the_copies_at_each_grade_come_back_with_the_career()
     {
         var shop = new TechData(
             "test.shop", "test.tech.shop", [], [new(TestParts.Lever.Id, 1)],
@@ -169,7 +169,8 @@ public sealed class CareerSavingTests : IDisposable
         var opened = driver.Slice();
 
         Assert.Equal(new Money(-800), opened.Career.Money);
-        Assert.Equal("pro", opened.Career.EquipmentGrades[TestParts.Lever.Id]);
+        Assert.Equal(1, opened.Career.Copies(TestParts.Lever.Id, "pro"));
+        Assert.Equal(1, opened.Career.Copies(TestParts.Lever.Id, "basic"));
     }
 
     [Fact]

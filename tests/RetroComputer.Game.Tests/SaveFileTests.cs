@@ -33,7 +33,7 @@ public sealed class SaveFileTests : IDisposable
         build.Add(new PlacedWire(4, TestParts.Wire.Id, null, CircuitPoint.AtHole(1, "b1"), CircuitPoint.AtPin(3, 1), [new(50, 60)]));
         build.SetControl(3, "mode", 2);
         career.MainWorkbench.LastSeed = 0xDEAD_BEEF_0000_0001;
-        career.OwnGrade(TestParts.Knob.Id, "good");
+        career.Inventory.Add(TestParts.Knob.Id, "good", 2);
         career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
         career.PartPlaced(career.MainWorkbench, TestParts.High.Id, TestTechs.Tree(TestTechs.HighAndLow));
         career.DrawerLayout = new DrawerLayout([
@@ -58,7 +58,6 @@ public sealed class SaveFileTests : IDisposable
             $"money {career.Money}", $"seed {workbench.LastSeed}",
             .. career.Inventory.Copies.Select(copies => $"inventory {copies.Key} {copies.Value}"),
             .. career.UnlockedTechs.Select(tech => $"unlocked {tech}"),
-            .. career.EquipmentGrades.Select(owned => $"owned {owned.Key} {owned.Value}"),
             .. placed, .. parts, .. wires, .. controls, .. layout ?? []]);
     }
 
@@ -73,7 +72,7 @@ public sealed class SaveFileTests : IDisposable
         Assert.Equal(Describe(career), Describe(loaded));
         Assert.Contains("unlocked test.start", Describe(loaded));
         Assert.Contains("test.high-and-low: test.high", Describe(loaded));
-        Assert.Contains("owned test.knob good", Describe(loaded));
+        Assert.Contains("inventory PartAtGrade { PartId = test.knob, Grade = good } 3", Describe(loaded));
         Assert.Contains("(3, mode) = 2", Describe(loaded));
     }
 
@@ -84,12 +83,14 @@ public sealed class SaveFileTests : IDisposable
 
         var career = JsonNode.Parse(File.ReadAllText(_data.CareerFile("career-1")))!.AsObject();
         Assert.Equal("schemaVersion", career.First().Key);
-        Assert.Equal(1, (int)career["schemaVersion"]!);
+        Assert.Equal(2, (int)career["schemaVersion"]!);
         Assert.Equal("career", (string)career["mode"]!);
         Assert.Equal(12_000, (long)career["money"]!);
         Assert.Equal("Left", (string)career["drawers"]![0]!["side"]!);
         Assert.Equal(["main"], career["workbenches"]!.AsArray().Select(id => (string)id!));
-        Assert.Equal("good", (string)career["equipmentGrades"]!["test.knob"]!);
+        var knobs = career["inventory"]!.AsArray().Single(copies => (string)copies!["part"]! == "test.knob")!;
+        Assert.Equal(("good", 3), ((string)knobs["grade"]!, (int)knobs["count"]!));
+        Assert.Null(career["equipmentGrades"]);
 
         var workbench = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!.AsObject();
         Assert.Equal(1, (int)workbench["schemaVersion"]!);
@@ -162,7 +163,7 @@ public sealed class SaveFileTests : IDisposable
     {
         _data.SaveCareer("career-1", SomeCareer(), TestParts.Registry(), Noon);
         var path = _data.CareerFile("career-1");
-        var newer = File.ReadAllText(path).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2", StringComparison.Ordinal);
+        var newer = File.ReadAllText(path).Replace("\"schemaVersion\": 2", "\"schemaVersion\": 3", StringComparison.Ordinal);
         File.WriteAllText(path, newer);
 
         var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
@@ -200,6 +201,37 @@ public sealed class SaveFileTests : IDisposable
         Assert.Equal(2, schema.Version);
         data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
         Assert.Equal(2, VersionedFile.VersionOf(data.CareerFile("career-1")));
+    }
+
+    [Fact]
+    public void A_career_of_version_1_gives_each_copy_of_equipment_the_grade_the_career_owned()
+    {
+        // Version 1: the inventory counted copies by part alone, and the career owned one grade of each piece of equipment.
+        _folder.Write("saves/career-1/career.json", """
+            {
+              "schemaVersion": 1, "mode": "career", "savedAt": "2026-12-14T12:00:00+00:00", "money": 500,
+              "inventory": { "test.knob": 2, "test.lever": 3, "test.wire": 7 },
+              "unlockedTechs": [],
+              "equipmentGrades": { "test.lever": "pro" }
+            }
+            """);
+
+        var career = _data.LoadCareer("career-1", TestParts.Registry());
+
+        // The copies of equipment take the grade the career owned; those of another part with grades, its first grade,
+        // which they were placed at.
+        Assert.Equal(
+            [
+                new KeyValuePair<PartAtGrade, int>(new(TestParts.Knob.Id, "cheap"), 2),
+                new KeyValuePair<PartAtGrade, int>(new(TestParts.Lever.Id, "pro"), 3),
+                new KeyValuePair<PartAtGrade, int>(new(TestParts.Wire.Id, null), 7),
+            ],
+            career.Inventory.Copies);
+        Assert.Equal(new Money(500), career.Money);
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        Assert.Equal(2, VersionedFile.VersionOf(_data.CareerFile("career-1")));
+        Assert.Equal(career.Inventory.Copies, _data.LoadCareer("career-1", TestParts.Registry()).Inventory.Copies);
     }
 
     [Fact]

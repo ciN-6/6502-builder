@@ -4,8 +4,10 @@ using Avalonia.VisualTree;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Persistence;
+using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation.Screens;
+using RetroComputer.Presentation.Workbenches;
 using RetroComputer.View.Explanations;
 using RetroComputer.View.Screens;
 using static RetroComputer.View.Tests.Ui;
@@ -34,7 +36,7 @@ public sealed class RotationViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Buying_the_500_Hz_grade_opens_the_knob_three_hints_show_and_the_LEDs_rotate_to_a_record()
+    public void A_500_Hz_clock_module_bought_and_swapped_for_the_slow_one_opens_the_knob_three_hints_show_and_the_LEDs_rotate_to_a_record()
     {
         var data = new DataFolder(_folder);
         CopyReference(data);
@@ -53,7 +55,8 @@ public sealed class RotationViewTests : IDisposable
         var knob = workbench.Layout.Part(Clock)!.Origin + ClockModuleDrawing.KnobBounds.Centre;
         Assert.Equal(4, workbench.Layout.ControlAt(knob)!.Values);
 
-        // The 500 Hz grade, for sale in the Shop since Assembly: bought, the knob opens its nine positions.
+        // The 500 Hz grade, for sale in the Shop since Assembly: a copy bought goes into the Inventory at that grade, and
+        // swapped for the slow module on the build, in the same holes, its knob opens its nine positions.
         var left = Find<DrawerView>(window, "LeftDrawer");
         var tab = left.GetVisualDescendants().OfType<Border>()
             .Single(border => border.Classes.Contains("tab") && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Shop"));
@@ -66,7 +69,18 @@ public sealed class RotationViewTests : IDisposable
                 && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Classes.Contains("name") && text.Text == "Clock module, 500 Hz"));
         Until(() => shop.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("shop-item")) > 0);
         Click(window, Grade().GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("buy")));
+        var fast = new PartAtGrade(ClockModule.Data.Id, ClockModule.Fast);
+        Until(() => workbench.Inventory.Items.Any(item => item.Copies == fast));
+        Assert.Equal(4, workbench.Layout.ControlAt(knob)!.Values);
+
+        var body = PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data));
+        var middle = workbench.Layout.Part(Clock)!.Origin + body.Centre;
+        workbench.RemoveAt(middle);
+        Until(() => workbench.Layout.Part(Clock) is null);
+        workbench.Inventory.TakeCommand.Execute(workbench.Inventory.Items.Single(item => item.Copies == fast));
+        workbench.PlaceInHand(middle);
         Until(() => workbench.Layout.ControlAt(knob)?.Values == 9);
+        Assert.Contains(workbench.Inventory.Items, item => item.Copies == new PartAtGrade(ClockModule.Data.Id, "slow"));
         while (workbench.Layout.ControlAt(knob)!.Value != 8)
         {
             var value = workbench.Layout.ControlAt(knob)!.Value;
