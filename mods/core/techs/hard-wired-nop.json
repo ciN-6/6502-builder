@@ -1,0 +1,38 @@
+{
+  "id": "core.hard-wired-nop",
+  "nameKey": "core.tech.hard-wired-nop",
+  "unlockConditions": [],
+  "money": 80,
+  "unlockedParts": [
+    { "part": "core.w65c02s", "sale": "unlock" },
+    { "part": "core.breadboard", "sale": "unlock" },
+    { "part": "core.power-module", "sale": "unlock" },
+    { "part": "core.wire", "sale": "unlock" },
+    { "part": "core.clock-module", "sale": "unlock" },
+    { "part": "core.resistor-1k", "sale": "unlock" },
+    { "part": "core.push-button", "sale": "unlock" },
+    { "part": "core.arduino-mega", "sale": "unlock" },
+    { "part": "core.cable-2", "sale": "completion" },
+    { "part": "core.cable-4", "sale": "completion" },
+    { "part": "core.cable-8", "sale": "completion" }
+  ],
+  "panels": ["core.console"],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.nop", "metric": "work-units-per-second", "threshold": 0 } ],
+  "hints": [
+    "core.tech.hard-wired-nop.hint.1",
+    "core.tech.hard-wired-nop.hint.2",
+    "core.tech.hard-wired-nop.hint.3",
+    "core.tech.hard-wired-nop.hint.4",
+    "core.tech.hard-wired-nop.hint.5"
+  ],
+  "partsToPlace": [
+    { "part": "core.w65c02s", "count": 1 },
+    { "part": "core.breadboard", "count": 1 },
+    { "part": "core.power-module", "count": 1 },
+    { "part": "core.clock-module", "count": 1 },
+    { "part": "core.resistor-1k", "count": 9 },
+    { "part": "core.push-button", "count": 1 },
+    { "part": "core.arduino-mega", "count": 1 }
+  ]
+}

@@ -28,7 +28,7 @@ public sealed class CoreModTests
             ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"],
+            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
@@ -79,18 +79,18 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void The_cables_go_on_sale_once_Bus_monitor_is_completed_which_is_when_A_ROM_full_of_instructions_unlocks()
+    public void The_cables_go_on_sale_once_A_hard_wired_NOP_is_completed_which_is_when_A_ROM_full_of_instructions_unlocks()
     {
         string[] cables = ["core.cable-2", "core.cable-4", "core.cable-8"];
-        Assert.True(Loaded.Techs.TryGet("core.bus-monitor", out var busMonitor));
+        Assert.True(Loaded.Techs.TryGet("core.hard-wired-nop", out var hardWiredNop));
         Assert.Equal([.. cables.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion))],
-            busMonitor.UnlockedParts.Where(part => part.Sale == SaleMoment.Completion));
+            hardWiredNop.UnlockedParts.Where(part => part.Sale == SaleMoment.Completion));
 
         var shop = new Shop(Loaded.Parts, Loaded.Techs);
-        string[] untilBusMonitor = ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor"];
+        string[] untilHardWiredNop = ["core.hard-wired-nop"];
 
-        Assert.DoesNotContain(shop.Offers(untilBusMonitor), offer => cables.Contains(offer.PartId));
-        var offers = shop.Offers([.. untilBusMonitor, "core.rom-full-of-instructions"]);
+        Assert.DoesNotContain(shop.Offers(untilHardWiredNop), offer => cables.Contains(offer.PartId));
+        var offers = shop.Offers([.. untilHardWiredNop, "core.rom-full-of-instructions"]);
         foreach (var (cable, price) in cables.Zip(new long[] { 50, 75, 100 }))
             Assert.Contains(new ShopOffer(cable, PartData.StandardGradeId, new Money(price), ShopOfferKind.Copies), offers);
     }
@@ -101,10 +101,7 @@ public sealed class CoreModTests
         var shop = new Shop(Loaded.Parts, Loaded.Techs);
         var expected = new Dictionary<string, string[]>
         {
-            ["core.the-bare-processor"] = ["core.w65c02s", "core.breadboard", "core.power-module", "core.wire"],
-            ["core.clock"] = ["core.clock-module"],
-            ["core.reset"] = ["core.resistor-1k", "core.push-button"],
-            ["core.bus-monitor"] = ["core.arduino-mega"],
+            ["core.hard-wired-nop"] = ["core.w65c02s", "core.breadboard", "core.power-module", "core.wire", "core.clock-module", "core.resistor-1k", "core.push-button", "core.arduino-mega"],
             ["core.rom-full-of-instructions"] = ["core.at28c256", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer"],
         };
         foreach (var (techId, partIds) in expected)
@@ -122,21 +119,18 @@ public sealed class CoreModTests
     public void The_fast_clock_module_is_on_sale_once_Assembly_is_completed_and_not_before()
     {
         var shop = new Shop(Loaded.Parts, Loaded.Techs);
-        string[] untilAssembly = ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"];
+        string[] untilAssembly = ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly"];
 
         Assert.DoesNotContain(shop.Offers(untilAssembly), offer => offer.PartId == "core.clock-module" && offer.Grade == "fast");
         Assert.Contains(shop.Offers(untilAssembly), offer => offer.PartId == "core.clock-module" && offer.Grade != "fast");
     }
 
     [Fact]
-    public void The_techs_unlock_in_the_same_order_as_before_partPlaced_included()
+    public void The_techs_unlock_in_a_chain_from_A_hard_wired_NOP()
     {
-        Assert.Equal(
-            ["core.the-bare-processor", "core.clock", "core.reset", "core.bus-monitor", "core.rom-full-of-instructions", "core.assembly"],
-            Loaded.Techs.Techs.Select(tech => tech.Id));
-        Assert.Equal(["core.the-bare-processor"], Loaded.Techs.PrerequisitesOf("core.clock"));
-        Assert.Equal(["core.clock"], Loaded.Techs.PrerequisitesOf("core.reset"));
-        Assert.Equal(["core.reset"], Loaded.Techs.PrerequisitesOf("core.bus-monitor"));
+        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly" }, Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Empty(Loaded.Techs.PrerequisitesOf("core.hard-wired-nop"));
+        Assert.Equal(["core.hard-wired-nop"], Loaded.Techs.PrerequisitesOf("core.rom-full-of-instructions"));
     }
 
     [Fact]
@@ -230,42 +224,24 @@ public sealed class CoreModTests
     private static UnlockedPart AtUnlock(string partId) => new(partId, null, SaleMoment.Unlock);
 
     [Fact]
-    public void Clock_unlocks_once_the_processor_is_placed_and_puts_the_clock_module_on_sale_and_pays_20()
+    public void A_hard_wired_NOP_is_unlocked_at_the_start_puts_the_first_parts_on_sale_and_pays_80()
     {
-        Assert.True(Loaded.Techs.TryGet("core.clock", out var tech));
-
-        Assert.Equal([new PartPlaced("core.w65c02s")], tech.UnlockConditions);
-        Assert.Equal([AtUnlock("core.clock-module")], tech.UnlockedParts);
-        Assert.Equal(new Money(2000), tech.Money);
-        Assert.Equal(1, tech.SimulationSpeedCeiling);
-        Assert.Empty(tech.Validations);
-    }
-
-    [Fact]
-    public void Clock_s_explanation_shows_PHI2_and_quotes_the_clock_module_s_grades()
-    {
-        var document = Explanations().Document("core.clock")!;
-
-        var figure = Assert.Single(document.Blocks.OfType<Figure>());
-        Assert.Equal(("pinout", "core.w65c02s highlight=37"), (figure.Kind, figure.Arguments));
-        Assert.Contains(new ReferenceTarget("core.w65c02s", 37), References(document.Blocks));
-        Assert.Contains(new ReferenceTarget("core.clock-module", 3), References(document.Blocks));
-        Assert.Contains("10 Hz", TextOf(document.Blocks));
-        Assert.Contains("500 Hz", TextOf(document.Blocks));
-    }
-
-    [Fact]
-    public void The_bare_processor_puts_the_first_parts_on_sale_and_pays_20_with_no_unlock_condition()
-    {
-        Assert.True(Loaded.Techs.TryGet("core.the-bare-processor", out var tech));
+        Assert.True(Loaded.Techs.TryGet("core.hard-wired-nop", out var tech));
 
         Assert.Empty(tech.UnlockConditions);
         Assert.Equal(
-            [AtUnlock("core.w65c02s"), AtUnlock("core.breadboard"), AtUnlock("core.power-module"), AtUnlock("core.wire")],
-            tech.UnlockedParts);
-        Assert.Equal(new Money(2000), tech.Money);
+            new[] { "core.w65c02s", "core.breadboard", "core.power-module", "core.wire", "core.clock-module", "core.resistor-1k", "core.push-button", "core.arduino-mega" }.Select(AtUnlock),
+            tech.UnlockedParts.Where(part => part.Sale == SaleMoment.Unlock));
+        Assert.Equal(
+            new[] { "core.cable-2", "core.cable-4", "core.cable-8" }.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion)),
+            tech.UnlockedParts.Where(part => part.Sale == SaleMoment.Completion));
+        Assert.Equal(new Money(8000), tech.Money);
+        Assert.Equal(["core.console"], tech.Panels);
         Assert.Equal(1, tech.SimulationSpeedCeiling);
-        Assert.Empty(tech.Validations);
+        Assert.Equal([new SuccessCondition("core.nop", "work-units-per-second", 0)], tech.SuccessConditions);
+        Assert.Equal(
+            ["core.tech.hard-wired-nop.hint.1", "core.tech.hard-wired-nop.hint.2", "core.tech.hard-wired-nop.hint.3", "core.tech.hard-wired-nop.hint.4", "core.tech.hard-wired-nop.hint.5"],
+            tech.Hints);
     }
 
     /// <summary>The provisional lists, until the review of the techs: what each explanation has the player place, wires aside.</summary>
@@ -274,10 +250,10 @@ public sealed class CoreModTests
     {
         PartToPlace[] PartsOf(string techId) => [.. Loaded.Techs.Techs.Single(tech => tech.Id == techId).PartsToPlace];
 
-        Assert.Equal([new("core.w65c02s", 1), new("core.breadboard", 1), new("core.power-module", 1)], PartsOf("core.the-bare-processor"));
-        Assert.Equal([new("core.clock-module", 1)], PartsOf("core.clock"));
-        Assert.Equal([new("core.resistor-1k", 1), new("core.push-button", 1)], PartsOf("core.reset"));
-        Assert.Equal([new("core.arduino-mega", 1), new("core.resistor-1k", 9)], PartsOf("core.bus-monitor"));
+        Assert.Equal(
+            [new("core.w65c02s", 1), new("core.breadboard", 1), new("core.power-module", 1), new("core.clock-module", 1),
+             new("core.resistor-1k", 9), new("core.push-button", 1), new("core.arduino-mega", 1)],
+            PartsOf("core.hard-wired-nop"));
         Assert.Equal(
             [new("core.breadboard", 2), new("core.at28c256", 1), new("core.74hc00", 1), new("core.w65c22", 1), new("core.led", 8),
              new("core.resistor-220", 8), new("core.programmer", 1)],
@@ -295,49 +271,11 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void Reset_unlocks_once_the_clock_module_is_placed_and_puts_1k_resistors_and_a_push_button_on_sale_and_pays_20()
-    {
-        Assert.True(Loaded.Techs.TryGet("core.reset", out var tech));
-
-        Assert.Equal([new PartPlaced("core.clock-module")], tech.UnlockConditions);
-        Assert.Equal([AtUnlock("core.resistor-1k"), AtUnlock("core.push-button")], tech.UnlockedParts);
-        Assert.Equal(new Money(2000), tech.Money);
-        Assert.Empty(tech.Validations);
-    }
-
-    [Fact]
-    public void Reset_s_explanation_shows_RESB_active_low_and_references_the_resistor_and_the_button()
-    {
-        var document = Explanations().Document("core.reset")!;
-
-        var figure = Assert.Single(document.Blocks.OfType<Figure>());
-        Assert.Equal(("pinout", "core.w65c02s highlight=40"), (figure.Kind, figure.Arguments));
-        var references = References(document.Blocks).ToList();
-        Assert.Contains(new ReferenceTarget("core.w65c02s", 40), references);
-        Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
-        Assert.Contains(new ReferenceTarget("core.push-button"), references);
-        Assert.Contains("active low", TextOf(document.Blocks));
-        Assert.Contains("reset vector", TextOf(document.Blocks));
-    }
-
-    [Fact]
-    public void Bus_monitor_unlocks_once_the_push_button_is_placed_and_puts_the_Arduino_Mega_on_sale_and_pays_20()
-    {
-        Assert.True(Loaded.Techs.TryGet("core.bus-monitor", out var tech));
-
-        Assert.Equal([new PartPlaced("core.push-button")], tech.UnlockConditions);
-        Assert.Equal(AtUnlock("core.arduino-mega"), Assert.Single(tech.UnlockedParts, part => part.Sale == SaleMoment.Unlock));
-        Assert.Equal(new Money(2000), tech.Money);
-        Assert.Equal([new SuccessCondition("core.nop", "work-units-per-second", 0)], tech.SuccessConditions);
-        Assert.Equal(["core.tech.bus-monitor.hint.1", "core.tech.bus-monitor.hint.2", "core.tech.bus-monitor.hint.3"], tech.Hints);
-    }
-
-    [Fact]
-    public void A_ROM_full_of_instructions_unlocks_once_Bus_monitor_succeeded_and_puts_the_EEPROM_a_74HC00_a_65C22_LEDs_220_resistors_wires_a_breadboard_and_the_programmer_on_sale_and_pays_50()
+    public void A_ROM_full_of_instructions_unlocks_once_A_hard_wired_NOP_succeeded_and_puts_the_EEPROM_a_74HC00_a_65C22_LEDs_220_resistors_wires_a_breadboard_and_the_programmer_on_sale_and_pays_50()
     {
         Assert.True(Loaded.Techs.TryGet("core.rom-full-of-instructions", out var tech));
 
-        Assert.Equal([new SucceededTech("core.bus-monitor")], tech.UnlockConditions);
+        Assert.Equal([new SucceededTech("core.hard-wired-nop")], tech.UnlockConditions);
         Assert.Equal(
             new[] { "core.at28c256", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer" }.Select(AtUnlock),
             tech.UnlockedParts);
@@ -418,22 +356,37 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void Bus_monitor_s_explanation_wires_the_Arduino_to_the_bus_hard_wires_EA_and_steps_through_the_reset()
+    public void A_hard_wired_NOP_s_explanation_follows_the_build_from_the_CPU_to_the_stepping_and_references_its_parts()
     {
-        var document = Explanations().Document("core.bus-monitor")!;
+        var document = Explanations().Document("core.hard-wired-nop")!;
 
-        var figure = Assert.Single(document.Blocks.OfType<Figure>());
-        Assert.Equal(("pinout", "core.w65c02s highlight=26,27,28,29,30,31,32,33,34"), (figure.Kind, figure.Arguments));
+        var figures = document.Blocks.OfType<Figure>().Select(figure => (figure.Kind, figure.Arguments)).ToList();
+        Assert.Equal(
+            [("pinout", "core.w65c02s highlight=2,4,6,8,21,36,38"), ("pinout", "core.w65c02s highlight=37"), ("pinout", "core.w65c02s highlight=40"),
+             ("pinout", "core.w65c02s highlight=26,27,28,29,30,31,32,33,34")],
+            figures);
         var references = References(document.Blocks).ToList();
+        Assert.Contains(new ReferenceTarget("core.power-module"), references);
+        foreach (var pin in new[] { 8, 25, 34, 37, 40 })
+            Assert.Contains(new ReferenceTarget("core.w65c02s", pin), references);
+        Assert.Contains(new ReferenceTarget("core.clock-module", 3), references);
         foreach (var pin in new[] { 2, 3, 22, 52, 39, 53, 74 })
             Assert.Contains(new ReferenceTarget("core.arduino-mega", pin), references);
-        Assert.Contains(new ReferenceTarget("core.w65c02s", 25), references);
-        Assert.Contains(new ReferenceTarget("core.w65c02s", 34), references);
         Assert.Contains(new ReferenceTarget("core.resistor-1k"), references);
+        Assert.Contains(new ReferenceTarget("core.push-button"), references);
         var text = TextOf(document.Blocks);
+        Assert.Contains("active low", text);
         Assert.Contains("noise", text);
         Assert.Contains("reset vector", text);
         Assert.Contains("NOP", text);
+        Assert.Contains("10 Hz", text);
+        Assert.Contains("500 Hz", text);
+        Assert.DoesNotContain("watch A0 to A15", text);
+        string[] headings = ["CPU on the breadboard", "power", "inputs high", "clock", "Arduino", "Reset, seen on the bus", "Data and R/W", "Hard-wire a NOP", "Step through it"];
+        var found = document.Blocks.OfType<Heading>().Where(heading => heading.Level == 2).Select(heading => TextOf([heading])).ToList();
+        Assert.Equal(headings.Length, found.Count);
+        for (var i = 0; i < headings.Length; i++)
+            Assert.Contains(headings[i], found[i], StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -458,17 +411,6 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void The_bare_processor_s_explanation_draws_the_pinout_of_its_processor_and_references_its_parts()
-    {
-        var document = Explanations().Document("core.the-bare-processor")!;
-
-        var figure = Assert.Single(document.Blocks.OfType<Figure>());
-        Assert.Equal(("pinout", "core.w65c02s highlight=2,4,6,8,21,36,38"), (figure.Kind, figure.Arguments));
-        Assert.Contains(new ReferenceTarget("core.w65c02s", 8), References(document.Blocks));
-        Assert.Contains(new ReferenceTarget("core.power-module"), References(document.Blocks));
-    }
-
-    [Fact]
     public void Every_hint_of_core_reads_in_English_with_no_error_and_points_at_parts_and_pins_that_exist()
     {
         var hints = Hints();
@@ -476,7 +418,13 @@ public sealed class CoreModTests
         var errors = hints.Errors(Localizer.English);
 
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
-        var third = hints.Pointer("core.tech.bus-monitor.hint.3");
+        Assert.Equal(
+            [new ReferenceTarget("core.w65c02s", 37)],
+            References([hints.Pointer("core.tech.hard-wired-nop.hint.2")]));
+        Assert.Equal(
+            [new ReferenceTarget("core.w65c02s", 40), new ReferenceTarget("core.resistor-1k"), new ReferenceTarget("core.push-button")],
+            References([hints.Pointer("core.tech.hard-wired-nop.hint.3")]));
+        var third = hints.Pointer("core.tech.hard-wired-nop.hint.5");
         Assert.Equal(
             [new ReferenceTarget("core.resistor-1k"), new ReferenceTarget("core.w65c02s", 40)],
             References([third]));

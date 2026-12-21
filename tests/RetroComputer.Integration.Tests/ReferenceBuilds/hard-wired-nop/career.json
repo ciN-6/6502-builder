@@ -14,10 +14,7 @@
     }
   ],
   "unlockedTechs": [
-    "core.bus-monitor",
-    "core.clock",
-    "core.reset",
-    "core.the-bare-processor"
+    "core.hard-wired-nop"
   ],
   "partsPlaced": {},
   "workbenches": [

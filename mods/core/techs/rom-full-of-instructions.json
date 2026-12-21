@@ -1,7 +1,7 @@
 {
   "id": "core.rom-full-of-instructions",
   "nameKey": "core.tech.rom-full-of-instructions",
-  "unlockConditions": [ { "succeeded": "core.bus-monitor" } ],
+  "unlockConditions": [ { "succeeded": "core.hard-wired-nop" } ],
   "money": 50,
   "unlockedParts": [
     { "part": "core.at28c256", "sale": "unlock" },

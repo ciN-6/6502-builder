@@ -154,7 +154,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
 /// <summary>A tech in the Tech tree: its name, whether it is unlocked or succeeded, its unlock conditions and its records.</summary>
 public sealed partial class TechNodeViewModel(string techId, Action<string> choose) : ObservableObject
 {
-    /// <summary>The tech's id: <c>core.bus-monitor</c>.</summary>
+    /// <summary>The tech's id: <c>core.hard-wired-nop</c>.</summary>
     public string TechId { get; } = techId;
 
     /// <summary>Its translated name.</summary>

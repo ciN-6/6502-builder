@@ -8,7 +8,7 @@ namespace RetroComputer.Game;
 /// </summary>
 public sealed class TechData
 {
-    /// <param name="id">The id, prefixed with the mod's id and a dot: <c>core.the-bare-processor</c>.</param>
+    /// <param name="id">The id, prefixed with the mod's id and a dot: <c>core.hard-wired-nop</c>.</param>
     /// <param name="nameKey">The key of the tech's translated name.</param>
     /// <param name="unlockConditions">Its unlock conditions, all required; none for a tech unlocked when the career starts.</param>
     /// <param name="money">The money it pays when it unlocks; nothing by default.</param>
@@ -65,7 +65,7 @@ public sealed class TechData
         Source = source;
     }
 
-    /// <summary>The id, prefixed with the mod's id: <c>core.the-bare-processor</c>.</summary>
+    /// <summary>The id, prefixed with the mod's id: <c>core.hard-wired-nop</c>.</summary>
     public string Id { get; }
 
     /// <summary>The key of the tech's translated name.</summary>
@@ -207,7 +207,7 @@ public abstract record UnlockCondition
 }
 
 /// <summary>An unlock condition met once the tech has succeeded. That tech is a prerequisite.</summary>
-/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 public sealed record SucceededTech(string TechId) : UnlockCondition;
 
 /// <summary>

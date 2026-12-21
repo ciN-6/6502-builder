@@ -17,7 +17,7 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// <em>Reset</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1, step 5.
+/// The reset circuit of <em>A hard-wired NOP</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1.
 /// The build is sent through the workbench's gestures; the push-button is held down with the mouse, then let go.
 /// </summary>
 public sealed class ResetViewTests : IDisposable
@@ -64,8 +64,6 @@ public sealed class ResetViewTests : IDisposable
         Buy(Career, Clock);
         Drop(Clock, Hole("j40") + PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data)).Centre);
 
-        // Placing the clock module unlocks Reset: ten resistors and a push-button.
-        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Reset");
         Buy(Career, Button);
         Buy(Career, Resistor, 10);
 
@@ -89,7 +87,7 @@ public sealed class ResetViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.Pressed == 1 && _received.Resb == NetValue.Strong0);
 
-        // For the author's screenshot: the reset circuit up close, the button held, the Instruction panel explaining Reset.
+        // For the author's screenshot: the reset circuit up close, the button held, the Instruction panel explaining A hard-wired NOP.
         Career.Drawers.Right.Resize(560);
         Click(_window, Find<Button>(_window, "ZoomToFitButton"));
         var (x, y) = Workbench.ToViewport(Hole("e9"));

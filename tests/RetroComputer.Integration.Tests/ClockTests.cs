@@ -7,7 +7,7 @@ using RetroComputer.Simulation;
 namespace RetroComputer.Integration.Tests;
 
 /// <summary>
-/// The second tech of a career, <em>Clock</em>, played through the three channels on the real logic thread, with
+/// The clock of <em>A hard-wired NOP</em>, played through the three channels on the real logic thread, with
 /// the core mod: scenarios, stage 1, step 4. The clock module is plugged into row j from column 40 (GND, +5V, CLK),
 /// its strips wired to the bottom rails and to PHI2.
 /// </summary>
@@ -28,27 +28,12 @@ public sealed class ClockTests : IDisposable
     }
 
     [Fact]
-    public void Placing_the_processor_unlocks_Clock_which_puts_the_clock_module_on_sale_and_pays_20()
-    {
-        using var client = new FakeClient(CoreMod.Loaded, new Career());
-        client.WaitFor(_ => true);
-
-        TheBareProcessorTests.PlaceMainBuild(client);
-        var built = client.WaitForAllCommands();
-
-        Assert.Contains(new TechUnlocked("core.clock", "core.tech.clock"), client.Events);
-        Assert.Equal(["core.clock", "core.the-bare-processor"], built.Career.UnlockedTechs);
-        Assert.Equal(new Money(4000 - TheBareProcessorTests.MainBuildCost), built.Career.Money);
-        Assert.Equal(0, built.Career.Copies("core.clock-module"));
-    }
-
-    [Fact]
     public void Wired_to_PHI2_the_clock_moves_the_address_bus_at_its_rhythm_and_a_press_in_step_mode_advances_one_cycle()
     {
         // Ten looks per bus cycle, however busy the machine: none goes by unseen.
         using var client = new FakeClient(CoreMod.Loaded, new Career(), timePerLook: TimeSpan.FromMilliseconds(10));
         client.WaitFor(_ => true);
-        TheBareProcessorTests.PlaceMainBuild(client);
+        HardWiredNopTests.PlaceMainBuild(client);
         PlaceClock(client);
         client.Send(id => new SetControl(id, Clock, "frequency", 3));
         client.WaitForAllCommands();
@@ -94,7 +79,7 @@ public sealed class ClockTests : IDisposable
         using (var client = new FakeClient(CoreMod.Loaded, career: null, data))
         {
             client.Send(id => new NewCareer(id));
-            TheBareProcessorTests.PlaceMainBuild(client);
+            HardWiredNopTests.PlaceMainBuild(client);
             PlaceClock(client);
             client.Send(id => new SetControl(id, Clock, "frequency", 2));
             client.Send(id => new SetControl(id, Clock, "step-mode", 1));
@@ -114,9 +99,8 @@ public sealed class ClockTests : IDisposable
     /// <summary>Plugs the clock module into row j from column 40 and wires GND, +5 V and CLK, the last to PHI2's strip; RESB is tied high.</summary>
     private static void PlaceClock(FakeClient client)
     {
-        client.WaitForAllCommands(snapshot => snapshot.Career.UnlockedTechs.Contains("core.clock"));
-        TheBareProcessorTests.Buy(client, "core.clock-module");
-        TheBareProcessorTests.Buy(client, "core.wire", 10);
+        HardWiredNopTests.Buy(client, "core.clock-module");
+        HardWiredNopTests.Buy(client, "core.wire", 10);
         client.Send(id => new PlacePart(id, Clock, "core.clock-module", "slow", new WorkbenchPoint(3900, 1400),
             [new(1, Board, "j40"), new(2, Board, "j41"), new(3, Board, "j42")]));
         var wire = 30;

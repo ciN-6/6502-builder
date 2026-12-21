@@ -164,7 +164,7 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
             ["savedAt"] = "2026-12-15T00:00:00+00:00",
             ["money"] = 13000,
             ["inventory"] = new JsonObject(),
-            ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", Tech, "core.the-bare-processor"),
+            ["unlockedTechs"] = new JsonArray("core.hard-wired-nop", Tech),
             ["equipmentGrades"] = new JsonObject(),
             ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),

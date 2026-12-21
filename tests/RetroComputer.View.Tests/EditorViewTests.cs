@@ -111,7 +111,7 @@ public sealed class EditorViewTests : IDisposable
         window.Close();
     }
 
-    /// <summary>A career whose NOP record is set, as <em>Bus monitor</em> leaves it, before the tech it unlocks has unlocked.</summary>
+    /// <summary>A career whose NOP record is set, as <em>A hard-wired NOP</em> leaves it, before the tech it unlocks has unlocked.</summary>
     private static void SaveCareer(DataFolder data)
     {
         var careerFile = new JsonObject
@@ -121,11 +121,11 @@ public sealed class EditorViewTests : IDisposable
             ["savedAt"] = "2026-12-15T00:00:00+00:00",
             ["money"] = 8000,
             ["inventory"] = new JsonObject { ["core.wire"] = 20 },
-            ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", "core.the-bare-processor"),
+            ["unlockedTechs"] = new JsonArray("core.hard-wired-nop"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
             ["records"] = new JsonObject
             {
-                ["core.bus-monitor"] = new JsonObject
+                ["core.hard-wired-nop"] = new JsonObject
                 {
                     ["met"] = new JsonObject { ["core.nop"] = new JsonArray("work-units-per-second") },
                     ["values"] = new JsonObject { ["core.nop"] = new JsonObject { ["work-units-per-second"] = 2.5 } },
