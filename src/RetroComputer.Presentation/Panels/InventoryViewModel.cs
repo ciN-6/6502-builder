@@ -83,7 +83,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     public void EmptyHand() => SetInHand(null);
 
     /// <summary>The first wire left, to draw a wire with when the hand is empty.</summary>
-    public InventoryItemViewModel? FirstWire => Items.FirstOrDefault(item => item.Gesture == PartGesture.Wire);
+    public InventoryItemViewModel? FirstWire => Items.FirstOrDefault(item => item.Gesture == PartGesture.Wire && item.Data?.Package is WirePackage { Conductors: 1 });
 
     private void SetInHand(InventoryItemViewModel? item)
     {

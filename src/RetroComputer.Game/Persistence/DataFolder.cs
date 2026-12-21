@@ -302,6 +302,12 @@ public sealed class DataFolder
                 : throw new InvalidOperationException($"The part '{partId}' is in the build but not in the registry.");
     }
 
+    private static WireEndFile ToFile(WireEnd end) => new()
+    {
+        Plugs = [.. end.Plugs.Select(ToFile)],
+        Orientation = end.Orientation == Orientation.None ? null : (int)end.Orientation,
+    };
+
     private static CircuitPointFile ToFile(CircuitPoint point) =>
         point.Hole is not null
             ? new CircuitPointFile { Part = point.PartId, Hole = point.Hole }
@@ -351,8 +357,11 @@ public sealed class DataFolder
             foreach (var wire in file.Wires ?? [])
             {
                 Known(wire.Part, wire.Grade, wire.Shape, registry, path);
-                var from = ToPoint(wire.From, build, registry, path);
-                var to = ToPoint(wire.To, build, registry, path);
+                var from = ToEnd(wire.From, build, registry, path);
+                var to = ToEnd(wire.To, build, registry, path);
+                var conductors = registry.TryGet(wire.Part, out var wirePart) && wirePart.Data.Package is WirePackage cable ? cable.Conductors : 1;
+                if (from.Plugs.Count != conductors || to.Plugs.Count != conductors)
+                    throw Unreadable(path);
                 var bends = (wire.Bends ?? []).Select(bend => new WorkbenchPoint(bend.X, bend.Y)).ToList();
                 if (build.HasId(wire.Id))
                     throw Unreadable(path);
@@ -412,6 +421,17 @@ public sealed class DataFolder
 
     private static bool HasHole(Build build, PartRegistry registry, int holderId, string hole) =>
         build.TryGetPart(holderId, out var holder) && registry.TryGet(holder.PartId, out var registered) && registered.HasHole(hole);
+
+    private static WireEnd ToEnd(WireEndFile end, Build build, PartRegistry registry, string path)
+    {
+        if (end.Plugs is not { Count: > 0 } || (end.Orientation is { } degrees && !Orientations.IsDefined(degrees)))
+            throw Unreadable(path);
+        var plugs = end.Plugs.Select(plug => ToPoint(plug, build, registry, path)).ToList();
+        // An end is one holder's holes, or one part's pins.
+        if (plugs.Any(plug => plug.PartId != plugs[0].PartId || (plug.Hole is null) != (plugs[0].Hole is null)))
+            throw Unreadable(path);
+        return new WireEnd(plugs, (Orientation)(end.Orientation ?? 0));
+    }
 
     private static CircuitPoint ToPoint(CircuitPointFile point, Build build, PartRegistry registry, string path)
     {

@@ -66,15 +66,19 @@ public sealed record MovePart(
 /// <param name="PlacedId">Its id in the build.</param>
 public sealed record RemovePart(long Id, int PlacedId) : Command(Id);
 
-/// <summary>Draws a wire, taking one copy of it from the inventory.</summary>
+/// <summary>
+/// Draws a wire or a cable (a wire of several conductors, ADR-0012), taking one copy of it from the inventory. Each end is a
+/// <see cref="WireEnd"/>: as many plugs as the part has conductors (one for a wire, which a <see cref="CircuitPoint"/> stands
+/// for), in a straight row at the pin pitch on one holder, with an Orientation. A refusal changes nothing.
+/// </summary>
 /// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
 /// <param name="PartId">The id of the part it is, such as a jumper wire.</param>
 /// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
-/// <param name="From">Where one end plugs in: a free hole, or a pin.</param>
+/// <param name="From">Where one end plugs in: free holes of one part, or pins of one part.</param>
 /// <param name="To">Where the other end plugs in.</param>
-/// <param name="Bends">The points it passes through between its ends; none by default.</param>
+/// <param name="Bends">The points it passes through between its ends, shared by all its conductors; none by default.</param>
 public sealed record AddWire(
-    long Id, int PlacedId, string PartId, string? Grade, CircuitPoint From, CircuitPoint To, IReadOnlyList<WorkbenchPoint>? Bends = null)
+    long Id, int PlacedId, string PartId, string? Grade, WireEnd From, WireEnd To, IReadOnlyList<WorkbenchPoint>? Bends = null)
     : Command(Id);
 
 /// <summary>

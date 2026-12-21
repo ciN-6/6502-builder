@@ -86,10 +86,10 @@ public sealed partial class Build
     private void PutWire(PlacedWire wire)
     {
         _wires.Add(wire.Id, wire);
-        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
+        foreach (var plug in wire.From.Plugs.Concat(wire.To.Plugs))
         {
-            if (end.Hole is not null)
-                _occupants.Add((end.PartId, end.Hole), wire.Id);
+            if (plug.Hole is not null)
+                _occupants.Add((plug.PartId, plug.Hole), wire.Id);
         }
     }
 
@@ -97,10 +97,10 @@ public sealed partial class Build
     {
         var wire = _wires[id];
         _wires.Remove(id);
-        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
+        foreach (var plug in wire.From.Plugs.Concat(wire.To.Plugs))
         {
-            if (end.Hole is not null)
-                _occupants.Remove((end.PartId, end.Hole));
+            if (plug.Hole is not null)
+                _occupants.Remove((plug.PartId, plug.Hole));
         }
     }
 
@@ -253,7 +253,7 @@ public sealed partial class Build
         public override void Forward(Build build) => build.PutAt(after);
     }
 
-    /// <summary>A wire given other Bends.</summary>
+    /// <summary>A wire given other Bends, or its ends turned with the part that carries them.</summary>
     private sealed class WireBent(PlacedWire before, PlacedWire after) : JournalEntry
     {
         public override void Backward(Build build) => build._wires[before.Id] = before;

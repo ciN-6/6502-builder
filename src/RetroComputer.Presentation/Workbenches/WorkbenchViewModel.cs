@@ -46,6 +46,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>Where the first lead or end of the part in hand is planted, once it is.</summary>
     private (CircuitPoint Point, PaintPoint At)? _firstEnd;
 
+    /// <summary>For a cable in hand, the row of plugs of its first end once planted; <see cref="_firstEnd"/> is its plug 1.</summary>
+    private CableRow? _firstRow;
+
     /// <summary>Where the hand is over the workbench, or <see langword="null"/> while the pointer is elsewhere.</summary>
     private PaintPoint? _handAt;
 
@@ -87,6 +90,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             if (e.PropertyName != nameof(InventoryViewModel.InHand))
                 return;
             _firstEnd = null;
+            _firstRow = null;
             // An empty hand forgets which way the part was turned.
             if (Inventory.InHand is null)
                 HandOrientation = Orientation.None;
@@ -184,7 +188,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
+        {
             _firstEnd = null;
+            _firstRow = null;
+        }
         if (_move is { } move)
             _move = Layout.Part(move.Part.Part.Part.Id) is { } part ? move with { Part = part } : null;
         if (_bend is { } bend)
@@ -274,7 +281,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var net = -1;
         for (var i = Layout.Wires.Count - 1; i >= 0 && net < 0; i--)
         {
-            if (Layout.Wires[i].Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
+            // A cable's conductors share one curve, so its body gives no net; the plugs' holes and pins do.
+            if (Layout.Wires[i].Conductors == 1 && Layout.Wires[i].Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
             {
                 net = Layout.Wires[i].Wire.Net;
                 if (net < 0)
@@ -291,7 +299,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var wires = new List<IReadOnlyList<PaintPoint>>();
         foreach (var wire in Layout.Wires)
         {
-            if (nets.Contains(wire.Wire.Net))
+            if (wire.Wire.Nets.Any(nets.Contains))
                 wires.Add([.. wire.Curve.Samples.Select(sample => sample.At)]);
         }
 
@@ -377,26 +385,37 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         }
         else
         {
-            if (EndAt(data, at) is not { } end)
+            var row = IsCable(data) ? RowAt(data, at, HandOrientation) : null;
+            if ((row?.Plugs[0] ?? EndAt(data, at)) is not { } end)
                 return;
             if (_firstEnd is not { } first)
             {
                 if (preview.IsBlocked)
-                    _refused(new Message(RejectionKeys.HoleOccupied, MessageArgument.Raw("hole", end.Point.Hole!)));
+                    _refused(row?.Fault is { } fault ? new Message(fault) : new Message(RejectionKeys.HoleOccupied, MessageArgument.Raw("hole", end.Point.Hole ?? "")));
                 else
+                {
                     _firstEnd = end;
+                    _firstRow = row;
+                }
+
                 RefreshPreview();
                 return;
             }
 
-            SendFromEndToEnd(data, first, end);
+            if (row is not null && _firstRow is not null)
+                Send(id => new AddWire(id, NextPlacedId(), data.Id, GradeOf(data), _firstRow.End, row.End));
+            else
+                SendFromEndToEnd(data, first, end);
         }
 
         // A part refused stays in hand.
         if (preview.IsBlocked)
             return;
         if (another)
+        {
             _firstEnd = null;
+            _firstRow = null;
+        }
         else
             Inventory.EmptyHand();
         RefreshPreview();
@@ -416,6 +435,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     {
         if (_handAt is not { } at || Inventory.InHand is not { Data: { } data } item)
             return null;
+        if (IsCable(data))
+            return PreviewCable(data, at);
         return item.Gesture == PartGesture.Whole ? PreviewWhole(data, at) : PreviewEnds(data, at);
     }
 
@@ -455,6 +476,76 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var (dx, dy) = (tip.X - first.At.X, tip.Y - first.At.Y);
         var tooFar = data.Package is TwoLeadPackage { MaxSpan: { } span } && Math.Sqrt(dx * dx + dy * dy) > span * Package.PinPitchMils;
         return NewPreview(data, first.At, [first.At, tip], holes, taken, tooFar || taken.Count > 0 || here?.Point == first.Point);
+    }
+
+    private static bool IsCable(PartData? data) => data?.Package is WirePackage { Conductors: > 1 };
+
+    /// <summary>
+    /// The row of plugs an end of <paramref name="data"/> would have with its plug 1 near <paramref name="at"/>, turned
+    /// to <paramref name="orientation"/>: plug 1 where a wire's end would go, the others one pitch on from it each,
+    /// as far as there is a hole or a pin to take them.
+    /// </summary>
+    private CableRow? RowAt(PartData data, PaintPoint at, Orientation orientation)
+    {
+        if (EndAt(data, at) is not { } first)
+            return null;
+        var wanted = ((WirePackage)data.Package).Conductors;
+        var step = orientation.Rotate(new PaintPoint(Package.PinPitchMils, 0));
+        List<(CircuitPoint Point, PaintPoint At)> plugs = [first];
+        for (var k = 1; k < wanted; k++)
+        {
+            var target = new PaintPoint(first.At.X + k * step.X, first.At.Y + k * step.Y);
+            if (Layout.ConnectionAt(target) is not { } plug || Math.Abs(plug.At.X - target.X) > 1 || Math.Abs(plug.At.Y - target.Y) > 1)
+                break;
+            plugs.Add(plug);
+        }
+
+        return new CableRow(plugs, wanted, orientation);
+    }
+
+    private PlacementPreview PreviewCable(PartData data, PaintPoint at)
+    {
+        var row = RowAt(data, at, HandOrientation);
+        var tip = row?.Plugs[0].At ?? at;
+        var plugs = row?.Plugs.Select(plug => plug.At).ToList() ?? [];
+        var holes = new List<PaintPoint>();
+        var taken = new List<PaintPoint>();
+        foreach (var (point, where) in row?.Plugs ?? [])
+        {
+            if (point.Hole is not { } hole)
+                continue;
+            holes.Add(where);
+            if (Layout.IsTaken(point.PartId, hole) || (_firstRow?.Plugs.Any(plug => plug.Point == point) ?? false))
+                taken.Add(where);
+        }
+
+        var blocked = taken.Count > 0 || row?.Fault is not null;
+        if (_firstRow is not { } first)
+        {
+            var stub = new[] { tip, tip + new PaintPoint(PackageGeometry.UnplantedLeadSpan, 0) };
+            return NewPreview(data, tip, stub, holes, taken, blocked) with { FirstPlugs = plugs, Orientation = HandOrientation };
+        }
+
+        var firstPlugs = first.Plugs.Select(plug => plug.At).ToList();
+        holes.InsertRange(0, first.Plugs.Where(plug => plug.Point.Hole is not null).Select(plug => plug.At));
+        return NewPreview(data, first.Plugs[0].At, [first.Plugs[0].At, tip], holes, taken, blocked || row is null)
+            with { FirstPlugs = firstPlugs, LastPlugs = plugs, Orientation = HandOrientation };
+    }
+
+    private sealed record CableRow(IReadOnlyList<(CircuitPoint Point, PaintPoint At)> Plugs, int Wanted, Orientation Orientation)
+    {
+        public WireEnd End => new([.. Plugs.Select(plug => plug.Point)], Orientation);
+
+        /// <summary>Why the row is no end of the cable, or <see langword="null"/> if it is one.</summary>
+        public string? Fault
+        {
+            get
+            {
+                if (Plugs.Any(plug => plug.Point.PartId != Plugs[0].Point.PartId) || Plugs.Any(plug => (plug.Point.Hole is null) != (Plugs[0].Point.Hole is null)))
+                    return RejectionKeys.CableEndMixed;
+                return Plugs.Count == Wanted ? null : RejectionKeys.CableEndNotARow;
+            }
+        }
     }
 
     private PlacementPreview NewPreview(
@@ -630,7 +721,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (_bend is not { Dragged: true } bend || !_parts.TryGet(bend.Wire.Wire.Wire.PartId, out var part))
             return null;
         List<PaintPoint> path = [bend.Wire.Path[0], .. bend.Bends, bend.Wire.Path[^1]];
-        return new PlacementPreview(part.Data, null, bend.Wire.Wire.Wire.Id, path[0], path, [], [], IsBlocked: false);
+        return new PlacementPreview(part.Data, null, bend.Wire.Wire.Wire.Id, path[0], path, [], [], IsBlocked: false,
+            FirstPlugs: bend.Wire.FromPlugs, LastPlugs: bend.Wire.ToPlugs);
     }
 
     private static double Distance(PaintPoint a, PaintPoint b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
@@ -711,7 +803,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var step = clockwise ? 1 : -1;
         if (Inventory.InHand is { } item)
         {
-            if (item.Gesture == PartGesture.Whole)
+            // A cable's end being placed is turned too, each end on its own; a wire of one conductor has no Orientation.
+            if (item.Gesture == PartGesture.Whole || IsCable(item.Data))
             {
                 HandOrientation = HandOrientation.Turned(step);
                 RefreshPreview();

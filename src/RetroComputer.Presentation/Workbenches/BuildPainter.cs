@@ -49,7 +49,12 @@ public sealed class BuildPainter(ViewLog log)
         }
 
         foreach (var wire in layout.Wires)
-            PackagePainter.Wire(workbench, wire.Curve, wire.Wire.Wire.Id);
+        {
+            if (wire.Conductors > 1)
+                PackagePainter.Cable(workbench, wire.Curve, wire.Wire.Wire.Id, wire.Conductors, wire.FromPlugs ?? [], wire.ToPlugs ?? []);
+            else
+                PackagePainter.Wire(workbench, wire.Curve, wire.Wire.Wire.Id);
+        }
 
         return threw;
     }

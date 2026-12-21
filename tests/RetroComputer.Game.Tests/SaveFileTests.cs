@@ -342,6 +342,54 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void A_cable_s_ends_make_the_round_trip_as_rows_of_plugs_with_their_Orientation()
+    {
+        var career = TestParts.Career();
+        var build = career.MainWorkbench.Build;
+        build.Add(new PlacedPart(1, TestParts.Board.Id, null, default, []));
+        build.Add(new PlacedPart(2, TestParts.Noise.Id, null, new WorkbenchPoint(2000, 0), []));
+        var from = new WireEnd([CircuitPoint.AtHole(1, "a1"), CircuitPoint.AtHole(1, "b1"), CircuitPoint.AtHole(1, "c1")], Orientation.Quarter);
+        var to = new WireEnd([CircuitPoint.AtPin(2, 3), CircuitPoint.AtPin(2, 2), CircuitPoint.AtPin(2, 1)], Orientation.Half);
+        build.Add(new PlacedWire(3, TestParts.Cable.Id, null, from, to, [new(50, 60)]));
+        build.Add(new PlacedWire(4, TestParts.Wire.Id, null, CircuitPoint.AtHole(1, "a4"), CircuitPoint.AtPin(2, 8), []));
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build;
+
+        var cable = Assert.Single(loaded.Wires, wire => wire.Id == 3);
+        Assert.Equal(from, cable.From);
+        Assert.Equal(to, cable.To);
+        Assert.Equal(3, cable.Conductors);
+        Assert.Equal(CircuitPoint.AtHole(1, "a4"), Assert.Single(loaded.Wires, wire => wire.Id == 4).From.First);
+        Assert.Equal(CircuitPoint.AtHole(1, "b1"), loaded.TryGetWire(3, out var wire) ? wire.From.Plugs[1] : default);
+        Assert.Equal(3, loaded.Occupant(1, "c1"));
+    }
+
+    [Fact]
+    public void A_saved_end_with_a_number_of_plugs_other_than_the_cable_s_conductors_refuses_the_career()
+    {
+        var career = TestParts.Career();
+        var build = career.MainWorkbench.Build;
+        build.Add(new PlacedPart(1, TestParts.Board.Id, null, default, []));
+        build.Add(new PlacedWire(3, TestParts.Cable.Id, null, new WireEnd([CircuitPoint.AtHole(1, "a1")]), new WireEnd([CircuitPoint.AtHole(1, "b1")]), []));
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
+
+        Assert.Equal(RejectionKeys.SaveUnreadable, refused.MessageKey);
+    }
+
+    [Fact]
+    public void A_part_with_more_conductors_has_another_shape_and_a_wire_keeps_its_fingerprint()
+    {
+        var cable = new PartData("test.cable", "test.part.cable", [], new WirePackage(8), new Money(30));
+
+        Assert.NotEqual(ShapeFingerprint.Of(TestParts.Cable), ShapeFingerprint.Of(cable));
+        var wire = new PartData("test.wire", "test.part.wire", [], new WirePackage(), new Money(10));
+        Assert.Equal(ShapeFingerprint.Of(new PartData("test.wire", "test.part.wire", [], new WirePackage(1), new Money(10))), ShapeFingerprint.Of(wire));
+    }
+
+    [Fact]
     public void A_part_s_price_or_name_may_change_without_changing_its_shape()
     {
         var renamed = new PartData(TestParts.High.Id, "test.part.renamed", TestParts.High.Pins, TestParts.High.Package, new Money(999));

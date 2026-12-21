@@ -19,6 +19,9 @@ internal static class TestParts
     /// <summary>A wire: no pins of its own; its ends plug into holes or onto pins. The contract has no wire package yet.</summary>
     public static readonly PartData Wire = new("test.wire", "test.part.wire", [], new BoardPackage(), new Money(10));
 
+    /// <summary>A cable of three conductors: no pins of its own; each end is a row of three plugs.</summary>
+    public static readonly PartData Cable = new("test.cable", "test.part.cable", [], new WirePackage(3), new Money(30));
+
     /// <summary>Drives OUT high, in a two-pin DIP: OUT, NC.</summary>
     public static readonly PartData High = new(
         "test.high", "test.part.high",
@@ -122,6 +125,7 @@ internal static class TestParts
         var registry = new PartRegistry();
         registry.Register(Board);
         registry.Register(Wire);
+        registry.Register(Cable);
         registry.Register(High, () => new Tie(NetValue.Strong1));
         registry.Register(Low, () => new Tie(NetValue.Strong0));
         registry.Register(Inverter, () => new InverterChip());

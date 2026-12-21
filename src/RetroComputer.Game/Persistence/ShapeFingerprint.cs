@@ -6,7 +6,7 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game.Persistence;
 
 /// <summary>
-/// A short digest of what placing a part depends on: its package, its pin count, its holes with their
+/// A short digest of what placing a part depends on: its package, its number of conductors if it is a cable, its pin count, its holes with their
 /// places, the size of its non-volatile memory, whose saved bytes must fit it, and its socket, whose saved chip must fit it. Saved beside each placed part, it tells on load whether a mod has changed the part's shape since,
 /// which makes it a ghost part (ADR-0006). Its price, name or behaviour may change freely.
 /// </summary>
@@ -23,6 +23,9 @@ public static class ShapeFingerprint
             DipPackage dip => string.Create(CultureInfo.InvariantCulture, $"dip {dip.PinCount} {dip.Width}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{part.Package.GetType().Name} {part.Package.PinCount}"),
         });
+        // Only a cable says its conductors, so that a wire keeps the fingerprint it was saved with.
+        if (part.Package is WirePackage { Conductors: > 1 } cable)
+            shape.Append(CultureInfo.InvariantCulture, $"|conductors {cable.Conductors}");
         shape.Append(CultureInfo.InvariantCulture, $"|pins {part.Pins.Count}");
         foreach (var hole in part.Holes)
             shape.Append(CultureInfo.InvariantCulture, $"|{hole.Name} {hole.XMils} {hole.YMils}");

@@ -15,13 +15,18 @@ public sealed class BuildPainterTests
         "test.throwing", "test.part.throwing", [new(1, "A", PinKind.Input), new(2, "B", PinKind.Input)],
         new DipPackage(2, DipWidth.Narrow), new Money(1), drawing: new ThrowingDrawing());
 
+    private static readonly PartData Cable8 = new("test.cable8", "test.part.cable8", [], new WirePackage(8), new Money(100));
+
     /// <summary>The layout of a build made by placing parts with the given commands on a real loop.</summary>
     private static WorkbenchLayout Layout(params Command[] commands)
     {
         var registry = TestParts.Registry();
         registry.Register(Throwing);
+        registry.Register(Cable8);
         var career = TestParts.Career();
         career.Inventory.Add(Throwing.Id);
+        career.Inventory.Add(TestParts.Cable.Id);
+        career.Inventory.Add(Cable8.Id);
         var loop = new LogicLoop(registry, career);
         foreach (var command in commands)
             loop.Send(command);
@@ -109,6 +114,51 @@ public sealed class BuildPainterTests
         Assert.IsType<CubicTo>(wire.Path.Segments[1]);
         Assert.Contains(calls.OfType<EllipseCall>(), call => call.Centre == new PaintPoint(0, 300) && call.Fill == PackagePainter.Metal);
         Assert.Contains(calls.OfType<EllipseCall>(), call => call.Centre == new PaintPoint(800, 300) && call.Fill == PackagePainter.Metal);
+    }
+
+    private static WorkbenchLayout CableLayout(PartData cable, int plugs) => Layout(
+        Board(1),
+        new AddWire(2, 2, cable.Id, null,
+            new WireEnd([.. Enumerable.Range(1, plugs).Select(i => CircuitPoint.AtHole(1, $"a{i}"))]),
+            new WireEnd([.. Enumerable.Range(20, plugs).Select(i => CircuitPoint.AtHole(1, $"a{i}"))])));
+
+    private static double RibbonWidth(RecordingPainter painter) => painter.Calls.OfType<PathCall>().Max(call => call.Stroke!.Value.Thickness);
+
+    [Fact]
+    public void A_cable_is_drawn_as_a_ribbon_that_widens_with_its_conductors_a_wire_keeping_its_own_look()
+    {
+
+        double Width(PartData part, int plugs)
+        {
+            var painter = new RecordingPainter();
+            new BuildPainter(new ViewLog()).Draw(painter, CableLayout(part, plugs));
+            return RibbonWidth(painter);
+        }
+
+        Assert.Equal(30, Width(TestParts.Wire, 1));
+        var four = Width(TestParts.Cable, 4);
+        Assert.True(four > 30, "A ribbon is wider than a wire.");
+        Assert.True(Width(Cable8, 8) > four, "More conductors, a wider ribbon.");
+    }
+
+    [Fact]
+    public void A_cable_has_a_colour_stripe_on_conductor_1_and_a_plug_housing_with_a_plug_each_at_both_ends()
+    {
+        var layout = CableLayout(TestParts.Cable, 4);
+        var painter = new RecordingPainter();
+
+        new BuildPainter(new ViewLog()).Draw(painter, layout);
+
+        var colour = PackagePainter.WireColours[2 % PackagePainter.WireColours.Count];
+        var stripe = Assert.Single(painter.Calls.OfType<PathCall>(), call => call.Stroke?.Colour == colour);
+        // The stripe runs beside the ribbon's middle, on the side of plug 1.
+        Assert.True(stripe.Stroke!.Value.Thickness < RibbonWidth(painter) / 2);
+        var housings = painter.Calls.OfType<RectangleCall>().Where(call => call.Fill == PackagePainter.PlugHousing).ToList();
+        Assert.Equal(2, housings.Count);
+        // Each housing covers the four holes of its row, a1 to a4 and a20 to a23.
+        Assert.All(new[] { 0, 100, 200, 300 }, x => Assert.Contains(housings, h => h.Rectangle.Contains(new PaintPoint(x, 300))));
+        Assert.All(new[] { 1900, 2000, 2100, 2200 }, x => Assert.Contains(housings, h => h.Rectangle.Contains(new PaintPoint(x, 300))));
+        Assert.Equal(8, painter.Calls.OfType<EllipseCall>().Count(call => call.Fill == PackagePainter.Metal && call.Centre.Y == 300));
     }
 
     [Fact]

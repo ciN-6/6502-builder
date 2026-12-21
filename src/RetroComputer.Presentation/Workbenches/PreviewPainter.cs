@@ -29,7 +29,12 @@ public sealed class PreviewPainter(ViewLog log)
     private bool DrawOne(IPainter workbench, PlacementPreview preview, double zoom)
     {
         var threw = false;
-        if (preview.Data.Package is WirePackage)
+        if (preview.Data.Package is WirePackage { Conductors: > 1 } cable)
+        {
+            if (preview.Pins.Count >= 2)
+                PackagePainter.Cable(workbench, WireCurve.Through(preview.Pins), preview.PlacedId, cable.Conductors, preview.FirstPlugs ?? [], preview.LastPlugs ?? []);
+        }
+        else if (preview.Data.Package is WirePackage)
             PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId);
         else
             threw = DrawPart(workbench, preview);

@@ -17,7 +17,7 @@ The time one career stays open, from the moment the player opens it, new or save
 _Avoid_: Run, play session
 
 **Validation**:
-A continuous check the game runs on the build while it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the validation hands the player when needed; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. On the main build it is a tool the techs use to tell when they succeed: it runs only while an unlocked tech has a **success condition** on it still unmet, and stops for good once none has. An order runs it on its product at delivery.
+A continuous check the game runs on the build while it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the player buys like any other and the validation fills; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. On the main build it is a tool the techs use to tell when they succeed: it runs only while an unlocked tech has a **success condition** on it still unmet, and stops for good once none has. An order runs it on its product at delivery.
 _Avoid_: Workload, mission, objective, job, test
 
 **Interface part**:
@@ -49,7 +49,7 @@ The value each metric of a validation took over the trial that met a tech's succ
 _Avoid_: High score, high-water mark, research
 
 **Tech**:
-One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the success conditions, on validations, that show whether it works. It may also open part of the desktop, such as the editor or its assembly. It unlocks parts, each at a grade, which go on sale in the Shop once it is completed.
+One node of the tech tree that the player unlocks once all of its unlock conditions are met, and that never locks again; it carries the explanation of what to build or program next, and the success conditions, on validations, that show whether it works. It may also open part of the desktop, such as the editor or its assembly. It unlocks parts, each at a grade, which go on sale in the Shop, each either as soon as it unlocks, as what its explanation has the player build or wire, or once it is completed, as better grades and parts for later. It hands out no parts; the money it pays buys them.
 _Avoid_: Mission, objective, step, stage
 
 **Succeeded tech**:
@@ -61,7 +61,7 @@ A tech once a tech that follows it in the tech tree has unlocked. The parts it u
 _Avoid_: Done, finished, succeeded tech
 
 **Unlock condition**:
-What a tech waits for before it unlocks: another tech succeeded, or, in the first steps of a career only, a given part placed on the main build. Placing a part is a tutorial that hands out parts one at a time; it judges nothing, and whether the part is wired right is still left to validations. A tech with no unlock condition is unlocked when the career starts.
+What a tech waits for before it unlocks: another tech succeeded. A tech with no unlock condition is unlocked when the career starts.
 _Avoid_: Gesture, trigger, requirement, milestone
 
 **Tech tree**:
@@ -73,7 +73,7 @@ The panel of the desktop that shows the explanation of one tech, its hints, and 
 _Avoid_: Tech panel, Tech tab, lesson
 
 **Parts to place**:
-The parts a tech says its explanation has the player place, each with how many the main build should hold in all, shown in the Instruction panel beside how many it holds now. It only counts: a part counts wherever it sits, wired right or not, burnt out or not, but not a ghost part or a pending part, and the count falls when one is removed. It is not the batch the tech adds to the inventory, which may hold spares, and it leaves wires out. A tech may have none.
+The parts a tech says its explanation has the player place, each with how many the main build should hold in all, shown in the Instruction panel beside how many it holds now. It only counts: a part counts wherever it sits, wired right or not, burnt out or not, but not a ghost part or a pending part, and the count falls when one is removed. It is not a shopping list: the player buys what they choose, spares included, and it leaves wires out. A tech may have none.
 _Avoid_: Checklist, steps, objectives, batch
 
 **Hint**:
@@ -117,7 +117,7 @@ Which way a part is turned on the workbench, in quarter turns. It is part of the
 _Avoid_: Rotation, direction, angle
 
 **Inventory**:
-The copies of parts the player owns but has not placed, each at its grade. Each tech adds a batch of parts to it and money buys more; placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
+The copies of parts the player owns but has not placed, each at its grade. Every copy in it was bought in the Shop: no tech hands parts out. Placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
 _Avoid_: Stock
 
 **Career**:
@@ -129,12 +129,16 @@ The player's computer, where they deal with everything that is not built: the ed
 _Avoid_: Workstation, desk, menu, PC
 
 **Drawer**:
-One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more **tab groups**: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized, as a block with all its groups, and the player drags a tab from one drawer or group to another. Where each panel sits is part of the career.
+One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
 
 **Tab group**:
-A row or column of tabs inside a **drawer**, showing one of its panels at a time. A drawer holds one or several, side by side (top and bottom drawers) or stacked (left and right), each with its share of the drawer's length, kept as a proportion. The player creates one by dropping a tab on an end of the open drawer; one left with no tab disappears.
-_Avoid_: Split, pane, column, stack
+A run of tabs within a drawer that shows one of them at a time, beside the drawer's other tab groups along its edge: across in the top and bottom drawers, stacked in the left and right ones. The player makes one by dropping a tab on an end of a drawer's open body, and a tab group with no tab left is gone. A tab group keeps the place of its panels not shown yet, so each appears where the player left it. A drawer starts with one.
+_Avoid_: Pane, stack, split
+
+**Zoom**:
+How close the player looks. On the workbench it goes with where the view is moved, and decides whether pins' names are legible. On a panel it is the scale of everything the panel shows, text and drawings alike; it follows the panel from drawer to drawer, never changes the size of its drawer or tab group, and belongs to the player rather than to a career, so every career shows that panel at the same zoom.
+_Avoid_: Scale, magnification, font size
 
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.
@@ -151,6 +155,18 @@ _Avoid_: Compiler, assembler engine, toolchain
 **Console**:
 Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when it missed some because the instrument wrote faster than it read. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log
+
+**Calculator**:
+A panel of the desktop, there from the start of a career, that shows a value in binary, hex and decimal at once, 8 or 16 bits wide, unsigned or signed as two's complement, and lets the player type it in any of them. It also computes a value from two others (adding, subtracting, the logical operations, shifts and rotations) at that width, and shows the carry, zero, negative and overflow flags a 6502 would set for it. It touches nothing of the build, and nothing it holds is kept.
+_Avoid_: Converter, tool
+
+**Opcode sheet**:
+A panel of the desktop that shows the instruction set of one processor the player knows (see Datasheet): each instruction with a short description and the flags it changes, and each of its addressing modes with its opcode, bytes and cycles, plus the cycles a page crossed or a branch taken adds. The player reads it by mnemonic, or as a grid of the 256 opcodes, undefined ones included, to decode raw bytes. The processor and the way it is read are kept with the career. Not to be confused with the Instruction panel, which shows a tech's explanation.
+_Avoid_: Opcode table, instruction reference, cheat sheet
+
+**Datasheet**:
+A panel of the desktop that shows one part the player knows, which they pick there or open from the part wherever it appears: what the game draws from the part's data (its pinout, its pins, its grades and what sets them apart) and, when the part's mod wrote one, a text per language like an explanation's. Every part has one, even with no text. The parts the player knows are those a tech of the career put on sale and those in one of its builds or its inventory; in the sandbox, every part. The part shown is kept with the career.
+_Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:
 A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector.
@@ -253,11 +269,11 @@ A customer's request for one or more products, such as a display that shows a gi
 _Avoid_: Mission, quest, contract
 
 **Money**:
-What parts cost: those put into a product, those that replace a burnt-out part, and equipment. Each tech pays a sum once, when it unlocks, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
+What parts cost: those put into a product, those that replace a burnt-out part, and equipment. Each tech pays a sum once, when it unlocks, meant to buy what its explanation has the player place, and customers pay it for orders; it can go negative, so the player is never stuck, and the next payment clears the debt first. A better grade of equipment is never needed, so it can only be bought out of a positive balance.
 _Avoid_: Credits, coins, gold
 
 **Shop**:
-Where the player buys with money, a panel beside the inventory. It sells each part a tech the career unlocked hands out, at its lowest grade, from that unlock, so that whatever the player can place they can buy again; and each part, at its grade, that a completed tech of the career unlocked. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
+Where the player buys with money, a panel beside the inventory. It sells each part, at its grade, that a tech of the career unlocked: from that unlock when the tech puts it on sale then, so that whatever its explanation has the player place they can buy, and replace when it burns out; otherwise once the tech is completed. It is the only way a copy enters the inventory. Beside the parts to place, the Instruction panel offers to buy in one go what the main build still lacks. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
 
 **Sandbox**:
