@@ -105,6 +105,7 @@
   "core.part.w65c02s": "W65C02S microprocessor",
   "core.part.power-module": "5 V power module",
   "core.part.wire": "Jumper wire",
+  "core.grade.standard": "Standard",
   "core.part.clock-module": "Clock module",
   "core.part.clock-module.grade.slow": "Clock module, 10 Hz",
   "core.part.clock-module.grade.fast": "Clock module, 500 Hz",

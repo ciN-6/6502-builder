@@ -13,12 +13,13 @@ public sealed class UndoBurntPartTests
 {
     private const int Lever = 5, Inverter = 3, WireId = 10;
 
-    /// <summary>Sells the lever at its pro grade.</summary>
+    /// <summary>Sells the lever at its pro grade, once its follower has unlocked.</summary>
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening",
         unlockConditions: [],
         batch: [],
-        grades: [new AvailableGrade(TestParts.Lever.Id, "pro")],
+        validations: ["test.opening.validation"],
+        unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 
     private static LoopDriver WithLever(long cents = 10_000)
@@ -26,7 +27,9 @@ public sealed class UndoBurntPartTests
         var career = TestParts.Career();
         career.Money = new Money(cents);
         career.Inventory.Add(TestParts.Lever.Id, "pro");
-        var driver = new LoopDriver(career, techs: TestTechs.Tree(Opening));
+        var follower = TestTechs.Follower(Opening);
+        career.RestoreUnlocked(follower.Id);
+        var driver = new LoopDriver(career, techs: TestTechs.Tree(Opening, follower));
         driver.Send(id => new PlacePart(id, Lever, TestParts.Lever.Id, "pro", new WorkbenchPoint(120, 340)));
         driver.Slice();
         driver.Events();

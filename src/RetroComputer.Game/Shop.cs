@@ -4,8 +4,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game;
 
 /// <summary>
-/// What the career can buy, and the rules of buying it. A part is sold once an unlocked tech's batch holds it, at its
-/// first grade; a better grade once an unlocked tech makes it available (<see cref="TechData.Grades"/>). Each purchase
+/// What the career can buy, and the rules of buying it. A part is sold at its lowest grade once an unlocked tech's batch
+/// holds it, and at the grade a completed tech unlocks it at (<see cref="TechData.UnlockedParts"/>). Each purchase
 /// buys copies, each at the grade bought, which it keeps. Parts may be bought into debt; a better grade of equipment,
 /// one copy at a time, only out of a positive balance. Amounts are whole cents.
 /// </summary>
@@ -28,30 +28,24 @@ public sealed class Shop
     }
 
     /// <summary>
-    /// What is for sale, in the order of the parts' ids: each part available at each grade it is sold at, in the order of
-    /// its grades.
+    /// What is for sale, in the order of the parts' ids: each part at each grade it is on sale at, in the order of its
+    /// grades.
     /// </summary>
     /// <param name="unlockedTechs">The ids of the techs the career unlocked.</param>
     public IReadOnlyList<ShopOffer> Offers(IReadOnlyCollection<string> unlockedTechs)
     {
         ArgumentNullException.ThrowIfNull(unlockedTechs);
 
-        var (parts, grades) = Available(unlockedTechs);
+        var onSale = OnSale(unlockedTechs);
         var offers = new List<ShopOffer>();
-        foreach (var partId in parts)
+        foreach (var partId in onSale.Select(each => each.PartId).Distinct().Order(StringComparer.Ordinal))
         {
             if (!_parts.TryGet(partId, out var part)) continue;
             var data = part.Data;
-            if (data.Grades.Count == 0)
-            {
-                offers.Add(new ShopOffer(partId, null, data.Price, ShopOfferKind.Copies));
-                continue;
-            }
-
             for (var index = 0; index < data.Grades.Count; index++)
             {
                 var grade = data.Grades[index];
-                if (index > 0 && !grades.Contains((partId, grade.Id))) continue;
+                if (!onSale.Contains((partId, grade.Id))) continue;
                 var kind = data.IsEquipment && index > 0 ? ShopOfferKind.EquipmentGrade : ShopOfferKind.Copies;
                 offers.Add(new ShopOffer(partId, grade.Id, grade.Price, kind));
             }
@@ -90,17 +84,17 @@ public sealed class Shop
 
         var data = part.Data;
         var name = EventArgument.Key("part", data.NameKey);
-        if (grade is null && data.Grades.Count > 0)
+        if (grade is null)
             return new(RejectionKeys.GradeNeeded, name);
-        if (grade is not null && !part.HasGrade(grade))
+        if (!part.HasGrade(grade))
             return new(RejectionKeys.UnknownGrade, name, EventArgument.Raw("grade", grade));
 
-        var (parts, grades) = Available(career.UnlockedTechs);
-        if (!parts.Contains(partId))
+        var onSale = OnSale(career.UnlockedTechs);
+        if (!onSale.Any(each => each.PartId == partId))
             return new(RejectionKeys.PartNotAvailable, name);
-        var index = grade is null ? -1 : IndexOf(data, grade);
-        if (index > 0 && !grades.Contains((partId, grade!)))
-            return new(RejectionKeys.GradeNotAvailable, name, EventArgument.Raw("grade", grade!));
+        if (!onSale.Contains((partId, grade)))
+            return new(RejectionKeys.GradeNotAvailable, name, EventArgument.Raw("grade", grade));
+        var index = IndexOf(data, grade);
 
         var betterEquipment = data.IsEquipment && index > 0;
         var max = betterEquipment ? 1 : MaxQuantity;
@@ -109,7 +103,7 @@ public sealed class Shop
         if (betterEquipment && career.Money.Cents <= 0)
             return new(RejectionKeys.MoneyNotPositive, name);
 
-        price = grade is null ? data.Price : data.Grades[index].Price;
+        price = data.Grades[index].Price;
         return null;
     }
 
@@ -117,28 +111,40 @@ public sealed class Shop
     internal Money? PriceOf(string partId, string? grade)
     {
         if (!_parts.TryGet(partId, out var part)) return null;
-        if (grade is null) return part.Data.Price;
+        if (grade is null) return null;
         var index = IndexOf(part.Data, grade);
         return index < 0 ? null : part.Data.Grades[index].Price;
     }
 
-    /// <summary>The parts the unlocked techs' batches hold, and the better grades they make available.</summary>
-    private (SortedSet<string> Parts, HashSet<(string, string)> Grades) Available(IReadOnlyCollection<string> unlockedTechs)
+    /// <summary>
+    /// The parts at a grade on sale: those the batches of the unlocked techs hold, at their lowest grade, and those the
+    /// completed techs unlock, at the grade they name. A tech is completed once a tech that follows it in the tech tree
+    /// has unlocked.
+    /// </summary>
+    private HashSet<(string PartId, string Grade)> OnSale(IReadOnlyCollection<string> unlockedTechs)
     {
-        var parts = new SortedSet<string>(StringComparer.Ordinal);
-        var grades = new HashSet<(string, string)>();
+        var onSale = new HashSet<(string, string)>();
         foreach (var tech in _techs.Techs)
         {
             if (!unlockedTechs.Contains(tech.Id)) continue;
             foreach (var batch in tech.Batch)
-                parts.Add(batch.PartId);
-            foreach (var grade in tech.Grades)
             {
-                parts.Add(grade.PartId);
-                grades.Add((grade.PartId, grade.Grade));
+                if (_parts.TryGet(batch.PartId, out var part))
+                    onSale.Add((batch.PartId, part.Data.LowestGrade.Id));
             }
         }
-        return (parts, grades);
+
+        var completed = _techs.CompletedTechs(unlockedTechs);
+        foreach (var tech in _techs.Techs)
+        {
+            if (!completed.Contains(tech.Id)) continue;
+            foreach (var unlocked in tech.UnlockedParts)
+            {
+                if (_parts.TryGet(unlocked.PartId, out var part))
+                    onSale.Add((unlocked.PartId, unlocked.Grade ?? part.Data.LowestGrade.Id));
+            }
+        }
+        return onSale;
     }
 
     private static int IndexOf(PartData data, string grade)
@@ -153,10 +159,10 @@ public sealed class Shop
 
 /// <summary>Something the Shop sells.</summary>
 /// <param name="PartId">The part's id: <c>core.wire</c>.</param>
-/// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="Grade">The grade's id; <c>standard</c> for a part that declares none.</param>
 /// <param name="Price">The price of one copy.</param>
 /// <param name="Kind">Copies of the part, or one copy of a better grade of equipment.</param>
-public sealed record ShopOffer(string PartId, string? Grade, Money Price, ShopOfferKind Kind);
+public sealed record ShopOffer(string PartId, string Grade, Money Price, ShopOfferKind Kind);
 
 /// <summary>What buying a <see cref="ShopOffer"/> gives.</summary>
 public enum ShopOfferKind

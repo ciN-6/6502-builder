@@ -21,5 +21,6 @@
   "core.undo.step.move-chip-to-programmer": "mettre {part} dans le programmer",
   "core.undo.step.write-chip-from-editor": "écrire {part} depuis l'Editor",
   "core.ui.console.clear": "Effacer",
-  "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench."
+  "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench.",
+  "core.grade.standard": "Standard"
 }

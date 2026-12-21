@@ -65,8 +65,8 @@ public sealed class InstructionProgressTests : IDisposable
     private static PartData Data(string id, string nameKey) =>
         new(id, nameKey, [new(1, "A", PinKind.Passive), new(2, "B", PinKind.Passive)], new TwoLeadPackage(), new Money(1));
 
-    private static TopologyPart Placed(int id, string partId, PartStanding standing = PartStanding.Installed, int? socket = null) =>
-        new(new PlacedPart(id, partId, null, default, [], socket), Data(partId, "k"), [-1, -1], [], 0, 0, standing);
+    private static TopologyPart Placed(int id, string partId, PartStanding standing = PartStanding.Installed, int? socket = null, string? grade = null) =>
+        new(new PlacedPart(id, partId, grade, default, [], socket), Data(partId, "k"), [-1, -1], [], 0, 0, standing);
 
     private static CareerSummary Summary(params (string Validation, string Metric, double Value)[] records) => new(
         1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
@@ -139,6 +139,17 @@ public sealed class InstructionProgressTests : IDisposable
 
         _panel.OnPartsPlaced([Placed(1, Led)]);
         Assert.Equal((1, false), (leds.Placed, leds.IsComplete));
+    }
+
+    [Fact]
+    public void The_count_takes_copies_at_every_grade_the_implicit_standard_one_included()
+    {
+        _panel.Choose(Wiring);
+        var leds = _panel.PartsToPlace[1];
+
+        _panel.OnPartsPlaced([Placed(1, Led, grade: "standard"), Placed(2, Led, grade: "fast")]);
+
+        Assert.Equal((2, true), (leds.Placed, leds.IsComplete));
     }
 
     [Fact]

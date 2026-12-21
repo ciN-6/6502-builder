@@ -21,8 +21,12 @@ public sealed class UndoMissingCopyTests
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening", [],
         batch: [new(TestParts.Chip.Id, 1), new(Lever.Id, 1)],
-        grades: [new AvailableGrade(Lever.Id, "pro")],
+        unlockedParts: [new UnlockedPart(Lever.Id, "pro")],
         source: "test/techs/opening.json");
+
+    /// <summary>Unlocks once a lever is placed, which completes <see cref="Opening"/>: the pro lever goes on sale.</summary>
+    private static readonly TechData Following = new(
+        "test.following", "test.tech.following", [new PartPlaced(Lever.Id)], source: "test/techs/following.json");
 
     private const string English = """
         {
@@ -64,7 +68,7 @@ public sealed class UndoMissingCopyTests
     {
         var registry = TestParts.Registry();
         registry.Register(Lever);
-        var techs = new TechTree([Opening], registry);
+        var techs = new TechTree([Opening, Following], registry);
         _channels = new LoopChannels(registry, _careerData, techs: techs);
         _localizer.AddTable("en", TestParts.Names);
         _localizer.AddTable("en", English);

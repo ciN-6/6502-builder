@@ -232,7 +232,7 @@ internal sealed class TechFile
 
     public List<string>? Hints { get; init; }
 
-    public List<AvailableGradeFile>? Grades { get; init; }
+    public List<UnlockedPartFile>? UnlockedParts { get; init; }
 
     public List<PartCountFile>? PartsToPlace { get; init; }
 }
@@ -254,11 +254,11 @@ internal sealed class RecordThresholdFile
     public required double Threshold { get; init; }
 }
 
-internal sealed class AvailableGradeFile
+internal sealed class UnlockedPartFile
 {
     public required string Part { get; init; }
 
-    public required string Grade { get; init; }
+    public string? Grade { get; init; }
 }
 
 /// <summary>A part and how many of it, in a tech's batch or among its parts to place.</summary>

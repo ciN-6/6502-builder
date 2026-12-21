@@ -17,14 +17,17 @@ public sealed class UndoMissingCopyTests
         "test.opening", "test.tech.opening",
         unlockConditions: [],
         batch: [new(TestParts.Lever.Id, 1)],
-        grades: [new AvailableGrade(TestParts.Knob.Id, "good"), new AvailableGrade(TestParts.Lever.Id, "pro")],
+        validations: ["test.opening.validation"],
+        unlockedParts: [new UnlockedPart(TestParts.Knob.Id, "good"), new UnlockedPart(TestParts.Lever.Id, "pro")],
         source: "test/techs/opening.json");
 
     private static LoopDriver Driver(long cents = 10_000)
     {
         var career = TestParts.Career();
         career.Money = new Money(cents);
-        var driver = new LoopDriver(career, techs: TestTechs.Tree(Opening));
+        var follower = TestTechs.Follower(Opening);
+        career.RestoreUnlocked(follower.Id);
+        var driver = new LoopDriver(career, techs: TestTechs.Tree(Opening, follower));
         driver.Slice();
         driver.Events();
         return driver;

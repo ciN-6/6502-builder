@@ -99,7 +99,7 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
-    public void A_tech_lists_the_better_grades_it_makes_available_in_the_shop()
+    public void A_tech_lists_the_parts_it_unlocks_each_at_a_grade_or_the_lowest()
     {
         using var mods = new TestMods();
         mods.Mod("shop");
@@ -109,12 +109,13 @@ public sealed class ModLoaderTests
               "grades": [ { "id": "slow", "nameKey": "shop.slow", "price": 10 }, { "id": "fast", "nameKey": "shop.fast", "price": 30 } ] }
             """);
         mods.Write("shop", "techs/faster.json", """
-            { "id": "shop.faster", "nameKey": "shop.tech.faster", "grades": [ { "part": "shop.clock", "grade": "fast" } ] }
+            { "id": "shop.faster", "nameKey": "shop.tech.faster",
+              "unlockedParts": [ { "part": "shop.clock", "grade": "fast" }, { "part": "shop.clock" } ] }
             """);
 
         var tech = Assert.Single(ModLoader.Load(mods.Path).Techs.Techs);
 
-        Assert.Equal([new AvailableGrade("shop.clock", "fast")], tech.Grades);
+        Assert.Equal([new UnlockedPart("shop.clock", "fast"), new UnlockedPart("shop.clock", null)], tech.UnlockedParts);
     }
 
     [Fact]

@@ -128,7 +128,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     private InventoryItemViewModel NewItem(PartAtGrade copies, int count)
     {
         var data = _parts.TryGet(copies.PartId, out var part) ? part.Data : null;
-        var nameKey = copies.Grade is not null && data?.Grade(copies.Grade) is { } grade ? grade.NameKey : data?.NameKey ?? copies.PartId;
+        var nameKey = data?.NameKeyAt(copies.Grade) ?? copies.PartId;
         var name = new MessageText(_localizer, new Message(nameKey));
         return new InventoryItemViewModel(copies, data, name, GestureOf(data)) { Count = count, IsHighlighted = copies.PartId == _highlighted };
     }

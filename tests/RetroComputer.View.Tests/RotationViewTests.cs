@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -36,7 +37,7 @@ public sealed class RotationViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_500_Hz_clock_module_bought_and_swapped_for_the_slow_one_opens_the_knob_three_hints_show_and_the_LEDs_rotate_to_a_record()
+    public void A_500_Hz_clock_module_owned_and_swapped_for_the_slow_one_opens_the_knob_three_hints_show_and_the_LEDs_rotate_to_a_record()
     {
         var data = new DataFolder(_folder);
         CopyReference(data);
@@ -55,20 +56,8 @@ public sealed class RotationViewTests : IDisposable
         var knob = workbench.Layout.Part(Clock)!.Origin + ClockModuleDrawing.KnobBounds.Centre;
         Assert.Equal(4, workbench.Layout.ControlAt(knob)!.Values);
 
-        // The 500 Hz grade, for sale in the Shop since Assembly: a copy bought goes into the Inventory at that grade, and
-        // swapped for the slow module on the build, in the same holes, its knob opens its nine positions.
-        var left = Find<DrawerView>(window, "LeftDrawer");
-        var tab = left.GetVisualDescendants().OfType<Border>()
-            .Single(border => border.Classes.Contains("tab") && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Shop"));
-        Click(window, tab);
-        Until(() => left.GetVisualDescendants().OfType<ShopView>().Any());
-        Render();
-        var shop = Assert.Single(left.GetVisualDescendants().OfType<ShopView>());
-        Border Grade() => shop.GetVisualDescendants().OfType<Border>()
-            .Single(border => border.Classes.Contains("shop-item")
-                && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Classes.Contains("name") && text.Text == "Clock module, 500 Hz"));
-        Until(() => shop.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("shop-item")) > 0);
-        Click(window, Grade().GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("buy")));
+        // A 500 Hz copy in the Inventory (no tech follows Assembly, so the Shop does not sell it yet), swapped for the slow
+        // module on the build, in the same holes: its knob opens its nine positions.
         var fast = new PartAtGrade(ClockModule.Data.Id, ClockModule.Fast);
         Until(() => workbench.Inventory.Items.Any(item => item.Copies == fast));
         Assert.Equal(4, workbench.Layout.ControlAt(knob)!.Values);
@@ -133,7 +122,9 @@ public sealed class RotationViewTests : IDisposable
     {
         var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", CareerId);
         Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(CareerId, "main"))!);
-        File.Copy(Path.Combine(source, "career.json"), data.CareerFile(CareerId));
+        var career = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "career.json")))!.AsObject();
+        career["inventory"]!.AsArray().Add(new JsonObject { ["part"] = ClockModule.Data.Id, ["grade"] = ClockModule.Fast, ["count"] = 1 });
+        File.WriteAllText(data.CareerFile(CareerId), career.ToJsonString());
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(CareerId, "main"));
     }
 

@@ -55,8 +55,8 @@ public sealed class TechTree
         {
             foreach (var batch in tech.Batch)
             {
-                if (parts.TryGet(batch.PartId, out var part) && part.Data.Grades.Count > 0)
-                    _batchGrades[batch.PartId] = part.Data.Grades[0].Id;
+                if (parts.TryGet(batch.PartId, out var part))
+                    _batchGrades[batch.PartId] = part.Data.LowestGrade.Id;
             }
         }
     }
@@ -74,10 +74,32 @@ public sealed class TechTree
     public bool TryGet(string id, [NotNullWhen(true)] out TechData? tech) => _byId.TryGetValue(id, out tech);
 
     /// <summary>
-    /// The grade a tech's batch hands out copies of a part at: its first; <see langword="null"/> for a part without grades.
+    /// The grade a tech's batch hands out copies of a part at: the part's lowest (<see cref="PartData.LowestGrade"/>).
     /// </summary>
     /// <param name="partId">A part some tech's batch holds.</param>
     public string? BatchGradeOf(string partId) => _batchGrades.GetValueOrDefault(partId);
+
+    /// <summary>
+    /// The ids of the completed techs: those a tech that follows them in the tree has unlocked, the unlocked tech's
+    /// prerequisites, all the way back. A completed tech is not necessarily unlocked itself.
+    /// </summary>
+    /// <param name="unlockedTechs">The ids of the techs the career unlocked.</param>
+    public HashSet<string> CompletedTechs(IReadOnlyCollection<string> unlockedTechs)
+    {
+        ArgumentNullException.ThrowIfNull(unlockedTechs);
+
+        var completed = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>(Techs.Where(tech => unlockedTechs.Contains(tech.Id)).Select(tech => tech.Id));
+        while (pending.TryPop(out var id))
+        {
+            foreach (var prerequisite in PrerequisitesOf(id))
+            {
+                if (completed.Add(prerequisite))
+                    pending.Push(prerequisite);
+            }
+        }
+        return completed;
+    }
 
     /// <summary>The ids of the techs <paramref name="techId"/> needs before it, in id order.</summary>
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];
@@ -90,12 +112,12 @@ public sealed class TechTree
             if (!parts.TryGet(part.PartId, out _))
                 throw new ModLoadException(tech.Source, $"the batch of '{tech.Id}' holds the unknown part '{part.PartId}'.");
         }
-        foreach (var grade in tech.Grades)
+        foreach (var unlocked in tech.UnlockedParts)
         {
-            if (!parts.TryGet(grade.PartId, out var part))
-                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes a grade of the unknown part '{grade.PartId}' available.");
-            if (!part.HasGrade(grade.Grade))
-                throw new ModLoadException(tech.Source, $"'{tech.Id}' makes the unknown grade '{grade.Grade}' of '{grade.PartId}' available.");
+            if (!parts.TryGet(unlocked.PartId, out var part))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' unlocks the unknown part '{unlocked.PartId}'.");
+            if (unlocked.Grade is not null && !part.HasGrade(unlocked.Grade))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' unlocks the unknown grade '{unlocked.Grade}' of '{unlocked.PartId}'.");
         }
         foreach (var toPlace in tech.PartsToPlace)
         {

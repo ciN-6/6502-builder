@@ -156,9 +156,13 @@ public sealed class CareerSavingTests : IDisposable
     {
         var shop = new TechData(
             "test.shop", "test.tech.shop", [], [new(TestParts.Lever.Id, 1)],
-            grades: [new AvailableGrade(TestParts.Lever.Id, "pro")], source: "shop.json");
-        var techs = TestTechs.Tree(shop);
-        var first = new LoopDriver(new Career(new Money(100)), techs: techs, data: _data);
+            validations: ["test.shop.validation"],
+            unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "shop.json");
+        var follower = TestTechs.Follower(shop);
+        var techs = TestTechs.Tree(shop, follower);
+        var firstCareer = new Career(new Money(100));
+        firstCareer.RestoreUnlocked(follower.Id);
+        var first = new LoopDriver(firstCareer, techs: techs, data: _data);
         first.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
         var before = first.Slice();
         Assert.Equal(new Money(-800), before.Career.Money);

@@ -382,7 +382,7 @@ public static class ModLoader
                 read.SimulationSpeedCeiling ?? 1,
                 read.Validations,
                 read.Hints,
-                read.Grades?.Select(grade => new AvailableGrade(grade.Part, grade.Grade)).ToList(),
+                read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade)).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
                 file);
         }

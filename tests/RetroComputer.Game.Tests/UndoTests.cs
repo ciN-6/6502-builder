@@ -200,8 +200,12 @@ public sealed class UndoTests : IDisposable
     [Fact]
     public void Operating_a_control_buying_and_the_editor_are_no_steps_and_keep_the_redo()
     {
-        var shop = new TechData("test.shop", "test.tech.shop", [], grades: [new AvailableGrade(TestParts.Lever.Id, "pro")], source: "shop.json");
-        var driver = new LoopDriver(techs: TestTechs.Tree(shop));
+        var shop = new TechData(
+            "test.shop", "test.tech.shop", [], validations: ["test.shop.validation"],
+            unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")], source: "shop.json");
+        var follower = TestTechs.Follower(shop);
+        var driver = new LoopDriver(techs: TestTechs.Tree(shop, follower));
+        driver.Career.RestoreUnlocked(follower.Id);
         driver.Send(PlaceKnob());
         driver.Send(id => new PlacePart(id, 6, TestParts.Low.Id, null, default));
         driver.Send(id => new Undo(id));
