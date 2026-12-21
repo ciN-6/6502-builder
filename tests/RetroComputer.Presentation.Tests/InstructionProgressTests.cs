@@ -34,9 +34,9 @@ public sealed class InstructionProgressTests : IDisposable
         var techs = new TechTree(
             [
                 new TechData(Wiring, "core.tech.wiring", [], partsToPlace: [new(Resistor, 1), new(Led, 2)]),
-                new TechData(Running, "core.tech.running", [], validations: [Blink, Nop, "test.no-mod-gives"]),
+                new TechData(Running, "core.tech.running", [], successConditions: [new SuccessCondition(Blink, "work-units-per-second", 0), new SuccessCondition(Nop, "work-units-per-second", 0), new SuccessCondition("test.no-mod-gives", "work-units-per-second", 0)]),
                 new TechData(Reading, "core.tech.reading", []),
-                new TechData(Checking, "core.tech.checking", [], validations: [Blink, Nop]),
+                new TechData(Checking, "core.tech.checking", [], successConditions: [new SuccessCondition(Blink, "work-units-per-second", 0), new SuccessCondition(Nop, "work-units-per-second", 0)]),
             ],
             parts,
             [new Counted(Elsewhere, 4), new Counted(Nop, 16, Metric.WorkUnitsPerSecond, ScoreMetric), new Counted(Blink, 8, Metric.WorkUnitsPerSecond)]);
@@ -68,11 +68,26 @@ public sealed class InstructionProgressTests : IDisposable
     private static TopologyPart Placed(int id, string partId, PartStanding standing = PartStanding.Installed, int? socket = null, string? grade = null) =>
         new(new PlacedPart(id, partId, grade, default, [], socket), Data(partId, "k"), [-1, -1], [], 0, 0, standing);
 
-    private static CareerSummary Summary(params (string Validation, string Metric, double Value)[] records) => new(
-        1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
-        ImmutableSortedSet.Create(StringComparer.Ordinal, Wiring, Running, Reading, Checking),
-        ImmutableSortedDictionary.CreateRange(
-            RecordId.Comparer, records.Select(record => KeyValuePair.Create(new RecordId(record.Validation, record.Metric), record.Value))));
+    private static readonly RecordId[] RunningConditions = [new(Blink, Speed), new(Nop, Speed), new("test.no-mod-gives", Speed)];
+    private static readonly RecordId[] CheckingConditions = [new(Blink, Speed), new(Nop, Speed)];
+
+    /// <summary>
+    /// A career whose techs <see cref="Running"/> and <see cref="Checking"/> kept these records, each tech having met those of
+    /// its success conditions the records are on.
+    /// </summary>
+    private static CareerSummary Summary(params (string Validation, string Metric, double Value)[] records)
+    {
+        var values = ImmutableSortedDictionary.CreateRange(
+            RecordId.Comparer, records.Select(record => KeyValuePair.Create(new RecordId(record.Validation, record.Metric), record.Value)));
+        TechRecords Kept(RecordId[] conditions) =>
+            new(values, ImmutableSortedSet.CreateRange(RecordId.Comparer, conditions.Where(values.ContainsKey)));
+        return new(
+            1, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
+            ImmutableSortedSet.Create(StringComparer.Ordinal, Wiring, Running, Reading, Checking),
+            records.Length == 0
+                ? null
+                : ImmutableSortedDictionary<string, TechRecords>.Empty.Add(Running, Kept(RunningConditions)).Add(Checking, Kept(CheckingConditions)));
+    }
 
     private (string, int, int)[] Trials() => [.. _panel.Trials.Select(trial => (trial.Name, trial.Progress, trial.Length))];
 
@@ -177,24 +192,39 @@ public sealed class InstructionProgressTests : IDisposable
     }
 
     [Fact]
-    public void A_validation_s_mark_comes_with_its_first_record_and_its_value_follows_the_record()
+    public void A_validation_s_mark_and_record_come_with_its_met_success_condition_which_ends_its_trial()
     {
         _panel.Choose(Running);
         var (blink, nop) = (_panel.Trials[0], _panel.Trials[1]);
         Assert.False(blink.HasRecord);
         Assert.Empty(blink.Records);
+        Assert.Equal((false, true), (blink.IsMet, blink.IsOpen));
 
         _panel.Update(Summary((Blink, Speed, 5)));
+
+        // A mark and the record's value, no more trial; the other validation of the tech keeps its trial.
         Assert.True(blink.HasRecord);
+        Assert.Equal((true, false), (blink.IsMet, blink.IsOpen));
         Assert.Equal(["5 work units per second"], blink.Records);
         Assert.False(nop.HasRecord);
-
-        _panel.Update(Summary((Blink, Speed, 7.5)));
-        Assert.Equal(["7.50 work units per second"], blink.Records);
+        Assert.Equal((false, true), (nop.IsMet, nop.IsOpen));
     }
 
     [Fact]
-    public void A_validation_shows_the_record_of_each_of_its_metrics_beside_its_trial()
+    public void A_record_that_meets_no_success_condition_of_the_tech_leaves_the_trial_open()
+    {
+        _panel.Choose(Running);
+
+        // A metric of NOP the tech has no condition on, or a record of a validation it has none on, meets nothing.
+        _panel.Update(Summary((Nop, Score, 3)));
+
+        var nop = _panel.Trials[1];
+        Assert.Equal((false, true), (nop.IsMet, nop.IsOpen));
+        Assert.Equal(["3 points"], nop.Records);
+    }
+
+    [Fact]
+    public void A_validation_shows_the_record_of_each_of_its_metrics_beside_its_mark()
     {
         _panel.Update(Summary((Nop, Speed, 120), (Nop, Score, 3)));
         _panel.OnTrials([new(Nop, 4, 16, 0)]);
@@ -202,7 +232,7 @@ public sealed class InstructionProgressTests : IDisposable
         _panel.Choose(Running);
 
         var nop = _panel.Trials[1];
-        Assert.Equal((true, 4), (nop.HasRecord, nop.Progress));
+        Assert.Equal((true, true, 4), (nop.HasRecord, nop.IsMet, nop.Progress));
         Assert.Equal(["120 work units per second", "3 points"], nop.Records);
     }
 
@@ -219,7 +249,7 @@ public sealed class InstructionProgressTests : IDisposable
         _panel.OnTrials([new(Blink, 0, 0, 0)]);
 
         Assert.Same(blink, _panel.Trials[0]);
-        Assert.Equal((true, 0), (blink.HasRecord, blink.Progress));
+        Assert.Equal((true, true, 0), (blink.HasRecord, blink.IsMet, blink.Progress));
         Assert.Equal(["5 work units per second"], blink.Records);
     }
 
@@ -237,7 +267,7 @@ public sealed class InstructionProgressTests : IDisposable
     private InstructionChoice Choice(string techId) => _panel.Choices.Single(choice => choice.TechId == techId);
 
     [Fact]
-    public void A_tech_s_mark_waits_for_the_records_of_all_its_validations_and_stays()
+    public void A_tech_s_mark_waits_for_all_its_success_conditions_and_stays()
     {
         _panel.Update(Summary((Blink, Speed, 5)));
         Assert.False(Choice(Checking).IsSucceeded);
@@ -250,7 +280,7 @@ public sealed class InstructionProgressTests : IDisposable
         _panel.OnPartsPlaced([Placed(1, Led)]);
         _panel.Choose(Checking);
         Assert.True(Choice(Checking).IsSucceeded);
-        Assert.Equal([true, true], _panel.Trials.Select(trial => trial.HasRecord));
+        Assert.Equal([true, true], _panel.Trials.Select(trial => trial.IsMet));
     }
 
     [Fact]

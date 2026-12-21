@@ -44,9 +44,11 @@ public sealed class InstructionProgressViewTests : IDisposable
     private TrialCells Cells => Window.GetVisualDescendants().OfType<TrialCells>().Single();
 
     /// <summary>A new career on the test's tech, whose explanation is longer than the panel, the ticker on its workbench.</summary>
-    private TickChannels Open(int trialLength)
+    /// <param name="trialLength">How many work units make a trial.</param>
+    /// <param name="threshold">What the test tech's success condition asks: a value no trial reaches unless given.</param>
+    private TickChannels Open(int trialLength, double threshold = 1e18)
     {
-        var channels = new TickChannels(trialLength);
+        var channels = new TickChannels(trialLength, threshold);
         var texts = Path.Combine(_folder, "test", "lang", "en", "techs");
         Directory.CreateDirectory(texts);
         File.WriteAllText(Path.Combine(texts, "test.ticks.md"), string.Join("\n\n", Enumerable.Repeat("A paragraph of the explanation.", 80)));
@@ -194,14 +196,14 @@ public sealed class InstructionProgressViewTests : IDisposable
     [AvaloniaFact]
     public void A_succeeded_validation_and_its_tech_show_their_marks_in_the_progress_the_list_and_the_Tech_tree()
     {
-        Open(trialLength: 8);
+        Open(trialLength: 8, threshold: 0);
         var line = TrialLine();
         Assert.False(Mark(line).IsEffectivelyVisible);
         Assert.DoesNotContain(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("record") && text.IsEffectivelyVisible);
 
         // The eighth millisecond completes the first trial: its record marks the validation and the tech, and says so.
         Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
-        Until(() => Career.Instruction.Trials[0].HasRecord, seconds: 20);
+        Until(() => Career.Instruction.Trials[0].IsMet, seconds: 20);
         Until(() => Career.Announcement.IsShown);
         Render();
         Assert.StartsWith("Tech succeeded: ", Career.Announcement.Text?.Text, StringComparison.Ordinal);
@@ -209,8 +211,8 @@ public sealed class InstructionProgressViewTests : IDisposable
         var record = Assert.Single(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("record"));
         Assert.True(record.IsEffectivelyVisible);
         Assert.EndsWith(" work units per second", record.Text, StringComparison.Ordinal);
-        // The trial goes on filling and emptying beside the mark.
-        Until(() => Cells.Progress > 0);
+        // No trial any more beside the mark: the condition is met for good, and the judge has left the build.
+        Assert.False(Cells.IsEffectivelyVisible);
         Screenshots.Save(Window, "instruction-succeeded.png");
 
         // In the panel's list, the tech with a validation is marked; the one without none is not.
@@ -276,13 +278,13 @@ public sealed class InstructionProgressViewTests : IDisposable
         private readonly LogicLoop _loop;
         private bool _requested;
 
-        public TickChannels(int trialLength)
+        public TickChannels(int trialLength, double threshold)
         {
             Parts = TestParts.Registry();
             Parts.Register(Ticker, () => new TickerChip());
             Techs = new TechTree(
                 [
-                    new TechData("test.ticks", "test.tech.ticks", [], validations: ["test.ticks"], partsToPlace: [new(Ticker.Id, 2)]),
+                    new TechData("test.ticks", "test.tech.ticks", [], successConditions: [new SuccessCondition("test.ticks", "work-units-per-second", threshold)], partsToPlace: [new(Ticker.Id, 2)]),
                     new TechData("test.reading", "test.tech.reading", []),
                 ],
                 Parts, [new Ticks(trialLength)]);

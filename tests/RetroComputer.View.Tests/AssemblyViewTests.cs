@@ -162,7 +162,14 @@ public sealed class AssemblyViewTests : IDisposable
         var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", CareerId);
         Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(CareerId, "main"))!);
         var career = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "career.json")))!.AsObject();
-        career["records"] = new JsonObject { ["core.blink"] = new JsonObject { ["work-units-per-second"] = 1.33 } };
+        career["records"] = new JsonObject
+        {
+            ["core.rom-full-of-instructions"] = new JsonObject
+            {
+                ["met"] = new JsonObject { ["core.blink"] = new JsonArray("work-units-per-second") },
+                ["values"] = new JsonObject { ["core.blink"] = new JsonObject { ["work-units-per-second"] = 1.33 } },
+            },
+        };
         File.WriteAllText(data.CareerFile(CareerId), career.ToJsonString());
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(CareerId, "main"));
     }

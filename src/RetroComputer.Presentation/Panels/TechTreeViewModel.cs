@@ -10,7 +10,8 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Tech tree panel: every tech of the career's mods in the tree's order, unlocked or not, with its unlock conditions
-/// and the records of its validations with their values, as the career's summary has them, a succeeded tech marked.
+/// its success conditions and the records they kept with their values, as the career's summary has them, a succeeded tech
+/// marked.
 /// Choosing an unlocked tech shows its explanation in the Instruction panel. Its texts follow the language; they are made
 /// again only when the summary's version or the language changes, never per frame.
 /// </summary>
@@ -28,8 +29,11 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     /// <summary>A part placed on the main build: <c>{part}</c> (name key).</summary>
     public const string PartPlacedKey = "core.ui.tech-tree.part-placed";
 
-    /// <summary>A record above a threshold: <c>{validation}</c> (name key), <c>{threshold}</c>, written as its metric's values are.</summary>
-    public const string RecordAboveKey = "core.ui.tech-tree.record-above";
+    /// <summary>Another tech succeeded: <c>{tech}</c> (name key).</summary>
+    public const string TechSucceededKey = "core.ui.tech-tree.tech-succeeded";
+
+    /// <summary>A success condition: <c>{validation}</c> (name key), <c>{threshold}</c>, written as its metric's values are.</summary>
+    public const string SuccessConditionKey = "core.ui.tech-tree.success-condition";
 
     /// <summary>A record and its value: <c>{validation}</c> (name key), <c>{value}</c>, written as its metric's values are.</summary>
     public const string RecordKey = "core.ui.tech-tree.record";
@@ -38,7 +42,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     public const string NoRecordKey = "core.ui.tech-tree.no-record";
 
     /// <summary>Every key of the panel's texts.</summary>
-    public static IReadOnlyList<string> Keys { get; } = [UnlockedKey, LockedKey, NoConditionKey, PartPlacedKey, RecordAboveKey, RecordKey, NoRecordKey];
+    public static IReadOnlyList<string> Keys { get; } = [UnlockedKey, LockedKey, NoConditionKey, PartPlacedKey, TechSucceededKey, SuccessConditionKey, RecordKey, NoRecordKey];
 
     private readonly Localizer _localizer;
     private readonly TechTree _techs;
@@ -97,7 +101,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     private void Refresh()
     {
         var unlocked = _summary?.UnlockedTechs ?? ImmutableSortedSet<string>.Empty;
-        var records = _summary?.Records ?? ImmutableSortedDictionary<RecordId, double>.Empty;
+        var summary = _summary;
         foreach (var node in Techs)
         {
             var tech = _techs.TryGet(node.TechId, out var data) ? data : throw new InvalidOperationException($"No tech {node.TechId}.");
@@ -105,8 +109,10 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             node.IsUnlocked = unlocked.Contains(tech.Id);
             node.State = _localizer[node.IsUnlocked ? UnlockedKey : LockedKey];
             node.Conditions = tech.UnlockConditions.Count == 0 ? [_localizer[NoConditionKey]] : [.. tech.UnlockConditions.Select(Condition)];
-            node.Records = [.. RecordsOf(tech, records)];
-            node.IsSucceeded = records.HasSucceeded(tech);
+            var kept = summary?.RecordsOf(tech.Id) ?? TechRecords.None;
+            node.SuccessConditions = [.. tech.SuccessConditions.Select(SuccessCondition)];
+            node.Records = [.. RecordsOf(tech, kept.Values)];
+            node.IsSucceeded = kept.HasSucceeded(tech);
         }
     }
 
@@ -114,10 +120,14 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     {
         PartPlaced placed => _localizer.Format(new Message(PartPlacedKey,
             _parts.TryGet(placed.PartId, out var part) ? MessageArgument.Key("part", part.Data.NameKey) : MessageArgument.Raw("part", placed.PartId))),
-        RecordThreshold threshold => _localizer.Format(new Message(RecordAboveKey,
-            ValidationName(threshold.ValidationId), MessageArgument.Raw("threshold", RecordValues.Value(_localizer, _techs, threshold.ValidationId, threshold.Metric, threshold.Threshold)))),
+        SucceededTech succeeded => _localizer.Format(new Message(TechSucceededKey,
+            _techs.TryGet(succeeded.TechId, out var awaited) ? MessageArgument.Key("tech", awaited.NameKey) : MessageArgument.Raw("tech", succeeded.TechId))),
         _ => condition.ToString() ?? "",
     };
+
+    private string SuccessCondition(SuccessCondition condition) => _localizer.Format(new Message(SuccessConditionKey,
+        ValidationName(condition.ValidationId),
+        MessageArgument.Raw("threshold", RecordValues.Value(_localizer, _techs, condition.ValidationId, condition.Metric, condition.Threshold))));
 
     private IEnumerable<string> RecordsOf(TechData tech, ImmutableSortedDictionary<RecordId, double> records)
     {
@@ -168,7 +178,7 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     [ObservableProperty]
     public partial bool IsNew { get; internal set; }
 
-    /// <summary>Whether it is marked as succeeded: all its validations have a record. A tech without one never is.</summary>
+    /// <summary>Whether it is marked as succeeded: all its success conditions are met. A tech without one never is.</summary>
     [ObservableProperty]
     public partial bool IsSucceeded { get; internal set; }
 
@@ -176,7 +186,11 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     [ObservableProperty]
     public partial IReadOnlyList<string> Conditions { get; internal set; } = [];
 
-    /// <summary>The records of its validations, one per metric, with their values or none yet, translated.</summary>
+    /// <summary>Its success conditions, translated: what each of its validations has to reach.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> SuccessConditions { get; internal set; } = [];
+
+    /// <summary>The records its success conditions kept, one per metric of its validations, with their values or none yet, translated.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> Records { get; internal set; } = [];
 

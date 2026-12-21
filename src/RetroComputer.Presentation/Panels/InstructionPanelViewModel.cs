@@ -15,13 +15,14 @@ namespace RetroComputer.Presentation.Panels;
 /// tree, read again when the language or a named value changes. Nothing but the player changes it: a new career shows its
 /// first tech, a saved one the tech the player left, and a tech unlocked is only marked as new until the player opens it.
 /// Hovering one of its references highlights the part or the pin it points at, on the workbench and in the Inventory.
-/// It also shows how far the player is with that tech: the current trial of each of its validations, a mark and the record's
-/// values on each one that has a record, and its parts to place. A succeeded tech is marked in the list of choices.
+/// It also shows how far the player is with that tech: the current trial of each of its success conditions still unmet, a mark
+/// and the record's values, no trial, on each one met, and its parts to place. A succeeded tech is marked in the list of choices.
 /// </summary>
 /// <remarks>
 /// Under the explanation, the hints of a tech with validations or pointers, succeeded or not: each
 /// time the player asks, the game says again what the judges saw, and from the second time on the next written pointer
-/// shows, up to the last. What was shown stays for the tech, for as long as the career is shown, and is not saved.
+/// shows, up to the last. What was shown stays for the tech, for as long as the career is shown, and is not saved; once
+/// a tech succeeded, what its judges saw is no longer shown, the pointers already shown are.
 /// </remarks>
 public sealed partial class InstructionPanelViewModel : ObservableObject, IDisposable
 {
@@ -35,7 +36,8 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private ImmutableSortedSet<string>? _summaryUnlocked;
     private string? _leftShown;
     private bool _stateChanged;
-    private ImmutableSortedDictionary<RecordId, double> _records = ImmutableSortedDictionary.Create<RecordId, double>(RecordId.Comparer);
+    private ImmutableSortedDictionary<string, TechRecords> _records = ImmutableSortedDictionary.Create<string, TechRecords>(StringComparer.Ordinal);
+    private int _metConditions;
     private TechExplanation? _explanation;
     private ExplanationDocument? _hintDocument;
     private bool _hintsRead;
@@ -175,7 +177,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     }
 
     /// <summary>
-    /// The career's summary: its techs unlocked may be chosen, and its records say which techs' validations succeed. While
+    /// The career's summary: its techs unlocked may be chosen, and its records say which techs' success conditions are met. While
     /// no tech is shown, the one the player left is, or the first one unlocked in the tree's order if there is none or if
     /// no mod gives it any more.
     /// </summary>
@@ -230,18 +232,37 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private int CountPlaced(string partId) =>
         _placed.Count(part => part.Standing == PartStanding.Installed && part.Part.PartId == partId);
 
-    /// <summary>The records changed: the marks and values of the validations shown follow, and so do the succeeded techs.</summary>
+    /// <summary>The records changed: the marks and values of the success conditions shown follow, and so do the succeeded techs.</summary>
     private void RefreshRecords()
     {
         if (_explanations is null || _techs is null)
             return;
-        foreach (var trial in Trials)
+        if (TechId is { } shown && _techs.TryGet(shown, out var shownTech))
         {
-            if (_techs.TryGetValidation(trial.ValidationId, out var validation))
-                trial.Records = RecordValues.Of(_explanations.Context.Localizer, _techs, validation, _records);
+            foreach (var trial in Trials)
+                Mark(trial, shownTech);
         }
         foreach (var choice in Choices)
-            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && _records.HasSucceeded(tech);
+            choice.IsSucceeded = _techs.TryGet(choice.TechId, out var tech) && RecordsOf(tech.Id).HasSucceeded(tech);
+        // What a judge saw is no longer said for a condition met.
+        var met = _records.Values.Sum(kept => kept.Met.Count);
+        if (met != _metConditions)
+        {
+            _metConditions = met;
+            HintsChanged(textsToo: true);
+        }
+    }
+
+    private TechRecords RecordsOf(string techId) => _records.GetValueOrDefault(techId) ?? TechRecords.None;
+
+    /// <summary>A trial's mark and records, read from what the career kept for the tech's conditions on its validation.</summary>
+    private void Mark(TrialProgressViewModel trial, TechData tech)
+    {
+        var kept = RecordsOf(tech.Id);
+        trial.IsMet = tech.SuccessConditions.Where(condition => condition.ValidationId == trial.ValidationId).All(kept.IsMet);
+        trial.Records = _techs!.TryGetValidation(trial.ValidationId, out var validation)
+            ? RecordValues.Of(_explanations!.Context.Localizer, _techs, validation, kept.Values)
+            : [];
     }
 
     /// <summary>Makes the progress of the tech shown again, in the player's language.</summary>
@@ -260,11 +281,12 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         {
             // A validation no mod gives never runs: there is no trial to show.
             if (_techs.TryGetValidation(id, out var validation))
-                trials.Add(new TrialProgressViewModel(
-                    id, context.Localizer[validation.NameKey], Math.Max(1, validation.TrialLength), _trials.GetValueOrDefault(id))
-                {
-                    Records = RecordValues.Of(context.Localizer, _techs, validation, _records),
-                });
+            {
+                var trial = new TrialProgressViewModel(
+                    id, context.Localizer[validation.NameKey], Math.Max(1, validation.TrialLength), _trials.GetValueOrDefault(id));
+                Mark(trial, tech);
+                trials.Add(trial);
+            }
         }
         Trials = trials;
         PartsToPlace =
@@ -370,6 +392,15 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         }
     }
 
+    /// <summary>Whether the tech has a success condition on the validation not yet met.</summary>
+    private bool StillToMeet(string techId, string validationId)
+    {
+        if (_techs is null || !_techs.TryGet(techId, out var tech))
+            return true;
+        var kept = RecordsOf(techId);
+        return tech.SuccessConditions.Any(condition => condition.ValidationId == validationId && !kept.IsMet(condition));
+    }
+
     /// <summary>Whether the tech has anything to hint: validations a judge watches, or written pointers.</summary>
     private bool Offers(string techId) => _hints!.ValidationsOf(techId).Count > 0 || _hints.PointersOf(techId).Count > 0;
 
@@ -387,7 +418,11 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 
         var blocks = new List<ExplanationBlock>();
         foreach (var seen in progress.Seen ?? [])
-            blocks.Add(_hints.Seen(seen));
+        {
+            // A condition met for good: its judge no longer looks at the build, and the game no longer says what it saw.
+            if (StillToMeet(tech, seen.ValidationId))
+                blocks.Add(_hints.Seen(seen));
+        }
         var pointers = _hints.PointersOf(tech);
         for (var index = 0; index < PointersShown; index++)
             blocks.Add(_hints.Pointer(pointers[index]));
@@ -430,7 +465,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 choices.Add(new InstructionChoice(tech, data is not null ? localizer[data.NameKey] : tech)
                 {
                     IsNew = NewTechs.Contains(tech),
-                    IsSucceeded = data is not null && _records.HasSucceeded(data),
+                    IsSucceeded = data is not null && RecordsOf(data.Id).HasSucceeded(data),
                 });
             }
         }

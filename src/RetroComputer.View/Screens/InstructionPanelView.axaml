@@ -50,10 +50,11 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="panels:TrialProgressViewModel">
                   <!-- The count first, then the mark of a validation with a record and the name, so that neither a long name nor the cells
-                       push it out; under them the record's value for each metric, which stay while the trial fills and empties. -->
-                  <StackPanel Classes="trial" Classes.succeeded="{Binding HasRecord}" Margin="0,1">
+                       push it out; under them the record's value for each metric, which stay while the trial fills and empties; a met condition shows the mark and the values, no trial. -->
+                  <StackPanel Classes="trial" Classes.succeeded="{Binding IsMet}" Margin="0,1">
                     <DockPanel HorizontalSpacing="8">
-                      <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                      <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}"
+                                 IsVisible="{Binding IsOpen}">
                         <TextBlock.Text>
                           <MultiBinding StringFormat="{}{0}/{1}">
                             <Binding Path="Progress" />
@@ -61,9 +62,9 @@
                           </MultiBinding>
                         </TextBlock.Text>
                       </TextBlock>
-                      <TextBlock DockPanel.Dock="Left" Classes="mark check" IsVisible="{Binding HasRecord}" />
+                      <TextBlock DockPanel.Dock="Left" Classes="mark check" IsVisible="{Binding IsMet}" />
                       <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
-                      <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" />
+                      <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" IsVisible="{Binding IsOpen}" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding Records}" IsVisible="{Binding HasRecord}">
                       <ItemsControl.ItemsPanel>
