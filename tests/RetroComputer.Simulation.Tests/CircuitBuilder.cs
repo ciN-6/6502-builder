@@ -64,6 +64,14 @@ internal sealed class CircuitBuilder
         return id;
     }
 
+    /// <summary>Adds a cable, one conductor per plug, and returns its id.</summary>
+    public int Cable(IReadOnlyList<CircuitPoint> from, IReadOnlyList<CircuitPoint> to)
+    {
+        var id = _nextId++;
+        _wires.Add(new CircuitWire(id, from, to));
+        return id;
+    }
+
     /// <summary>Takes a wire out.</summary>
     public void RemoveWire(int id) => _wires.RemoveAll(wire => wire.Id == id);
 
@@ -71,7 +79,7 @@ internal sealed class CircuitBuilder
     public void RemovePart(int id)
     {
         _parts.RemoveAll(part => part.Id == id);
-        _wires.RemoveAll(wire => wire.From.PartId == id || wire.To.PartId == id);
+        _wires.RemoveAll(wire => wire.From.Concat(wire.To).Any(point => point.PartId == id));
     }
 
     public Circuit Build() => new([.. _parts], [.. _wires]);

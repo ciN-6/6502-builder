@@ -60,7 +60,11 @@ internal sealed class CompiledCircuit
         }
 
         foreach (var wire in circuit.Wires)
-            sets.Union(NodeOf(wire.From), NodeOf(wire.To));
+        {
+            // Conductor i joins plug i of one end to plug i of the other.
+            for (var conductor = 0; conductor < wire.From.Count; conductor++)
+                sets.Union(NodeOf(wire.From[conductor]), NodeOf(wire.To[conductor]));
+        }
 
         // Nets numbered in the order of parts and pins, so the same circuit always gives the same nets.
         var netOfRoot = new int[nodeCount];
