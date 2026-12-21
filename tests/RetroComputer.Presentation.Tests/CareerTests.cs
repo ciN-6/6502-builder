@@ -25,7 +25,11 @@ public sealed class CareerTests
               "core.ui.career.tech-unlocked": "Tech unlocked: {tech}",
               "core.ui.career.money": "{amount}",
               "core.ui.money": "${amount}",
+              "core.ui.career.tech-succeeded": "Tech succeeded: {tech}",
+              "core.ui.career.tech-succeeded-and-unlocked": "Tech succeeded: {tech}. Tech unlocked: {unlocked}",
               "core.tech.reset.name": "Reset",
+              "core.tech.assembly": "Assembly",
+              "core.tech.bus-monitor": "Bus monitor",
               "core.test.refused": "Switch the power off first"
             }
             """);
@@ -64,6 +68,43 @@ public sealed class CareerTests
         career.Workbench.TakeEvents();
 
         Assert.Equal("Tech unlocked: Reset", career.Announcement.Text?.Text);
+    }
+
+    /// <summary>A career whose techs have explanations, so that a tech announced can be opened.</summary>
+    private CareerViewModel CareerWithTechs(params string[] techIds)
+    {
+        var techs = new TechTree([.. techIds.Select(id => new TechData(id, id + ".name", []))], new PartRegistry());
+        var mods = new LoadedMods([], [], [], new PartRegistry(), techs, new Dictionary<string, IFigureKind>(), new NamedValues());
+        var career = NewCareer(explanations: TechExplanations.Load(mods, new Localizer()));
+        career.Instruction.Update(new CareerSummary(
+            1, default, ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal),
+            ImmutableSortedSet.CreateRange(StringComparer.Ordinal, techIds), ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal)));
+        return career;
+    }
+
+    [Fact]
+    public void A_tech_succeeded_is_announced_and_the_announcement_opens_it()
+    {
+        var career = CareerWithTechs("core.reset", "core.assembly");
+
+        career.OnEvent(new TechSucceeded("core.assembly", "core.tech.assembly"));
+        Assert.Equal("Tech succeeded: Assembly", career.Announcement.Text?.Text);
+
+        career.OpenAnnouncedTechCommand.Execute(null);
+        Assert.Equal("core.assembly", career.Instruction.TechId);
+        Assert.Null(career.Announcement.Text);
+    }
+
+    [Fact]
+    public void A_tech_succeeded_with_the_record_that_unlocks_another_is_one_announcement_that_opens_the_tech_unlocked()
+    {
+        var career = CareerWithTechs("core.bus-monitor", "core.reset");
+
+        career.OnEvent(new TechUnlocked("core.reset", "core.tech.reset.name", new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor")));
+        Assert.Equal("Tech succeeded: Bus monitor. Tech unlocked: Reset", career.Announcement.Text?.Text);
+
+        career.OpenAnnouncedTechCommand.Execute(null);
+        Assert.Equal("core.reset", career.Instruction.TechId);
     }
 
     [Fact]

@@ -11,6 +11,7 @@ using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Simulation;
@@ -189,6 +190,54 @@ public sealed class InstructionProgressViewTests : IDisposable
         Assert.All(counts, text => Assert.NotNull(text.FindAncestorOfType<InstructionPanelView>()));
         Assert.Single(counts);
     }
+
+    [AvaloniaFact]
+    public void A_succeeded_validation_and_its_tech_show_their_marks_in_the_progress_the_list_and_the_Tech_tree()
+    {
+        Open(trialLength: 8);
+        var line = TrialLine();
+        Assert.False(Mark(line).IsEffectivelyVisible);
+        Assert.DoesNotContain(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("record") && text.IsEffectivelyVisible);
+
+        // The eighth millisecond completes the first trial: its record marks the validation and the tech, and says so.
+        Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
+        Until(() => Career.Instruction.Trials[0].HasRecord, seconds: 20);
+        Until(() => Career.Announcement.IsShown);
+        Render();
+        Assert.StartsWith("Tech succeeded: ", Career.Announcement.Text?.Text, StringComparison.Ordinal);
+        Assert.True(Mark(line).IsEffectivelyVisible);
+        var record = Assert.Single(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("record"));
+        Assert.True(record.IsEffectivelyVisible);
+        Assert.EndsWith(" work units per second", record.Text, StringComparison.Ordinal);
+        // The trial goes on filling and emptying beside the mark.
+        Until(() => Cells.Progress > 0);
+        Screenshots.Save(Window, "instruction-succeeded.png");
+
+        // In the panel's list, the tech with a validation is marked; the one without none is not.
+        var list = Find<ComboBox>(Window, "TechChoice");
+        Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("succeeded") && text.IsEffectivelyVisible);
+        list.IsDropDownOpen = true;
+        Render();
+        var marks = Enumerable.Range(0, 2).Select(index => list.ContainerFromIndex(index)!.GetVisualDescendants()
+            .OfType<TextBlock>().Single(text => text.Classes.Contains("succeeded")).IsEffectivelyVisible);
+        Assert.Equal([true, false], marks);
+        list.IsDropDownOpen = false;
+
+        // In the Tech tree too.
+        Career.Drawers.OpenPanel(CorePanels.TechTree);
+        Until(() => Window.GetVisualDescendants().OfType<TechTreeView>().Any());
+        Render();
+        var tree = Window.GetVisualDescendants().OfType<TechTreeView>().Single();
+        var succeeded = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("succeeded"));
+        Assert.Equal([true, false], succeeded.Select(text => text.IsEffectivelyVisible));
+        Screenshots.Save(Window, "tech-tree-succeeded.png");
+    }
+
+    private Control TrialLine() =>
+        Window.GetVisualDescendants().OfType<Control>().Single(control => control.Classes.Contains("trial"));
+
+    private static TextBlock Mark(Control line) =>
+        line.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("mark"));
 
     private Control PartLine() =>
         Window.GetVisualDescendants().OfType<Control>().Single(control => control.Classes.Contains("part-to-place"));

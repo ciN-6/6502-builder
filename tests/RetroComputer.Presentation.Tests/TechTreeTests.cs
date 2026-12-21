@@ -104,6 +104,17 @@ public sealed class TechTreeTests : IDisposable
     }
 
     [Fact]
+    public void A_succeeded_tech_is_marked_and_a_tech_without_a_validation_never_is()
+    {
+        _tree.Update(Summary(1, [Start, Monitor]));
+        Assert.All(_tree.Techs, node => Assert.False(node.IsSucceeded));
+
+        _tree.Update(Summary(2, [Start, Monitor, Next], (Nop, 5)));
+
+        Assert.Equal([false, true, false], _tree.Techs.Select(node => node.IsSucceeded));
+    }
+
+    [Fact]
     public void The_same_summary_version_changes_nothing()
     {
         _tree.Update(Summary(1, [Start]));

@@ -10,7 +10,7 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Tech tree panel: every tech of the career's mods in the tree's order, unlocked or not, with its unlock conditions
-/// and the records of its validations with their values, as the career's summary has them. Choosing an unlocked tech
+/// and the records of its validations with their values, as the career's summary has them, a succeeded tech marked. Choosing an unlocked tech
 /// shows its explanation in the Instruction panel. Its texts follow the language; they are made again only when the summary's
 /// version or the language changes, never per frame.
 /// </summary>
@@ -106,6 +106,7 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             node.State = _localizer[node.IsUnlocked ? UnlockedKey : LockedKey];
             node.Conditions = tech.UnlockConditions.Count == 0 ? [_localizer[NoConditionKey]] : [.. tech.UnlockConditions.Select(Condition)];
             node.Records = [.. RecordsOf(tech, records)];
+            node.IsSucceeded = _summary?.HasSucceeded(tech) == true;
         }
     }
 
@@ -138,18 +139,10 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
             ? MessageArgument.Key("validation", validation.NameKey)
             : MessageArgument.Raw("validation", validationId);
 
-    /// <summary>A value of a metric, written as the metric says: whole numbers with no decimals, others with two.</summary>
-    private string Value(string validationId, string metricId, double value)
-    {
-        var decimals = value == Math.Floor(value) ? 0 : 2;
-        var metric = _techs.TryGetValidation(validationId, out var validation) ? validation.Metrics.FirstOrDefault(m => m.Id == metricId) : null;
-        return metric is null
-            ? _localizer.FormatNumber(value, decimals) + " " + metricId
-            : _localizer.Format(new Message(metric.ValueKey, MessageArgument.Number("value", value, decimals)));
-    }
+    private string Value(string validationId, string metricId, double value) => RecordValues.Value(_localizer, _techs, validationId, metricId, value);
 }
 
-/// <summary>A tech in the Tech tree: its name, whether it is unlocked, its unlock conditions and its records.</summary>
+/// <summary>A tech in the Tech tree: its name, whether it is unlocked or succeeded, its unlock conditions and its records.</summary>
 public sealed partial class TechNodeViewModel(string techId, Action<string> choose) : ObservableObject
 {
     /// <summary>The tech's id: <c>core.bus-monitor</c>.</summary>
@@ -175,6 +168,10 @@ public sealed partial class TechNodeViewModel(string techId, Action<string> choo
     /// <summary>Whether it is marked as new: unlocked, and not opened yet.</summary>
     [ObservableProperty]
     public partial bool IsNew { get; internal set; }
+
+    /// <summary>Whether it is marked as succeeded: all its validations have a record. A tech without one never is.</summary>
+    [ObservableProperty]
+    public partial bool IsSucceeded { get; internal set; }
 
     /// <summary>Its unlock conditions, all required, translated.</summary>
     [ObservableProperty]

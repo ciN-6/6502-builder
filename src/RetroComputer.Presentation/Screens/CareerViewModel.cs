@@ -151,7 +151,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [ObservableProperty]
     public partial MessageText MoneyText { get; private set; }
 
-    /// <summary>"Tech unlocked", at the top centre; <see cref="OpenAnnouncedTechCommand"/> opens the tech it names.</summary>
+    /// <summary>
+    /// "Tech unlocked" or "tech succeeded", or both in one message, at the top centre; <see cref="OpenAnnouncedTechCommand"/>
+    /// opens the tech it names, the one unlocked when it names both.
+    /// </summary>
     public Notice Announcement { get; }
 
     /// <summary>Why a command was refused, briefly.</summary>
@@ -246,7 +249,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     /// <summary>
-    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and marked as new, a hint's answer
+    /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and marked as new, a tech succeeded announced, a hint's answer
     /// shown in the Instruction panel, a saved career's drawers and Instruction panel as it left them, a failed save told.
     /// </summary>
     public void OnEvent(GameEvent gameEvent)
@@ -256,6 +259,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
             case TechUnlocked unlocked:
                 Instruction.OnTechUnlocked(unlocked.TechId);
                 Workbench.OnEvent(gameEvent);
+                break;
+            case TechSucceeded succeeded:
+                OnTechSucceeded(succeeded);
                 break;
             case HintGiven hint:
                 Instruction.OnHintGiven(hint);
@@ -310,12 +316,26 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     private void OnLayoutChanged(object? sender, EventArgs e) => _layoutChanged = true;
 
-    /// <summary>The event of a tech unlocking, announced by its name.</summary>
+    /// <summary>
+    /// The event of a tech unlocking, announced by its name; with the tech that succeeded by the same record, if any, in
+    /// the same announcement.
+    /// </summary>
     public void OnTechUnlocked(TechUnlocked unlocked)
     {
         ArgumentNullException.ThrowIfNull(unlocked);
         _announcedTech = unlocked.TechId;
-        Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", unlocked.NameKey)));
+        Announcement.Show(unlocked.Succeeded is { } succeeded
+            ? new Message("core.ui.career.tech-succeeded-and-unlocked",
+                MessageArgument.Key("tech", succeeded.NameKey), MessageArgument.Key("unlocked", unlocked.NameKey))
+            : new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", unlocked.NameKey)));
+    }
+
+    /// <summary>The event of a tech succeeding, announced by its name where "tech unlocked" is.</summary>
+    public void OnTechSucceeded(TechSucceeded succeeded)
+    {
+        ArgumentNullException.ThrowIfNull(succeeded);
+        _announcedTech = succeeded.TechId;
+        Announcement.Show(new Message("core.ui.career.tech-succeeded", MessageArgument.Key("tech", succeeded.NameKey)));
     }
 
     /// <summary>The tech announced opens in the Instruction panel, as if chosen in the Tech tree, and the announcement goes.</summary>
