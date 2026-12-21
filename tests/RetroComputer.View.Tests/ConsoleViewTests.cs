@@ -88,4 +88,20 @@ public sealed class ConsoleViewTests : IDisposable
         Print(10);
         Assert.True(AtBottom);
     }
+
+    [AvaloniaFact]
+    public void The_clear_button_empties_the_lines_and_the_view_follows_the_lines_that_come_after()
+    {
+        Print(40);
+        Assert.NotEmpty(_console.Lines);
+
+        Click(_window, Find<Button>(_view, "ClearButton"));
+        Render();
+
+        Assert.Empty(_console.Lines);
+        Assert.DoesNotContain(_view.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("line"));
+
+        Print(40);
+        Assert.True(AtBottom);
+    }
 }

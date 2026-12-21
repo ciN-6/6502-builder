@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Instruments;
 using RetroComputer.Presentation.Localization;
@@ -10,9 +11,10 @@ namespace RetroComputer.Presentation.Panels;
 /// The Console: what the Arduino Mega's sketch prints, one line per bus cycle, as the sketch formats it. At each
 /// snapshot it takes from the Arduino's ring the cycles it has not seen yet, by the reading's count. When the count
 /// jumped further than the ring holds, a translated line says how many cycles it missed. It keeps its last
-/// <see cref="Capacity"/> lines and saves nothing.
+/// <see cref="Capacity"/> lines and saves nothing. The player can clear it: the cycles already read do not come
+/// back, only the ones after.
 /// </summary>
-public sealed class ConsoleViewModel : IDisposable
+public sealed partial class ConsoleViewModel : IDisposable
 {
     /// <summary>How many lines it keeps, the oldest dropped first.</summary>
     public const int Capacity = 500;
@@ -78,6 +80,10 @@ public sealed class ConsoleViewModel : IDisposable
             Add(ConsoleLine.Printed(reading.Cycle(cycle).Line));
         _seen = count;
     }
+
+    /// <summary>Empties the lines. The cycles seen stay seen: the next new cycle prints, with no note of missed ones.</summary>
+    [RelayCommand]
+    private void Clear() => Lines.Clear();
 
     public void Dispose() => _localizer.LanguageChanged -= OnLanguageChanged;
 
