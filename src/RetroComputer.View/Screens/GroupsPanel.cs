@@ -14,11 +14,23 @@ public sealed class GroupsPanel : Panel
 {
     private bool Stacked => DataContext is DrawerViewModel { Side: DrawerSide.Left or DrawerSide.Right };
 
+    private DrawerViewModel? _watched;
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (_watched is not null)
+            _watched.SharesChanged -= OnSharesChanged;
+        _watched = DataContext as DrawerViewModel;
+        if (_watched is not null)
+            _watched.SharesChanged += OnSharesChanged;
         InvalidateMeasure();
     }
+
+    private void OnSharesChanged(object? sender, EventArgs e) => InvalidateMeasure();
+
+    /// <summary>Whether the groups are stacked from top to bottom, so a handle is dragged along Y; else along X.</summary>
+    internal bool IsStacked => Stacked;
 
     protected override Size MeasureOverride(Size availableSize)
     {

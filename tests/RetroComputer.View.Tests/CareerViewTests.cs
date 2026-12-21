@@ -107,6 +107,37 @@ public sealed class CareerViewTests
     }
 
     [AvaloniaFact]
+    public void Dragging_the_handle_between_two_groups_grows_one_and_shrinks_the_other()
+    {
+        var (window, career) = OpenCareer();
+        career.Drawers.MovePanel(CorePanels.Shop, DrawerSide.Left, DrawerEnd.End);
+        Render();
+        var left = Find<DrawerView>(window, "LeftDrawer");
+        var (first, second) = (career.Drawers.Left.Groups[0], career.Drawers.Left.Groups[1]);
+        var handle = left.GetVisualDescendants().OfType<Control>()
+            .Single(control => control.Classes.Contains("group-handle") && control.DataContext == second);
+        var firstHeight = Group(left, first).Bounds.Height;
+        var secondHeight = Group(left, second).Bounds.Height;
+        var sharesBefore = first.Share + second.Share;
+
+        var from = Centre(window, handle);
+        Drag(window, from, from + new Vector(0, 40));
+        Render();
+
+        Assert.Equal(firstHeight + 40, Group(left, first).Bounds.Height, precision: 0);
+        Assert.Equal(secondHeight - 40, Group(left, second).Bounds.Height, precision: 0);
+        Assert.Equal(sharesBefore, first.Share + second.Share, 6);
+
+        Drag(window, Centre(window, handle), Centre(window, handle) + new Vector(0, 5000));
+        Render();
+
+        Assert.True(Group(left, second).Bounds.Height >= DrawerLayout.MinimumSize - 1);
+    }
+
+    private static Control Group(DrawerView drawer, TabGroupViewModel group) =>
+        drawer.GetVisualDescendants().OfType<GroupsPanel>().Single().Children[((DrawerViewModel)drawer.DataContext!).Groups.IndexOf(group)];
+
+    [AvaloniaFact]
     public void Every_panel_shown_has_its_tab_in_the_default_arrangement()
     {
         var (window, career) = OpenCareer();

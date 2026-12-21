@@ -41,7 +41,8 @@ public sealed partial class TabGroupViewModel : ObservableObject
     /// <summary>
     /// Its proportion of the drawer's length along its edge; only its ratio to the other groups' shares matters.
     /// </summary>
-    public double Share { get; internal set; }
+    [ObservableProperty]
+    public partial double Share { get; internal set; }
 
     internal bool Holds(string id) => _placed.Contains(id);
 

@@ -69,6 +69,25 @@ public sealed partial class DrawerViewModel : ObservableObject
     public void Resize(double size) =>
         Size = Math.Clamp(size, DrawerLayout.MinimumSize, DrawerLayout.MaximumSize);
 
+    /// <summary>
+    /// The handle between group <paramref name="index"/> and the next one dragged to <paramref name="position"/>, as a
+    /// fraction of the drawer's length (shares sum to 1): one group grows and the other shrinks by the same share.
+    /// The handle stops where either group would get shorter than <see cref="DrawerLayout.MinimumSize"/>.
+    /// </summary>
+    public void MoveGroupHandle(int index, double position)
+    {
+        if (index < 0 || index + 1 >= Groups.Count)
+            return;
+
+        var total = Groups.Sum(group => group.Share);
+        var before = Groups.Take(index).Sum(group => group.Share) / total;
+        var pair = (Groups[index].Share + Groups[index + 1].Share) / total;
+        var minimum = double.IsInfinity(Length) ? 0 : Math.Min(DrawerLayout.MinimumSize / Length, pair / 2);
+        var first = Math.Clamp(position - before, minimum, pair - minimum);
+        Groups[index].Share = first * total;
+        Groups[index + 1].Share = (pair - first) * total;
+    }
+
     internal bool Holds(string id) => Groups.Any(group => group.Holds(id));
 
     internal DrawerState ToState() => new(Side, [.. Groups.Select(group => group.ToState())], IsOpen, Size);
@@ -164,7 +183,16 @@ public sealed partial class DrawerViewModel : ObservableObject
             Groups[i].Share = shares[i];
     }
 
-    private void Watch(TabGroupViewModel group) => group.PropertyChanged += (_, _) => Changed();
+    /// <summary>Raised when a group's share changes, as when a handle is dragged: the view lays its groups out again.</summary>
+    public event EventHandler? SharesChanged;
+
+    private void Watch(TabGroupViewModel group) =>
+        group.PropertyChanged += (_, e) =>
+        {
+            Changed();
+            if (e.PropertyName == nameof(TabGroupViewModel.Share))
+                SharesChanged?.Invoke(this, EventArgs.Empty);
+        };
 
     private void Changed()
     {

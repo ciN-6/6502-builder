@@ -349,6 +349,72 @@ public sealed class DrawerTests
         Assert.Equal([0.6, 0.4], right.Groups.Select(group => group.Share));
     }
 
+    private static (DrawersViewModel Drawers, DrawerViewModel Right) ThreeGroupsRight(double length)
+    {
+        var drawers = AllCorePanelsShown();
+        drawers.MovePanel(CorePanels.Console, DrawerSide.Right, DrawerEnd.Start);
+        drawers.MovePanel(CorePanels.Shop, DrawerSide.Right, DrawerEnd.End);
+        drawers.Right.Length = length;
+        return (drawers, drawers.Right);
+    }
+
+    [Fact]
+    public void Moving_the_handle_between_two_groups_grows_one_and_shrinks_the_other_by_the_same_share()
+    {
+        var (drawers, right) = ThreeGroupsRight(900);
+        var shares = right.Groups.Select(group => group.Share).ToArray();
+
+        right.MoveGroupHandle(0, shares[0] + 0.1);
+
+        Assert.Equal(shares[0] + 0.1, right.Groups[0].Share, 6);
+        Assert.Equal(shares[1] - 0.1, right.Groups[1].Share, 6);
+        Assert.Equal(shares[2], right.Groups[2].Share, 6);
+        Assert.Equal(1, right.Groups.Sum(group => group.Share), 6);
+    }
+
+    [Fact]
+    public void The_handle_stops_where_a_group_would_get_shorter_than_the_minimum_size()
+    {
+        var (drawers, right) = ThreeGroupsRight(600);
+        var minimum = DrawerLayout.MinimumSize / 600;
+        var pair = right.Groups[0].Share + right.Groups[1].Share;
+
+        right.MoveGroupHandle(0, 0);
+        Assert.Equal(minimum, right.Groups[0].Share, 6);
+        Assert.Equal(pair - minimum, right.Groups[1].Share, 6);
+
+        right.MoveGroupHandle(0, 1);
+        Assert.Equal(pair - minimum, right.Groups[0].Share, 6);
+        Assert.Equal(minimum, right.Groups[1].Share, 6);
+        Assert.Equal(1, right.Groups.Sum(group => group.Share), 6);
+    }
+
+    [Fact]
+    public void Shares_are_proportions_so_a_resized_drawer_keeps_them()
+    {
+        var (drawers, right) = ThreeGroupsRight(900);
+        right.MoveGroupHandle(0, 0.5);
+        var shares = right.Groups.Select(group => group.Share).ToArray();
+
+        right.Length = 600;
+        right.Resize(500);
+
+        Assert.Equal(shares, right.Groups.Select(group => group.Share));
+        Assert.Equal(shares, drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Right).Groups.Select(group => group.Share));
+    }
+
+    [Fact]
+    public void Shares_moved_by_a_handle_survive_a_round_trip_through_json()
+    {
+        var (drawers, right) = ThreeGroupsRight(900);
+        right.MoveGroupHandle(1, 0.8);
+        var layout = drawers.ToLayout();
+
+        var reloaded = AllCorePanelsShown(JsonSerializer.Deserialize<DrawerLayout>(JsonSerializer.Serialize(layout)));
+
+        Assert.Equal(right.Groups.Select(group => group.Share), reloaded.Right.Groups.Select(group => group.Share));
+    }
+
     private static string[][] GroupIds(DrawerViewModel drawer) =>
         drawer.Groups.Select(group => group.Tabs.Select(tab => tab.Id).ToArray()).ToArray();
 

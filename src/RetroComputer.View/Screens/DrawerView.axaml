@@ -31,6 +31,12 @@
     <Style Selector="ContentPresenter:nth-child(1) Border.group-separator">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="ContentPresenter:nth-child(1) views|GroupHandle">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="views|GroupHandle:pointerover">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+    </Style>
     <Style Selector="Border.drop-zone">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
       <Setter Property="Opacity" Value="0" />
@@ -95,6 +101,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="drawers:TabGroupViewModel">
+                <Panel>
                 <Border Padding="12,10" ClipToBounds="True">
                   <!-- A panel shows its content; one still empty shows its title until its own issue fills it. -->
                   <Panel>
@@ -130,6 +137,9 @@
                     </ContentControl>
                   </Panel>
                 </Border>
+                <!-- The handle between this group and the one before it; the first group has none. -->
+                <views:GroupHandle Classes="group-handle" />
+                </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
