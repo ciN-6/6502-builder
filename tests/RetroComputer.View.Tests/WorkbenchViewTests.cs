@@ -13,6 +13,7 @@ using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation;
 using RetroComputer.Presentation.Drawers;
+using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
@@ -125,6 +126,101 @@ public sealed class WorkbenchViewTests
         Assert.Equal(new WorkbenchPoint(2900, 1000), place.Position);
         Assert.Equal(new PlantedPin(1, BoardId, "f30"), place.PlantedPins![0]);
         Assert.Equal(new PlantedPin(14, BoardId, "e30"), place.PlantedPins[13]);
+    }
+
+    // ---- Pin labels. ----
+
+    private EffectsLayer Effects => Find<EffectsLayer>(_window, "Effects");
+
+    private PaintPoint ChipPin(int pin) =>
+        Workbench.Layout.Parts.Single(part => part.Part.Data.Id == TestParts.Chip.Id).Pins[pin - 1];
+
+    [AvaloniaFact]
+    public void Hovering_a_pin_names_it_even_below_the_zoom_where_labels_are_legible()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+
+        MoveTo(OnScreen(Hole("e10")));
+        Frames(2);
+
+        Assert.Equal(new PinTag(ChipPin(14), "14 \u00B7 P14"), Effects.HoveredPin);
+
+        MoveTo(OnScreen(Hole("a5")));
+        Assert.Null(Effects.HoveredPin);
+    }
+
+    [AvaloniaFact]
+    public void A_pin_is_named_with_a_part_in_hand()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        Click(_window, InventoryLine(TestParts.Resistor.Id));
+
+        MoveTo(OnScreen(Hole("e10")));
+
+        Assert.NotNull(Effects.HoveredPin);
+    }
+
+    [AvaloniaFact]
+    public void A_pin_is_named_while_a_wire_is_drawn()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+
+        _window.MouseDown(OnScreen(Hole("a5")), MouseButton.Left);
+        _window.MouseMove(OnScreen(Hole("e10")), RawInputModifiers.LeftMouseButton);
+        var named = Effects.HoveredPin;
+        _window.MouseUp(OnScreen(Hole("e10")), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(named);
+    }
+
+    [AvaloniaFact]
+    public void The_build_is_drawn_again_by_a_zoom_only_when_labels_appear()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        Render();
+        var legible = PinLabels.LegibleZoom(TestParts.Chip);
+        var point = OnScreen(Hole("f10"));
+
+        _window.MouseWheel(point, new Vector(0, 1));
+        Render();
+        var drawn = BuildLayer.RenderCount;
+        Assert.True(Workbench.Zoom < legible);
+        Assert.Equal(Workbench.Zoom, BuildLayer.Zoom);
+
+        for (var i = 0; i < 60 && Workbench.Zoom < legible; i++)
+        {
+            _window.MouseWheel(OnScreen(Hole("f10")), new Vector(0, 1));
+            Render();
+            if (Workbench.Zoom < legible)
+                Assert.Equal(drawn, BuildLayer.RenderCount);
+        }
+
+        Assert.True(Workbench.Zoom >= legible);
+        Assert.Equal(Workbench.Zoom, BuildLayer.Zoom);
+        Assert.True(BuildLayer.RenderCount > drawn);
+        Screenshots.Save(_window, "pin-labels.png");
+
+        Click(_window, InventoryLine(TestParts.Chip.Id));
+        MoveTo(OnScreen(Hole("f30") + ChipMiddle));
+        Frames(3);
+        Screenshots.Save(_window, "pin-labels-preview.png");
+    }
+
+    [AvaloniaFact]
+    public void A_reference_hovered_names_its_pin()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+
+        Workbench.Highlight(new ReferenceTarget(TestParts.Chip.Id, 14));
+        Frames(2);
+
+        Assert.Equal(new PinTag(ChipPin(14), "P14"), Assert.Single(Effects.Highlights.Labels));
     }
 
     // ---- The hand. ----

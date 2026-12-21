@@ -240,6 +240,8 @@ public sealed class WorkbenchTests
         _workbench.Highlight(new ReferenceTarget(TestParts.Chip.Id, 14));
 
         Assert.Equal([first.Pins[13]], _workbench.Highlights.Pins);
+        // Its name, whatever the zoom.
+        Assert.Equal([new PinTag(first.Pins[13], "P14")], _workbench.Highlights.Labels);
         Assert.Empty(_workbench.Highlights.Parts);
         Assert.True(Item(TestParts.Chip.Id).IsHighlighted);
         Assert.False(Item(TestParts.Wire.Id).IsHighlighted);
@@ -253,6 +255,7 @@ public sealed class WorkbenchTests
         _workbench.Highlight(null);
 
         Assert.Empty(_workbench.Highlights.Pins);
+        Assert.Empty(_workbench.Highlights.Labels);
         Assert.False(Item(TestParts.Chip.Id).IsHighlighted);
     }
 
@@ -266,5 +269,19 @@ public sealed class WorkbenchTests
         Assert.Equal([_workbench.Layout.Part(BoardId)!.Bounds], _workbench.Highlights.Parts);
         Assert.Empty(_workbench.Highlights.Pins);
         Assert.True(Item(Breadboard.Data.Id).IsHighlighted);
+    }
+
+    [Fact]
+    public void The_pin_under_the_pointer_is_tagged_with_its_number_and_name_an_empty_hole_with_nothing()
+    {
+        PlaceBoard();
+        _workbench.DropPart(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
+        Frame();
+        var chip = _workbench.Layout.Parts.Single(part => part.Part.Part.PartId == TestParts.Chip.Id);
+
+        // On the hole the pin is in, a little off it.
+        Assert.Equal(new PinTag(chip.Pins[13], "14 · P14"), _workbench.Layout.PinTagAt(Hole("e10") + new PaintPoint(20, -15)));
+        Assert.Null(_workbench.Layout.PinTagAt(Hole("a5")));
+        Assert.Null(_workbench.Layout.PinTagAt(new PaintPoint(-5000, -5000)));
     }
 }

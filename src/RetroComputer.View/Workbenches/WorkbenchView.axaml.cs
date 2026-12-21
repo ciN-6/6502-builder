@@ -49,6 +49,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Viewport.PointerExited += (_, _) =>
         {
             Effects.Hovered = null;
+            Effects.HoveredPin = null;
             _workbench?.PointHandAt(null);
         };
         Viewport.PointerWheelChanged += OnPointerWheelChanged;
@@ -93,6 +94,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Build.Log = _workbench.Log;
         Preview.Log = _workbench.Log;
         Preview.Preview = _workbench.Preview;
+        ApplyZoom();
         ElectricalState.Log = _workbench.Log;
         ApplyTransform();
     }
@@ -126,6 +128,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         switch (e.PropertyName)
         {
             case nameof(WorkbenchViewModel.Zoom) or nameof(WorkbenchViewModel.PanX) or nameof(WorkbenchViewModel.PanY):
+                if (e.PropertyName == nameof(WorkbenchViewModel.Zoom))
+                    ApplyZoom();
                 ApplyTransform();
                 break;
             case nameof(WorkbenchViewModel.Selected) or nameof(WorkbenchViewModel.Layout):
@@ -143,6 +147,15 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 Effects.InvalidateVisual();
                 break;
         }
+    }
+
+    private void ApplyZoom()
+    {
+        if (_workbench is not { } workbench)
+            return;
+        Build.Zoom = workbench.Zoom;
+        Preview.Zoom = workbench.Zoom;
+        Effects.Zoom = workbench.Zoom;
     }
 
     private void ApplyTransform()
@@ -225,7 +238,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         var at = e.GetPosition(Viewport);
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-        // With a part in hand, its preview marks the holes instead.
+        // The pin under the pointer is named whatever the hand holds; with a part in hand, its preview marks the holes instead.
+        Effects.HoveredPin = workbench.Layout.PinTagAt(onWorkbench);
         Effects.Hovered = workbench.Inventory.InHand is null ? workbench.Layout.ConnectionAt(onWorkbench)?.At : null;
 
         if (_panningFrom is { } from)

@@ -5,7 +5,7 @@ namespace RetroComputer.Presentation.Workbenches;
 
 /// <summary>
 /// Draws a placement preview as the part will look once placed, the holes it goes in marked, and covered in
-/// red when it cannot go there. A part's drawing that throws is written to the view's log, and from then on
+/// red when it cannot go there, its pins' names written once legible (<see cref="PinLabels"/>). A part's drawing that throws is written to the view's log, and from then on
 /// the part is previewed as its package alone.
 /// </summary>
 public sealed class PreviewPainter(ViewLog log)
@@ -15,24 +15,26 @@ public sealed class PreviewPainter(ViewLog log)
 
     private readonly HashSet<string> _failed = [];
 
-    /// <summary>Draws the preview on a painter in the workbench's coordinates.</summary>
+    /// <summary>Draws the preview on a painter in the workbench's coordinates, <paramref name="zoom"/> deciding whether pins' names are legible.</summary>
     /// <returns>Whether the part's drawing threw this time, so the caller draws again.</returns>
-    public bool Draw(IPainter workbench, PlacementPreview preview)
+    public bool Draw(IPainter workbench, PlacementPreview preview, double zoom = 1)
     {
-        var threw = DrawOne(workbench, preview);
+        var threw = DrawOne(workbench, preview, zoom);
         // What a part moved carries is drawn over it, as it lies over it in the build.
         foreach (var carried in preview.CarriedParts)
-            threw |= DrawOne(workbench, carried);
+            threw |= DrawOne(workbench, carried, zoom);
         return threw;
     }
 
-    private bool DrawOne(IPainter workbench, PlacementPreview preview)
+    private bool DrawOne(IPainter workbench, PlacementPreview preview, double zoom)
     {
         var threw = false;
         if (preview.Data.Package is WirePackage)
             PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId);
         else
             threw = DrawPart(workbench, preview);
+
+        PinLabels.Draw(workbench, preview.Data, preview.Origin, preview.Pins, preview.Orientation, zoom);
 
         if (preview.IsBlocked)
             Cover(workbench, preview);
