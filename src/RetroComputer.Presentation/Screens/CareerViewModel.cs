@@ -31,6 +31,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private string? _announcedTech;
     private bool _announcedThisTake;
     private long _undoVersion = -1;
+    private readonly PartRegistry _parts;
 
     /// <param name="localizer">Translates the screen's texts.</param>
     /// <param name="mainMenu">Goes back to the main menu.</param>
@@ -68,6 +69,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         UndoTip = TipOf(null, undo: true);
         RedoTip = TipOf(null, undo: false);
         parts ??= new PartRegistry();
+        _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
         Shop = new ShopViewModel(parts, _techs, localizer, _channels);
@@ -210,6 +212,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
             OnPropertyChanged(nameof(IsPowered));
         }
 
+        CopyPopup?.OnMoney(Money);
         Workbench.OnSnapshot(snapshot);
         ShowSteps(snapshot.Undo);
         Shop.Update(snapshot.Career);
@@ -260,6 +263,40 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>Redoes the last change undone on the workbench on screen.</summary>
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo() => Workbench.Redo();
+
+    /// <summary>
+    /// The popup offering to buy the copy an undo or a redo lacks, while one is open; <see langword="null"/> otherwise. The
+    /// game's first modal popup: the view shows it above everything, Enter buys and Escape refuses.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCopyPopupOpen))]
+    public partial CopyNeededViewModel? CopyPopup { get; private set; }
+
+    /// <summary>Whether <see cref="CopyPopup"/> is open.</summary>
+    public bool IsCopyPopupOpen => CopyPopup is not null;
+
+    private void OpenCopyPopup(CopyNeeded needed)
+    {
+        CloseCopyPopup();
+        var part = _parts.TryGet(needed.PartId, out var registered) ? registered.Data : null;
+        CopyPopup = new CopyNeededViewModel(needed, part, _localizer, Money, BuyCopy, _ => CloseCopyPopup());
+    }
+
+    /// <summary>Buys the copy the popup offers: the undo or the redo is sent again, asking to buy what it lacks.</summary>
+    private void BuyCopy(CopyNeededViewModel popup)
+    {
+        CloseCopyPopup();
+        if (popup.Needed.Direction == UndoDirection.Undo)
+            Workbench.Undo(buyMissing: true);
+        else
+            Workbench.Redo(buyMissing: true);
+    }
+
+    private void CloseCopyPopup()
+    {
+        CopyPopup?.Dispose();
+        CopyPopup = null;
+    }
 
     /// <summary>The panels each unlocked tech opens, as the career's summary changes; a panel the game does not know is left out.</summary>
     private void ShowPanelsOf(CareerSummary summary)
@@ -347,6 +384,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 break;
             case Undone undone:
                 UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))));
+                break;
+            case CopyNeeded needed:
+                OpenCopyPopup(needed);
                 break;
             case Redone redone:
                 UndoNotice.Show(new Message("core.ui.career.redone", MessageArgument.Message("step", StepMessage(redone.Step))));

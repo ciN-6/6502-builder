@@ -969,10 +969,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// The player asks to undo the last change to the build: an <see cref="Game.Logic.Undo"/> goes to the logic thread, which
     /// does nothing when there is none. The hand stays as it is.
     /// </summary>
-    public void Undo() => Send(id => new Undo(id));
+    public void Undo(bool buyMissing = false) => Send(id => new Undo(id, buyMissing));
 
     /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
-    public void Redo() => Send(id => new Redo(id));
+    public void Redo(bool buyMissing = false) => Send(id => new Redo(id, buyMissing));
 
     private void Send(Func<long, Command> command) => _channels.Send(command);
 

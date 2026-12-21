@@ -97,6 +97,15 @@ public sealed class Shop
         return null;
     }
 
+    /// <summary>The price of one copy of a part at a grade; <see langword="null"/> when the part or the grade is unknown.</summary>
+    internal Money? PriceOf(string partId, string? grade)
+    {
+        if (!_parts.TryGet(partId, out var part)) return null;
+        if (grade is null) return part.Data.Price;
+        var index = IndexOf(part.Data, grade);
+        return index < 0 ? null : part.Data.Grades[index].Price;
+    }
+
     /// <summary>The parts the unlocked techs' batches hold, and the better grades they make available.</summary>
     private (SortedSet<string> Parts, HashSet<(string, string)> Grades) Available(IReadOnlyCollection<string> unlockedTechs)
     {

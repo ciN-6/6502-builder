@@ -374,8 +374,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case MoveChipToProgrammer move: Move(move); break;
             case ReadChipToEditor read: Read(read); break;
             case WriteChipFromEditor write: Write(write); break;
-            case Undo undo: Play(undo, forward: false); break;
-            case Redo redo: Play(redo, forward: true); break;
+            case Undo undo: Play(undo, forward: false, undo.BuyMissing); break;
+            case Redo redo: Play(redo, forward: true, redo.BuyMissing); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
         }
     }
@@ -413,12 +413,22 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     /// Undoes the last step of the workbench on screen, or redoes the last one undone: the build as the step left it, or
     /// as it found it, copies moving between it and the inventory. Nothing to play, nothing happens and nothing is said.
     /// </summary>
-    private void Play(Command command, bool forward)
+    private void Play(Command command, bool forward, bool buyMissing)
     {
         var workbench = Workbench;
         if ((forward ? workbench.NextRedo : workbench.NextUndo) is not { } step) return;
-        // Until a missing copy can be bought (CopyNeeded), a step whose copy is gone from the inventory stays.
-        if (step.MissingCopy(forward, PlayedCareer.Inventory) is not null) return;
+        var bought = false;
+        if (step.MissingCopy(forward, PlayedCareer.Inventory) is { } missing)
+        {
+            if (!buyMissing)
+            {
+                if (_shop.PriceOf(missing.PartId, missing.Grade) is { } price)
+                    _events.Enqueue(new CopyNeeded(forward ? UndoDirection.Redo : UndoDirection.Undo, step.Description, missing.PartId, missing.Grade, price));
+                return;
+            }
+            if (!BuyMissingCopies(command, step, forward)) return;
+            bought = true;
+        }
 
         step.Play(forward, Build, PlayedCareer.Inventory);
         if (forward) workbench.Redone();
@@ -426,8 +436,33 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (_engine is not null)
             MatchChipsToBuild();
         _buildChanged = _stepsChanged = true;
-        _careerChanged |= step.MovesCopies;
+        _careerChanged |= step.MovesCopies | bought;
         _events.Enqueue(forward ? new Redone(command.Id, step.Description) : new Undone(command.Id, step.Description));
+    }
+
+    /// <summary>
+    /// Buys every copy the step lacks, one at a time, as the Shop sells it. All or nothing: a refusal puts back what was
+    /// bought and the money, and rejects the command with the Shop's reason.
+    /// </summary>
+    /// <returns>Whether the inventory now holds everything the step takes.</returns>
+    private bool BuyMissingCopies(Command command, UndoStep step, bool forward)
+    {
+        var career = PlayedCareer;
+        var money = career.Money;
+        var bought = new List<PartAtGrade>();
+        while (step.MissingCopy(forward, career.Inventory) is { } copy)
+        {
+            if (_shop.Buy(career, copy.PartId, copy.Grade, 1) is { } refusal)
+            {
+                foreach (var undone in bought)
+                    career.Inventory.TryTake(undone.PartId, undone.Grade);
+                career.Money = money;
+                Reject(command, refusal.Key, refusal.Arguments);
+                return false;
+            }
+            bought.Add(copy);
+        }
+        return true;
     }
 
     /// <summary>While switched on, a new chip for each part a step put on the build, and none for a part it took off.</summary>

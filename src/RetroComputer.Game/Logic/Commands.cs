@@ -172,11 +172,20 @@ public sealed record WriteChipFromEditor(long Id, int ProgrammerId) : Command(Id
 /// Takes back the last change to the build of the workbench on screen, which can then be redone: the build as it was
 /// before it, copies moving between the build and the inventory as that change did, and nothing else of the career.
 /// Breaks the trial and recompiles, like any change to the build. With nothing to undo it does nothing, and says nothing.
+/// When the step needs a copy the inventory no longer holds, nothing changes and the loop tells <see cref="CopyNeeded"/>.
 /// </summary>
-public sealed record Undo(long Id) : Command(Id);
+/// <param name="Id">The command's number.</param>
+/// <param name="BuyMissing">
+/// Answers <see cref="CopyNeeded"/>: checks everything again, and buys the copies the step lacks, at their grade and the
+/// current price, and plays the step, together or not at all (a refused purchase is <see cref="Rejected"/>).
+/// </param>
+public sealed record Undo(long Id, bool BuyMissing = false) : Command(Id);
 
 /// <summary>
 /// Makes again the last change to the build of the workbench on screen that an undo took back. A new change to the build
-/// leaves nothing to redo. With nothing to redo it does nothing, and says nothing.
+/// leaves nothing to redo. With nothing to redo it does nothing, and says nothing. As for <see cref="Undo"/>, a copy the
+/// inventory lacks is told by <see cref="CopyNeeded"/>.
 /// </summary>
-public sealed record Redo(long Id) : Command(Id);
+/// <param name="Id">The command's number.</param>
+/// <param name="BuyMissing">As for <see cref="Undo"/>: buys the copies the step lacks and plays it, or does neither.</param>
+public sealed record Redo(long Id, bool BuyMissing = false) : Command(Id);
