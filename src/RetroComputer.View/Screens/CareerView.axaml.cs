@@ -12,7 +12,8 @@ namespace RetroComputer.View.Screens;
 /// <summary>
 /// The career screen. Its code-behind handles the pointer on the drawers' tabs (a click selects a tab, a drag
 /// drops it on another drawer) and on the Inventory's lines (a press takes the part in hand, to place with a
-/// click on the workbench or by letting go over it), and empties the hand on Escape or a right click.
+/// click on the workbench or by letting go over it), empties the hand on Escape or a right click, and routes the keys
+/// that turn a part and undo or redo the build.
 /// </summary>
 public sealed partial class CareerView : UserControl
 {
@@ -62,6 +63,26 @@ public sealed partial class CareerView : UserControl
             career.Workbench.Turn(clockwise: !e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             e.Handled = true;
         }
+        // Ctrl+Z undoes the build's last change, Ctrl+Shift+Z or Ctrl+Y redoes it (Cmd on macOS), wherever the keyboard
+        // is, as R does: a text box, the hex view or a source editor keeps its own undo. Each repeat of the key sends one.
+        else if (UndoShortcut(e) is { } redo && !IsTyping() && DataContext is CareerViewModel undoing)
+        {
+            (redo ? undoing.RedoCommand : undoing.UndoCommand).Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Whether the key is the undo shortcut (false) or a redo shortcut (true); <see langword="null"/> for neither.</summary>
+    private static bool? UndoShortcut(KeyEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+            return null;
+        return e.Key switch
+        {
+            Key.Z => e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            Key.Y => true,
+            _ => null,
+        };
     }
 
     /// <summary>Whether the keyboard is in a text box, the Editor's hex view or a source editor, where an R is a letter typed.</summary>

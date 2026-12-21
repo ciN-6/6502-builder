@@ -12,6 +12,7 @@ using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
@@ -609,5 +610,59 @@ public sealed class WorkbenchViewTests
         var offset = (int)at.Y * buffer.RowBytes + (int)at.X * 4;
         var (first, second, third) = (Marshal.ReadByte(buffer.Address, offset), Marshal.ReadByte(buffer.Address, offset + 1), Marshal.ReadByte(buffer.Address, offset + 2));
         return buffer.Format == Avalonia.Platform.PixelFormat.Bgra8888 ? (third, second, first) : (first, second, third);
+    }
+
+    // ---- Undo and redo. ----
+
+    private void Shortcut(Key key, RawInputModifiers modifiers, PhysicalKey physical)
+    {
+        _window.KeyPress(key, modifiers, physical, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void The_undo_and_redo_buttons_sit_by_the_workbench_name_greyed_while_their_stack_is_empty()
+    {
+        var undo = Find<Button>(_window, "UndoButton");
+        var redo = Find<Button>(_window, "RedoButton");
+        Assert.False(undo.IsEffectivelyEnabled);
+        Assert.False(redo.IsEffectivelyEnabled);
+        Assert.Equal(Find<TextBlock>(_window, "WorkbenchName").Parent, undo.Parent?.Parent);
+
+        PlaceBoard();
+        Assert.True(undo.IsEffectivelyEnabled);
+        Assert.Equal(_career.UndoTip.Text, ToolTip.GetTip(undo));
+
+        Click(_window, undo);
+        Settle();
+        Assert.Null(Workbench.Layout.Part(BoardId));
+        Until(() => { Frames(1); return redo.IsEffectivelyEnabled; });
+        Click(_window, redo);
+        Settle();
+        Assert.NotNull(Workbench.Layout.Part(BoardId));
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_Z_undoes_and_Ctrl_Shift_Z_or_Ctrl_Y_redoes_but_not_while_the_player_types()
+    {
+        PlaceBoard();
+        _channels.Sent.Clear();
+
+        Shortcut(Key.Z, RawInputModifiers.Control, PhysicalKey.Z);
+        Shortcut(Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z);
+        Shortcut(Key.Y, RawInputModifiers.Control, PhysicalKey.Y);
+        Shortcut(Key.Z, RawInputModifiers.Meta, PhysicalKey.Z);
+        Assert.Equal([typeof(Undo), typeof(Redo), typeof(Redo), typeof(Undo)], _channels.Sent.Select(command => command.GetType()));
+
+        _career.Drawers.ShowPanel(CorePanels.Editor);
+        _career.Drawers.OpenPanel(CorePanels.Editor);
+        Render();
+        var box = Find<TextBox>(_window, "FillBox");
+        box.Focus();
+        Render();
+        _channels.Sent.Clear();
+        Shortcut(Key.Z, RawInputModifiers.Control, PhysicalKey.Z);
+        Shortcut(Key.Y, RawInputModifiers.Control, PhysicalKey.Y);
+        Assert.DoesNotContain(_channels.Sent, command => command is Undo or Redo);
     }
 }

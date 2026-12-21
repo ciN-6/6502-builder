@@ -63,6 +63,13 @@
             <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
             <TextBlock x:Name="WorkbenchName" Text="{Binding WorkbenchName.Text}" VerticalAlignment="Center"
                        FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+            <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <Button x:Name="UndoButton" Content="↶" Command="{Binding UndoCommand}"
+                      ToolTip.Tip="{Binding UndoTip.Text}" ToolTip.ShowOnDisabled="True" />
+              <Button x:Name="RedoButton" Content="↷" Command="{Binding RedoCommand}"
+                      ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
               <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent=""
@@ -119,6 +126,13 @@
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
             <TextBlock Text="{Binding Refusal.Text.Text}" />
+          </Border>
+
+          <!-- What an undo or a redo just took back or made again. -->
+          <Border x:Name="UndoNotice" Classes="notice" IsVisible="{Binding UndoNotice.IsShown}"
+                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+                  Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
+            <TextBlock Text="{Binding UndoNotice.Text.Text}" />
           </Border>
 
           <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
