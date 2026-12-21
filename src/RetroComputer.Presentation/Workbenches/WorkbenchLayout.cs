@@ -386,7 +386,19 @@ public sealed class WorkbenchLayout
             path.Add(new PaintPoint(bend.XMils, bend.YMils));
         if (PointOf(wire.Wire.To.First) is { } to)
             path.Add(to);
-        return new LaidWire(wire, path, WireCurve.Through(path));
+        return new LaidWire(wire, path, WireCurve.Through(path), PlugsOf(wire.Wire.From), PlugsOf(wire.Wire.To));
+    }
+
+    private List<PaintPoint> PlugsOf(WireEnd end)
+    {
+        var plugs = new List<PaintPoint>(end.Plugs.Count);
+        foreach (var plug in end.Plugs)
+        {
+            if (PointOf(plug) is { } at)
+                plugs.Add(at);
+        }
+
+        return plugs;
     }
 
     private static (long, long) Key(PaintPoint point) => ((long)Math.Round(point.X), (long)Math.Round(point.Y));
@@ -412,7 +424,14 @@ public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyLis
 /// <param name="Wire">The wire, as the topology has it.</param>
 /// <param name="Path">Its points: its first end, its Bends, its other end.</param>
 /// <param name="Curve">The curve it is drawn along and clicked on, through its points.</param>
-public sealed record LaidWire(TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve);
+/// <param name="FromPlugs">Where the plugs of its first end are, plug 1 first; the curve starts at plug 1.</param>
+/// <param name="ToPlugs">Where the plugs of its other end are.</param>
+public sealed record LaidWire(
+    TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve, IReadOnlyList<PaintPoint>? FromPlugs = null, IReadOnlyList<PaintPoint>? ToPlugs = null)
+{
+    /// <summary>How many conductors it has; 1 for a wire.</summary>
+    public int Conductors => Wire.Wire.Conductors;
+}
 
 /// <summary>A hole of a part on the workbench.</summary>
 /// <param name="HolderId">The id of the part it belongs to.</param>

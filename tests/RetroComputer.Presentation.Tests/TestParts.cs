@@ -15,6 +15,8 @@ internal static class TestParts
 
     public static readonly PartData Wire = new("test.wire", "test.part.wire", [], new WirePackage(), new Money(5));
 
+    public static readonly PartData Cable = new("test.cable", "test.part.cable", [], new WirePackage(4), new Money(75));
+
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", Pins(2), new TwoLeadPackage(), new Money(2));
 
@@ -31,9 +33,12 @@ internal static class TestParts
           "test.part.chip": "74HC00",
           "test.part.wide-chip": "W65C02S",
           "test.part.wire": "Jumper wire",
+          "test.part.cable": "Ribbon cable",
           "test.part.resistor": "Resistor",
           "test.part.module": "Clock module",
           "core.rejected.hole-occupied": "Hole {hole} is already taken.",
+          "core.rejected.cable-end-not-a-row": "A cable's end goes on a straight row of plugs.",
+          "core.rejected.cable-end-mixed": "A cable's end goes on holes or on pins, not both.",
           "core.rejected.part-not-free": "Take off what is plugged into {part} first."
         }
         """;
@@ -41,7 +46,7 @@ internal static class TestParts
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
-        foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Resistor, ShortResistor, Module])
+        foreach (var part in (PartData[])[Breadboard.Data, Chip, WideChip, Wire, Cable, Resistor, ShortResistor, Module])
             registry.Register(part);
         registry.Register(ClockModule.Data, () => new ClockModule());
         registry.Register(ArduinoMega.Data, () => new ArduinoMega());
@@ -55,6 +60,7 @@ internal static class TestParts
         career.Inventory.Add(Chip.Id, 3);
         career.Inventory.Add(WideChip.Id);
         career.Inventory.Add(Wire.Id, 20);
+        career.Inventory.Add(Cable.Id, 3);
         career.Inventory.Add(Resistor.Id, 4);
         career.Inventory.Add(Module.Id);
         return career;
