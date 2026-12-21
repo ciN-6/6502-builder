@@ -124,7 +124,7 @@ public sealed class ValidationTests : IDisposable
         driver.Send(id => new PlacePart(id, Meter, TestParts.Meter.Id, null, default));
         var placed = driver.Slice();
 
-        Assert.Equal(3000, placed.TrialLength);
+        Assert.Equal(3000, Trial(placed).Length);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class ValidationTests : IDisposable
 
         // 4000 work units: one trial completed at 3 ms, the next has 1000.
         Assert.Equal((1000, 3000), Trial(second));
-        Assert.Equal(3_000_000, second.TrialStart);
+        Assert.Equal(3_000_000, second.TrialOf(Ticks.Id).Start);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class ValidationTests : IDisposable
         var again = driver.Slice(TimeSpan.FromMilliseconds(0.25));
 
         Assert.Equal(201, Trial(again).Progress);
-        Assert.Equal(1_800_000, again.TrialStart);
+        Assert.Equal(1_800_000, again.TrialOf(Ticks.Id).Start);
         var run = Assert.Single(driver.Loop.Runs);
         Assert.Equal(new Gap("test.gap.tick", 1499, 1500), run.LastGap);
         Assert.Equal(1_500_000, run.LastGapTime);
@@ -202,7 +202,7 @@ public sealed class ValidationTests : IDisposable
 
         // A new judge, started when the build changed at 2 ms: only the work units since count.
         Assert.Equal(1000, Trial(changed).Progress);
-        Assert.Equal(2_000_000, changed.TrialStart);
+        Assert.Equal(2_000_000, changed.TrialOf(Ticks.Id).Start);
     }
 
     [Fact]
@@ -218,6 +218,28 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(2, driver.Loop.Runs.Count);
         // Both judges started when the build changed.
         Assert.Equal(1000, Trial(both).Progress);
+    }
+
+    [Fact]
+    public void Two_validations_open_at_once_each_show_their_own_trial()
+    {
+        // The second breaks at 1500 µs: its trial goes, the first's goes on.
+        var other = new TestValidation("test.other", TestParts.Meter.Id, 5000, startAt: [500, 1800], breakAt: 1500);
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Meter.Id);
+        var both = new TechData("test.both", "test.tech.both", [], validations: [Ticks.Id, other.Id], source: "both.json");
+        var driver = new LoopDriver(career, techs: new TechTree([both], TestParts.Registry(), [Ticks, other]));
+        PlaceMeterAndPowerOn(driver);
+
+        var open = driver.Slice(TimeSpan.FromMilliseconds(1));
+        Assert.Equal([new TrialState(Ticks.Id, 1000, 3000, 0), new TrialState(other.Id, 501, 5000, 500_000)], open.Trials.ToArray());
+
+        var broken = driver.Slice(TimeSpan.FromMilliseconds(0.6));
+        Assert.Equal([new TrialState(Ticks.Id, 1600, 3000, 0), new TrialState(other.Id, 0, 5000, 0)], broken.Trials.ToArray());
+
+        driver.Send(id => new SetPower(id, On: false));
+        var off = driver.Slice();
+        Assert.Equal([new TrialState(Ticks.Id, 0, 0, 0), new TrialState(other.Id, 0, 0, 0)], off.Trials.ToArray());
     }
 
     [Fact]
@@ -325,12 +347,12 @@ public sealed class ValidationTests : IDisposable
         driver.Slice(TimeSpan.Zero);
 
         Assert.Same(before.Career, after.Career);
-        Assert.Equal(2000, after.TrialProgress);
+        Assert.Equal(2000, Trial(after).Progress);
         var rejected = Assert.Single(driver.Events().OfType<Rejected>());
         Assert.Equal((refused, RejectionKeys.NoSuchTech, "test.nothing"), (rejected.CommandId, rejected.MessageKey, rejected.Argument("tech")?.Text));
     }
 
-    private static (int Progress, int Length) Trial(Snapshot snapshot) => (snapshot.TrialProgress, snapshot.TrialLength);
+    private static (int Progress, int Length) Trial(Snapshot snapshot) => (snapshot.TrialOf(Ticks.Id).Progress, snapshot.TrialOf(Ticks.Id).Length);
 
     /// <summary>
     /// Counts the microseconds of the meter's reading as work units, from those it starts a trial at, and breaks the

@@ -11,5 +11,10 @@
   "money": 20,
   "panels": [],
   "simulationSpeedCeiling": 1,
-  "validations": []
+  "validations": [],
+  "partsToPlace": [
+    { "part": "core.w65c02s", "count": 1 },
+    { "part": "core.breadboard", "count": 1 },
+    { "part": "core.power-module", "count": 1 }
+  ]
 }

@@ -53,7 +53,7 @@ public sealed class ResetTests
         var pressed = client.WaitForAllCommands();
         Assert.Equal(NetValue.Strong0, Resb(pressed));
         Assert.Equal(on.Topology.NetCount, pressed.Topology.NetCount);
-        Assert.Equal(on.TrialStart, pressed.TrialStart);
+        Assert.Equal(on.TrialsBrokenAt, pressed.TrialsBrokenAt);
 
         client.Send(id => new SetControl(id, Button, "press", 0));
         Assert.Equal(NetValue.Weak1, Resb(client.WaitForAllCommands()));

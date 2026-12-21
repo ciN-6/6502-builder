@@ -49,7 +49,7 @@ public sealed class BlinkValidationTests : IDisposable
 
         var events = Run(career, snapshot =>
         {
-            progress.Add(snapshot.TrialProgress);
+            progress.Add(snapshot.TrialOf("core.blink").Progress);
             var pattern = Pattern(snapshot);
             if (pattern >= 0 && (patterns.Count == 0 || patterns[^1] != pattern))
                 patterns.Add(pattern);

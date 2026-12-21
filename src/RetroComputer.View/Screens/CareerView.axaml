@@ -71,21 +71,6 @@
               <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}"
                       Command="{Binding ReplaySameSeedCommand}" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock Text="{l:T core.ui.career.trial}" FontSize="11" VerticalAlignment="Center"
-                         Foreground="{StaticResource MutedBrush}" />
-              <ProgressBar x:Name="TrialBar" Width="90" Height="6" MinHeight="6" Minimum="0"
-                           Maximum="1" Value="{Binding TrialFraction}"
-                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-              <TextBlock FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="{}{0}/{1}">
-                    <Binding Path="TrialProgress" />
-                    <Binding Path="TrialLength" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-            </StackPanel>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"

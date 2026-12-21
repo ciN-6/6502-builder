@@ -198,7 +198,8 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
         Drop(Arduino, new PaintPoint(3100, -1700));
         Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
-        Until(() => Career.IsPowered && Career.TrialLength == NopValidation.Length, seconds: 10);
+        // The seed comes with the first snapshot of the running build, its judges made.
+        Until(() => Career.IsPowered && Career.CanReplaySameSeed, seconds: 10);
         Career.Instruction.Choose("core.bus-monitor");
     }
 
