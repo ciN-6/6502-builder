@@ -79,13 +79,15 @@ public sealed class PartData
         if (package.PinCount != pins.Count)
             throw new ArgumentException($"The package of '{id}' has {package.PinCount} pins, the part {pins.Count}.", nameof(package));
 
-        grades = grades is { Count: > 0 } ? grades : [new GradeData(StandardGradeId, StandardGradeNameKey, price)];
+        HasImplicitGrade = grades is not { Count: > 0 };
+        grades = HasImplicitGrade ? [new GradeData(StandardGradeId, StandardGradeNameKey, price)] : grades!;
         controls ??= [];
         visualChannels ??= [];
         RequireUniqueIds(id, grades.Select(grade => grade.Id), "grade", nameof(grades));
         RequireUniqueIds(id, controls.Select(control => control.Id), "control", nameof(controls));
         RequireUniqueIds(id, visualChannels.Select(channel => channel.Id), "visual channel", nameof(visualChannels));
         RequireGradesWithinControls(id, grades, controls);
+        RequireGradesFromLowest(id, grades);
 
         contacts ??= [];
         resistors ??= [];
@@ -141,8 +143,14 @@ public sealed class PartData
     /// <summary>The price of the part's first grade.</summary>
     public Money Price { get; }
 
-    /// <summary>The grades, each with its price; at least one, the lowest first.</summary>
+    /// <summary>The grades, each with its price; at least one, the lowest first: none dearer than the one after it.</summary>
     public IReadOnlyList<GradeData> Grades { get; }
+
+    /// <summary>The lowest grade: the first.</summary>
+    public GradeData LowestGrade => Grades[0];
+
+    /// <summary>Whether the part declares no grade, so that its only grade is the implicit standard one.</summary>
+    public bool HasImplicitGrade { get; }
 
     /// <summary>The controls the player sets.</summary>
     public IReadOnlyList<ControlData> Controls { get; }
@@ -219,7 +227,7 @@ public sealed class PartData
     /// Whether this is the part's implicit standard grade, the only one of a part that declares none: it is the part
     /// itself, with nothing to tell it apart by.
     /// </summary>
-    public bool IsImplicitGrade(string? id) => (id is null or StandardGradeId) && Grades is [{ Id: StandardGradeId }];
+    public bool IsImplicitGrade(string? id) => HasImplicitGrade && id is (null or StandardGradeId);
 
     /// <summary>The key of the translated name of a copy of the part at a grade: the grade's, or the part's own for its implicit grade.</summary>
     public string NameKeyAt(string? gradeId) => !IsImplicitGrade(gradeId) && Grade(gradeId) is { } grade ? grade.NameKey : NameKey;
@@ -232,6 +240,17 @@ public sealed class PartData
             if (Controls[i].Id == id) return i;
         }
         return -1;
+    }
+
+    private static void RequireGradesFromLowest(string partId, IReadOnlyList<GradeData> grades)
+    {
+        for (var i = 1; i < grades.Count; i++)
+        {
+            if (grades[i].Price.Cents < grades[i - 1].Price.Cents)
+                throw new ArgumentException(
+                    $"The grades of '{partId}' go from the lowest to the highest, so none costs less than the one before it: '{grades[i].Id}' costs less than '{grades[i - 1].Id}'.",
+                    nameof(grades));
+        }
     }
 
     private static void RequireGradesWithinControls(string partId, IReadOnlyList<GradeData> grades, IReadOnlyList<ControlData> controls)

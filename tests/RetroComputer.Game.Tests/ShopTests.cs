@@ -272,6 +272,24 @@ public sealed class ShopTests
     }
 
     [Fact]
+    public void A_tech_is_completed_through_a_chain_of_techs_that_follow_it()
+    {
+        var middle = new TechData(
+            "test.middle", "test.tech.middle",
+            unlockConditions: [new RecordThreshold("test.listing.validation", "work-units-per-second", 0)],
+            validations: ["test.middle.validation"],
+            unlockedParts: [new UnlockedPart(TestParts.Inverter.Id)],
+            source: "test/techs/middle.json");
+        var last = TestTechs.Follower(middle);
+        var shop = ShopOf(Listing, middle, last);
+
+        // Only the last tech of the chain is unlocked: the two before it are completed.
+        var partIds = shop.Offers([last.Id]).Select(offer => offer.PartId);
+
+        Assert.Equal([TestParts.Inverter.Id, TestParts.Lever.Id, TestParts.Wire.Id], partIds.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void A_part_without_grades_is_sold_at_its_implicit_standard_grade_which_buying_may_leave_unnamed()
     {
         var driver = Driver(1000);

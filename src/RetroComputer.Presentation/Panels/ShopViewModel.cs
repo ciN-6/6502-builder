@@ -85,7 +85,7 @@ public sealed partial class ShopItemViewModel(ShopOffer offer, MessageText name,
     public string PartId { get; } = offer.PartId;
 
     /// <summary>The grade's id; <c>standard</c> for a part that declares none.</summary>
-    public string? Grade { get; } = offer.Grade;
+    public string Grade { get; } = offer.Grade;
 
     /// <summary>Whether it sells a better grade of equipment, one copy at a time out of a positive balance.</summary>
     public bool IsEquipmentGrade { get; } = offer.Kind == ShopOfferKind.EquipmentGrade;

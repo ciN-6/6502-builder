@@ -84,7 +84,6 @@ public sealed class Shop
 
         var data = part.Data;
         var name = EventArgument.Key("part", data.NameKey);
-        grade = part.ResolveGrade(grade);
         if (grade is null)
             return new(RejectionKeys.GradeNeeded, name);
         if (!part.HasGrade(grade))
@@ -112,7 +111,8 @@ public sealed class Shop
     internal Money? PriceOf(string partId, string? grade)
     {
         if (!_parts.TryGet(partId, out var part)) return null;
-        var index = IndexOf(part.Data, part.ResolveGrade(grade) ?? "");
+        if (grade is null) return null;
+        var index = IndexOf(part.Data, grade);
         return index < 0 ? null : part.Data.Grades[index].Price;
     }
 
@@ -124,25 +124,24 @@ public sealed class Shop
     private HashSet<(string PartId, string Grade)> OnSale(IReadOnlyCollection<string> unlockedTechs)
     {
         var onSale = new HashSet<(string, string)>();
-        var completed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tech in _techs.Techs)
         {
             if (!unlockedTechs.Contains(tech.Id)) continue;
             foreach (var batch in tech.Batch)
             {
                 if (_parts.TryGet(batch.PartId, out var part))
-                    onSale.Add((batch.PartId, part.Data.Grades[0].Id));
+                    onSale.Add((batch.PartId, part.Data.LowestGrade.Id));
             }
-            completed.UnionWith(_techs.PrerequisitesOf(tech.Id));
         }
 
+        var completed = _techs.CompletedTechs(unlockedTechs);
         foreach (var tech in _techs.Techs)
         {
             if (!completed.Contains(tech.Id)) continue;
             foreach (var unlocked in tech.UnlockedParts)
             {
                 if (_parts.TryGet(unlocked.PartId, out var part))
-                    onSale.Add((unlocked.PartId, unlocked.Grade ?? part.Data.Grades[0].Id));
+                    onSale.Add((unlocked.PartId, unlocked.Grade ?? part.Data.LowestGrade.Id));
             }
         }
         return onSale;
@@ -163,7 +162,7 @@ public sealed class Shop
 /// <param name="Grade">The grade's id; <c>standard</c> for a part that declares none.</param>
 /// <param name="Price">The price of one copy.</param>
 /// <param name="Kind">Copies of the part, or one copy of a better grade of equipment.</param>
-public sealed record ShopOffer(string PartId, string? Grade, Money Price, ShopOfferKind Kind);
+public sealed record ShopOffer(string PartId, string Grade, Money Price, ShopOfferKind Kind);
 
 /// <summary>What buying a <see cref="ShopOffer"/> gives.</summary>
 public enum ShopOfferKind

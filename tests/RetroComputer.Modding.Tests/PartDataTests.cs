@@ -137,6 +137,38 @@ public sealed class PartDataTests
     }
 
     [Fact]
+    public void Grades_come_from_the_cheapest_to_the_dearest_so_that_the_first_is_the_lowest()
+    {
+        GradeData[] grades = [new("fast", "a", new Money(30)), new("slow", "b", new Money(10))];
+
+        Assert.Throws<ArgumentException>(() => Inverter(grades: grades));
+    }
+
+    [Fact]
+    public void The_lowest_grade_is_the_first()
+    {
+        GradeData[] grades = [new("slow", "a", new Money(10)), new("fast", "b", new Money(30))];
+
+        Assert.Equal("slow", Inverter(grades: grades).LowestGrade.Id);
+        Assert.Equal("standard", Inverter().LowestGrade.Id);
+    }
+
+    [Fact]
+    public void A_declared_grade_named_standard_keeps_its_own_name_key_where_the_implicit_one_has_the_parts()
+    {
+        var declared = Inverter(grades: [new("standard", "test.grade.mine", new Money(50))]);
+
+        Assert.False(declared.IsImplicitGrade("standard"));
+        Assert.Equal("test.grade.mine", declared.NameKeyAt("standard"));
+
+        var implicitly = Inverter();
+
+        Assert.True(implicitly.IsImplicitGrade("standard"));
+        Assert.True(implicitly.IsImplicitGrade(null));
+        Assert.Equal("test.part.inverter", implicitly.NameKeyAt("standard"));
+    }
+
+    [Fact]
     public void Control_ids_are_unique_within_a_part()
     {
         ControlData[] controls = [new("run", "a", ControlKind.Switch), new("run", "b", ControlKind.PushButton)];

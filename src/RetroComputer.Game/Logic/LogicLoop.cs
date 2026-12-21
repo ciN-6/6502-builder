@@ -523,7 +523,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private void Buy(Buy command)
     {
-        if (_shop.Buy(PlayedCareer, command.PartId, command.Grade, command.Quantity) is { } refusal)
+        if (_shop.Buy(PlayedCareer, command.PartId, GradeFor(command.PartId, command.Grade), command.Quantity) is { } refusal)
         {
             Reject(command, refusal.Key, refusal.Arguments);
             return;

@@ -215,7 +215,7 @@ public sealed class DataFolder
             {
                 // A copy without a grade comes from a file older than grades per copy, or from one older than the implicit standard grade.
                 var grade = copies.Grade
-                    ?? (registry.TryGet(copies.Part, out var part) ? part.Data.Grades[0].Id : null);
+                    ?? (registry.TryGet(copies.Part, out var part) ? part.Data.LowestGrade.Id : null);
                 career.Inventory.Add(copies.Part, grade, copies.Count);
             }
             foreach (var tech in file.UnlockedTechs ?? [])

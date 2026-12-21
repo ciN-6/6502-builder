@@ -67,7 +67,7 @@ public sealed class RegisteredPart
     /// standard one, that grade; <see langword="null"/> when a grade has to be chosen.
     /// </summary>
     public string? ResolveGrade(string? grade) =>
-        grade ?? (Data.Grades is [{ Id: PartData.StandardGradeId }] ? PartData.StandardGradeId : null);
+        grade ?? (Data.HasImplicitGrade ? Data.LowestGrade.Id : null);
 
     /// <summary>A new instance of its class, or <see langword="null"/> for a part with none.</summary>
     public IChip? CreateChip() => _createChip?.Invoke();
