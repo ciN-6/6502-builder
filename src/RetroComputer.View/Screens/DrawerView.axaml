@@ -124,6 +124,9 @@
                         <DataTemplate DataType="panels:EditorViewModel">
                           <views:EditorView />
                         </DataTemplate>
+                        <DataTemplate DataType="panels:CalculatorViewModel">
+                          <views:CalculatorView />
+                        </DataTemplate>
                         <DataTemplate DataType="panels:ConsoleViewModel">
                           <views:ConsoleView />
                         </DataTemplate>

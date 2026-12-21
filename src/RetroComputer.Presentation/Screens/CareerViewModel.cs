@@ -56,7 +56,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -87,6 +87,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         };
         Editor = new EditorViewModel(_channels, new AssemblyViewModel(_channels, localizer, parts));
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
+        Calculator = new CalculatorViewModel();
+        Drawers.SetPanelContent(CorePanels.Calculator, Calculator);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
@@ -101,6 +103,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Editor: the image the player writes in hex, which <em>A ROM full of instructions</em> opens.</summary>
     public EditorViewModel Editor { get; }
+
+    /// <summary>The Calculator: bases, width, operations and flags; nothing it holds is kept.</summary>
+    public CalculatorViewModel Calculator { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }

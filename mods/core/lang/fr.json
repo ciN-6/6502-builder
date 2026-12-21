@@ -22,5 +22,19 @@
   "core.undo.step.write-chip-from-editor": "écrire {part} depuis l'Editor",
   "core.ui.console.clear": "Effacer",
   "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench.",
-  "core.grade.standard": "Standard"
+  "core.grade.standard": "Standard",
+  "core.ui.panel.calculator": "Calculatrice",
+  "core.ui.calculator.width": "Largeur",
+  "core.ui.calculator.signed": "Signé",
+  "core.ui.calculator.bits-8": "8 bits",
+  "core.ui.calculator.bits-16": "16 bits",
+  "core.ui.calculator.binary": "Binaire",
+  "core.ui.calculator.hex": "Hex",
+  "core.ui.calculator.decimal": "Décimal",
+  "core.ui.calculator.a": "A",
+  "core.ui.calculator.b": "B",
+  "core.ui.calculator.result": "Résultat",
+  "core.ui.calculator.carry-in": "Retenue entrante (rotations)",
+  "core.ui.calculator.operation": "Opération",
+  "core.ui.calculator.flags": "Flags"
 }
