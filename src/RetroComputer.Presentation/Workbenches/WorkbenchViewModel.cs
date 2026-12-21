@@ -965,6 +965,15 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Selected = null;
     }
 
+    /// <summary>
+    /// The player asks to undo the last change to the build: an <see cref="Game.Logic.Undo"/> goes to the logic thread, which
+    /// does nothing when there is none. The hand stays as it is.
+    /// </summary>
+    public void Undo() => Send(id => new Undo(id));
+
+    /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
+    public void Redo() => Send(id => new Redo(id));
+
     private void Send(Func<long, Command> command) => _channels.Send(command);
 
     private int NextPlacedId() => _nextPlacedId++;

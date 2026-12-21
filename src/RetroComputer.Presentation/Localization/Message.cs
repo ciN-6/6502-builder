@@ -42,6 +42,9 @@ public abstract record MessageArgument(string Name)
 
     /// <summary>An amount of money, formatted for the language as <see cref="Localizer.MoneyKey"/> says (<c>$ 8.00</c>).</summary>
     public static MessageArgument Money(string name, Money amount) => new MoneyArgument(name, amount);
+
+    /// <summary>A message of its own, formatted in the current language and put in as text (<c>Undone: place 74HC00</c>).</summary>
+    public static MessageArgument Message(string name, Message message) => new MessageInMessage(name, message);
 }
 
 public sealed record RawArgument(string Name, string Text) : MessageArgument(Name);
@@ -51,5 +54,7 @@ public sealed record KeyArgument(string Name, string TextKey) : MessageArgument(
 public sealed record NumberArgument(string Name, double Value, int Decimals) : MessageArgument(Name);
 
 public sealed record MoneyArgument(string Name, Money Amount) : MessageArgument(Name);
+
+public sealed record MessageInMessage(string Name, Message Inner) : MessageArgument(Name);
 
 public sealed record QuantityArgument(string Name, double Value, Unit Unit, int Decimals) : MessageArgument(Name);
