@@ -11,7 +11,7 @@ namespace RetroComputer.Game;
 /// one space of ids, chosen by the view: a wire is a part like the others.
 /// </summary>
 /// <remarks>Parts and wires are kept in the order of their ids, so the same build always compiles to the same circuit.</remarks>
-public sealed class Build
+public sealed partial class Build
 {
     private readonly SortedDictionary<int, PlacedPart> _parts = [];
     private readonly SortedDictionary<int, PlacedWire> _wires = [];
@@ -104,44 +104,32 @@ public sealed class Build
         return true;
     }
 
+    // The mutators below note each change in the journal, if one is open (BuildJournal.cs); SetControl never does.
+
     internal void Add(PlacedPart part)
     {
-        _parts.Add(part.Id, part);
-        foreach (var pin in part.PlantedPins)
-            _occupants.Add((pin.HolderId, pin.Hole), part.Id);
+        PutPart(part);
+        NotePartAdded(part);
     }
 
     internal void Add(PlacedWire wire)
     {
-        _wires.Add(wire.Id, wire);
-        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
-        {
-            if (end.Hole is not null)
-                _occupants.Add((end.PartId, end.Hole), wire.Id);
-        }
+        PutWire(wire);
+        NoteWireAdded(wire);
     }
 
+    /// <summary>Takes a part off the build, with where its controls are set, its bytes and its source; the journal keeps them.</summary>
     internal void RemovePart(int id)
     {
-        var part = _parts[id];
-        _parts.Remove(id);
-        foreach (var pin in part.PlantedPins)
-            _occupants.Remove((pin.HolderId, pin.Hole));
-        foreach (var key in _controls.Keys.Where(key => key.PartId == id).ToList())
-            _controls.Remove(key);
-        _contents.Remove(id);
-        _sources.Remove(id);
+        NotePartRemoved(_parts[id]);
+        TakePart(id);
     }
 
     internal void RemoveWire(int id)
     {
         var wire = _wires[id];
-        _wires.Remove(id);
-        foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.From, wire.To])
-        {
-            if (end.Hole is not null)
-                _occupants.Remove((end.PartId, end.Hole));
-        }
+        TakeWire(id);
+        NoteWireRemoved(wire);
     }
 
     /// <summary>
@@ -150,16 +138,19 @@ public sealed class Build
     /// </summary>
     internal void Move(PlacedPart moved)
     {
-        var part = _parts[moved.Id];
-        foreach (var pin in part.PlantedPins)
-            _occupants.Remove((pin.HolderId, pin.Hole));
-        _parts[moved.Id] = moved;
-        foreach (var pin in moved.PlantedPins)
-            _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
+        var before = _parts[moved.Id];
+        PutAt(moved);
+        NoteMoved(before, moved);
     }
 
     /// <summary>Gives a wire other bends, keeping its id, its grade and its ends.</summary>
-    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends) => _wires[wireId] = _wires[wireId] with { Bends = [.. bends] };
+    internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends)
+    {
+        var before = _wires[wireId];
+        var after = before with { Bends = [.. bends] };
+        _wires[wireId] = after;
+        NoteBent(before, after);
+    }
 
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
 
@@ -171,7 +162,10 @@ public sealed class Build
     {
         if (!_parts.ContainsKey(partId))
             throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
-        _contents[partId] = bytes.ToArray();
+        var before = _contents.GetValueOrDefault(partId);
+        var after = bytes.ToArray();
+        _contents[partId] = after;
+        NoteContent(partId, before, after);
     }
 
     /// <summary>Gives a placed chip the source it was written with, or takes it away.</summary>
@@ -179,10 +173,9 @@ public sealed class Build
     {
         if (!_parts.ContainsKey(partId))
             throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
-        if (source is null)
-            _sources.Remove(partId);
-        else
-            _sources[partId] = source;
+        var before = _sources.GetValueOrDefault(partId);
+        PutSource(partId, source);
+        NoteSource(partId, before, source);
     }
 }
 

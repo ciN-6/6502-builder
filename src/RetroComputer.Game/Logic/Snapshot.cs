@@ -60,6 +60,9 @@ public sealed class Snapshot
     /// <summary>The career's money, inventory and unlocked techs; the same instance as long as they do not change.</summary>
     public CareerSummary Career { get; internal set; } = null!;
 
+    /// <summary>What can be undone and redone on the workbench; the same instance as long as its steps do not change.</summary>
+    public UndoSummary Undo { get; internal set; } = UndoSummary.None;
+
     /// <summary>The current trial of every validation the mods give, in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
     public ReadOnlySpan<TrialState> Trials => _trials.AsSpan(0, _trialCount);
 

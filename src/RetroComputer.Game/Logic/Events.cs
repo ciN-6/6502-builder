@@ -150,3 +150,13 @@ public enum EventArgumentKind
     /// <summary>A whole number to format.</summary>
     Number,
 }
+
+/// <summary>An undo took back a change to the build, in answer to an <see cref="Undo"/> command.</summary>
+/// <param name="CommandId">The number of the command.</param>
+/// <param name="Step">What the change taken back was.</param>
+public sealed record Undone(long CommandId, UndoStepDescription Step) : GameEvent;
+
+/// <summary>A redo made a change to the build again, in answer to a <see cref="Redo"/> command.</summary>
+/// <param name="CommandId">The number of the command.</param>
+/// <param name="Step">What the change made again was.</param>
+public sealed record Redone(long CommandId, UndoStepDescription Step) : GameEvent;

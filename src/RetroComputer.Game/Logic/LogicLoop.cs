@@ -70,6 +70,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private bool _validationsStale;
     private Topology _topology = Topology.Empty;
     private CareerSummary _careerSummary;
+    private bool _stepsChanged;
+    private UndoSummary _undoSummary = UndoSummary.None;
     private long _trialsBrokenAt;
 
     /// <summary>The validations running on the main build, one per validation and interface part; empty while switched off.</summary>
@@ -137,7 +139,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     /// <summary>The career played; commands that need one are refused before.</summary>
     private Career PlayedCareer => _career ?? throw new InvalidOperationException("No career is played.");
 
-    private Build Build => PlayedCareer.MainWorkbench.Build;
+    /// <summary>The workbench on screen: the main build's.</summary>
+    private Workbench Workbench => PlayedCareer.MainWorkbench;
+
+    private Build Build => Workbench.Build;
 
     // ---- The three channels: the only members other threads may use. ----
 
@@ -302,6 +307,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             _careerChanged = false;
             _careerSummary = CareerSummary.Of(PlayedCareer, _careerSummary.Version + 1);
         }
+        if (_stepsChanged)
+        {
+            _stepsChanged = false;
+            _undoSummary = UndoSummary.Of(Workbench, _undoSummary.Version + 1);
+        }
     }
 
     private void Apply(Command command)
@@ -322,6 +332,27 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
+        // A command that changes the build is journaled: what it changed, if anything, is a step to undo, and leaves
+        // nothing to redo; refused or changing nothing, it leaves the steps as they are.
+        var step = StepOf(command);
+        if (step is not null)
+            Build.OpenJournal();
+        try
+        {
+            ApplyToCareer(command);
+        }
+        finally
+        {
+            if (step is not null && Build.CloseJournal(step) is { } taken)
+            {
+                Workbench.Changed(taken);
+                _stepsChanged = true;
+            }
+        }
+    }
+
+    private void ApplyToCareer(Command command)
+    {
         switch (command)
         {
             case PlacePart place: Place(place); break;
@@ -343,7 +374,68 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case MoveChipToProgrammer move: Move(move); break;
             case ReadChipToEditor read: Read(read); break;
             case WriteChipFromEditor write: Write(write); break;
+            case Undo undo: Play(undo, forward: false); break;
+            case Redo redo: Play(redo, forward: true); break;
             default: throw new ArgumentException($"Unknown command: {command.GetType().Name}.", nameof(command));
+        }
+    }
+
+    /// <summary>What the step a command takes would be, if it changes the build; <see langword="null"/> for a command that never does.</summary>
+    private UndoStepDescription? StepOf(Command command) => command switch
+    {
+        PlacePart place => Step(UndoKeys.PlacePart, PartName(place.PartId)),
+        AddWire wire => Step(UndoKeys.AddWire, PartName(wire.PartId)),
+        RemovePart remove => Step(UndoKeys.RemovePart, PlacedName(remove.PlacedId)),
+        MovePart move => Step(UndoKeys.MovePart, PlacedName(move.PlacedId)),
+        RemoveWire remove => Step(UndoKeys.RemoveWire, PlacedName(remove.PlacedId)),
+        BendWire bend => Step(UndoKeys.BendWire, PlacedName(bend.PlacedId)),
+        MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
+        _ => null,
+    };
+
+    private static UndoStepDescription Step(string key, EventArgument part) => new(key, [part]);
+
+    /// <summary>The name of the part or wire with this id in the build, or its id when there is none.</summary>
+    private EventArgument PlacedName(int placedId)
+    {
+        if (Build.TryGetPart(placedId, out var part)) return PartName(part.PartId);
+        if (Build.TryGetWire(placedId, out var wire)) return PartName(wire.PartId);
+        return EventArgument.Raw("part", placedId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Undoes the last step of the workbench on screen, or redoes the last one undone: the build as the step left it, or
+    /// as it found it, copies moving between it and the inventory. Nothing to play, nothing happens and nothing is said.
+    /// </summary>
+    private void Play(Command command, bool forward)
+    {
+        var workbench = Workbench;
+        if ((forward ? workbench.NextRedo : workbench.NextUndo) is not { } step) return;
+        // Until a missing copy can be bought (CopyNeeded), a step whose copy is gone from the inventory stays.
+        if (step.MissingCopy(forward, PlayedCareer.Inventory) is not null) return;
+
+        step.Play(forward, Build, PlayedCareer.Inventory);
+        if (forward) workbench.Redone();
+        else workbench.Undone();
+        if (_engine is not null)
+            MatchChipsToBuild();
+        _buildChanged = _stepsChanged = true;
+        _careerChanged |= step.MovesCopies;
+        _events.Enqueue(forward ? new Redone(command.Id, step.Description) : new Undone(command.Id, step.Description));
+    }
+
+    /// <summary>While switched on, a new chip for each part a step put on the build, and none for a part it took off.</summary>
+    private void MatchChipsToBuild()
+    {
+        foreach (var part in Build.Parts)
+        {
+            if (!_chips.ContainsKey(part.Id))
+                _chips[part.Id] = _registry.TryGet(part.PartId, out var registered) ? registered.CreateChip() : null;
+        }
+        foreach (var id in _chips.Keys.ToList())
+        {
+            if (!Build.TryGetPart(id, out _))
+                _chips.Remove(id);
         }
     }
 
@@ -361,6 +453,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         PlayedCareer.Inventory.TryTake(command.PartId, command.Grade);
+        Workbench.IdGiven(command.PlacedId);
         var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
         if (_engine is not null)
@@ -704,6 +797,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (!CheckWireEnd(command, command.From) || !CheckWireEnd(command, command.To)) return;
 
         PlayedCareer.Inventory.TryTake(command.PartId, command.Grade);
+        Workbench.IdGiven(command.PlacedId);
         Build.Add(new PlacedWire(command.PlacedId, command.PartId, command.Grade, command.From, command.To, [.. command.Bends ?? []]));
         _buildChanged = _careerChanged = true;
         PartPlaced(command.PartId);
@@ -765,6 +859,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         UnlockReadyTechs();
         _careerChanged = false;
         _careerSummary = CareerSummary.Of(career, _careerSummary.Version + 1);
+        // A career comes with no step to undo, and the ids its build holds given.
+        Workbench.BuildIdsGiven();
+        _stepsChanged = false;
+        _undoSummary = UndoSummary.Of(Workbench, _undoSummary.Version + 1);
         if (replacing || Build.PartCount > 0 || Build.WireCount > 0)
             Recompile();
     }
@@ -938,6 +1036,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (Build.HasId(placedId))
         {
             Reject(command, RejectionKeys.IdTaken, EventArgument.Integer("id", placedId));
+            return false;
+        }
+        if (!Workbench.IsIdNew(placedId))
+        {
+            Reject(command, RejectionKeys.IdUsed, EventArgument.Integer("id", placedId));
             return false;
         }
         if (!_registry.TryGet(partId, out registered))
@@ -1453,6 +1556,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         snapshot.AchievedSpeed = _achievedSpeed;
         snapshot.Topology = _topology;
         snapshot.Career = _careerSummary;
+        snapshot.Undo = _undoSummary;
         PublishTrials(snapshot);
         snapshot.Size(_topology);
 

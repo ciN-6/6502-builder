@@ -1,0 +1,17 @@
+{
+  "core.ui.career.undo": "Annuler : {step} ({shortcut})",
+  "core.ui.career.redo": "Rétablir : {step} ({shortcut})",
+  "core.ui.career.nothing-to-undo": "Rien à annuler ({shortcut})",
+  "core.ui.career.nothing-to-redo": "Rien à rétablir ({shortcut})",
+  "core.ui.career.undone": "Annulé : {step}",
+  "core.ui.career.redone": "Rétabli : {step}",
+  "core.undo.step.place-part": "poser {part}",
+  "core.undo.step.remove-part": "retirer {part}",
+  "core.undo.step.move-part": "déplacer {part}",
+  "core.undo.step.add-wire": "tracer {part}",
+  "core.undo.step.bend-wire": "plier {part}",
+  "core.undo.step.remove-wire": "retirer {part}",
+  "core.undo.step.move-chip-to-programmer": "mettre {part} dans le programmer",
+  "core.undo.step.write-chip-from-editor": "écrire {part} depuis l'Editor",
+  "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench."
+}

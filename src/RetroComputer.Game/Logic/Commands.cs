@@ -167,3 +167,16 @@ public sealed record ReadChipToEditor(long Id, int ProgrammerId) : Command(Id);
 /// </summary>
 /// <param name="ProgrammerId">The programmer's id in the build.</param>
 public sealed record WriteChipFromEditor(long Id, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// Takes back the last change to the build of the workbench on screen, which can then be redone: the build as it was
+/// before it, copies moving between the build and the inventory as that change did, and nothing else of the career.
+/// Breaks the trial and recompiles, like any change to the build. With nothing to undo it does nothing, and says nothing.
+/// </summary>
+public sealed record Undo(long Id) : Command(Id);
+
+/// <summary>
+/// Makes again the last change to the build of the workbench on screen that an undo took back. A new change to the build
+/// leaves nothing to redo. With nothing to redo it does nothing, and says nothing.
+/// </summary>
+public sealed record Redo(long Id) : Command(Id);
