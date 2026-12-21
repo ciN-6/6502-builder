@@ -292,7 +292,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     internal static JsonObject WithDecoder(JsonObject workbench)
     {
         var wires = workbench["wires"]!.AsArray();
-        wires.Remove(wires.Single(wire => (string?)wire!["to"]!["hole"] == "tn31" && (string?)wire["from"]!["hole"] == "a53"));
+        wires.Remove(wires.Single(wire => (string?)wire!["to"]!["plugs"]![0]!["hole"] == "tn31" && (string?)wire["from"]!["plugs"]![0]!["hole"] == "a53"));
 
         Assert.True(CoreMod.Loaded.Parts.TryGet("core.74hc00", out var nand));
         var pins = new JsonArray();
@@ -309,8 +309,8 @@ public sealed class RomFullOfInstructionsTests : IDisposable
             wires.Add(new JsonObject
             {
                 ["id"] = 200 + i, ["part"] = "core.wire", ["shape"] = shape,
-                ["from"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].From },
-                ["to"] = new JsonObject { ["part"] = 1, ["hole"] = DecoderWires[i].To },
+                ["from"] = End(1, DecoderWires[i].From),
+                ["to"] = End(1, DecoderWires[i].To),
             });
         }
         return workbench;
@@ -357,8 +357,8 @@ public sealed class RomFullOfInstructionsTests : IDisposable
             wires.Add(new JsonObject
             {
                 ["id"] = 300 + i, ["part"] = "core.wire", ["shape"] = shape,
-                ["from"] = new JsonObject { ["part"] = fromBoard, ["hole"] = from },
-                ["to"] = new JsonObject { ["part"] = toBoard, ["hole"] = to },
+                ["from"] = End(fromBoard, from),
+                ["to"] = End(toBoard, to),
             });
         }
         return workbench;
@@ -430,8 +430,8 @@ public sealed class RomFullOfInstructionsTests : IDisposable
             wires.Add(new JsonObject
             {
                 ["id"] = 100 + i, ["part"] = "core.wire", ["shape"] = shape,
-                ["from"] = new JsonObject { ["part"] = 1, ["hole"] = RomWires[i].From },
-                ["to"] = new JsonObject { ["part"] = 1, ["hole"] = RomWires[i].To },
+                ["from"] = End(1, RomWires[i].From),
+                ["to"] = End(1, RomWires[i].To),
             });
         }
         return workbench;
@@ -472,4 +472,8 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         public void Advance(TimeSpan time) => _ticks += time.Ticks;
     }
+
+    /// <summary>One end of a wire in the save file: a single plug in a hole.</summary>
+    private static JsonObject End(int part, string hole) =>
+        new() { ["plugs"] = new JsonArray(new JsonObject { ["part"] = part, ["hole"] = hole }) };
 }

@@ -727,21 +727,32 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             stretched.Add(other with { Position = new WorkbenchPoint((int)Math.Round(lead.X), (int)Math.Round(lead.Y)) });
         }
 
-        // A wire's end moves with a hole of the part moved, or with a pin of a part moving whole.
-        var bent = new List<(int Id, WorkbenchPoint[] Bends)>();
+        // A wire's end moves with a hole of the part moved, or with a pin of a part moving whole. The ends of a cable on pins
+        // of a part turned are turned with it, so that plug 1 keeps its place in the row.
+        var reshaped = new List<PlacedWire>();
+        var turns = (orientation.QuarterTurns() - part.Orientation.QuarterTurns() + 4) % 4;
         foreach (var wire in Build.Wires)
         {
-            if (wire.Bends.Count > 0 && EndMoves(wire.From) && EndMoves(wire.To))
-                bent.Add((wire.Id, [.. wire.Bends.Select(bend => Shifted(bend, dx, dy))]));
+            var (from, to) = (wire.From, wire.To);
+            if (turns != 0)
+            {
+                if (from.First.Hole is null && from.First.PartId == part.Id) from = new WireEnd(from.Plugs, from.Orientation.Turned(turns));
+                if (to.First.Hole is null && to.First.PartId == part.Id) to = new WireEnd(to.Plugs, to.Orientation.Turned(turns));
+            }
+            var bends = wire.Bends.Count > 0 && EndMoves(wire.From) && EndMoves(wire.To)
+                ? [.. wire.Bends.Select(bend => Shifted(bend, dx, dy))]
+                : wire.Bends;
+            if (!ReferenceEquals(from, wire.From) || !ReferenceEquals(to, wire.To) || !ReferenceEquals(bends, wire.Bends))
+                reshaped.Add(wire with { From = from, To = to, Bends = bends });
         }
 
         Build.Move(moved);
         foreach (var each in carried) Build.Move(each);
         foreach (var each in stretched) Build.Move(each);
-        foreach (var (id, bends) in bent) Build.Bend(id, bends);
+        foreach (var each in reshaped) Build.Reshape(each);
         _buildChanged = _careerChanged = true;
 
-        bool EndMoves(CircuitPoint end) => end.Hole is not null ? end.PartId == part.Id : moving.Contains(end.PartId);
+        bool EndMoves(WireEnd end) => end.First.Hole is not null ? end.First.PartId == part.Id : moving.Contains(end.First.PartId);
     }
 
     /// <summary>Whether nothing is in a part's holes or socket: no pin planted, no wire's end, no chip.</summary>
@@ -867,13 +878,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void Add(AddWire command)
     {
         command = command with { Grade = GradeFor(command.PartId, command.Grade) };
-        if (!CanTakeNewPart(command, command.PlacedId, command.PartId, command.Grade, out _)) return;
-        if (command.From == command.To)
-        {
-            Reject(command, RejectionKeys.WireEndsTogether);
-            return;
-        }
-        if (!CheckWireEnd(command, command.From) || !CheckWireEnd(command, command.To)) return;
+        if (!CanTakeNewPart(command, command.PlacedId, command.PartId, command.Grade, out var registered)) return;
+        var conductors = registered.Data.Package is WirePackage cable ? cable.Conductors : 1;
+        if (!CheckWireEnds(command, command.From, command.To, conductors, registered.Data.NameKey)) return;
 
         PlayedCareer.Inventory.TryTake(command.PartId, command.Grade);
         Workbench.IdGiven(command.PlacedId);
@@ -1179,6 +1186,105 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     {
         var (a, b) = (At(first), At(second));
         return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+    }
+
+    /// <summary>
+    /// Checks the two ends of a wire or cable: as many plugs as it has conductors, each end on one holder (holes of one part, or
+    /// pins of one part), a straight row at the pin pitch from plug 1 along the end's Orientation, no conductor from a plug to
+    /// itself, every pin there, every hole free and taken once.
+    /// </summary>
+    private bool CheckWireEnds(Command command, WireEnd from, WireEnd to, int conductors, string partName)
+    {
+        if (from.Plugs.Count != conductors || to.Plugs.Count != conductors)
+        {
+            Reject(command, RejectionKeys.CableWrongPlugCount, EventArgument.Key("part", partName), EventArgument.Integer("conductors", conductors));
+            return false;
+        }
+        for (var i = 0; i < conductors; i++)
+        {
+            if (from.Plugs[i] == to.Plugs[i])
+            {
+                Reject(command, RejectionKeys.WireEndsTogether);
+                return false;
+            }
+        }
+        if (!CheckEndHolder(command, from) || !CheckEndHolder(command, to)) return false;
+
+        var holes = new HashSet<(int, string)>();
+        foreach (var plug in from.Plugs.Concat(to.Plugs))
+        {
+            if (plug.Hole is not null && !holes.Add((plug.PartId, plug.Hole)))
+            {
+                Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", plug.Hole));
+                return false;
+            }
+        }
+        foreach (var plug in from.Plugs.Concat(to.Plugs))
+        {
+            if (!CheckWireEnd(command, plug)) return false;
+        }
+        return conductors == 1 || (CheckRow(command, from) && CheckRow(command, to));
+    }
+
+    /// <summary>An end's plugs are all holes or all pins, of a single part.</summary>
+    private bool CheckEndHolder(Command command, WireEnd end)
+    {
+        var first = end.First;
+        foreach (var plug in end.Plugs)
+        {
+            if ((plug.Hole is null) != (first.Hole is null))
+            {
+                Reject(command, RejectionKeys.CableEndMixed);
+                return false;
+            }
+            if (plug.PartId != first.PartId)
+            {
+                Reject(command, RejectionKeys.CableEndStraddles);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Plug <c>i</c> lies <c>i</c> pin pitches from plug 1, along the way the end's Orientation runs.</summary>
+    private bool CheckRow(Command command, WireEnd end)
+    {
+        var (dx, dy) = end.Orientation.Rotate(1, 0);
+        var start = PlugAt(end.First);
+        for (var i = 1; i < end.Plugs.Count; i++)
+        {
+            var at = PlugAt(end.Plugs[i]);
+            if (Math.Abs(at.X - (start.X + i * Package.PinPitchMils * dx)) > 0.5 || Math.Abs(at.Y - (start.Y + i * Package.PinPitchMils * dy)) > 0.5)
+            {
+                Reject(command, RejectionKeys.CableEndNotARow);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Where a plug is on the workbench, in thousandths of an inch: its hole, or its pin, planted or loose.</summary>
+    private (double X, double Y) PlugAt(CircuitPoint plug)
+    {
+        Build.TryGetPart(plug.PartId, out var holder);
+        var data = Data(holder!.PartId);
+        (double X, double Y) offset;
+        if (plug.Hole is not null)
+        {
+            var hole = data.Holes.First(each => each.Name == plug.Hole);
+            offset = (hole.XMils, hole.YMils);
+        }
+        else if (holder.PlantedPins.FirstOrDefault(each => each.Pin == plug.Pin) is { Hole: not null } planted)
+        {
+            return At(planted);
+        }
+        else
+        {
+            var pin = PinLayout.Offsets(data)[plug.Pin - 1];
+            offset = (pin.X, pin.Y);
+        }
+        var (x, y) = holder.Orientation.Rotate(offset.X, offset.Y);
+        return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
 
     private bool CheckWireEnd(Command command, CircuitPoint end)
@@ -1562,7 +1668,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var wires = ImmutableArray.CreateBuilder<TopologyWire>(Build.WireCount);
         foreach (var wire in Build.Wires)
-            wires.Add(new TopologyWire(wire, nets.NetOf(wire.From)));
+        {
+            var netOfConductor = ImmutableArray.CreateBuilder<int>(wire.Conductors);
+            foreach (var plug in wire.From.Plugs)
+                netOfConductor.Add(nets.NetOf(plug));
+            wires.Add(new TopologyWire(wire, netOfConductor.MoveToImmutable()));
+        }
 
         _topology = new Topology(_topology.Version + 1, parts.MoveToImmutable(), wires.MoveToImmutable(), nets.NetCount, nets);
 
@@ -1603,7 +1714,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var wires = new List<CircuitWire>(build.WireCount);
         foreach (var wire in build.Wires)
-            wires.Add(new CircuitWire(wire.Id, wire.From, wire.To, wire.Bends));
+            wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends));
         return new Circuit(parts, wires);
     }
 

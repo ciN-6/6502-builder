@@ -69,7 +69,7 @@ public sealed class WorkbenchLayout
 
         foreach (var wire in wires)
         {
-            foreach (var end in (ReadOnlySpan<CircuitPoint>)[wire.Wire.Wire.From, wire.Wire.Wire.To])
+            foreach (var end in wire.Wire.Wire.From.Plugs.Concat(wire.Wire.Wire.To.Plugs))
             {
                 if (end.Hole is { } hole)
                     _taken[(end.PartId, hole)] = wire.Wire.Wire.Id;
@@ -380,11 +380,11 @@ public sealed class WorkbenchLayout
     private LaidWire LayWire(TopologyWire wire)
     {
         var path = new List<PaintPoint>(wire.Wire.Bends.Count + 2);
-        if (PointOf(wire.Wire.From) is { } from)
+        if (PointOf(wire.Wire.From.First) is { } from)
             path.Add(from);
         foreach (var bend in wire.Wire.Bends)
             path.Add(new PaintPoint(bend.XMils, bend.YMils));
-        if (PointOf(wire.Wire.To) is { } to)
+        if (PointOf(wire.Wire.To.First) is { } to)
             path.Add(to);
         return new LaidWire(wire, path, WireCurve.Through(path));
     }

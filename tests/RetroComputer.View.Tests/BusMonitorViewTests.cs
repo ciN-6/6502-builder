@@ -181,9 +181,9 @@ public sealed class BusMonitorViewTests : IDisposable
         Wire(Strip(Pin("RWB"), top: "c", bottom: "h"), arduino.Pins[ArduinoMega.ReadWrite - 1]);
         Until(() => _received.LastCommandId == Workbench.LastCommandId && Workbench.Layout.Wires.Count == 14 + 27);
 
-        var wired = Workbench.Layout.Wires.Where(wire => wire.Wire.Wire.To.PartId == arduino.Part.Part.Id).ToList();
+        var wired = Workbench.Layout.Wires.Where(wire => wire.Wire.Wire.To.First.PartId == arduino.Part.Part.Id).ToList();
         Assert.Equal(27, wired.Count);
-        Assert.Contains(wired, wire => wire.Wire.Wire.To == CircuitPoint.AtPin(arduino.Part.Part.Id, 22) && wire.Path[^1] == arduino.Pins[21]);
+        Assert.Contains(wired, wire => wire.Wire.Wire.To.First == CircuitPoint.AtPin(arduino.Part.Part.Id, 22) && wire.Path[^1] == arduino.Pins[21]);
         Assert.False(Career.Refusal.IsShown);
     }
 

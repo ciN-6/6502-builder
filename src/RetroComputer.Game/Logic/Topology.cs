@@ -88,5 +88,9 @@ public enum PartStanding
 
 /// <summary>A wire of the <see cref="Topology"/>.</summary>
 /// <param name="Wire">The wire as placed.</param>
-/// <param name="Net">The net it is on, or −1 if no pin is on it.</param>
-public sealed record TopologyWire(PlacedWire Wire, int Net);
+/// <param name="Nets">The net of each conductor, conductor <c>i</c> at index <c>i</c> (the one plug <c>i + 1</c> of both ends is on), or −1 if no pin is on it.</param>
+public sealed record TopologyWire(PlacedWire Wire, ImmutableArray<int> Nets)
+{
+    /// <summary>The net of its first conductor, which is its only one for a wire of one conductor; −1 if no pin is on it.</summary>
+    public int Net => Nets[0];
+}

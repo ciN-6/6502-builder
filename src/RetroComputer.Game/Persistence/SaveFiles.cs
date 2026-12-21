@@ -200,11 +200,21 @@ internal sealed class PlacedWireFile
 
     public required string Shape { get; init; }
 
-    public required CircuitPointFile From { get; init; }
+    public required WireEndFile From { get; init; }
 
-    public required CircuitPointFile To { get; init; }
+    public required WireEndFile To { get; init; }
 
     public List<PointFile>? Bends { get; init; }
+}
+
+/// <summary>One end of a wire or cable: a row of plugs, one per conductor, and the Orientation of the end.</summary>
+internal sealed class WireEndFile
+{
+    /// <summary>The plugs from plug 1, at least one.</summary>
+    public required List<CircuitPointFile> Plugs { get; init; }
+
+    /// <summary>Its Orientation, in degrees clockwise: 90, 180 or 270; none for 0.</summary>
+    public int? Orientation { get; init; }
 }
 
 /// <summary>A hole of a part, or a pin of a part.</summary>

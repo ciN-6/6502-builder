@@ -47,7 +47,7 @@ public sealed class OrientationTests : IDisposable
         var build = driver.Career.MainWorkbench.Build;
         Assert.Equal(1, build.ControlValue(Knob, "mode"));
         Assert.True(build.TryGetWire(WireId, out var wire));
-        Assert.Equal((CircuitPoint.AtPin(Knob, 1), CircuitPoint.AtPin(Moved, 1)), (wire.From, wire.To));
+        Assert.Equal((CircuitPoint.AtPin(Knob, 1), CircuitPoint.AtPin(Moved, 1)), (wire.From.First, wire.To.First));
         Assert.Equal([new WorkbenchPoint(2500, 500)], wire.Bends);
     }
 
