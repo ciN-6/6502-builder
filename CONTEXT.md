@@ -185,7 +185,7 @@ The enlarged front of an instrument or of the programmer, shown as a panel in a 
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
-A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. Every part has at least one; a part that declares none has a single standard grade. What the Shop sells is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
+A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A better grade may also have more holes, or bring what the lower one needs another part for, as the powered breadboard does. Every part has at least one; a part that declares none has a single standard grade. What the Shop sells is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
 _Avoid_: Quality, tier, level, rarity
 
 **Instrument**:
@@ -231,6 +231,18 @@ _Avoid_: Workbench, test harness, sandbox
 **Breadboard**:
 A part that holds other parts: its strips and rails join what is plugged into them into nets. A workbench can hold several, joined by wires. It moves with everything it holds, and goes back to the inventory only once it is empty.
 _Avoid_: Board, protoboard, support
+
+**Powered breadboard**:
+A breadboard that is its own 5 V supply: while its workbench is switched on, its + rails are at 5 V and its − rails at ground with nothing wired to them, and each of its strips has one hole more than a standard breadboard's. It is the better grade of the breadboard, not a part of its own.
+_Avoid_: Premium breadboard
+
+**Strip**:
+A short row of a breadboard's holes joined by one piece of metal, on one side of its centre groove, where one pin of a chip meets the wires that go to it.
+_Avoid_: Rail, column, row
+
+**Rail**:
+A line of holes along a long edge of a breadboard, joined by one piece of metal from end to end and marked + or −, that brings the supply or ground to whatever stands on the board.
+_Avoid_: Strip, bus, power line
 
 **Hole**:
 A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.
