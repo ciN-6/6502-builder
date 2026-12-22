@@ -59,6 +59,58 @@ public sealed class VisualAndEveryCopyTests
         Assert.Equal([false, true, true], validation.Seen.High);
     }
 
+    [Fact]
+    public void A_judge_reads_the_voltage_and_the_current_of_every_copy()
+    {
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Gauge.Id, 2);
+        var validation = new EveryGauge();
+        var tech = new TechData("test.gauges", "test.tech.gauges", [], successConditions: [new SuccessCondition(validation.Id, "work-units-per-second", 0)], source: "gauges.json");
+        var driver = new LoopDriver(career, techs: new TechTree([tech], TestParts.Registry(), [validation]));
+        driver.Send(id => new PlacePart(id, 11, TestParts.Gauge.Id, null, new WorkbenchPoint(900, 0)));
+        driver.Send(id => new PlacePart(id, 12, TestParts.Gauge.Id, null, new WorkbenchPoint(100, 0)));
+        driver.Send(id => new SetPower(id, On: true));
+        driver.Slice();
+        Assert.Equal([(0, 0), (0, 0)], validation.Seen);
+
+        driver.Send(id => new SetControl(id, 11, "on", 1));
+        driver.Slice();
+
+        // Copy 1 is the one on the right: its element pushes 2.5 mA into its net, half way to 5 V.
+        Assert.Equal([(0, 0), (2.5, 0.0025)], validation.Seen.Select(seen => (Math.Round(seen.Volts, 6), Math.Round(seen.Amperes, 9))));
+        Assert.Equal(validation.Seen[0], validation.Itself);
+    }
+
+    /// <summary>Keeps the voltage of every gauge and the current of its first element.</summary>
+    private sealed class EveryGauge : IValidation, IJudge
+    {
+        public (double Volts, double Amperes)[] Seen { get; private set; } = [];
+
+        /// <summary>What the members that name no copy read, of the first copy as the judge begins.</summary>
+        public (double Volts, double Amperes) Itself { get; private set; } = (-1, -1);
+
+        public string Id => "test.every-gauge";
+
+        public string InterfacePart => TestParts.Gauge.Id;
+
+        public bool ReadsEveryCopy => true;
+
+        public int TrialLength => 1;
+
+        public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
+
+        public IJudge CreateJudge() => this;
+
+        public void Begin(IJudgeContext context)
+        {
+            Itself = (context.Voltage(1), context.Current(0));
+            Observe(context);
+        }
+
+        public void Observe(IJudgeContext context) =>
+            Seen = [.. Enumerable.Range(0, context.Copies).Select(copy => (context.VoltageOfCopy(copy, 1), context.CurrentOfCopy(copy, 0)))];
+    }
+
     /// <summary>Reads every flag and keeps which are high, in the order its judge sees them.</summary>
     private sealed class EveryFlag : IValidation
     {

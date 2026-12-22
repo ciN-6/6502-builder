@@ -58,6 +58,9 @@ internal sealed class PartFile
     /// <summary>The resistors between its pins.</summary>
     public List<ResistorFile>? Resistors { get; init; }
 
+    /// <summary>Its analog elements.</summary>
+    public List<AnalogElementFile>? AnalogElements { get; init; }
+
     /// <summary>Its non-volatile memory, for a chip such as an EEPROM.</summary>
     public ContentFile? Content { get; init; }
 
@@ -100,6 +103,24 @@ internal sealed class ResistorFile
     public required double Ohms { get; init; }
 }
 
+/// <summary>An analog element: a <c>source</c> on one pin, or a <c>one-way</c> one between two.</summary>
+internal sealed class AnalogElementFile
+{
+    public required string Kind { get; init; }
+
+    /// <summary>Its pin for a source; its anode, then its cathode for a one-way element.</summary>
+    public required List<int> Pins { get; init; }
+
+    /// <summary>For a source, its conductance.</summary>
+    public double? Siemens { get; init; }
+
+    /// <summary>For a source, its equivalent voltage; for a one-way element, its threshold.</summary>
+    public required double Volts { get; init; }
+
+    /// <summary>For a one-way element, its internal resistance.</summary>
+    public double? Ohms { get; init; }
+}
+
 internal sealed class PackageFile
 {
     public required string Kind { get; init; }
@@ -140,6 +161,9 @@ internal sealed class PinFile
     public required string Name { get; init; }
 
     public required string Kind { get; init; }
+
+    /// <summary>For an output, its internal resistance; 0, the default, for a perfect one.</summary>
+    public double OutputOhms { get; init; }
 }
 
 internal sealed class GradeFile

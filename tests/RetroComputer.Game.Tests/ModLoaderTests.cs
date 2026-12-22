@@ -205,6 +205,11 @@ public sealed class ModLoaderTests
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "headers", "widthMils": 100, "heightMils": 100, "headers": [ { "xMils": 0, "yMils": 0, "direction": "up", "pins": [1] } ] }, "pins": [ { "name": "A", "kind": "input" } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "colour": "red" }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "board" }, "class": "Broken.Part" }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "push-pull", "outputOhms": -1 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "coil", "pins": [1], "volts": 2 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [1], "volts": 2 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [2], "siemens": 0.001, "volts": 2 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "one-way", "pins": [1], "volts": 2, "ohms": 10 } ] }""")]
     [InlineData("techs/broken.json", """{ "id": "broken.tech", "nameKey": "k", "unlockConditions": [ {} ] }""")]
     [InlineData("mod.json", """{ "id": "broken", "version": "one", "contract": "0.0.0" }""")]
     public void An_invalid_file_is_an_error_naming_it(string file, string content)
@@ -268,6 +273,29 @@ public sealed class ModLoaderTests
         Assert.Equal([new HoleData("h1", 0, 100), new HoleData("h2", 100, 100)], data.Holes);
         Assert.Equal(["h1", "h2"], Assert.Single(data.HoleGroups).Holes);
         Assert.Null(part.CreateChip());
+    }
+
+    [Fact]
+    public void A_part_file_declares_its_analog_elements_and_the_internal_resistance_of_an_output()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/lamp.json", """
+            {
+              "id": "full.lamp", "nameKey": "full.part.lamp", "package": { "kind": "module", "pins": 2 },
+              "pins": [ { "name": "OUT", "kind": "push-pull", "outputOhms": 50 }, { "name": "V0", "kind": "analog" } ],
+              "analogElements": [ { "kind": "source", "pins": [2], "siemens": 0.0001, "volts": 5 },
+                                  { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10 } ]
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal((50, 0), (data.Pins[0].OutputOhms, data.Pins[1].OutputOhms));
+        var source = Assert.IsType<SourceElementData>(data.AnalogElements[0]);
+        Assert.Equal((2, 0.0001, 5), (source.Pin, source.Siemens, source.Volts));
+        var oneWay = Assert.IsType<OneWayElementData>(data.AnalogElements[1]);
+        Assert.Equal((1, 2, 2, 10), (oneWay.Anode, oneWay.Cathode, oneWay.ThresholdVolts, oneWay.Ohms));
     }
 
     [Fact]

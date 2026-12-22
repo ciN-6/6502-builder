@@ -366,4 +366,33 @@ public sealed class PartDataTests
             controls: controls,
             contacts: contacts,
             resistors: resistors);
+
+    [Fact]
+    public void A_part_declares_its_analog_elements_and_the_internal_resistance_of_its_outputs()
+    {
+        var part = Analog(new SourceElementData(1, 0.001, 5), new OneWayElementData(1, 2, 2, 10));
+
+        Assert.Equal([1], part.AnalogElements[0].Pins);
+        Assert.Equal([1, 2], part.AnalogElements[1].Pins);
+        Assert.Equal((50, 0), (part.Pins[0].OutputOhms, part.Pins[1].OutputOhms));
+    }
+
+    [Fact]
+    public void An_analog_element_or_an_output_no_part_can_have_is_refused()
+    {
+        Assert.Throws<ArgumentException>(() => Analog(new SourceElementData(3, 0.001, 5)));
+        Assert.Throws<ArgumentException>(() => Analog(new OneWayElementData(1, 3, 2, 10)));
+        Assert.Throws<ArgumentException>(() => new OneWayElementData(1, 1, 2, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OneWayElementData(1, 2, -1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OneWayElementData(1, 2, 2, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SourceElementData(1, -1, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SourceElementData(1, 1, double.NaN));
+        Assert.Throws<ArgumentException>(() => new PartData(
+            "test.output", "test.part.output", [new(1, "OUT", PinKind.PushPull) { OutputOhms = -1 }], new ModulePackage(1), new Money(1)));
+    }
+
+    private static PartData Analog(params AnalogElementData[] elements) => new(
+        "test.analog", "test.part.analog",
+        [new(1, "OUT", PinKind.PushPull) { OutputOhms = 50 }, new(2, "K", PinKind.Passive)],
+        new ModulePackage(2), new Money(1), analogElements: elements);
 }

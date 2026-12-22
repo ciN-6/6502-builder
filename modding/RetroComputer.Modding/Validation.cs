@@ -61,6 +61,18 @@ public interface IInterfacePart
     /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
     NetValue Read(int pin);
 
+    /// <summary>
+    /// The voltage of the net the pin is on, as the part's chip reads it (<see cref="IChipContext.Voltage"/>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    double Voltage(int pin) => AnalogNets.NominalVolts(Read(pin));
+
+    /// <summary>
+    /// The current of one of the part's analog elements, as its chip reads it (<see cref="IChipContext.Current"/>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
+    double Current(int element) => throw new ArgumentOutOfRangeException(nameof(element), element, "This part has no analog elements.");
+
     /// <summary>The part's reading as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with none.</summary>
     ReadOnlySpan<double> Reading { get; }
 
@@ -78,6 +90,16 @@ public interface IInterfacePart
     /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such pin.</exception>
     NetValue ReadCopy(int copy, int pin) =>
         copy == 0 ? Read(pin) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
+
+    /// <summary>The voltage of the net a pin of one copy is on, as <see cref="Voltage"/> gives it; copies are ordered as for <see cref="ReadCopy"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such pin.</exception>
+    double VoltageOfCopy(int copy, int pin) =>
+        copy == 0 ? Voltage(pin) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
+
+    /// <summary>The current of an analog element of one copy, as <see cref="Current"/> gives it; copies are ordered as for <see cref="ReadCopy"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such element.</exception>
+    double CurrentOfCopy(int copy, int element) =>
+        copy == 0 ? Current(element) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
 }
 
 /// <summary>

@@ -270,7 +270,7 @@ public static class ModLoader
             var data = new PartData(
                 read.Id,
                 read.NameKey,
-                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")))],
+                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms })],
                 Package(file, read.Package),
                 MoneyOf(file, read.Price),
                 read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))
@@ -300,7 +300,8 @@ public static class ModLoader
                         ? (byte)read.Content.Erased
                         : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
                 read.Socket is null ? null : new SocketData(
-                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils));
+                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
+                read.AnalogElements?.Select(element => AnalogElement(file, element)).ToList());
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
@@ -335,6 +336,15 @@ public static class ModLoader
             throw new ModLoadException(file, $"its class '{name}' could not be made: {exception.InnerException?.Message ?? exception.Message}", exception);
         }
     }
+
+    private static AnalogElementData AnalogElement(string file, AnalogElementFile element) => element switch
+    {
+        { Kind: "source", Pins: [var pin], Siemens: { } siemens, Ohms: null } => new SourceElementData(pin, siemens, element.Volts),
+        { Kind: "source" } => throw new ModLoadException(file, "a source element has one pin, its conductance (siemens) and its voltage (volts)."),
+        { Kind: "one-way", Pins: [var anode, var cathode], Ohms: { } ohms, Siemens: null } => new OneWayElementData(anode, cathode, element.Volts, ohms),
+        { Kind: "one-way" } => throw new ModLoadException(file, "a one-way element has two pins, anode then cathode, its threshold (volts) and its resistance (ohms)."),
+        _ => throw new ModLoadException(file, $"'{element.Kind}' is not an analog element: source or one-way."),
+    };
 
     private static Package Package(string file, PackageFile package)
     {

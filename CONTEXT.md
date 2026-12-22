@@ -212,6 +212,10 @@ _Avoid_: Node, wire, connection
 A net whose level is a voltage anywhere between 0 V and 5 V, because a part that only makes sense in volts sets or reads it: a potentiometer, an LED, or a chip pin that takes a voltage, such as the LCD's V0. Digital chips still read it as 0 near ground and 1 near 5 V; in between it is undefined to them.
 _Avoid_: Voltage net, analog signal
 
+**Analog element**:
+What inside a part makes the nets of its pins analog: either a voltage behind a resistance on one pin, which the part's chip may change, or a one-way element between two pins, which lets current through from its anode to its cathode only, above a threshold, as an LED does. A part may have several.
+_Avoid_: Diode (one kind of it), component, source
+
 **Potentiometer**:
 A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast.
 _Avoid_: Pot, trimmer, variable resistor

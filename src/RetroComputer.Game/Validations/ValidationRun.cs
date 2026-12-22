@@ -85,16 +85,26 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
 
     public NetValue Read(int pin) => Part.Read(pin);
 
+    public double Voltage(int pin) => Part.Voltage(pin);
+
+    public double Current(int element) => Part.Current(element);
+
     public ReadOnlySpan<double> Reading => Part.Reading;
 
     public int Copies => _copies.Length;
 
-    public NetValue ReadCopy(int copy, int pin)
+    public NetValue ReadCopy(int copy, int pin) => Copy(copy) is { } part ? part.Read(pin) : NetValue.Z;
+
+    public double VoltageOfCopy(int copy, int pin) => Copy(copy)?.Voltage(pin) ?? 0;
+
+    public double CurrentOfCopy(int copy, int element) => Copy(copy)?.Current(element) ?? 0;
+
+    private IObservedPart? Copy(int copy)
     {
         if ((uint)copy >= (uint)_copies.Length)
             throw new ArgumentOutOfRangeException(nameof(copy), copy, $"The judge reads {_copies.Length} copies.");
         _ = Part;
-        return _copies[copy] is { } part ? part.Read(pin) : NetValue.Z;
+        return _copies[copy];
     }
 
     public SeededRandom Random => Part.Random;

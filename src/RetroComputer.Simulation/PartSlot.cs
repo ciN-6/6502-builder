@@ -18,6 +18,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     private readonly bool[] _passive;
     private readonly double[] _visuals;
     private readonly long[] _visualSince;
+    private readonly IReadOnlyList<AnalogElementData> _elements;
     private readonly double[] _visualSums;
 
     public PartSlot(SimulationEngine engine, CircuitPart part)
@@ -54,6 +55,25 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             if (pin.Kind == PinKind.Power) power.Add(pin.Number - 1);
             else if (pin.Kind == PinKind.Ground) ground.Add(pin.Number - 1);
         }
+        OutputOhms = new double[part.Data.Pins.Count];
+        ReadsVolts = new bool[part.Data.Pins.Count];
+        foreach (var pin in part.Data.Pins)
+        {
+            OutputOhms[pin.Number - 1] = pin.OutputOhms;
+            ReadsVolts[pin.Number - 1] = pin.Kind is PinKind.Analog or PinKind.Passive;
+        }
+        _elements = part.Data.AnalogElements;
+        ElementSiemens = new double[_elements.Count];
+        ElementVolts = new double[_elements.Count];
+        SourceOfElement = new int[_elements.Count];
+        for (var e = 0; e < _elements.Count; e++)
+        {
+            foreach (var pin in _elements[e].Pins)
+                ReadsVolts[pin - 1] = true;
+            if (_elements[e] is SourceElementData source)
+                (ElementSiemens[e], ElementVolts[e]) = (source.Siemens, source.Volts);
+        }
+
         _powerPins = [.. power];
         _groundPins = [.. ground];
     }
@@ -72,6 +92,21 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
+
+    /// <summary>The internal resistance of each pin's output, 0 for a perfect one; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public double[] OutputOhms { get; }
+
+    /// <summary>Whether the part is called when the voltage of each pin changes, not only its value; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public bool[] ReadsVolts { get; }
+
+    /// <summary>The conductance and the equivalent voltage of each of its source elements, as its chip last set them; 0 for the others.</summary>
+    public double[] ElementSiemens { get; }
+
+    /// <inheritdoc cref="ElementSiemens"/>
+    public double[] ElementVolts { get; }
+
+    /// <summary>The engine's number for each of its source elements; meaningless for the others.</summary>
+    public int[] SourceOfElement { get; }
 
     /// <summary>The net of each pin, or −1 for a pin on no net; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public int[] NetOfPin { get; private set; }
@@ -99,11 +134,16 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         return true;
     }
 
-    /// <summary>Releases every pin.</summary>
+    /// <summary>Releases every pin, and puts its source elements back as its data declares them.</summary>
     public void ReleaseAll()
     {
         for (var pin = 1; pin <= Drives.Length; pin++)
             Drive(pin, NetValue.Z);
+        for (var e = 0; e < _elements.Count; e++)
+        {
+            if (_elements[e] is SourceElementData source)
+                SetElement(e, source.Siemens, source.Volts);
+        }
     }
 
     public bool QueuedToSettle { get; set; }
@@ -152,6 +192,37 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         var value = net == Unwired ? NetValue.Z : _engine.ValueOfNet(net);
         if (value != NetValue.Z || _passive[pin - 1]) return value;
         return _engine.Random.NextBoolean() ? NetValue.Weak1 : NetValue.Weak0;
+    }
+
+    public double Voltage(int pin)
+    {
+        CheckPin(pin);
+        var net = NetOfPin[pin - 1];
+        return net == Unwired ? 0 : _engine.VoltageOfNet(net);
+    }
+
+    public double Current(int element)
+    {
+        if ((uint)element >= (uint)_elements.Count)
+            ThrowNoSuchElement(element);
+        return _elements[element] switch
+        {
+            OneWayElementData oneWay => oneWay.CurrentAt(Voltage(oneWay.Anode), Voltage(oneWay.Cathode)),
+            SourceElementData source => ElementSiemens[element] * (ElementVolts[element] - Voltage(source.Pin)),
+            _ => 0,
+        };
+    }
+
+    public void SetElement(int element, double siemens, double volts)
+    {
+        if ((uint)element >= (uint)_elements.Count || _elements[element] is not SourceElementData)
+            ThrowNoSuchElement(element);
+        SourceElementData.Check(siemens, volts);
+        if (ElementSiemens[element] == siemens && ElementVolts[element] == volts) return;
+
+        ElementSiemens[element] = siemens;
+        ElementVolts[element] = volts;
+        _engine.SetSource(this, element);
     }
 
     public void SetVisual(int channel, double value)
@@ -224,6 +295,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     private void ThrowNoSuchControl(int index) =>
         throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
+
+    private void ThrowNoSuchElement(int element) =>
+        throw new ArgumentOutOfRangeException(nameof(element), element, $"'{Data.Id}' has {_elements.Count} analog elements, and only a source element changes.");
 
     private void ThrowNoSuchVisual(int channel) =>
         throw new ArgumentOutOfRangeException(nameof(channel), channel, $"'{Data.Id}' has {_visuals.Length} visual channels.");

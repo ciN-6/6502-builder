@@ -23,6 +23,37 @@ public interface IChipContext
     NetValue Read(int pin);
 
     /// <summary>
+    /// The voltage of the net wired to the pin, from 0 to 5 V. On a net that is not analog, the nominal one of its value
+    /// (<see cref="AnalogNets.NominalVolts"/>); 0 for a pin that floats, and no noise is drawn. The chip is called
+    /// (<see cref="IChip.OnInputsChanged"/>) when the voltage changes on one of its <see cref="PinKind.Analog"/> or
+    /// <see cref="PinKind.Passive"/> pins, or on a pin one of its analog elements touches.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    double Voltage(int pin) => AnalogNets.NominalVolts(Read(pin));
+
+    /// <summary>
+    /// The current of one of the part's analog elements, in amperes, by its index in
+    /// <see cref="PartData.AnalogElements"/>: through a one-way element from anode to cathode, never negative; out of a
+    /// source element into its net, negative when the net pushes back. 0 while a pin of it is wired to nothing. The chip
+    /// is called when it changes.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
+    double Current(int element) => throw new ArgumentOutOfRangeException(nameof(element), element, "This context has no analog elements.");
+
+    /// <summary>
+    /// Changes one of the part's source elements (<see cref="SourceElementData"/>), by its index in
+    /// <see cref="PartData.AnalogElements"/>: its conductance and its equivalent voltage from now on. As for
+    /// <see cref="Drive"/>, voltages follow once the call returns. What the data declares comes back when the part is
+    /// switched on or off.
+    /// </summary>
+    /// <param name="element">The element's index.</param>
+    /// <param name="siemens">Its conductance, in siemens, 0 or more; 0 to let nothing through.</param>
+    /// <param name="volts">Its equivalent voltage.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such source element, or a value is one it cannot have.</exception>
+    void SetElement(int element, double siemens, double volts) =>
+        throw new ArgumentOutOfRangeException(nameof(element), element, "This context has no analog elements.");
+
+    /// <summary>
     /// Drives the pin: a strong or weak level, <see cref="NetValue.Z"/> to release it, or
     /// <see cref="NetValue.X"/> for no defined level. The drive holds until the chip drives the pin again.
     /// Net values follow once the call returns: reading the pin in the same call still gives the old value.

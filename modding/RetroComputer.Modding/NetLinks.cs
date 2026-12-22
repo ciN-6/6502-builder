@@ -8,13 +8,21 @@ public enum NetLinkKind
 
     /// <summary>A resistor: the two nets stay apart, and each brings its level, weak, to the other (<see cref="NetLinks"/>).</summary>
     Resistor,
+
+    /// <summary>
+    /// A one-way element (<see cref="OneWayElementData"/>), from its anode, the first net, to its cathode. It brings no
+    /// level: both its nets are analog, and only <see cref="AnalogNets"/> looks at it.
+    /// </summary>
+    OneWay,
 }
 
-/// <summary>A contact or a resistor between two different nets.</summary>
+/// <summary>A contact, a resistor or a one-way element between two different nets.</summary>
 /// <param name="FirstNet">One net, numbered from 0.</param>
 /// <param name="SecondNet">The other.</param>
 /// <param name="Kind">What joins them.</param>
-public readonly record struct NetLink(int FirstNet, int SecondNet, NetLinkKind Kind);
+/// <param name="Ohms">The resistance of a resistor, or the internal one of a one-way element; levels alone do without it, analog nets need it.</param>
+/// <param name="ThresholdVolts">The threshold of a one-way element.</param>
+public readonly record struct NetLink(int FirstNet, int SecondNet, NetLinkKind Kind, double Ohms = 0, double ThresholdVolts = 0);
 
 /// <summary>
 /// The contacts and resistors parts put between nets, and the rule that gives the value of a net they touch, so the
@@ -133,17 +141,17 @@ public sealed class NetLinks
     /// <summary>The links, in the order they were given; a link's index is its place here.</summary>
     public IReadOnlyList<NetLink> Links => _links;
 
-    /// <summary>Whether a contact is made; a resistor is always in place.</summary>
+    /// <summary>Whether a contact is made; a resistor or a one-way element is always in place.</summary>
     /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
-    public bool IsClosed(int link) => _links[link].Kind == NetLinkKind.Resistor || _closed[link];
+    public bool IsClosed(int link) => _links[link].Kind != NetLinkKind.Contact || _closed[link];
 
     /// <summary>Makes or breaks a contact. The values of the nets of <see cref="Neighbourhood"/> may change.</summary>
     /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
-    /// <exception cref="InvalidOperationException">The link is a resistor.</exception>
+    /// <exception cref="InvalidOperationException">The link is not a contact.</exception>
     public void SetClosed(int link, bool closed)
     {
         if (_links[link].Kind != NetLinkKind.Contact)
-            throw new InvalidOperationException($"The link {link} is a resistor; only a contact is made or broken.");
+            throw new InvalidOperationException($"The link {link} is not a contact; only a contact is made or broken.");
         _closed[link] = closed;
     }
 
@@ -224,7 +232,14 @@ public sealed class NetLinks
         return result.Value;
     }
 
-    private int OtherEnd(int link, int net) => _links[link].FirstNet == net ? _links[link].SecondNet : _links[link].FirstNet;
+    /// <summary>The links that touch the net, by their index.</summary>
+    internal ReadOnlySpan<int> LinksOf(int net) => _linksOfNet.AsSpan(_linkStart[net], _linkStart[net + 1] - _linkStart[net]);
+
+    /// <summary>A link, read in place.</summary>
+    internal ref readonly NetLink LinkAt(int link) => ref _links[link];
+
+    /// <summary>The net at the other end of a link.</summary>
+    internal int OtherEnd(int link, int net) => _links[link].FirstNet == net ? _links[link].SecondNet : _links[link].FirstNet;
 
     private void NextStamp()
     {

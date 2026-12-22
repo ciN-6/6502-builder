@@ -35,6 +35,13 @@ public sealed class SimulationEngine
     private NetValue[] _netValues = [];
     private NetDrivers[] _own = [];
     private NetLinks? _links;
+
+    /// <summary>The analog nets, and what they need; <see langword="null"/> when the circuit has none.</summary>
+    private AnalogNets? _analog;
+    private NetSources[] _outputs = [];
+    private double[] _netVolts = [];
+    private bool[] _netSolved = [];
+
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -105,7 +112,7 @@ public sealed class SimulationEngine
         var compiled = new CompiledCircuit(circuit);
 
         // What each pin of a part staying in place saw, to tell it only about the nets that change.
-        var seenBefore = new List<(PartSlot Slot, NetValue[] Seen)>();
+        var seenBefore = new List<(PartSlot Slot, NetValue[] Seen, double[] Volts)>();
         var shortedBefore = new List<(PartSlot Slot, int Pin)>();
         var kept = new HashSet<PartSlot>(ReferenceEqualityComparer.Instance);
         var slots = new PartSlot[circuit.Parts.Count];
@@ -116,14 +123,16 @@ public sealed class SimulationEngine
             if (_slotById.TryGetValue(part.Id, out var slot) && StaysInPlace(slot, part))
             {
                 var seen = new NetValue[slot.NetOfPin.Length];
+                var volts = new double[seen.Length];
                 for (var pin = 0; pin < seen.Length; pin++)
                 {
                     var net = slot.NetOfPin[pin];
                     seen[pin] = net < 0 ? NetValue.Z : _netValues[net];
+                    volts[pin] = net < 0 ? 0 : VoltageOfNet(net);
                     if (net >= 0 && _netShorted[net])
                         shortedBefore.Add((slot, pin));
                 }
-                seenBefore.Add((slot, seen));
+                seenBefore.Add((slot, seen, volts));
                 kept.Add(slot);
                 slots[p] = slot;
             }
@@ -163,6 +172,10 @@ public sealed class SimulationEngine
         _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
         _own = new NetDrivers[netCount];
         _links = LinksOf(compiled, slots);
+        _analog = AnalogNetsOf(compiled, slots, _links);
+        _outputs = new NetSources[_analog is null ? 0 : netCount];
+        _netVolts = new double[_outputs.Length];
+        _netSolved = new bool[_outputs.Length];
 
         // A short that lasts through the recompilation is not reported again.
         foreach (var (slot, pin) in shortedBefore)
@@ -172,20 +185,30 @@ public sealed class SimulationEngine
         }
         for (var net = 0; net < netCount; net++)
             _own[net] = OwnDrivers(net);
+        if (_analog is not null)
+        {
+            for (var net = 0; net < netCount; net++)
+                MarkDirty(net);
+            SolveDirtyAnalogNets(_analog);
+            _dirtyCount = 0;
+            Array.Clear(_netDirty);
+        }
         for (var net = 0; net < netCount; net++)
         {
             _netValues[net] = Resolve(net);
             _netAtOneSince[net] = Now;
+            if (_analog is not null)
+                _netVolts[net] = WorkedOutVolts(_analog, net, _netValues[net]);
         }
         foreach (var slot in slots)
             slot.RestartVisualSums();
 
-        foreach (var (slot, seen) in seenBefore)
+        foreach (var (slot, seen, volts) in seenBefore)
         {
             for (var pin = 0; pin < seen.Length; pin++)
             {
                 var now = slot.NetOfPin[pin] < 0 ? NetValue.Z : _netValues[slot.NetOfPin[pin]];
-                if (now != seen[pin])
+                if (now != seen[pin] || (slot.ReadsVolts[pin] && Math.Abs(slot.Voltage(pin + 1) - volts[pin]) > AnalogNets.VoltsTolerance))
                 {
                     QueueToSettle(slot);
                     break;
@@ -319,6 +342,12 @@ public sealed class SimulationEngine
             MarkDirty(_links.Links[link].FirstNet);
             MarkDirty(_links.Links[link].SecondNet);
             contactsChanged = true;
+            if (_analog is null) continue;
+
+            // Nets behind the contact may turn analog, or stop being so.
+            _analog.FindAnalogNets();
+            foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                MarkDirty(net);
         }
 
         var tellsChip = part.IsOn && part.Chip is not null;
@@ -351,9 +380,26 @@ public sealed class SimulationEngine
         return net < 0 ? NetValue.Z : _netValues[net];
     }
 
+    /// <summary>The voltage of the net a hole or pin is on, as a chip reads it (<see cref="IChipContext.Voltage"/>); 0 if no pin is on it.</summary>
+    /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
+    public double Voltage(CircuitPoint point)
+    {
+        var net = NetOf(point);
+        return net < 0 ? 0 : VoltageOfNet(net);
+    }
+
+    /// <summary>The voltage of a net, by its number: the nominal one of its value for a net that is not analog.</summary>
+    /// <exception cref="IndexOutOfRangeException">There is no such net.</exception>
+    public double VoltageOfNet(int net) => _analog is null ? AnalogNets.NominalVolts(_netValues[net]) : _netVolts[net];
+
+    /// <summary>The current of an analog element of a part, in amperes, as its chip reads it (<see cref="IChipContext.Current"/>).</summary>
+    /// <exception cref="ArgumentException">No part of the circuit has that id, or that element.</exception>
+    public double Current(int partId, int element) =>
+        _slotById.TryGetValue(partId, out var slot) ? slot.Current(element) : throw new ArgumentException($"No part {partId} is in the circuit.", nameof(partId));
+
     /// <summary>
     /// A fingerprint of the simulation state: simulated time, events delivered, every net's value and
-    /// short, every part's power and drives. The same circuit with the same seed after the same events
+    /// short, the voltage of every analog net, every part's power and drives. The same circuit with the same seed after the same events
     /// always gives the same fingerprint, on every machine; tests freeze it to catch a change of behaviour.
     /// </summary>
     /// <remarks>FNV-1a over 64 bits; it does not see inside chips, only what they drive.</remarks>
@@ -363,7 +409,11 @@ public sealed class SimulationEngine
         hash = Mix(hash, (ulong)Now);
         hash = Mix(hash, (ulong)EventCount);
         for (var net = 0; net < _netValues.Length; net++)
+        {
             hash = Mix(hash, (ulong)_netValues[net] | (_netShorted[net] ? 0x100UL : 0));
+            if (_analog is not null && _analog.IsAnalog(net))
+                hash = Mix(hash, (ulong)BitConverter.DoubleToInt64Bits(_netVolts[net]));
+        }
         foreach (var slot in _slots)
         {
             hash = Mix(hash, (ulong)(uint)slot.Id);
@@ -428,6 +478,15 @@ public sealed class SimulationEngine
         if (_netDirty[net]) return;
         _netDirty[net] = true;
         _dirtyNets[_dirtyCount++] = net;
+    }
+
+    /// <summary>A chip changed a source element of its part: its net follows, and the chip hears of the current it now has.</summary>
+    internal void SetSource(PartSlot part, int element)
+    {
+        if (_analog is null) return;
+        _analog.SetSource(part.SourceOfElement[element], part.ElementSiemens[element], part.ElementVolts[element]);
+        MarkDirty(part.NetOfPin[((SourceElementData)part.Data.AnalogElements[element]).Pin - 1]);
+        QueueToSettle(part);
     }
 
     internal void Schedule(PartSlot part, long delayNanoseconds, int eventId) =>
@@ -511,7 +570,12 @@ public sealed class SimulationEngine
     private void GiveUpOnChangingNets()
     {
         for (var i = 0; i < _changedCount; i++)
-            SetNetValue(_changedNets[i], NetValue.X);
+        {
+            var net = _changedNets[i];
+            SetNetValue(net, NetValue.X);
+            if (_analog is not null && !_analog.IsAnalog(net))
+                _netVolts[net] = AnalogNets.NominalVolts(NetValue.X);
+        }
 
         while (_settleCount > 0)
             DequeueToSettle().QueuedToSettle = false;
@@ -522,17 +586,24 @@ public sealed class SimulationEngine
         _changedCount = 0;
         var circuit = _circuit!;
 
-        // A net's drivers reach the nets linked to it by contacts and resistors: they are resolved again with it.
+        // A net's drivers reach the nets linked to it by contacts and resistors: they are resolved again with it. From an
+        // analog net, the calculation of the voltages says how far.
         if (_links is { } links)
         {
             for (var i = 0; i < _dirtyCount; i++)
             {
+                if (_analog is not null && _analog.IsAnalog(_dirtyNets[i])) continue;
                 foreach (var linked in links.Neighbourhood(_dirtyNets[i]))
-                    MarkDirty(linked);
+                {
+                    if (_analog is null || !_analog.IsAnalog(linked))
+                        MarkDirty(linked);
+                }
             }
         }
         for (var i = 0; i < _dirtyCount; i++)
             _own[_dirtyNets[i]] = OwnDrivers(_dirtyNets[i]);
+        if (_analog is not null)
+            SolveDirtyAnalogNets(_analog);
 
         for (var i = 0; i < _dirtyCount; i++)
         {
@@ -540,6 +611,8 @@ public sealed class SimulationEngine
             _netDirty[net] = false;
 
             var value = Resolve(net);
+            if (_analog is not null)
+                SetNetVolts(net, WorkedOutVolts(_analog, net, value));
             if (value == _netValues[net]) continue;
 
             SetNetValue(net, value);
@@ -548,6 +621,63 @@ public sealed class SimulationEngine
                 QueueToSettle(_slots[circuit.NetPinPart[p]]);
         }
         _dirtyCount = 0;
+    }
+
+    /// <summary>
+    /// Works out the voltages that follow from the dirty analog nets, whose drivers are up to date, and marks dirty every
+    /// net they reach. Each group of nets is worked out once.
+    /// </summary>
+    private void SolveDirtyAnalogNets(AnalogNets analog)
+    {
+        var changed = _dirtyCount;
+        for (var i = 0; i < changed; i++)
+        {
+            if (analog.IsAnalog(_dirtyNets[i]))
+                _outputs[_dirtyNets[i]] = OutputsOn(_dirtyNets[i]);
+        }
+        for (var i = 0; i < changed; i++)
+        {
+            var net = _dirtyNets[i];
+            if (_netSolved[net] || !analog.IsAnalog(net)) continue;
+            foreach (var solved in analog.Solve(net, _outputs))
+            {
+                _netSolved[solved] = true;
+                MarkDirty(solved);
+            }
+        }
+        for (var i = 0; i < _dirtyCount; i++)
+            _netSolved[_dirtyNets[i]] = false;
+    }
+
+    /// <summary>The voltage of a net that was just resolved: worked out for an analog one, otherwise its value's.</summary>
+    private static double WorkedOutVolts(AnalogNets analog, int net, NetValue value) =>
+        analog.IsAnalog(net) ? analog.Volts(net) : AnalogNets.NominalVolts(value);
+
+    /// <summary>Sets a net's voltage, unless it moved too little to count, and calls the parts that read it in volts.</summary>
+    private void SetNetVolts(int net, double volts)
+    {
+        if (Math.Abs(volts - _netVolts[net]) <= AnalogNets.VoltsTolerance) return;
+        _netVolts[net] = volts;
+        var circuit = _circuit!;
+        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+        {
+            var part = _slots[circuit.NetPinPart[p]];
+            if (part.ReadsVolts[circuit.NetPinIndex[p]])
+                QueueToSettle(part);
+        }
+    }
+
+    /// <summary>What the net's own pins bring to it in volts.</summary>
+    private NetSources OutputsOn(int net)
+    {
+        var circuit = _circuit!;
+        var outputs = new NetSources();
+        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+        {
+            var part = _slots[circuit.NetPinPart[p]];
+            outputs.Add(part.Drives[circuit.NetPinIndex[p]], part.OutputOhms[circuit.NetPinIndex[p]]);
+        }
+        return outputs;
     }
 
     /// <summary>What the net's own pins drive onto it.</summary>
@@ -567,13 +697,14 @@ public sealed class SimulationEngine
     /// </summary>
     private NetValue Resolve(int net)
     {
+        var isAnalog = _analog is not null && _analog.IsAnalog(net);
         if (_links is not { } links || !links.IsLinked(net))
         {
             var own = _own[net];
             if (own.IsShorted && !_netShorted[net])
                 ReportShort([net]);
             _netShorted[net] = own.IsShorted;
-            return own.Value;
+            return isAnalog ? _analog!.Value(net, own) : own.Value;
         }
 
         // Nets a made contact joins are one: their drivers count together, and one short is reported for all.
@@ -588,7 +719,7 @@ public sealed class SimulationEngine
         if (drivers.IsShorted && !wasShorted)
             ReportShort(joined);
         _netShorted[net] = drivers.IsShorted;
-        return links.Resolve(net, _own);
+        return isAnalog ? _analog!.Value(net, drivers) : links.Resolve(net, _own);
     }
 
     /// <summary>Reports a short circuit starting on the nets, naming the first pin that drives them strongly.</summary>
@@ -636,6 +767,33 @@ public sealed class SimulationEngine
                 slots[p].SwitchedLinks = [.. list];
         }
         return links;
+    }
+
+    /// <summary>
+    /// The analog nets of a new compilation, its source elements as the chips last set them; <see langword="null"/> when no
+    /// part has an analog element or an analog pin.
+    /// </summary>
+    private static AnalogNets? AnalogNetsOf(CompiledCircuit compiled, PartSlot[] slots, NetLinks? links)
+    {
+        var any = false;
+        var sources = new List<AnalogSource>();
+        var pins = new List<int>();
+        foreach (var slot in slots)
+        {
+            for (var e = 0; e < slot.Data.AnalogElements.Count; e++)
+            {
+                any = true;
+                if (slot.Data.AnalogElements[e] is not SourceElementData source) continue;
+                slot.SourceOfElement[e] = sources.Count;
+                sources.Add(new AnalogSource(slot.NetOfPin[source.Pin - 1], slot.ElementSiemens[e], slot.ElementVolts[e]));
+            }
+            foreach (var pin in slot.Data.Pins)
+            {
+                if (pin.Kind == PinKind.Analog)
+                    pins.Add(slot.NetOfPin[pin.Number - 1]);
+            }
+        }
+        return any || pins.Count > 0 ? new AnalogNets(links ?? new NetLinks(compiled.NetCount, []), sources, pins) : null;
     }
 
     /// <summary>Adds a report; past the room reserved, the list grows, which allocates.</summary>

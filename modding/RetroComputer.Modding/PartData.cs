@@ -35,6 +35,7 @@ public sealed class PartData
     /// default.
     /// </param>
     /// <param name="socket">For a programmer, the socket that holds a programmable chip apart from the circuit; none by default.</param>
+    /// <param name="analogElements">Its analog elements, which make the nets of their pins analog; none by default.</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
@@ -59,7 +60,8 @@ public sealed class PartData
         IReadOnlyList<ContactData>? contacts = null,
         IReadOnlyList<ResistorData>? resistors = null,
         ContentData? content = null,
-        SocketData? socket = null)
+        SocketData? socket = null,
+        IReadOnlyList<AnalogElementData>? analogElements = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -92,6 +94,8 @@ public sealed class PartData
         contacts ??= [];
         resistors ??= [];
         RequireLinksOfKnownPins(id, pins.Count, contacts, resistors, controls);
+        analogElements ??= [];
+        RequireAnalogDataWithinPins(id, pins, analogElements);
 
         holes ??= [];
         holeGroups ??= [];
@@ -117,6 +121,7 @@ public sealed class PartData
         Resistors = [.. resistors];
         Content = content;
         Socket = socket;
+        AnalogElements = [.. analogElements];
     }
 
     /// <summary>The id of the single grade a part that declares none has.</summary>
@@ -199,6 +204,12 @@ public sealed class PartData
 
     /// <summary>The resistors between its pins, each joining two nets without merging them.</summary>
     public IReadOnlyList<ResistorData> Resistors { get; }
+
+    /// <summary>
+    /// Its analog elements, such as an LED's: a voltage behind a conductance on a pin (<see cref="SourceElementData"/>)
+    /// or a one-way element between two (<see cref="OneWayElementData"/>). The nets of their pins are analog.
+    /// </summary>
+    public IReadOnlyList<AnalogElementData> AnalogElements { get; }
 
     /// <summary>
     /// For a chip with non-volatile memory, how much it holds and what an erased one holds; <see langword="null"/> for
@@ -296,6 +307,23 @@ public sealed class PartData
         }
     }
 
+    private static void RequireAnalogDataWithinPins(string partId, IReadOnlyList<PinData> pins, IReadOnlyList<AnalogElementData> elements)
+    {
+        foreach (var pin in pins)
+        {
+            if (!(pin.OutputOhms >= 0) || !double.IsFinite(pin.OutputOhms))
+                throw new ArgumentException($"The pin {pin.Number} of '{partId}' has an internal resistance of {pin.OutputOhms}: it is 0 ohms or more, and finite.", nameof(pins));
+        }
+        foreach (var element in elements)
+        {
+            foreach (var pin in element.Pins)
+            {
+                if (pin < 1 || pin > pins.Count)
+                    throw new ArgumentException($"An analog element of '{partId}' names the pin {pin}, which it does not have.", "analogElements");
+            }
+        }
+    }
+
     private static void RequireHoleGroupsOfKnownHoles(
         string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups)
     {
@@ -328,7 +356,15 @@ public sealed class PartData
 /// <param name="Number">Its number, from 1, as on the datasheet.</param>
 /// <param name="Name">Its name, as on the datasheet, never translated; several pins may share one (GND, NC).</param>
 /// <param name="Kind">What it does electrically.</param>
-public sealed record PinData(int Number, string Name, PinKind Kind);
+public sealed record PinData(int Number, string Name, PinKind Kind)
+{
+    /// <summary>
+    /// For an output, its internal resistance, in ohms, which only counts in volts (<see cref="AnalogNets"/>): loaded, a
+    /// strong output's voltage gives way, yet digital inputs still read it as a clean 0 or 1. 0, the default, for a perfect
+    /// one that no load moves, such as a supply's.
+    /// </summary>
+    public double OutputOhms { get; init; }
+}
 
 /// <summary>What a pin does electrically.</summary>
 public enum PinKind
@@ -357,7 +393,7 @@ public enum PinKind
     /// <summary>Not connected inside the part.</summary>
     NotConnected,
 
-    /// <summary>An analog pin.</summary>
+    /// <summary>A pin that takes a voltage: its net is analog, and its chip reads it with <see cref="IChipContext.Voltage"/>.</summary>
     Analog,
 
     /// <summary>A ground supply pin: the part is powered while it is at 0 and its power pins at 1.</summary>

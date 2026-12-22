@@ -5,8 +5,8 @@ namespace RetroComputer.Simulation;
 /// <summary>
 /// A circuit compiled into nets: union-find over the holes each part's metal joins (a breadboard's strips
 /// and rails), the pins its contacts always join, the holes pins are planted in, and wires. Every pin and hole is
-/// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes and resistors do not
-/// merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
+/// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes, resistors and one-way
+/// elements do not merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
 /// </summary>
 internal sealed class CompiledCircuit
 {
@@ -134,15 +134,22 @@ internal sealed class CompiledCircuit
             {
                 var (first, second) = (netOfPin[resistor.FirstPin - 1], netOfPin[resistor.SecondPin - 1]);
                 if (first != second)
-                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor)));
+                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor, resistor.Ohms)));
+            }
+            foreach (var element in data.AnalogElements)
+            {
+                if (element is not OneWayElementData oneWay) continue;
+                var (anode, cathode) = (netOfPin[oneWay.Anode - 1], netOfPin[oneWay.Cathode - 1]);
+                if (anode != cathode)
+                    links.Add(new CompiledLink(p, -1, new NetLink(anode, cathode, NetLinkKind.OneWay, oneWay.Ohms, oneWay.ThresholdVolts)));
             }
         }
         Links = links;
     }
 
     /// <summary>
-    /// The contacts a control makes and the resistors between nets, in the order of parts: each with the index of
-    /// its part in the circuit and, for a contact, of the control that makes it (−1 for a resistor).
+    /// The contacts a control makes, the resistors and the one-way elements between nets, in the order of parts: each with
+    /// the index of its part in the circuit and, for a contact, of the control that makes it (−1 for the others).
     /// </summary>
     public IReadOnlyList<CompiledLink> Links { get; }
 

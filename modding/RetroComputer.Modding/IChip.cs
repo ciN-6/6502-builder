@@ -24,7 +24,7 @@ public interface IChip
 
     /// <summary>
     /// Called during settling, at no simulated delay, when the value of a net wired to one of the chip's
-    /// pins has changed; also once right after <see cref="OnPowerOn"/>, so it can drive its outputs.
+    /// pins has changed, or the voltage of one that takes it (<see cref="IChipContext.Voltage"/>); also once right after <see cref="OnPowerOn"/>, so it can drive its outputs.
     /// </summary>
     void OnInputsChanged(IChipContext context);
 
