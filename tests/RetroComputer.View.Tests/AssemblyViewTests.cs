@@ -157,7 +157,7 @@ public sealed class AssemblyViewTests : IDisposable
         """;
 
     /// <summary>The reference build of <em>A ROM full of instructions</em>, its Blink record set before Assembly unlocked.</summary>
-    private static void CopyReference(DataFolder data)
+    internal static void CopyReference(DataFolder data)
     {
         var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", CareerId);
         Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(CareerId, "main"))!);

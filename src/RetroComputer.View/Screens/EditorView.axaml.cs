@@ -10,7 +10,7 @@ namespace RetroComputer.View.Screens;
 /// The Editor in hex. Its code-behind ties the scroll bar to the rows on screen, and lets Enter in a box do what its button
 /// does.
 /// </summary>
-public sealed partial class EditorView : UserControl
+public sealed partial class EditorView : UserControl, IPanelSearch
 {
     private EditorViewModel? _editor;
     private bool _following;
@@ -30,6 +30,13 @@ public sealed partial class EditorView : UserControl
             if (e.Handled)
                 Hex.Focus();
         };
+    }
+
+    /// <summary>The search of the Assembly's source, while the Assembly tab is in front; the hex tab has none.</summary>
+    public void OpenSearch()
+    {
+        if (_editor is { ShowsAssembly: true, IsAssemblyOpen: true })
+            AssemblyPanel.OpenSearch();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
