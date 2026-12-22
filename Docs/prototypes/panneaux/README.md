@@ -18,4 +18,4 @@ Found:
 - `TextBox` has a caret colour but no caret width: no block caret in variant 3.
 - The French table of the core mod is missing many keys, so part of the screen is in English.
 
-Verdict: to be given.
+Verdict: variant 1, Traits, as it is, with nothing taken from 2 or 3; the rules are in the resolution of #323.
