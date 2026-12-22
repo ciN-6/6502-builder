@@ -18,7 +18,7 @@ namespace RetroComputer.Presentation.Tests;
 /// </summary>
 public sealed class InstructionPanelTests : IDisposable
 {
-    private const string First = "core.first", Second = "core.second", Third = "core.third";
+    private const string First = "core.first", Second = "core.second", Third = "core.third", Sectioned = "core.sectioned";
     private readonly TemporaryFolder _folder = new();
     private readonly Localizer _localizer = Localizer();
     private readonly List<ReferenceTarget?> _highlighted = [];
@@ -31,10 +31,12 @@ public sealed class InstructionPanelTests : IDisposable
         _folder.Write($"core/lang/en/techs/{Second}.md", "Hold [RESB](pin:core.w65c02s/40) high.");
         _folder.Write($"core/lang/fr/techs/{Second}.md", "Tenez [RESB](pin:core.w65c02s/40) haut.");
         _folder.Write($"core/lang/en/techs/{Third}.md", "Clock it.");
+        _folder.Write($"core/lang/en/techs/{Sectioned}.md", "# Title\n\nIntro.\n\n## One\n\nA.\n\n## Two\n\nB.\n\n## Three\n\nC.");
+        _folder.Write($"core/lang/fr/techs/{Sectioned}.md", "# Titre\n\nIntro.\n\n## Un\n\nA.\n\n## Deux\n\nB.\n\n## Trois\n\nC.");
 
         var parts = Parts();
         var techs = new TechTree(
-            [new TechData(First, "core.tech.first", []), new TechData(Second, "core.tech.second", []), new TechData(Third, "core.tech.third", [])],
+            [new TechData(First, "core.tech.first", []), new TechData(Second, "core.tech.second", []), new TechData(Third, "core.tech.third", []), new TechData(Sectioned, "core.tech.sectioned", [])],
             parts);
         var core = new ModManifest("core", new Version(1, 0, 0), ContractVersion.Current, [], null, Path.Combine(_folder.Path, "core"));
         var mods = new LoadedMods([core], [], [], parts, techs, new CoreMod().FigureKinds.ToDictionary(kind => kind.Name), Values());
@@ -56,6 +58,86 @@ public sealed class InstructionPanelTests : IDisposable
     private static CareerSummary Summary(long version, params string[] unlocked) => new(
         version, default, ImmutableSortedDictionary.Create<PartAtGrade, int>(),
         ImmutableSortedSet.CreateRange(StringComparer.Ordinal, unlocked));
+
+    [Fact]
+    public void A_tech_shown_for_the_first_time_opens_only_its_first_section()
+    {
+        _panel.Update(Summary(1, Sectioned));
+
+        Assert.Equal(3, _panel.SectionCount);
+        Assert.Equal([0], _panel.OpenSections);
+    }
+
+    [Fact]
+    public void Opening_a_section_keeps_the_others_open_and_closing_it_closes_only_it()
+    {
+        _panel.Update(Summary(1, Sectioned));
+        _notified.Clear();
+
+        _panel.SetSectionOpen(2, true);
+        Assert.Equal([0, 2], _panel.OpenSections);
+        Assert.Contains(nameof(InstructionPanelViewModel.OpenSections), _notified);
+
+        _panel.SetSectionOpen(0, false);
+        Assert.Equal([2], _panel.OpenSections);
+    }
+
+    [Fact]
+    public void The_sections_open_are_remembered_per_tech_across_a_change_of_tech_and_of_language()
+    {
+        _panel.Update(Summary(1, First, Sectioned));
+        _panel.Choose(Sectioned);
+        _panel.SetSectionOpen(1, true);
+        _panel.SetSectionOpen(0, false);
+
+        _panel.Choose(First);
+        Assert.Empty(_panel.OpenSections);
+        _panel.Choose(Sectioned);
+        Assert.Equal([1], _panel.OpenSections);
+
+        _localizer.Language = "fr";
+        Assert.Equal([1], _panel.OpenSections);
+        Assert.Equal(3, _panel.SectionCount);
+    }
+
+    [Fact]
+    public void The_sections_open_make_the_round_trip_through_the_state_to_save()
+    {
+        _panel.Update(Summary(1, Sectioned));
+        _panel.TryTakeState(out _);
+        _panel.SetSectionOpen(2, true);
+        _panel.SetSectionOpen(0, false);
+
+        Assert.True(_panel.TryTakeState(out var state));
+        Assert.Equal([2], state.OpenSections![Sectioned]);
+
+        var other = new InstructionPanelViewModel(null);
+        other.Restore(state);
+        other.Dispose();
+        _panel.SetSectionOpen(1, true);
+        _panel.Restore(state);
+        Assert.Equal([2], _panel.OpenSections);
+    }
+
+    [Fact]
+    public void A_rank_the_explanation_does_not_have_is_ignored_and_an_explanation_without_sections_has_none()
+    {
+        _panel.Restore(new InstructionPanelState(Sectioned, [], new Dictionary<string, IReadOnlyList<int>> { [Sectioned] = [1, 9] }));
+        _panel.Update(Summary(1, First, Sectioned));
+        Assert.Equal([1], _panel.OpenSections);
+        _panel.TryTakeState(out _);
+
+        _panel.SetSectionOpen(7, true);
+        Assert.Equal([1], _panel.OpenSections);
+        Assert.False(_panel.TryTakeState(out _));
+
+        _panel.Choose(First);
+        _panel.TryTakeState(out _);
+        _panel.SetSectionOpen(0, true);
+        Assert.Equal(0, _panel.SectionCount);
+        Assert.Empty(_panel.OpenSections);
+        Assert.False(_panel.TryTakeState(out _));
+    }
 
     [Fact]
     public void Before_any_tech_unlocks_the_panel_shows_no_explanation()

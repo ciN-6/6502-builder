@@ -117,6 +117,9 @@ internal sealed class InstructionPanelFile
 
     /// <summary>The techs still marked as new; none while no tech is.</summary>
     public List<string>? NewTechs { get; init; }
+
+    /// <summary>For each tech, the ranks of its open sections; none while no tech has an entry.</summary>
+    public Dictionary<string, List<int>>? OpenSections { get; init; }
 }
 
 internal sealed class DatasheetPanelFile

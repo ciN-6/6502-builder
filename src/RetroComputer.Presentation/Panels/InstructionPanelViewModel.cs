@@ -32,6 +32,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private readonly ViewChannels? _channels;
     private readonly TechTree? _techs;
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ImmutableSortedSet<int>> _openSections = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private ImmutableSortedSet<string>? _summaryUnlocked;
     private CareerSummary? _summary;
@@ -73,6 +74,44 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 
     /// <summary>Its explanation in the player's language, notified again when it is read again.</summary>
     public ExplanationDocument? Document => _explanation?.Document;
+
+    /// <summary>How many Sections the explanation shown has: its level-2 headings; 0 while none is shown.</summary>
+    public int SectionCount => Document?.Blocks.Count(block => block is Heading { Level: 2 }) ?? 0;
+
+    /// <summary>
+    /// The ranks (among the level-2 headings, 0-based) of the open Sections of the tech shown. A tech never shown has its
+    /// first Section open; ranks the explanation no longer has are left out. Notified when it changes, the tech shown included.
+    /// </summary>
+    public ImmutableSortedSet<int> OpenSections
+    {
+        get
+        {
+            if (TechId is not { } tech)
+                return ImmutableSortedSet<int>.Empty;
+            var count = SectionCount;
+            var ranks = _openSections.TryGetValue(tech, out var kept) ? kept : DefaultOpen;
+            return ranks.Where(rank => rank >= 0 && rank < count).ToImmutableSortedSet();
+        }
+    }
+
+    private static readonly ImmutableSortedSet<int> DefaultOpen = ImmutableSortedSet.Create(0);
+
+    /// <summary>
+    /// The player opens or closes a Section of the tech shown, by rank; no other Section changes. A rank the explanation
+    /// does not have changes nothing.
+    /// </summary>
+    public void SetSectionOpen(int rank, bool open)
+    {
+        if (TechId is not { } tech || rank < 0 || rank >= SectionCount)
+            return;
+        var before = _openSections.TryGetValue(tech, out var kept) ? kept : DefaultOpen;
+        var after = open ? before.Add(rank) : before.Remove(rank);
+        if (_openSections.ContainsKey(tech) && after.SetEquals(before))
+            return;
+        _openSections[tech] = after;
+        _stateChanged = true;
+        OnPropertyChanged(nameof(OpenSections));
+    }
 
     /// <summary>The techs the player may choose to explain: those unlocked, in the tree's order, named in the player's language.</summary>
     [ObservableProperty]
@@ -190,12 +229,20 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         if (_leftShown is not null && CanShow(_leftShown))
             Show(_leftShown);
         NewTechs = NewTechs.Union(state.NewTechs);
+        if (state.OpenSections is { } open)
+        {
+            foreach (var (tech, ranks) in open)
+                _openSections[tech] = ImmutableSortedSet.CreateRange(ranks);
+            OnPropertyChanged(nameof(OpenSections));
+        }
     }
 
     /// <summary>What to save with the career, if it changed since it was last taken.</summary>
     public bool TryTakeState([NotNullWhen(true)] out InstructionPanelState? state)
     {
-        state = _stateChanged ? new InstructionPanelState(TechId ?? _leftShown, [.. NewTechs]) : null;
+        state = _stateChanged ? new InstructionPanelState(
+            TechId ?? _leftShown, [.. NewTechs],
+            _openSections.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)[.. pair.Value], StringComparer.Ordinal)) : null;
         _stateChanged = false;
         return state is not null;
     }
@@ -376,6 +423,8 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         _explanation.PropertyChanged += OnExplanationChanged;
         OnPropertyChanged(nameof(TechId));
         OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(SectionCount));
+        OnPropertyChanged(nameof(OpenSections));
         OnPropertyChanged(nameof(Shown));
         RefreshProgress();
         HintsChanged(textsToo: true);
@@ -537,7 +586,12 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         _explanation = null;
     }
 
-    private void OnExplanationChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(Document));
+    private void OnExplanationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(SectionCount));
+        OnPropertyChanged(nameof(OpenSections));
+    }
 
     /// <summary>The hints of one tech: how many times the player asked, and what the judges last said they saw.</summary>
     private sealed class HintProgress
