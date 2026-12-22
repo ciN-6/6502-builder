@@ -103,7 +103,7 @@ public sealed class CoreModTests
         var expected = new Dictionary<string, string[]>
         {
             ["core.hard-wired-nop"] = ["core.w65c02s", "core.breadboard", "core.power-module", "core.wire", "core.clock-module", "core.resistor-1k", "core.push-button", "core.arduino-mega"],
-            ["core.rom-full-of-instructions"] = ["core.at28c256", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer"],
+            ["core.rom-full-of-instructions"] = ["core.at28c256", "core.74hc1g00", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer"],
         };
         foreach (var (techId, partIds) in expected)
         {
@@ -256,7 +256,7 @@ public sealed class CoreModTests
              new("core.resistor-1k", 9), new("core.push-button", 1), new("core.arduino-mega", 1)],
             PartsOf("core.hard-wired-nop"));
         Assert.Equal(
-            [new("core.breadboard", 2), new("core.at28c256", 1), new("core.74hc00", 1), new("core.w65c22", 1), new("core.led", 8),
+            [new("core.breadboard", 2), new("core.at28c256", 1), new("core.74hc1g00", 2), new("core.w65c22", 1), new("core.led", 8),
              new("core.resistor-220", 8), new("core.programmer", 1)],
             PartsOf("core.rom-full-of-instructions"));
         Assert.Empty(PartsOf("core.assembly"));
@@ -278,7 +278,7 @@ public sealed class CoreModTests
 
         Assert.Equal([new SucceededTech("core.hard-wired-nop")], tech.UnlockConditions);
         Assert.Equal(
-            new[] { "core.at28c256", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer" }.Select(AtUnlock),
+            new[] { "core.at28c256", "core.74hc1g00", "core.74hc00", "core.w65c22", "core.led", "core.resistor-220", "core.wire", "core.breadboard", "core.programmer" }.Select(AtUnlock),
             tech.UnlockedParts);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor"], tech.Panels);
