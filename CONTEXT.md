@@ -149,7 +149,7 @@ A run of tabs within a drawer that shows one of them at a time, beside the drawe
 _Avoid_: Pane, stack, split
 
 **Zoom**:
-How close the player looks. On the workbench it goes with where the view is moved, and decides whether pins' names are legible. On a panel it is the scale of everything the panel shows, text and drawings alike; it follows the panel from drawer to drawer, never changes the size of its drawer or tab group, and belongs to the player rather than to a career, so every career shows that panel at the same zoom.
+How close the player looks. On the workbench it goes with where the view is moved, and decides whether pins' names are legible. On a panel it is the scale of everything the panel shows, text and drawings alike, except that pixel lettering goes to the nearest size at which it is sharp; it follows the panel from drawer to drawer, never changes the size of its drawer or tab group, and belongs to the player rather than to a career, so every career shows that panel at the same zoom.
 _Avoid_: Scale, magnification, font size
 
 **Editor**:
