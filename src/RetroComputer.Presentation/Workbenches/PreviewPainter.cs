@@ -79,7 +79,9 @@ public sealed class PreviewPainter(ViewLog log)
     {
         if (preview.Data.Package is WirePackage or TwoLeadPackage)
         {
-            workbench.Line(preview.Pins[0], preview.Pins[1], new PaintStroke(Blocked.WithAlpha(0xB0), 60, RoundCaps: true));
+            // A cable being moved keeps its Bends: the whole path is covered.
+            for (var i = 1; i < preview.Pins.Count; i++)
+                workbench.Line(preview.Pins[i - 1], preview.Pins[i], new PaintStroke(Blocked.WithAlpha(0xB0), 60, RoundCaps: true));
             return;
         }
 

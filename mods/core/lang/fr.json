@@ -18,6 +18,7 @@
   "core.undo.step.rotate-part": "tourner {part}",
   "core.undo.step.add-wire": "tracer {part}",
   "core.undo.step.bend-wire": "plier {part}",
+  "core.undo.step.move-wire-end": "déplacer un bout de {part}",
   "core.undo.step.remove-wire": "retirer {part}",
   "core.undo.step.move-chip-to-programmer": "mettre {part} dans le programmer",
   "core.undo.step.write-chip-from-editor": "écrire {part} depuis l'Editor",

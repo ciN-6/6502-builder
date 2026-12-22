@@ -253,4 +253,163 @@ public sealed class CableTests
         Assert.Equal(1, wire.Wire.Conductors);
         Assert.Equal(wire.Net, Assert.Single(wire.Nets));
     }
+
+    private static readonly WireEnd Row = new([Hole("a1"), Hole("a2"), Hole("a3")]);
+    private static readonly WireEnd Shifted = new([Hole("a2"), Hole("a3"), Hole("a4")]);
+
+    /// <summary>A cable from holes <c>a1</c>–<c>a3</c> to the module's header, bent once.</summary>
+    private static LoopDriver DrawnAlongA()
+    {
+        var driver = Driver();
+        driver.Send(Draw(Row, Header(), bends: [new WorkbenchPoint(500, 500)]));
+        driver.Slice();
+        return driver;
+    }
+
+    private static Func<long, Command> MoveEnd(WireEndSide side, WireEnd end, int placedId = CableId) =>
+        id => new MoveWireEnd(id, placedId, side, end);
+
+    [Fact]
+    public void Moving_an_end_keeps_the_other_end_the_Bends_the_grade_and_the_inventory_and_frees_the_holes_left()
+    {
+        var driver = DrawnAlongA();
+        var column = new WireEnd([Hole("a4"), Hole("b4")], Orientation.Quarter);
+        var target = new WireEnd([Hole("b2"), Hole("b3"), Hole("b4")]);
+
+        driver.Send(MoveEnd(WireEndSide.From, target));
+        var moved = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        var cable = Assert.Single(moved.Topology.Wires).Wire;
+        Assert.Equal((CableId, target, Header()), (cable.Id, cable.From, cable.To));
+        Assert.Equal("standard", cable.Grade);
+        Assert.Equal([new WorkbenchPoint(500, 500)], cable.Bends);
+        Assert.Equal(2, driver.Career.Inventory.Count(TestParts.Cable.Id, null));
+        var build = driver.Career.MainWorkbench.Build;
+        Assert.All(Row.Plugs, plug => Assert.True(build.IsFree(Board, plug.Hole!)));
+        Assert.All(target.Plugs, plug => Assert.Equal(CableId, build.Occupant(Board, plug.Hole!)));
+        Assert.True(build.IsFree(Board, column.First.Hole!));
+    }
+
+    [Fact]
+    public void The_other_end_can_be_moved_too_onto_pins()
+    {
+        var driver = DrawnAlongA();
+        var target = new WireEnd(Pins(Source, 4, 5, 6));
+
+        driver.Send(MoveEnd(WireEndSide.To, target));
+        var moved = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        var cable = Assert.Single(moved.Topology.Wires).Wire;
+        Assert.Equal((Row, target), (cable.From, cable.To));
+    }
+
+    [Fact]
+    public void An_end_shifts_by_one_hole_onto_holes_it_is_itself_in()
+    {
+        var driver = DrawnAlongA();
+
+        driver.Send(MoveEnd(WireEndSide.From, Shifted));
+        var moved = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        Assert.Equal(Shifted, Assert.Single(moved.Topology.Wires).Wire.From);
+        var build = driver.Career.MainWorkbench.Build;
+        Assert.True(build.IsFree(Board, "a1"));
+        Assert.Equal(CableId, build.Occupant(Board, "a4"));
+    }
+
+    [Fact]
+    public void A_moved_end_changes_the_nets()
+    {
+        var driver = DrawnAlongA();
+
+        driver.Send(MoveEnd(WireEndSide.From, new WireEnd(Column, Orientation.Quarter)));
+        var moved = driver.Slice();
+
+        Assert.Equal(moved.Topology.NetOf(Hole("b1")), moved.Topology.NetOf(CircuitPoint.AtPin(Source, 2)));
+        Assert.NotEqual(moved.Topology.NetOf(Hole("a1")), moved.Topology.NetOf(CircuitPoint.AtPin(Source, 2)));
+    }
+
+    [Theory]
+    [InlineData("b1")]
+    [InlineData("b4")]
+    public void An_end_moved_onto_a_taken_hole_is_refused_and_nothing_changes(string taken)
+    {
+        var driver = DrawnAlongA();
+        driver.Send(id => new AddWire(id, 11, TestParts.Wire.Id, null, Hole(taken), Hole("c1")));
+        driver.Slice();
+
+        driver.Send(MoveEnd(WireEndSide.From, taken == "b1" ? new WireEnd([Hole("b1"), Hole("b2"), Hole("b3")]) : new WireEnd([Hole("b2"), Hole("b3"), Hole("b4")])));
+
+        Assert.Equal(RejectionKeys.HoleOccupied, RejectedKey(driver));
+        AssertUnmoved(driver);
+    }
+
+    [Fact]
+    public void An_end_moved_onto_the_other_end_of_the_same_cable_is_refused()
+    {
+        var driver = Driver();
+        driver.Send(Draw(Row, new WireEnd([Hole("b1"), Hole("b2"), Hole("b3")])));
+        driver.Slice();
+
+        driver.Send(MoveEnd(WireEndSide.From, new WireEnd([Hole("b2"), Hole("b3"), Hole("b4")])));
+
+        Assert.Equal(RejectionKeys.HoleOccupied, RejectedKey(driver));
+        Assert.Equal(Row, Assert.Single(driver.Slice().Topology.Wires).Wire.From);
+    }
+
+    [Fact]
+    public void An_end_moved_with_a_wrong_number_of_plugs_is_refused()
+    {
+        var driver = DrawnAlongA();
+
+        driver.Send(MoveEnd(WireEndSide.From, new WireEnd([Hole("b1"), Hole("b2")])));
+
+        Assert.Equal(RejectionKeys.CableWrongPlugCount, RejectedKey(driver));
+        AssertUnmoved(driver);
+    }
+
+    [Fact]
+    public void Moving_the_end_of_an_unknown_wire_is_refused()
+    {
+        var driver = DrawnAlongA();
+
+        driver.Send(MoveEnd(WireEndSide.From, Shifted, placedId: 99));
+
+        Assert.Equal(RejectionKeys.NoSuchWire, RejectedKey(driver));
+    }
+
+    [Fact]
+    public void Moving_an_end_is_one_undo_step_and_the_holes_follow_undo_and_redo()
+    {
+        var driver = DrawnAlongA();
+        driver.Send(MoveEnd(WireEndSide.From, Shifted));
+        Assert.Equal(UndoKeys.MoveWireEnd, driver.Slice().Undo.NextUndo!.Key);
+        var build = driver.Career.MainWorkbench.Build;
+
+        driver.Send(id => new Undo(id));
+        AssertUnmoved(driver);
+        Assert.Equal(CableId, build.Occupant(Board, "a1"));
+        Assert.True(build.IsFree(Board, "a4"));
+
+        driver.Send(id => new Redo(id));
+        Assert.Equal(Shifted, Assert.Single(driver.Slice().Topology.Wires).Wire.From);
+        Assert.True(build.IsFree(Board, "a1"));
+        Assert.Equal(CableId, build.Occupant(Board, "a4"));
+    }
+
+    [Fact]
+    public void An_end_moved_where_it_is_takes_no_undo_step()
+    {
+        var driver = DrawnAlongA();
+
+        driver.Send(MoveEnd(WireEndSide.From, Row));
+
+        Assert.Equal(UndoKeys.AddWire, driver.Slice().Undo.NextUndo!.Key);
+    }
+
+    private static void AssertUnmoved(LoopDriver driver) =>
+        Assert.Equal(Row, Assert.Single(driver.Slice().Topology.Wires, wire => wire.Wire.Id == CableId).Wire.From);
 }

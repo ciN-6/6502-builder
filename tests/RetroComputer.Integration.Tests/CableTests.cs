@@ -81,4 +81,28 @@ public sealed class CableTests
         Assert.Empty(client.Events.OfType<Rejected>());
         Assert.Equal(drawn.Topology.NetOf(CircuitPoint.AtPin(Supply, 1)), drawn.Topology.NetOf(CircuitPoint.AtPin(Supply, 2)));
     }
+
+    [Theory]
+    [InlineData("core.cable-2", 2)]
+    [InlineData("core.cable-4", 4)]
+    [InlineData("core.cable-8", 8)]
+    public void An_end_of_a_core_cable_moved_takes_its_conductors_with_it(string part, int conductors)
+    {
+        var career = new Career();
+        career.Inventory.Add(part, 1);
+        career.Inventory.Add("core.breadboard", 1);
+        using var client = new FakeClient(CoreMod.Loaded, career);
+        client.WaitFor(_ => true);
+        client.Send(id => new PlacePart(id, Board, "core.breadboard", null, default));
+        client.Send(id => new AddWire(id, 2, part, null, Row("a", 5, conductors), Row("j", 20, conductors)));
+
+        client.Send(id => new MoveWireEnd(id, 2, WireEndSide.From, Row("a", 6, conductors)));
+        var moved = client.WaitForAllCommands();
+
+        Assert.Empty(client.Events.OfType<Rejected>());
+        var cable = Assert.Single(moved.Topology.Wires);
+        Assert.Equal(Row("a", 6, conductors), cable.Wire.From);
+        for (var i = 0; i < conductors; i++)
+            Assert.Equal(moved.Topology.NetOf(CircuitPoint.AtHole(Board, $"j{20 + i}")), moved.Topology.NetOf(CircuitPoint.AtHole(Board, $"e{6 + i}")));
+    }
 }

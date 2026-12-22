@@ -104,6 +104,13 @@ public sealed partial class Build
         }
     }
 
+    /// <summary>Puts another shape of a wire in place of the one it has, the holes of its plugs with it.</summary>
+    private void PutShape(PlacedWire wire)
+    {
+        TakeWire(wire.Id);
+        PutWire(wire);
+    }
+
     private void PutAt(PlacedPart moved)
     {
         var part = _parts[moved.Id];
@@ -253,12 +260,12 @@ public sealed partial class Build
         public override void Forward(Build build) => build.PutAt(after);
     }
 
-    /// <summary>A wire given other Bends, or its ends turned with the part that carries them.</summary>
+    /// <summary>A wire given other Bends, its ends turned with the part that carries them, or one end moved.</summary>
     private sealed class WireBent(PlacedWire before, PlacedWire after) : JournalEntry
     {
-        public override void Backward(Build build) => build._wires[before.Id] = before;
+        public override void Backward(Build build) => build.PutShape(before);
 
-        public override void Forward(Build build) => build._wires[after.Id] = after;
+        public override void Forward(Build build) => build.PutShape(after);
     }
 
     /// <summary>A chip given other bytes, both arrays kept by reference.</summary>
