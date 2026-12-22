@@ -28,7 +28,7 @@ public sealed class CoreModTests
             ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line"],
+            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
@@ -120,11 +120,16 @@ public sealed class CoreModTests
     }
 
     [Fact]
-    public void The_15_ohm_resistor_is_not_on_sale_until_the_tech_that_sells_it_exists()
+    public void The_8x2_LCD_and_the_15_ohm_resistor_are_on_sale_from_the_tech_that_has_the_player_place_them_and_not_before()
     {
-        var everyTech = Loaded.Techs.Techs.Select(tech => tech.Id).ToList();
+        var shop = new Shop(Loaded.Parts, Loaded.Techs);
+        string[] untilOneLine = ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line"];
 
-        Assert.DoesNotContain(new Shop(Loaded.Parts, Loaded.Techs).Offers(everyTech), offer => offer.PartId == "core.resistor-15");
+        foreach (var partId in new[] { "core.lcd-8x2", "core.resistor-15" })
+        {
+            Assert.DoesNotContain(shop.Offers(untilOneLine), offer => offer.PartId == partId);
+            Assert.Contains(shop.Offers([.. untilOneLine, "core.hello-two-lines"]), offer => offer.PartId == partId);
+        }
     }
 
     [Fact]
@@ -141,10 +146,11 @@ public sealed class CoreModTests
     [Fact]
     public void The_techs_unlock_in_a_chain_from_A_hard_wired_NOP()
     {
-        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line" }, Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines" }, Loaded.Techs.Techs.Select(tech => tech.Id));
         Assert.Empty(Loaded.Techs.PrerequisitesOf("core.hard-wired-nop"));
         Assert.Equal(["core.hard-wired-nop"], Loaded.Techs.PrerequisitesOf("core.rom-full-of-instructions"));
         Assert.Equal(["core.assembly"], Loaded.Techs.PrerequisitesOf("core.hello-one-line"));
+        Assert.Equal(["core.hello-one-line"], Loaded.Techs.PrerequisitesOf("core.hello-two-lines"));
     }
 
     [Fact]
@@ -283,6 +289,7 @@ public sealed class CoreModTests
             PartsOf("core.rom-full-of-instructions"));
         Assert.Empty(PartsOf("core.assembly"));
         Assert.Equal([new("core.lcd-8x1", 1), new("core.potentiometer-10k", 1)], PartsOf("core.hello-one-line"));
+        Assert.Equal([new("core.lcd-8x2", 1), new("core.resistor-15", 1)], PartsOf("core.hello-two-lines"));
     }
 
     [Fact]
@@ -507,26 +514,38 @@ public sealed class CoreModTests
         Assert.Contains("4C 05 80", hints.Pointer("core.tech.rom-full-of-instructions.hint.3").Inlines.OfType<InlineCode>().Select(code => code.Code));
     }
 
+    /// <summary>What each hint of the techs of the LCD links to, in their order.</summary>
+    private static readonly Dictionary<string, ReferenceTarget[][]> LcdHintTargets = new()
+    {
+        ["core.hello-one-line"] =
+        [
+            [new("core.potentiometer-10k")], [new("core.lcd-8x1", 6), new("core.w65c22", 9)],
+            [new("core.lcd-8x1", 4), new("core.lcd-8x1", 5)], [], [],
+        ],
+        ["core.hello-two-lines"] =
+        [
+            [new("core.lcd-8x2", 3), new("core.potentiometer-10k")], [], [new("core.lcd-8x2", 4)], [],
+            [new("core.resistor-15"), new("core.lcd-8x2", 15), new("core.lcd-8x2", 16)],
+        ],
+    };
+
     [Theory]
-    [InlineData("en")]
-    [InlineData("fr")]
-    public void The_name_and_the_hints_of_Hello_world_on_one_line_are_written_in_each_language_and_read_with_no_error(string language)
+    [InlineData("core.hello-one-line", "en")]
+    [InlineData("core.hello-one-line", "fr")]
+    [InlineData("core.hello-two-lines", "en")]
+    [InlineData("core.hello-two-lines", "fr")]
+    public void The_name_and_the_hints_of_the_techs_of_the_LCD_are_written_in_each_language_and_read_with_no_error(string techId, string language)
     {
         var localizer = new Localizer();
         localizer.AddModTables(CoreFolder);
         localizer.Language = language;
         var hints = new TechHints(Loaded.Techs, ExplanationContext.Of(Loaded, localizer));
-        var tech = Loaded.Techs.Techs.Single(tech => tech.Id == "core.hello-one-line");
+        var tech = Loaded.Techs.Techs.Single(tech => tech.Id == techId);
         var texts = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", language + ".json")))!;
 
         Assert.All(tech.Hints.Prepend(tech.NameKey), key => Assert.True(texts.ContainsKey(key), $"No {language} text for {key}"));
         Assert.DoesNotContain(hints.Errors(language), error => error.ToString()!.Contains(tech.Id, StringComparison.Ordinal));
-        ReferenceTarget[][] targets =
-        [
-            [new("core.potentiometer-10k")], [new("core.lcd-8x1", 6), new("core.w65c22", 9)],
-            [new("core.lcd-8x1", 4), new("core.lcd-8x1", 5)], [], [],
-        ];
-        Assert.Equal(targets, tech.Hints.Select(hint => References([hints.Pointer(hint)]).ToArray()));
+        Assert.Equal(LcdHintTargets[techId], tech.Hints.Select(hint => References([hints.Pointer(hint)]).ToArray()));
     }
 
     [Theory]

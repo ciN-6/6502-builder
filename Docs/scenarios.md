@@ -64,6 +64,13 @@ There is no stage 6 transcript.
 13. Assemble, burn and reset to see a cursor and an H on the display.
 14. Copy the character block once per letter to print "Hello, world!", which works but takes 177 lines and 333 bytes.
 
+The game departs from the video on purpose here, in the techs *Hello, world! on one line* and *Hello, world! on two lines*:
+
+- **Two LCDs of 8 columns instead of one 16×2.** An 8×1 first, where the message is cut and has to scroll, then an 8×2, where it fits on two rows. So function set starts at one line (`%00110000`) and goes to two (`%00111000`) with the 8×2, and `%11000000` moves to the second line.
+- **The LEDs stay on port B** (step 1). They show in binary each byte sent; the player may remove them.
+- **The backlight's resistor is a part of its own** (step 3). The 8×2 has none on its board: 15 Ω in series, or the backlight burns out. The 8×1 has no backlight.
+- **The contrast is set before any program**, by the dark rectangles (step 4), and the clear instruction (`%00000001`) comes in this stage instead of stage 7 (its step 11), as a reset does not erase the LCD.
+
 ## Stage 5 — Subroutines and the stack
 
 1. Move the code that sends an instruction to the LCD into an `lcd_instruction` subroutine that ends with `rts`.
