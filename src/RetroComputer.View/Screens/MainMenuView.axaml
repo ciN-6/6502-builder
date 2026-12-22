@@ -1,46 +1,174 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:p="using:RetroComputer.View.Prototype"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              x:Class="RetroComputer.View.Screens.MainMenuView"
              x:DataType="screens:MainMenuViewModel"
              Background="{StaticResource PanelBrush}">
+  <!-- PROTOTYPE, to throw away (#322). 1: the start-up screen of a home computer. 2: form A's frames. 3: the title on a chip. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
+      <Setter Property="p:Pixel.Sharp" Value="True" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+    <Style Selector="Button.big"><Setter Property="FontSize" Value="32" /><Setter Property="Padding" Value="16,4" /></Style>
+    <Style Selector="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.line"><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="Button.main /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DisabledBrush}" />
+    </Style>
+    <Style Selector="Button.line p|Icon"><Setter Property="Opacity" Value="0" /></Style>
+    <Style Selector="Button.line:pointerover p|Icon"><Setter Property="Opacity" Value="1" /></Style>
+    <Style Selector="Button.first p|Icon"><Setter Property="Opacity" Value="1" /></Style>
+    <Style Selector="Button.career">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="p:Pixel.Sharp" Value="False" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.frame">
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Padding" Value="16,20,16,16" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="Border.name">
+      <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Margin" Value="14,0,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.name TextBlock"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="CareerRow" DataType="screens:SavedCareerViewModel">
+      <Button Classes="line career" Command="{Binding OpenCommand}"><TextBlock Text="{Binding Text.Text}" TextWrapping="Wrap" /></Button>
+    </DataTemplate>
+  </UserControl.Resources>
 
-  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-    <TextBlock Text="{l:T core.ui.title}" HorizontalAlignment="Center"
-               FontSize="48" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
-    <TextBlock Text="{l:T core.ui.menu.tagline}" HorizontalAlignment="Center"
-               FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,28" />
-    <Border x:Name="Refusal" IsVisible="{Binding IsRefused}" Width="420" Padding="12,8" CornerRadius="0"
-            Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}" BorderThickness="1">
-      <TextBlock Text="{Binding Refusal.Text, FallbackValue=''}" TextWrapping="Wrap" FontSize="14" />
+  <Panel>
+    <!-- 1. The start-up screen: a wide border, text in a column on the left, a list instead of buttons. -->
+    <Border x:Name="Boot" Background="{StaticResource EdgeBrush}" Padding="48,36">
+      <Border Background="{StaticResource PanelBrush}" Padding="40,28">
+        <ScrollViewer>
+          <StackPanel Spacing="4" HorizontalAlignment="Left">
+            <TextBlock Classes="title" Text="{l:T core.ui.title}" FontSize="48" />
+            <TextBlock Text="{l:T core.ui.menu.tagline}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,24" />
+            <Button Classes="big line first" Command="{Binding ContinueCommand}" IsVisible="{Binding HasCareers}">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><TextBlock Text="{l:T core.ui.menu.continue}" /></StackPanel></Button>
+            <Button Classes="big line" Command="{Binding NewCareerCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><TextBlock Text="{l:T core.ui.menu.new-career}" /></StackPanel></Button>
+            <Button Classes="big line" Command="{Binding OpenSaveFolderCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><TextBlock Text="{l:T core.ui.menu.open-save-folder}" /></StackPanel></Button>
+            <Button Classes="big line" Click="OnPalette">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><p:PaletteName Before="Palette : " /><p:Swatch Cell="12" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="big line" Click="OnScreenMode">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><TextBlock Text="Plein écran" /></StackPanel></Button>
+            <Button Classes="big line" Command="{Binding QuitCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="16"><p:Icon Kind="hand" VerticalAlignment="Center" /><TextBlock Text="{l:T core.ui.menu.quit}" /></StackPanel></Button>
+            <TextBlock Classes="pixel" Text="{l:T core.ui.menu.careers}" Foreground="{StaticResource AccentBrush}" Margin="16,28,0,4" IsVisible="{Binding HasCareers}" />
+            <ItemsControl ItemsSource="{Binding Careers}" ItemTemplate="{StaticResource CareerRow}" Margin="8,0,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
     </Border>
-    <Button x:Name="ContinueButton" Content="{l:T core.ui.menu.continue}" Command="{Binding ContinueCommand}"
-            IsVisible="{Binding HasCareers}" Classes="accent" Width="260" Height="40"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="NewCareerButton" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}"
-            Width="260" Height="40"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="OpenSaveFolderButton" Content="{l:T core.ui.menu.open-save-folder}" Command="{Binding OpenSaveFolderCommand}"
-            IsVisible="{Binding CanOpenSaveFolder}" Width="260" Height="40"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="QuitButton" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}"
-            Width="260" Height="40"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <StackPanel IsVisible="{Binding HasCareers}" Spacing="4" Margin="0,20,0,0" Width="420">
-      <TextBlock Text="{l:T core.ui.menu.careers}" FontSize="14" Foreground="{StaticResource MutedBrush}" />
-      <ScrollViewer MaxHeight="220">
-        <ItemsControl x:Name="Careers" ItemsSource="{Binding Careers}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="screens:SavedCareerViewModel">
-              <Button Classes="saved-career" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left" Background="Transparent" Padding="8,4">
-                <TextBlock Text="{Binding Text.Text}" FontSize="14" />
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+
+    <!-- 2. Form A's frames: what to do on the left, which career on the right, the palettes shown side by side below. -->
+    <ScrollViewer x:Name="Frames">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Margin="24">
+        <TextBlock Classes="title" Text="{l:T core.ui.title}" FontSize="64" HorizontalAlignment="Center" />
+        <TextBlock Text="{l:T core.ui.menu.tagline}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,0,0,16" />
+        <Grid ColumnDefinitions="Auto,16,400" HorizontalAlignment="Center">
+          <Panel>
+            <Border Classes="frame">
+              <StackPanel Spacing="10">
+                <Button Classes="big main" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding HasCareers}" />
+                <Button Classes="big" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}" />
+                <Button Classes="big" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Plein écran" Click="OnScreenMode" />
+                <Button Classes="big" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="name"><TextBlock Classes="pixel" Text="Menu" /></Border>
+          </Panel>
+          <Panel Grid.Column="2">
+            <Border Classes="frame">
+              <DockPanel>
+                <Button DockPanel.Dock="Bottom" Content="{l:T core.ui.menu.open-save-folder}" Command="{Binding OpenSaveFolderCommand}" Margin="0,8,0,0" />
+                <ScrollViewer MaxHeight="190"><ItemsControl ItemsSource="{Binding Careers}" ItemTemplate="{StaticResource CareerRow}" /></ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Border Classes="name"><TextBlock Classes="pixel" Text="{l:T core.ui.menu.careers}" /></Border>
+          </Panel>
+        </Grid>
+        <Panel>
+          <Border Classes="frame">
+            <UniformGrid Rows="1" ColumnSpacing="12">
+              <Button x:Name="PickAtelier" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="12"><p:Swatch Palette="2" VerticalAlignment="Center" /><TextBlock Text="Atelier" /></StackPanel></Button>
+              <Button x:Name="PickC64" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="12"><p:Swatch Palette="0" VerticalAlignment="Center" /><TextBlock Text="C64" /></StackPanel></Button>
+              <Button x:Name="PickAmbre" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="12"><p:Swatch Palette="1" VerticalAlignment="Center" /><TextBlock Text="Ambre" /></StackPanel></Button>
+            </UniformGrid>
+          </Border>
+          <Border Classes="name"><TextBlock Classes="pixel" Text="Palette" /></Border>
+        </Panel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 3. The title printed on a big chip; two large buttons, everything else in one small row at the bottom. -->
+    <DockPanel x:Name="ChipMenu">
+      <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,2,0,0" Padding="12,8">
+        <WrapPanel HorizontalAlignment="Center" ItemSpacing="12" LineSpacing="6">
+          <Button Content="{l:T core.ui.menu.open-save-folder}" Command="{Binding OpenSaveFolderCommand}" />
+          <Button Click="OnPalette"><StackPanel Orientation="Horizontal" Spacing="8"><p:Swatch VerticalAlignment="Center" /><p:PaletteName Before="Palette : " /></StackPanel></Button>
+          <Button Content="Plein écran" Click="OnScreenMode" />
+          <Button Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}" />
+        </WrapPanel>
+      </Border>
+      <ScrollViewer>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" Margin="16">
+          <Panel Width="720" Height="216" Margin="0,0,0,20">
+            <p:Chip />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+              <TextBlock Classes="title" Text="{l:T core.ui.title}" FontSize="48" HorizontalAlignment="Center" />
+              <TextBlock Text="{l:T core.ui.menu.tagline}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+          <Button Classes="big main" Width="380" HorizontalAlignment="Center" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding HasCareers}" />
+          <Button Classes="big" Width="380" HorizontalAlignment="Center" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}" />
+          <Button Classes="big" Width="380" HorizontalAlignment="Center" HorizontalContentAlignment="Center" Content="{l:T core.ui.menu.careers}" Click="OnCareers" IsVisible="{Binding HasCareers}" />
+          <Border x:Name="ChipCareers" Classes="frame" Width="560" Padding="8" IsVisible="False">
+            <ScrollViewer MaxHeight="190"><ItemsControl ItemsSource="{Binding Careers}" ItemTemplate="{StaticResource CareerRow}" /></ScrollViewer>
+          </Border>
+        </StackPanel>
       </ScrollViewer>
-    </StackPanel>
-  </StackPanel>
+    </DockPanel>
+
+    <p:ScanLines />
+  </Panel>
 </UserControl>

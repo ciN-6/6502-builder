@@ -51,6 +51,7 @@
     <SolidColorBrush x:Key="ArduinoBrush" Color="#00708A" />
     <FontFamily x:Key="MonospaceFont">avares://RetroComputer.View/Prototype/Fonts#JetBrains Mono</FontFamily>
     <FontFamily x:Key="PixelFont">avares://RetroComputer.View/Prototype/Fonts/unscii-16.ttf#unscii</FontFamily>
+    <FontFamily x:Key="TitleFont">avares://RetroComputer.View/Prototype/Fonts/unscii-8.ttf#unscii</FontFamily>
     <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
     <SolidColorBrush x:Key="LineBrush" Color="#888888" />

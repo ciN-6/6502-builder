@@ -1,4 +1,13 @@
 {
+  "core.ui.menu.tagline": "Construisez un ordinateur, une puce à la fois.",
+  "core.ui.menu.continue": "Continuer",
+  "core.ui.menu.careers": "Carrières",
+  "core.ui.menu.career": "{career}, enregistrée le {saved}",
+  "core.ui.menu.career-newer": "{career} : enregistrée par une version plus récente du jeu",
+  "core.ui.menu.career-unreadable": "{career} : illisible",
+  "core.ui.menu.new-career": "Nouvelle carrière",
+  "core.ui.menu.open-save-folder": "Ouvrir le dossier",
+  "core.ui.menu.quit": "Quitter",
   "core.ui.tech.buy-missing": "Acheter ce qui manque",
   "core.tech.hello-one-line": "Hello, world! sur une ligne",
   "core.tech.hello-one-line.hint.1": "L'écran est vide ou montre des rectangles sombres : tournez le [potentiomètre](part:core.potentiometer-10k) jusqu'à voir les rectangles, puis revenez juste assez pour qu'ils s'effacent.",

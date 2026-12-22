@@ -364,4 +364,6 @@ public sealed partial class CareerView : UserControl
     }
 
     private static double Distance(Point a, Point b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+    private void OnPalette(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Prototype.Look.Set(Prototype.Look.Form, Prototype.Look.Palette + 1);
 }

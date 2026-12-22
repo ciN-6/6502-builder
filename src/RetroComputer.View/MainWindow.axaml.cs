@@ -15,15 +15,15 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => FrameLoop.Stop();
         void Label()
         {
-            FormButton.Content = "Icônes " + Look.Forms[Look.Form];
+            FormButton.Content = "Menu " + Look.Menus[Look.Menu];
             PaletteButton.Content = "Palette " + Look.Palettes[Look.Palette];
         }
-        FormButton.Click += (_, _) => Look.Set(Look.Form + 1, Look.Palette);
+        FormButton.Click += (_, _) => Look.SetMenu(Look.Menu + 1);
         PaletteButton.Click += (_, _) => Look.Set(Look.Form, Look.Palette + 1);
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.F7) Look.Set(Look.Form + (e.KeyModifiers == KeyModifiers.Shift ? -1 : 1), Look.Palette);
-            else if (e.Key == Key.F9) Look.Toggle(!Look.Symbols, Look.Messages);
+            if (e.Key == Key.F7) Look.SetMenu(Look.Menu + (e.KeyModifiers == KeyModifiers.Shift ? -1 : 1));
+            else if (e.Key == Key.F9) Look.SetScan(!Look.Scan);
             else if (e.Key == Key.F10) Look.Toggle(Look.Symbols, !Look.Messages);
             else if (e.Key == Key.F8) Look.Set(Look.Form, Look.Palette + (e.KeyModifiers == KeyModifiers.Shift ? -1 : 1));
         }, RoutingStrategies.Tunnel);

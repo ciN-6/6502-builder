@@ -51,6 +51,14 @@ public static class Look
         ],
     ];
 
+    // #322: three main menus, and the light scan lines over them.
+    public static readonly string[] Menus = ["1  Écran de démarrage", "2  Cadres", "3  Puce"];
+    public static int Menu { get; private set; }
+    public static bool Scan { get; private set; }
+    public static string PaletteName => Palettes[Palette][3..];
+    public static void SetMenu(int menu) { Menu = (menu + Menus.Length) % Menus.Length; Changed?.Invoke(); }
+    public static void SetScan(bool scan) { Scan = scan; Changed?.Invoke(); }
+
     public static bool Symbols { get; private set; }
     public static bool Messages { get; private set; } = true;
     private static CareerView? _view;
@@ -68,6 +76,8 @@ public static class Look
 
     private static readonly string[] Keys =
         ["PanelBrush", "StripBrush", "EdgeBrush", "LineBrush", "AccentBrush", "TextBrush", "MutedBrush", "TabHoverBrush", "WellBrush", "BackdropBrush", "LightBrush", "DarkBrush", "InkBrush"];
+
+    public static string[] ColoursOf(int palette) => Colours[palette];
 
     public static int Form { get; private set; }
     public static int Palette { get; private set; }
@@ -167,8 +177,8 @@ public static class Look
     {
         var root = Path.Combine(Path.GetTempPath(), "6502-builder-PROTOTYPE-wipe-me", Guid.NewGuid().ToString("N"));
         var data = new DataFolder(root);
-        Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile("demo", "main"))!);
-        File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile("demo", "main"));
+        Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile("career-3", "main"))!);
+        File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile("career-3", "main"));
         var career = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "career.json")))!;
         career["inventory"] = JsonNode.Parse("""[{"part":"core.wire","count":20},{"part":"core.led","count":3},{"part":"core.resistor-220","count":8},{"part":"core.74hc00","count":1},{"part":"core.push-button","count":2}]""");
         career["money"] = -1250;
@@ -188,7 +198,19 @@ public static class Look
             {"panels":["core.calculator"],"activePanel":"core.calculator","share":2}]}
         ]
         """);
-        File.WriteAllText(data.CareerFile("demo"), career.ToJsonString());
+        File.WriteAllText(data.CareerFile("career-3"), career.ToJsonString());
+        // Other careers for the menu's list: two older ones, one from a newer game.
+        void Other(string id, string savedAt, int? version)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(id, "main"))!);
+            File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(id, "main"));
+            career["savedAt"] = savedAt;
+            if (version is { } v) career["schemaVersion"] = v;
+            File.WriteAllText(data.CareerFile(id), career.ToJsonString());
+        }
+        Other("career-2", "2026-12-12T21:14:00+00:00", null);
+        Other("career-1", "2026-11-29T18:40:00+00:00", null);
+        Other("career-4", "2026-12-20T18:40:00+00:00", 999);
         data.SaveSettings(data.LoadSettings() with { Language = "fr" });
         return data;
     }
@@ -198,7 +220,13 @@ public static class Look
     {
         window.Opened += async (_, _) =>
         {
-            if (((ShellViewModel)window.DataContext!).CurrentScreen is MainMenuViewModel menu) menu.ContinueCommand.Execute(null);
+            var shell = (ShellViewModel)window.DataContext!;
+            if (shots is not null)
+            {
+                await MenuShots(window, shots);
+                ((MainMenuViewModel)shell.CurrentScreen).ContinueCommand.Execute(null);
+            }
+            else while (shell.CurrentScreen is not CareerViewModel) await Task.Delay(200);
             await Task.Delay(2500);
             if (((ShellViewModel)window.DataContext!).CurrentScreen is CareerViewModel career)
             {
@@ -231,23 +259,54 @@ public static class Look
             await Task.Delay(4000);
             Directory.CreateDirectory(shots);
             window.ShowBar(false);
-            for (var symbols = 1; symbols < 2; symbols++)
-            for (var form = 0; form < Forms.Length; form++)
-            if (Environment.GetEnvironmentVariable("LOOK_ONLY") is not { } only || only == $"{form + 1}")
             for (var palette = 0; palette < 3; palette++)
             {
-                Set(form, palette);
-                Toggle(symbols == 1, true);
-                foreach (var box in _view!.GetVisualDescendants().OfType<CheckBox>()) if (box.Name == "SignedBox") box.IsChecked = true;
-                foreach (var scroll in _view!.GetVisualDescendants().OfType<ScrollViewer>()) scroll.Offset = default;
+                Set(2, palette);
+                Toggle(true, false);
                 await Task.Delay(700);
-                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                var size = window.ClientSize;
-                using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
-                bitmap.Render(window);
-                bitmap.Save(Path.Combine(shots, $"{form + 1}-{new[] { "c64", "ambre", "atelier" }[palette]}{""}.png"), new PngBitmapEncoderOptions());
+                Shot(window, shots, $"carriere-{Files[palette]}");
             }
             quit();
         };
+    }
+
+    private static readonly string[] Files = ["c64", "ambre", "atelier"];
+
+    private static void Shot(MainWindow window, string folder, string name)
+    {
+        var size = window.ClientSize;
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
+        bitmap.Render(window);
+        bitmap.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
+    }
+
+    private static async Task MenuShots(MainWindow window, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        window.ShowBar(false);
+        for (var menu = 0; menu < Menus.Length; menu++)
+        {
+            SetMenu(menu);
+            for (var palette = 0; palette < 3; palette++)
+            {
+                Set(2, palette);
+                await Task.Delay(400);
+                Shot(window, folder, $"menu-{menu + 1}-{Files[palette]}");
+            }
+            SetScan(true);
+            await Task.Delay(300);
+            Shot(window, folder, $"menu-{menu + 1}-atelier-balayage");
+            SetScan(false);
+        }
+        var (width, height) = (window.Width, window.Height);
+        (window.Width, window.Height) = (800, 500);
+        for (var menu = 0; menu < Menus.Length; menu++)
+        {
+            SetMenu(menu);
+            await Task.Delay(700);
+            Shot(window, folder, $"petit-{menu + 1}");
+        }
+        (window.Width, window.Height) = (width, height);
+        await Task.Delay(500);
     }
 }

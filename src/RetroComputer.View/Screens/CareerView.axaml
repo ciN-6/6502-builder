@@ -92,6 +92,7 @@
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
                        Classes="pixel" Classes.debt="{Binding IsInDebt}" />
+            <Button x:Name="PaletteButton" Click="OnPalette"><StackPanel Orientation="Horizontal" Spacing="8"><p:Swatch VerticalAlignment="Center" /><p:PaletteName /></StackPanel></Button>
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">
