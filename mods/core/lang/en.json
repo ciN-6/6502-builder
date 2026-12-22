@@ -246,6 +246,7 @@
   "core.asm.error.overlap": "The bytes from {address} on land where earlier ones already are.",
   "core.save-failed": "The career could not be saved: {reason}",
   "core.ui.panel.datasheet": "Datasheet",
+  "core.ui.part.datasheet": "Datasheet",
   "core.ui.datasheet.choose": "Choose a part",
   "core.ui.datasheet.none": "Choose a part to read its datasheet.",
   "core.ui.datasheet.price": "Price",

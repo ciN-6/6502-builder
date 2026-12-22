@@ -101,6 +101,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
         Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
         Workbench.PartClicked += OnPartClicked;
+        Workbench.DatasheetRequested += OnDatasheetRequested;
+        Workbench.Inventory.DatasheetRequested += OnDatasheetRequested;
+        Shop.DatasheetRequested += OnDatasheetRequested;
+        Instruction.DatasheetRequested += OnDatasheetRequested;
     }
 
     /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
@@ -365,6 +369,21 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.Choose(techId);
         Drawers.OpenPanel(CorePanels.Instruction);
     }
+
+    /// <summary>
+    /// The context menu of a part, wherever it appears, asked for its Datasheet: the panel shows that part, its tab brought to the
+    /// front of its drawer, which opens. A part the player does not know is not shown, and the panel stays as it is.
+    /// </summary>
+    public void OpenDatasheet(string partId)
+    {
+        ArgumentNullException.ThrowIfNull(partId);
+        if (!Datasheet.Choices.Any(choice => choice.PartId == partId))
+            return;
+        Datasheet.Choose(partId);
+        Drawers.OpenPanel(CorePanels.Datasheet);
+    }
+
+    private void OnDatasheetRequested(object? sender, string partId) => OpenDatasheet(partId);
 
     /// <summary>
     /// A click on a placed instrument or on the programmer, or on the chip in its socket, opens its face in the drawer that

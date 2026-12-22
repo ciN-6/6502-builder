@@ -38,6 +38,7 @@
   "core.ui.calculator.operation": "Opération",
   "core.ui.calculator.flags": "Flags",
   "core.ui.panel.datasheet": "Datasheet",
+  "core.ui.part.datasheet": "Datasheet",
   "core.ui.datasheet.choose": "Choisir une part",
   "core.ui.datasheet.none": "Choisissez une part pour lire sa datasheet.",
   "core.ui.datasheet.price": "Prix",

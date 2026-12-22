@@ -3,7 +3,8 @@
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.InventoryView"
-             x:DataType="panels:InventoryViewModel">
+             x:DataType="panels:InventoryViewModel"
+             x:Name="Root">
 
   <!-- The Inventory: one line per part owned and not placed. A press on a line takes the
        part in hand; the career screen's code-behind handles the pointer. -->
@@ -36,6 +37,12 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:InventoryItemViewModel">
             <Border Classes="inventory-item" Classes.in-hand="{Binding IsInHand}" Classes.highlighted="{Binding IsHighlighted}">
+              <Border.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Classes="datasheet" Header="{l:T core.ui.part.datasheet}"
+                            Command="{Binding #Root.((panels:InventoryViewModel)DataContext).ReadDatasheetCommand}" CommandParameter="{Binding}" />
+                </ContextMenu>
+              </Border.ContextMenu>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Name.Text}" FontSize="13" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"

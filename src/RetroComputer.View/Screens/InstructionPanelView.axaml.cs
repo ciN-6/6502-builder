@@ -15,9 +15,12 @@ public sealed partial class InstructionPanelView : UserControl
         InitializeComponent();
         Explanation.ReferenceHovered += OnReferenceHovered;
         Hints.ReferenceHovered += OnReferenceHovered;
+        Explanation.DatasheetRequested += OnDatasheetRequested;
+        Hints.DatasheetRequested += OnDatasheetRequested;
         // In a short drawer the progress takes at most as much height as it leaves the explanation.
         UnderChoice.SizeChanged += (_, e) => Progress.MaxHeight = Math.Max(0, (e.NewSize.Height - Progress.Margin.Bottom) / 2);
     }
 
     private void OnReferenceHovered(object? sender, ReferenceTarget? target) => (DataContext as InstructionPanelViewModel)?.Hover(target);
+    private void OnDatasheetRequested(object? sender, ReferenceTarget target) => (DataContext as InstructionPanelViewModel)?.RequestDatasheet(target.PartId);
 }

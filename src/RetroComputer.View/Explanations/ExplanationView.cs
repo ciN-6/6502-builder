@@ -43,6 +43,9 @@ public sealed class ExplanationView : UserControl
     /// <summary>The reference under the pointer, told each time it changes, or none.</summary>
     public event EventHandler<ReferenceTarget?>? ReferenceHovered;
 
+    /// <summary>The context menu of a reference asked for the Datasheet of its part, with the reference.</summary>
+    public event EventHandler<ReferenceTarget>? DatasheetRequested;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -71,7 +74,7 @@ public sealed class ExplanationView : UserControl
 
     private ExplanationTextBlock Text(IReadOnlyList<ExplanationInline> inlines, string kind)
     {
-        var text = new ExplanationTextBlock(inlines, OnHovered) { Classes = { kind } };
+        var text = new ExplanationTextBlock(inlines, OnHovered, target => DatasheetRequested?.Invoke(this, target)) { Classes = { kind } };
         switch (kind)
         {
             case "heading1":
