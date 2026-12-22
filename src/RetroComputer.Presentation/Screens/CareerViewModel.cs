@@ -240,6 +240,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.Update(snapshot.Career);
         Instruction.OnTrials(snapshot.Trials);
         Instruction.OnPartsPlaced(snapshot.Topology.Parts);
+        Instruction.OnTopology(snapshot.Topology);
         SendInstructionPanelIfChanged();
         Datasheet.Update(snapshot.Career);
         Datasheet.OnPartsPlaced(snapshot.Topology.Parts);
