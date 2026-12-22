@@ -1,10 +1,9 @@
-// PROTOTYPE, to throw away (#323): three variants of the detail of the panels, on the real career screen in form A, with the icons
-// of #321 (big pixels), switched live: F6 scene, F7 detail, F8 palette, F10 messages.
+// PROTOTYPE, to throw away (#324): the faces, the notices and the buy popup in the 8-bit look, on the real career screen,
+// switched live: F6 scene, F8 palette, F10 notices.
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -12,7 +11,9 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RetroComputer.Game.Drawers;
+using RetroComputer.Game.Logic;
 using RetroComputer.Game.Persistence;
+using RetroComputer.Modding;
 using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Panels;
@@ -23,9 +24,8 @@ namespace RetroComputer.View.Prototype;
 
 public static class Look
 {
-    public static readonly string[] Forms = ["1  Traits", "2  Cadres", "3  Listing"];
     public static readonly string[] Palettes = ["1  C64", "2  Ambre", "3  Atelier"];
-    public static readonly string[] Scenes = ["A", "B"];
+    public static readonly string[] Scenes = ["A", "B", "C"];
 
     private static readonly string[] MeaningKeys =
         ["RefusalBrush", "RefusalEdgeBrush", "DebtBrush", "ErrorBrush", "AnnouncementBrush", "NewsEdgeBrush", "NewBrush", "SelectionBrush", "HighlightBrush",
@@ -55,31 +55,22 @@ public static class Look
     private static readonly string[] Keys =
         ["PanelBrush", "StripBrush", "EdgeBrush", "LineBrush", "AccentBrush", "TextBrush", "MutedBrush", "TabHoverBrush", "WellBrush", "BackdropBrush", "LightBrush", "DarkBrush", "InkBrush"];
 
-    public static int Form { get; private set; }
+    /// <summary>The detail of the panels, frozen to variant 1, "Traits" (#323).</summary>
+    public static int Form => 0;
     public static int Palette { get; private set; }
     public static int Scene { get; private set; }
     public static bool Messages { get; private set; }
+    /// <summary>The popup of the scene shown, built by hand; the career's own is left alone.</summary>
+    public static CopyNeededViewModel? Popup { get; private set; }
     private static CareerView? _view;
     private static CareerViewModel? _career;
-    private static StyleInclude? _detail;
 
     public static event Action? Changed;
 
     public static void Toggle(bool messages) { Messages = messages; Changed?.Invoke(); }
 
-    public static void Set(int form, int palette)
+    public static void Set(int palette)
     {
-        var app = Application.Current!;
-        var next = (form + Forms.Length) % Forms.Length;
-        if (_detail is null || next != Form)
-        {
-            if (_detail is not null) app.Styles.Remove(_detail);
-            var source = new Uri($"avares://RetroComputer.View/Prototype/Detail{next + 1}.axaml");
-            _detail = new StyleInclude(source) { Source = source };
-            app.Styles.Add(_detail);
-        }
-
-        Form = next;
         Palette = (palette + Palettes.Length) % Palettes.Length;
         Apply();
         // Text already laid out keeps the colour it was drawn with: ask for it again.
@@ -92,10 +83,10 @@ public static class Look
         Changed?.Invoke();
     }
 
-    /// <summary>Marks a view with the current variant.</summary>
+    /// <summary>Marks a view with the detail of the panels.</summary>
     public static void Mark(Control view)
     {
-        for (var i = 0; i < Forms.Length; i++) view.Classes.Set("detail-" + (i + 1), i == Form);
+        view.Classes.Set("detail-1", true);
         if (view is CareerView career) _view = career;
     }
 
@@ -166,29 +157,36 @@ public static class Look
 
     private static TabGroupState Group(double share, params string[] panels) => new([.. panels.Select(id => "core." + id)], "core." + panels[0], share);
 
-    /// <summary>One of the two arrangements of the drawers, so that every panel is seen, the Workbench in the centre.</summary>
+    /// <summary>
+    /// A: the Arduino's face at the top, the Control panel and the Console at the bottom. B: the same with the popup.
+    /// C: the popup with buying refused.
+    /// </summary>
     public static void Show(int scene)
     {
-        if (_career is not { } career || _view is not { } view) return;
+        if (_career is not { } career) return;
         Scene = (scene + Scenes.Length) % Scenes.Length;
-        var top = Side(DrawerSide.Top, 220, false, Group(1, "face.arduino-mega", "face.programmer"));
-        var layout = Scene == 0
-            ? new DrawerLayout([
-                Side(DrawerSide.Left, 280, true, Group(2, "inventory"), Group(3, "tech-tree", "shop")),
-                Side(DrawerSide.Right, 440, true, Group(1.5, "instruction"), Group(1, "editor", "datasheet")),
-                top,
-                Side(DrawerSide.Bottom, 370, true, Group(1.2, "control-panel", "console"), Group(1, "calculator", "opcode-sheet"))])
-            : new DrawerLayout([
-                Side(DrawerSide.Left, 280, true, Group(3, "shop", "tech-tree"), Group(2, "inventory")),
-                Side(DrawerSide.Right, 440, true, Group(1, "datasheet", "instruction"), Group(1, "editor")),
-                top,
-                Side(DrawerSide.Bottom, 330, true, Group(1, "console", "control-panel"), Group(1.45, "opcode-sheet", "calculator"))]);
-        career.OnCareerOpened(layout);
-        if (Scene == 0) career.Editor.ShowAssemblyCommand.Execute(null);
-        else career.Editor.ShowHexCommand.Execute(null);
-        career.Shop.Search.Text = Scene == 0 ? "" : "re";
-        career.Drawers.Activate(Scene == 0 ? "core.editor" : "core.console");
+        career.OnCareerOpened(new DrawerLayout([
+            Side(DrawerSide.Left, 250, true, Group(2, "inventory"), Group(3, "tech-tree", "shop")),
+            Side(DrawerSide.Right, 340, true, Group(1.5, "instruction"), Group(1, "editor", "datasheet")),
+            Side(DrawerSide.Top, 300, true, Group(1, "face.arduino-mega")),
+            Side(DrawerSide.Bottom, 380, true, Group(3.2, "control-panel"), Group(1, "console"))]));
+        career.Drawers.ShowPanel("core.face.arduino-mega");
+        career.Drawers.Activate("core.control-panel");
+        Popup?.Dispose();
+        Popup = Scene == 0 ? null : Offer(refused: Scene == 2);
         Changed?.Invoke();
+    }
+
+    /// <summary>An undo that needs a clock module: the slow one can be bought, the fast one is not for sale yet.</summary>
+    private static CopyNeededViewModel Offer(bool refused)
+    {
+        var app = (App)Application.Current!;
+        app.Mods.Parts.TryGet("core.clock-module", out var clock);
+        var grade = refused ? "fast" : "slow";
+        var step = new UndoStepDescription(UndoKeys.RemovePart, [EventArgument.Key("part", "core.part.clock-module")]);
+        var needed = new CopyNeeded(UndoDirection.Undo, step, "core.clock-module", grade,
+            new Money(refused ? 3000 : 1000), refused ? RejectionKeys.GradeNotAvailable : null);
+        return new CopyNeededViewModel(needed, clock!.Data, app.Localizer, new Money(-1250), _ => Show(0), _ => Show(0));
     }
 
     private static void SeedConsole(ConsoleViewModel console)
@@ -242,8 +240,10 @@ public static class Look
                     {
                         career.Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Raw("tech", career.TechTree.Techs[1].Name)));
                         career.Refusal.Show(new Message("core.rejected.hole-occupied", MessageArgument.Raw("hole", "a12")));
+                        career.UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step",
+                            new Message("core.undo.step.place-part", MessageArgument.Key("part", "core.part.led")))));
                     }
-                    else { career.Announcement.Hide(); career.Refusal.Hide(); }
+                    else { career.Announcement.Hide(); career.Refusal.Hide(); career.UndoNotice.Hide(); }
                     career.TechTree.Techs[1].GetType().GetProperty("IsNew")!.SetValue(career.TechTree.Techs[1], true);
                     var items = _view?.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("inventory-item")).ToList() ?? [];
                     if (items.Count > 2) { items[1].Classes.Set("in-hand", true); items[2].Classes.Set("highlighted", true); }
@@ -261,14 +261,17 @@ public static class Look
             Directory.CreateDirectory(shots);
             window.ShowBar(false);
             string[] names = ["c64", "ambre", "atelier"];
-            for (var form = 0; form < Forms.Length; form++)
-            foreach (var (scene, palette) in new[] { (0, 2), (1, 2), (0, 0), (0, 1) })
+            foreach (var (name, scene, messages, palettes) in new (string, int, bool, int[])[]
             {
-                Set(form, palette);
+                ("facades", 0, false, [2, 0, 1]), ("notices", 0, true, [2, 0, 1]), ("popup", 1, false, [2, 0, 1]), ("popup-refuse", 2, false, [2]),
+            })
+            foreach (var palette in palettes)
+            {
+                Set(palette);
+                Toggle(messages);
                 Show(scene);
                 await Task.Delay(500);
                 _career!.Workbench.ZoomToFitCommand.Execute(null);
-                foreach (var box in _view!.GetVisualDescendants().OfType<CheckBox>()) if (box.Name == "SignedBox") box.IsChecked = true;
                 foreach (var scroll in _view!.GetVisualDescendants().OfType<ScrollViewer>())
                     if (scroll.Name != "Scroller" || scroll.FindAncestorOfType<ConsoleView>() is null) scroll.Offset = default;
                 await Task.Delay(1500);
@@ -276,7 +279,7 @@ public static class Look
                 var size = window.ClientSize;
                 using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
                 bitmap.Render(window);
-                bitmap.Save(Path.Combine(shots, $"{form + 1}-{Scenes[scene].ToLowerInvariant()}-{names[palette]}.png"), new PngBitmapEncoderOptions());
+                bitmap.Save(Path.Combine(shots, $"{name}-{names[palette]}.png"), new PngBitmapEncoderOptions());
             }
             quit();
         };

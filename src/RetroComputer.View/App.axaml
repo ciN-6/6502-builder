@@ -94,5 +94,7 @@
       <Setter Property="Empty" Value="{StaticResource EdgeBrush}" />
     </Style>
     <StyleInclude Source="avares://RetroComputer.View/Prototype/Looks.axaml" />
+    <StyleInclude Source="avares://RetroComputer.View/Prototype/Detail1.axaml" />
+    <StyleInclude Source="avares://RetroComputer.View/Prototype/Facades.axaml" />
   </Application.Styles>
 </Application>

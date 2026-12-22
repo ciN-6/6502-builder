@@ -221,5 +221,21 @@
   "core.lcd.gap.unreadable": "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.",
   "core.lcd.gap.character": "caractère attendu à l'écran : {expected, char} ; caractère vu : {received, char}.",
   "core.scrolling-message.gap.duration": "chaque fenêtre devait rester {expected} ms avant la suivante ; durée vue : {received} ms.",
-  "core.validation.whole-message": "Message entier"
+  "core.validation.whole-message": "Message entier",
+  "core.ui.career.tech-unlocked": "Tech débloquée : {tech}",
+  "core.ui.face.programmer.holds": "Dans le socket : {part}",
+  "core.ui.face.programmer.read": "Lire la puce → Editor",
+  "core.ui.face.programmer.write": "Écrire depuis l'Editor",
+  "core.ui.face.arduino-mega.title": "ARDUINO MEGA · moniteur de bus",
+  "core.ui.face.arduino-mega.sketch": "Sketch (lecture seule)",
+  "core.rejected.hole-occupied": "Le trou {hole} est déjà pris.",
+  "core.rejected.grade-not-available": "{part} n'est pas encore en vente au grade {grade}.",
+  "core.part.clock-module": "Module d'horloge",
+  "core.part.clock-module.grade.slow": "Module d'horloge, 10 Hz",
+  "core.part.clock-module.grade.fast": "Module d'horloge, 500 Hz",
+  "core.part.led": "LED rouge",
+  "core.part.at28c256": "28C256 EEPROM, 32 KiB",
+  "core.tech.hard-wired-nop": "Un NOP câblé",
+  "core.tech.rom-full-of-instructions": "Une ROM pleine d'instructions",
+  "core.tech.assembly": "Assembly"
 }

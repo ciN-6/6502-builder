@@ -12,9 +12,10 @@
   <Border x:Name="Bar" DockPanel.Dock="Top" Background="Magenta" Padding="8,4">
     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
       <TextBlock Text="PROTOTYPE" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" />
-      <Button x:Name="FormButton" Background="Black" Foreground="White" />
+      <Button x:Name="SceneButton" Background="Black" Foreground="White" />
       <Button x:Name="PaletteButton" Background="Black" Foreground="White" />
-      <TextBlock Text="F6 : scène    F7 : détail    F8 : palette    F10 : messages" Foreground="White" VerticalAlignment="Center" />
+      <Button x:Name="MessagesButton" Background="Black" Foreground="White" />
+      <TextBlock Text="F6 : scène    F8 : palette    F10 : messages" Foreground="White" VerticalAlignment="Center" />
     </StackPanel>
   </Border>
   <!-- The current screen, faded in over the previous one. -->

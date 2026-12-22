@@ -60,7 +60,7 @@ public sealed class BigSwitch : BigPixels
     }
 }
 
-/// <summary>A knob turned by the wheel or by dragging up and down: a pixel dial, or a bar of 20 blocks in variant 3.</summary>
+/// <summary>A knob turned by the wheel or by dragging up and down: a pixel dial.</summary>
 public sealed class Knob : BigPixels
 {
     private double _value = 42;
@@ -75,25 +75,15 @@ public sealed class Knob : BigPixels
         Turned?.Invoke((int)Math.Round(_value));
     }
 
-    protected override Size MeasureOverride(Size availableSize) =>
-        Look.Form == 2 ? new(59 * Grain, 10 * Grain) : new(36 * Grain, 36 * Grain);
+    protected override Size MeasureOverride(Size availableSize) => new(36 * Grain, 36 * Grain);
 
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         var brush = Brush("LineBrush");
-        if (Look.Form == 2)
-        {
-            var lit = (int)Math.Round(_value / 5, MidpointRounding.AwayFromZero);
-            for (var i = 0; i < 20; i++)
-                if (i < lit) Fill(context, Brush("AccentBrush"), i * 3, 0, 2, 10);
-                else Fill(context, Brush("EdgeBrush"), i * 3, 0, 2, 10);
-            return;
-        }
-
         const int side = 36;
         const double centre = 17.5;
-        var radius = Look.Form == 1 ? 12.0 : 15.0;
+        const double radius = 15;
         // From seven o'clock to five o'clock, clockwise.
         var angle = (135 + _value * 2.7) * Math.PI / 180;
         for (var y = 0; y < side; y++)
@@ -104,13 +94,6 @@ public sealed class Knob : BigPixels
             }
         for (var step = 3.0; step <= radius - 2; step += 0.5)
             Fill(context, Brush("AccentBrush"), (int)Math.Round(centre + Math.Cos(angle) * step - 0.5), (int)Math.Round(centre + Math.Sin(angle) * step - 0.5), 2, 2);
-        if (Look.Form != 1) return;
-        for (var tick = 0; tick <= 10; tick++)
-        {
-            var at = (135 + tick * 27) * Math.PI / 180;
-            for (var step = radius + 2.5; step <= radius + 5; step += 0.5)
-                Fill(context, brush, (int)Math.Round(centre + Math.Cos(at) * step), (int)Math.Round(centre + Math.Sin(at) * step));
-        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

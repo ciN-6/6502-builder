@@ -73,7 +73,7 @@ public sealed partial class App : Application
         var logic = StartLogicThread(data, settings.SaveInterval);
         // Quitting stops the logic thread, which cuts the power and saves the career played.
         desktop.Exit += (_, _) => logic.Dispose();
-        Prototype.Look.Set(0, 2);
+        Prototype.Look.Set(2);
         var window = CreateMainWindow(logic, data);
         desktop.MainWindow = window;
         var shots = desktop.Args is ["--shots", var folder, ..] ? folder : null;
