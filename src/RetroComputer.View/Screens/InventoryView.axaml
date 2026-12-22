@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RetroComputer.View.Screens"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.InventoryView"
@@ -32,8 +33,11 @@
 
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
+    <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="13" TextWrapping="Wrap"
+               Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
     <ScrollViewer>
-      <ItemsControl x:Name="Items" ItemsSource="{Binding Items}">
+      <ItemsControl x:Name="Items" ItemsSource="{Binding Search.VisibleItems}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:InventoryItemViewModel">
             <Border Classes="inventory-item" Classes.in-hand="{Binding IsInHand}" Classes.highlighted="{Binding IsHighlighted}">

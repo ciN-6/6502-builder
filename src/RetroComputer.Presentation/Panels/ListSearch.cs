@@ -48,11 +48,21 @@ public static class ListSearch
     }
 }
 
+/// <summary>What the search field of a panel shows: the text typed, and whether the field is there at all.</summary>
+public interface ISearchField : System.ComponentModel.INotifyPropertyChanged
+{
+    /// <summary>What is typed in the field.</summary>
+    string Text { get; set; }
+
+    /// <summary>The field is shown unless the unfiltered list is empty.</summary>
+    bool IsFieldVisible { get; }
+}
+
 /// <summary>
 /// The state of the search field above a panel's list: the text typed, which lives as long as the panel (the career is
 /// open) and is never saved, and the lines of the list it lets through, in the list's own order.
 /// </summary>
-public abstract partial class ListSearch<T> : ObservableObject where T : class
+public abstract partial class ListSearch<T> : ObservableObject, ISearchField where T : class
 {
     private readonly Localizer _localizer;
     private readonly ObservableCollection<T> _source;
