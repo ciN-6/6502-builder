@@ -189,7 +189,7 @@ An off-board part the player wires to the build to watch it or drive it: an Ardu
 _Avoid_: Tool, probe, device
 
 **Reading**:
-What an instrument has measured, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
+What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
 _Avoid_: Measurement, sample, log
 
 **Sketch**:
