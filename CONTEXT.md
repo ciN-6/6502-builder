@@ -137,7 +137,7 @@ The player's computer, where they deal with everything that is not built: the ed
 _Avoid_: Workstation, desk, menu, PC
 
 **Drawer**:
-One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
+One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, the control panel among them, and the enlarged faces of instruments. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
 
 **Section**:
@@ -184,12 +184,16 @@ _Avoid_: Tech sheet, part sheet, spec sheet
 A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by pressing it and dragging, up or to the right for clockwise, through every whole degree between its two stops, and starts where its part says.
 _Avoid_: Setting, knob, input, widget
 
+**Control panel**:
+A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one framed section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. Copies of the same part are told apart by a number, and pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
+_Avoid_: Control window, dashboard, console
+
 **Equipment**:
 A part that serves on the workbench and is never put into a product, such as an instrument, the programmer or the clock module. Like any part, each copy is bought at a grade and keeps it: buying a better grade buys one more copy at that grade and leaves the copies already owned or placed as they were.
 _Avoid_: Tool, device, gear
 
 **Face**:
-The enlarged front of an instrument or of the programmer, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
+The enlarged front of an instrument, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
@@ -229,7 +233,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into its socket, writes it from the editor or reads it back into the editor, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:
