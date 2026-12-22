@@ -257,6 +257,10 @@ internal sealed class PointFile
     public int X { get; init; }
 
     public int Y { get; init; }
+
+    /// <summary>Set on a Bend that is a Corner; omitted otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Corner { get; init; }
 }
 
 internal sealed class ControlValueFile

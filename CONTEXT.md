@@ -240,6 +240,10 @@ _Avoid_: Port, broche
 A point the player makes a wire pass through between its two ends, to choose the path it takes. A wire with none goes from one end to the other with a little slack. Bends are part of the build.
 _Avoid_: Anchor, waypoint, control point
 
+**Corner**:
+A Bend at which the wire turns sharply instead of curving through it. The wire runs straight between two corners, and between a corner and an end of the wire. It is a single point, moved as any Bend is, even when it was made by joining two of them.
+_Avoid_: Joined node, double bend, elbow
+
 **Net trace**:
 A mode of the workbench: while the player holds Alt with the pointer on a wire, a hole or a pin, the whole net it is on is highlighted (its wires, its holes, the pins joined to it) and the names of those pins are written. It shows the structure of the build, never levels, switched on or off, and a closed switch joins its two sides in it. Off while a part is in hand or a gesture is under way; it is neither an undo step nor part of the build.
 _Avoid_: Trace alone (reserved for a Circuit board's tracks), highlight, probe

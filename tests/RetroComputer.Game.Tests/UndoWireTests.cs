@@ -87,6 +87,37 @@ public sealed class UndoWireTests
     }
 
     [Fact]
+    public void Undoing_and_redoing_a_corner_created_toggled_moved_and_removed_gives_the_points_back_with_their_flag()
+    {
+        var driver = Driver();
+        driver.Send(Draw());
+        var bend = new WorkbenchPoint(50, 50);
+        var corner = bend with { Corner = true };
+        var moved = new WorkbenchPoint(60, 50, true);
+        driver.Send(id => new BendWire(id, WireId, [bend]));
+        driver.Send(id => new BendWire(id, WireId, [corner]));
+        driver.Send(id => new BendWire(id, WireId, [moved]));
+        driver.Send(id => new BendWire(id, WireId, []));
+        driver.Slice();
+
+        driver.Send(id => new Undo(id));
+        Assert.Equal([moved], TheWire(driver).Bends);
+        driver.Send(id => new Undo(id));
+        Assert.Equal([corner], TheWire(driver).Bends);
+        driver.Send(id => new Undo(id));
+        Assert.Equal([bend], TheWire(driver).Bends);
+        Assert.False(TheWire(driver).Bends[0].Corner);
+
+        driver.Send(id => new Redo(id));
+        Assert.Equal([corner], TheWire(driver).Bends);
+        Assert.True(TheWire(driver).Bends[0].Corner);
+        driver.Send(id => new Redo(id));
+        Assert.Equal([moved], TheWire(driver).Bends);
+        driver.Send(id => new Redo(id));
+        Assert.Empty(TheWire(driver).Bends);
+    }
+
+    [Fact]
     public void Undoing_the_removal_of_a_wire_gives_it_back_whole_and_takes_its_copy_again()
     {
         var driver = Driver();

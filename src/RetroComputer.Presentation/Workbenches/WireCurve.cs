@@ -50,16 +50,27 @@ public sealed class WireCurve
     /// <summary>Where it ends: the wire's other end.</summary>
     public PaintPoint End => Segments.Count > 0 ? Segments[^1].To : Start;
 
-    /// <summary>The curve through <paramref name="points"/>: a wire's first end, its Bends, its other end.</summary>
-    public static WireCurve Through(IReadOnlyList<PaintPoint> points)
+    /// <summary>
+    /// The curve through <paramref name="points"/>: a wire's first end, its Bends, its other end. A point flagged in
+    /// <paramref name="corners"/> (parallel to <paramref name="points"/>, none for no Corner) is a Corner: the curve turns
+    /// sharply there, straight to the next Corner or end, and curved on the side of a soft Bend, never overshooting it.
+    /// </summary>
+    public static WireCurve Through(IReadOnlyList<PaintPoint> points, IReadOnlyList<bool>? corners = null)
     {
         // Points at the same place do not break it.
         var distinct = new List<PaintPoint>(points.Count);
-        foreach (var point in points)
+        var sharp = new List<bool>(points.Count);
+        for (var i = 0; i < points.Count; i++)
         {
-            if (distinct.Count == 0 || SquaredDistance(distinct[^1], point) > 1e-6)
-                distinct.Add(point);
+            if (distinct.Count != 0 && SquaredDistance(distinct[^1], points[i]) <= 1e-6)
+                continue;
+            distinct.Add(points[i]);
+            sharp.Add(corners is not null && i < corners.Count && corners[i]);
         }
+
+        // The ends are as sharp as a Corner: nothing carries the curve beyond them.
+        if (sharp.Count > 0)
+            sharp[0] = sharp[^1] = true;
 
         if (distinct.Count == 0)
             return new WireCurve(default, []);
@@ -71,9 +82,16 @@ public sealed class WireCurve
         var segments = new List<CubicTo>(distinct.Count - 1);
         for (var i = 0; i + 1 < distinct.Count; i++)
         {
-            // Beyond either end, the point mirrored across it, so that the curve reads the same both ways.
-            var p0 = i > 0 ? distinct[i - 1] : Mirror(distinct[1], distinct[0]);
-            var p3 = i + 2 < distinct.Count ? distinct[i + 2] : Mirror(distinct[^2], distinct[^1]);
+            if (sharp[i] && sharp[i + 1])
+            {
+                // Between two Corners, or a Corner and an end: straight.
+                segments.Add(Straight(distinct[i], distinct[i + 1]));
+                continue;
+            }
+
+            // Beyond either end or Corner, the point mirrored across it, so that the curve reads the same both ways.
+            var p0 = i > 0 && !sharp[i] ? distinct[i - 1] : Mirror(distinct[i + 1], distinct[i]);
+            var p3 = i + 2 < distinct.Count && !sharp[i + 1] ? distinct[i + 2] : Mirror(distinct[i], distinct[i + 1]);
             segments.Add(CatmullRom(p0, distinct[i], distinct[i + 1], p3));
         }
 
@@ -155,6 +173,9 @@ public sealed class WireCurve
         var c2 = new PaintPoint(from.X + 2 * dx / 3, from.Y + 2 * dy / 3) + offset;
         return new WireCurve(from, [new CubicTo(c1, c2, to)]);
     }
+
+    /// <summary>A Bézier that runs straight from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    private static CubicTo Straight(PaintPoint from, PaintPoint to) => new(Lerp(from, to, 1.0 / 3), Lerp(from, to, 2.0 / 3), to);
 
     /// <summary>The Bézier from <paramref name="p1"/> to <paramref name="p2"/> of a centripetal Catmull-Rom spline.</summary>
     private static CubicTo CatmullRom(PaintPoint p0, PaintPoint p1, PaintPoint p2, PaintPoint p3)

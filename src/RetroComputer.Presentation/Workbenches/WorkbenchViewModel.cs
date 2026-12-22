@@ -115,7 +115,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>The Bends of the wire selected, as the player sees them while bending it; none when no wire is selected.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<PaintPoint> SelectedBends { get; private set; } = [];
+    public partial IReadOnlyList<BendHandle> SelectedBends { get; private set; } = [];
 
     /// <summary>The part in hand where it would land, while the pointer is over the workbench.</summary>
     [ObservableProperty]
@@ -426,7 +426,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var preview = PreviewOfBend() ?? PreviewOfMove() ?? PreviewInHand();
         if (preview is null || !preview.LooksLike(Preview))
             Preview = preview;
-        var bends = _bend is { } bend ? bend.Bends : SelectedWire()?.Path.Skip(1).SkipLast(1).ToList() ?? [];
+        IReadOnlyList<BendHandle> bends = _bend is { } bend ? bend.Shown : SelectedWire()?.Bends ?? [];
         if (!bends.SequenceEqual(SelectedBends))
             SelectedBends = bends;
     }
@@ -633,14 +633,11 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (SelectedWire() is not { } wire)
             return false;
 
-        var bends = wire.Path.Skip(1).SkipLast(1).ToList();
-        for (var i = 0; i < bends.Count; i++)
+        var bends = wire.Bends.ToList();
+        if (BendAt(bends, at) is { } taken)
         {
-            if (Distance(bends[i], at) <= BendReachMils)
-            {
-                _bend = new BendGesture(wire, bends, i, IsNew: false);
-                return true;
-            }
+            _bend = new BendGesture(wire, bends, taken, IsNew: false);
+            return true;
         }
 
         if (wire.Curve.DistanceTo(at) > WorkbenchLayout.WireReachMils)
@@ -657,10 +654,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var point = new PaintPoint(Math.Round(at.X), Math.Round(at.Y));
         var bends = bend.Bends.ToList();
         if (bend.IsNew && !bend.Dragged)
-            bends.Insert(bend.Index, point);
+            bends.Insert(bend.Index, new BendHandle(point, Corner: false));
         else
-            bends[bend.Index] = point;
-        _bend = bend with { Bends = bends, Dragged = true };
+            bends[bend.Index] = bends[bend.Index] with { At = point };
+        _bend = bend with { Bends = bends, Joined = JoinedWithNeighbour(bends, bend.Index), Dragged = true };
         RefreshPreview();
     }
 
@@ -673,7 +670,31 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         RefreshPreview();
         if (!bend.Dragged)
             return;
-        SendBends(bend.Wire, bend.Bends);
+        SendBends(bend.Wire, bend.Shown);
+    }
+
+    /// <summary>
+    /// A double click on the wire selected: on its soft Bend, makes it a Corner; on a Corner, a soft Bend again, one point
+    /// either way; elsewhere on the wire, adds a Corner there, in its place along the wire. One <see cref="BendWire"/> each.
+    /// A wire not selected takes nothing.
+    /// </summary>
+    /// <returns>Whether the wire selected was there; otherwise the double click is another gesture.</returns>
+    public bool DoubleClickAt(PaintPoint at)
+    {
+        _bend = null;
+        RefreshPreview();
+        if (SelectedWire() is not { } wire)
+            return false;
+
+        var bends = wire.Bends.ToList();
+        if (BendAt(bends, at) is { } i)
+            bends[i] = bends[i] with { Corner = !bends[i].Corner };
+        else if (wire.Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
+            bends.Insert(wire.Curve.SegmentNearest(at), new BendHandle(new PaintPoint(Math.Round(at.X), Math.Round(at.Y)), Corner: true));
+        else
+            return false;
+        SendBends(wire, bends);
+        return true;
     }
 
     /// <summary>Escape while a Bend is dragged: the wire stays as it was, and nothing is sent.</summary>
@@ -691,21 +712,52 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     {
         if (SelectedWire() is not { } wire)
             return false;
-        var bends = wire.Path.Skip(1).SkipLast(1).ToList();
-        for (var i = 0; i < bends.Count; i++)
-        {
-            if (Distance(bends[i], at) > BendReachMils)
-                continue;
-            bends.RemoveAt(i);
-            SendBends(wire, bends);
-            return true;
-        }
-        return false;
+        var bends = wire.Bends.ToList();
+        if (BendAt(bends, at) is not { } i)
+            return false;
+        bends.RemoveAt(i);
+        SendBends(wire, bends);
+        return true;
     }
 
-    private void SendBends(LaidWire wire, IReadOnlyList<PaintPoint> bends)
+    /// <summary>The Bend within reach of <paramref name="at"/>, the first along the wire.</summary>
+    private static int? BendAt(IReadOnlyList<BendHandle> bends, PaintPoint at)
     {
-        var points = bends.Select(bend => new WorkbenchPoint((int)Math.Round(bend.X), (int)Math.Round(bend.Y))).ToList();
+        for (var i = 0; i < bends.Count; i++)
+        {
+            if (Distance(bends[i].At, at) <= BendReachMils)
+                return i;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The Bends as they would be if the one at <paramref name="index"/> were let go now: when it lies within reach of its
+    /// direct neighbour Bend, both become one Corner, on the neighbour, which does not move; otherwise none.
+    /// </summary>
+    private static IReadOnlyList<BendHandle>? JoinedWithNeighbour(IReadOnlyList<BendHandle> bends, int index)
+    {
+        int? nearest = null;
+        foreach (var neighbour in new[] { index - 1, index + 1 })
+        {
+            if (neighbour < 0 || neighbour >= bends.Count)
+                continue;
+            var distance = Distance(bends[neighbour].At, bends[index].At);
+            if (distance <= BendReachMils && (nearest is null || distance < Distance(bends[nearest.Value].At, bends[index].At)))
+                nearest = neighbour;
+        }
+
+        if (nearest is not { } joined)
+            return null;
+        var result = bends.ToList();
+        result[joined] = result[joined] with { Corner = true };
+        result.RemoveAt(index);
+        return result;
+    }
+
+    private void SendBends(LaidWire wire, IReadOnlyList<BendHandle> bends)
+    {
+        var points = bends.Select(bend => new WorkbenchPoint((int)Math.Round(bend.At.X), (int)Math.Round(bend.At.Y), bend.Corner)).ToList();
         if (points.SequenceEqual(wire.Wire.Wire.Bends))
             return;
         Send(id => new BendWire(id, wire.Wire.Wire.Id, points));
@@ -720,15 +772,24 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     {
         if (_bend is not { Dragged: true } bend || !_parts.TryGet(bend.Wire.Wire.Wire.PartId, out var part))
             return null;
-        List<PaintPoint> path = [bend.Wire.Path[0], .. bend.Bends, bend.Wire.Path[^1]];
+        List<PaintPoint> path = [bend.Wire.Path[0], .. bend.Shown.Select(shown => shown.At), bend.Wire.Path[^1]];
+        List<bool> corners = [false, .. bend.Shown.Select(shown => shown.Corner), false];
         return new PlacementPreview(part.Data, null, bend.Wire.Wire.Wire.Id, path[0], path, [], [], IsBlocked: false,
-            FirstPlugs: bend.Wire.FromPlugs, LastPlugs: bend.Wire.ToPlugs);
+            FirstPlugs: bend.Wire.FromPlugs, LastPlugs: bend.Wire.ToPlugs, Corners: corners);
     }
 
     private static double Distance(PaintPoint a, PaintPoint b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-    /// <summary>The wire selected being bent: its Bends as they are now, the one taken, and whether it is a new one.</summary>
-    private sealed record BendGesture(LaidWire Wire, IReadOnlyList<PaintPoint> Bends, int Index, bool IsNew, bool Dragged = false);
+    /// <summary>
+    /// The wire selected being bent: its Bends as they are now, the one taken, whether it is a new one, and the Bends once
+    /// the one taken is joined with a neighbour, while it is within reach of it.
+    /// </summary>
+    private sealed record BendGesture(
+        LaidWire Wire, IReadOnlyList<BendHandle> Bends, int Index, bool IsNew, bool Dragged = false, IReadOnlyList<BendHandle>? Joined = null)
+    {
+        /// <summary>The Bends to draw, and to send when it is let go.</summary>
+        public IReadOnlyList<BendHandle> Shown => Joined ?? Bends;
+    }
 
     // ---- Moving a part placed. ----
 

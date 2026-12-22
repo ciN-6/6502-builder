@@ -291,7 +291,7 @@ public sealed class DataFolder
                 Shape = ShapeOf(wire.PartId),
                 From = ToFile(wire.From),
                 To = ToFile(wire.To),
-                Bends = wire.Bends.Count > 0 ? [.. wire.Bends.Select(bend => new PointFile { X = bend.XMils, Y = bend.YMils })] : null,
+                Bends = wire.Bends.Count > 0 ? [.. wire.Bends.Select(bend => new PointFile { X = bend.XMils, Y = bend.YMils, Corner = bend.Corner })] : null,
             })],
             Controls = [.. build.Controls
                 .OrderBy(control => control.Key.PartId)
@@ -365,7 +365,7 @@ public sealed class DataFolder
                 var conductors = registry.TryGet(wire.Part, out var wirePart) && wirePart.Data.Package is WirePackage cable ? cable.Conductors : 1;
                 if (from.Plugs.Count != conductors || to.Plugs.Count != conductors)
                     throw Unreadable(path);
-                var bends = (wire.Bends ?? []).Select(bend => new WorkbenchPoint(bend.X, bend.Y)).ToList();
+                var bends = (wire.Bends ?? []).Select(bend => new WorkbenchPoint(bend.X, bend.Y, bend.Corner)).ToList();
                 if (build.HasId(wire.Id))
                     throw Unreadable(path);
                 build.Add(new PlacedWire(wire.Id, wire.Part, wire.Grade, from, to, bends));

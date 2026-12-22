@@ -34,6 +34,36 @@ public sealed class BendWireTests : IDisposable
     }
 
     [Fact]
+    public void Changing_only_the_corner_flag_of_a_bend_is_a_build_change()
+    {
+        var driver = Wired();
+        driver.Send(id => new BendWire(id, WireId, [new WorkbenchPoint(150, -200)]));
+        var before = driver.Slice();
+
+        driver.Send(id => new BendWire(id, WireId, [new WorkbenchPoint(150, -200, true)]));
+        var after = driver.Slice();
+
+        Assert.True(after.Topology.Version > before.Topology.Version);
+        Assert.True(driver.Career.MainWorkbench.Build.TryGetWire(WireId, out var wire));
+        Assert.True(wire.Bends[0].Corner);
+    }
+
+    [Fact]
+    public void The_corners_survive_a_save_and_a_load()
+    {
+        var data = new DataFolder(_folder.Path);
+        var driver = Wired();
+        driver.Send(id => new BendWire(id, WireId, [new WorkbenchPoint(150, -200, true), new WorkbenchPoint(250, -100)]));
+        driver.Slice();
+
+        data.SaveCareer("career-1", driver.Career, TestParts.Registry(), DateTimeOffset.UnixEpoch);
+        var loaded = data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build;
+
+        Assert.True(loaded.TryGetWire(WireId, out var wire));
+        Assert.Equal([new WorkbenchPoint(150, -200, true), new WorkbenchPoint(250, -100)], wire.Bends);
+    }
+
+    [Fact]
     public void An_unknown_wire_is_refused()
     {
         var driver = Wired();

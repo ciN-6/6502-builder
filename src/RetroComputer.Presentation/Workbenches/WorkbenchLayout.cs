@@ -380,13 +380,23 @@ public sealed class WorkbenchLayout
     private LaidWire LayWire(TopologyWire wire)
     {
         var path = new List<PaintPoint>(wire.Wire.Bends.Count + 2);
+        var corners = new List<bool>(wire.Wire.Bends.Count + 2);
         if (PointOf(wire.Wire.From.First) is { } from)
+        {
             path.Add(from);
+            corners.Add(false);
+        }
         foreach (var bend in wire.Wire.Bends)
+        {
             path.Add(new PaintPoint(bend.XMils, bend.YMils));
+            corners.Add(bend.Corner);
+        }
         if (PointOf(wire.Wire.To.First) is { } to)
+        {
             path.Add(to);
-        return new LaidWire(wire, path, WireCurve.Through(path), PlugsOf(wire.Wire.From), PlugsOf(wire.Wire.To));
+            corners.Add(false);
+        }
+        return new LaidWire(wire, path, WireCurve.Through(path, corners), PlugsOf(wire.Wire.From), PlugsOf(wire.Wire.To), corners);
     }
 
     private List<PaintPoint> PlugsOf(WireEnd end)
@@ -426,9 +436,15 @@ public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyLis
 /// <param name="Curve">The curve it is drawn along and clicked on, through its points.</param>
 /// <param name="FromPlugs">Where the plugs of its first end are, plug 1 first; the curve starts at plug 1.</param>
 /// <param name="ToPlugs">Where the plugs of its other end are.</param>
+/// <param name="PathCorners">Whether each point of <paramref name="Path"/> is a Corner: false for its ends; none when it has no Corner.</param>
 public sealed record LaidWire(
-    TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve, IReadOnlyList<PaintPoint>? FromPlugs = null, IReadOnlyList<PaintPoint>? ToPlugs = null)
+    TopologyWire Wire, IReadOnlyList<PaintPoint> Path, WireCurve Curve, IReadOnlyList<PaintPoint>? FromPlugs = null, IReadOnlyList<PaintPoint>? ToPlugs = null,
+    IReadOnlyList<bool>? PathCorners = null)
 {
+    /// <summary>Its Bends, in order along the wire, each with whether it is a Corner.</summary>
+    public IReadOnlyList<BendHandle> Bends =>
+        [.. Path.Skip(1).SkipLast(1).Select((at, i) => new BendHandle(at, PathCorners is not null && PathCorners[i + 1]))];
+
     /// <summary>How many conductors it has; 1 for a wire.</summary>
     public int Conductors => Wire.Wire.Conductors;
 }
@@ -453,3 +469,6 @@ public sealed record PinPlacement(WorkbenchPoint Position, IReadOnlyList<Planted
 /// <param name="Value">Its value, as the build holds it.</param>
 /// <param name="Values">How many values it takes at the part's grade: a selector's open positions, two otherwise.</param>
 public sealed record LaidControl(int PlacedId, int Index, ControlData Control, int Value, int Values);
+
+/// <summary>A Bend of a wire as the view shows it: where it is, and whether it is a Corner (a square handle) or a soft Bend (a round one).</summary>
+public readonly record struct BendHandle(PaintPoint At, bool Corner);

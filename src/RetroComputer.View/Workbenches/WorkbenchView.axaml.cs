@@ -194,6 +194,25 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             Layers.RenderTransform = new MatrixTransform(new Matrix(workbench.Zoom, 0, 0, workbench.Zoom, workbench.PanX, workbench.PanY));
     }
 
+    /// <summary>The longest time between two presses for a double click; the platform's, unless set.</summary>
+    public TimeSpan? DoubleClickTime { get; set; }
+
+    private ulong _lastPressTime;
+    private Point _lastPressAt;
+    private bool _afterPress;
+    private bool _secondPress;
+
+    /// <summary>Whether this press follows the previous one close enough in time and space: counted here, as the platform's click count depends on the speed of the frame.</summary>
+    private bool IsSecondPress(PointerPressedEventArgs e, Point at)
+    {
+        var time = DoubleClickTime ?? Application.Current?.PlatformSettings?.GetDoubleTapTime(PointerType.Mouse) ?? TimeSpan.FromMilliseconds(500);
+        var second = _afterPress && e.Timestamp - _lastPressTime <= time.TotalMilliseconds && Distance(at, _lastPressAt) < DragThreshold;
+        _afterPress = !second;
+        _lastPressTime = e.Timestamp;
+        _lastPressAt = at;
+        return second;
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_workbench is not { } workbench)
@@ -253,6 +272,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _pressed = true;
             _pressedAt = at;
             _dragged = false;
+            // A second press close to the first is a double click only if it is let go without a drag: a click then a quick
+            // drag from the same place still bends the wire.
+            _secondPress = IsSecondPress(e, at);
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
             // A press on the wire selected bends it, before the holes under it; on a part's body, it grabs the part to
             // move it; on a hole or a free pin, it draws a wire.
@@ -353,6 +375,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
             else if (_dragged && _bending)
                 workbench.DropBend();
+            else if (!_dragged && _secondPress && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
+            {
+                // A double click on the wire selected adds a Corner or turns a Bend into one and back, and selects nothing else.
+                workbench.CancelMove();
+            }
             else if (!_dragged)
             {
                 workbench.CancelMove();
@@ -361,6 +388,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             }
         }
 
+        // A drag is no part of a double click.
+        if (_dragged)
+            _afterPress = false;
         e.Pointer.Capture(null);
         EndGesture();
         e.Handled = true;

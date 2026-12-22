@@ -59,11 +59,11 @@ public static class PackagePainter
     /// Draws a wire through its points on the workbench, its ends and Bends, along its <see cref="WireCurve"/>, in the colour
     /// its id gives it. For a preview or a wire being drawn; a wire of the build has its curve from the layout.
     /// </summary>
-    public static void Wire(IPainter painter, IReadOnlyList<PaintPoint> path, int placedId)
+    public static void Wire(IPainter painter, IReadOnlyList<PaintPoint> path, int placedId, IReadOnlyList<bool>? corners = null)
     {
         if (path.Count < 2)
             return;
-        Wire(painter, WireCurve.Through(path), placedId);
+        Wire(painter, WireCurve.Through(path, corners), placedId);
     }
 
     /// <summary>

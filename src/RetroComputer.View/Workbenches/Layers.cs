@@ -220,7 +220,7 @@ public sealed class EffectsLayer : WorkbenchLayer
     public (PaintPoint From, PaintPoint To)? WireInProgress { get; set; }
 
     /// <summary>The Bends of the wire selected, shown only on it.</summary>
-    public IReadOnlyList<PaintPoint> Bends { get; set; } = [];
+    public IReadOnlyList<BendHandle> Bends { get; set; } = [];
 
     /// <summary>The rectangle around the part selected, or the path of the wire selected.</summary>
     public IReadOnlyList<PaintPoint>? Selection { get; set; }
@@ -240,7 +240,15 @@ public sealed class EffectsLayer : WorkbenchLayer
         }
 
         foreach (var bend in Bends)
-            painter.Ellipse(bend, 26, 26, new PaintColor(0xFF, 0xFF, 0xFF), new PaintStroke(Highlight, 10));
+        {
+            // A Corner is a square handle, a soft Bend a round one.
+            var white = new PaintColor(0xFF, 0xFF, 0xFF);
+            var outline = new PaintStroke(Highlight, 10);
+            if (bend.Corner)
+                painter.Rectangle(new PaintRectangle(bend.At.X - 26, bend.At.Y - 26, 52, 52), white, outline);
+            else
+                painter.Ellipse(bend.At, 26, 26, white, outline);
+        }
 
         if (WireInProgress is { } wire)
         {

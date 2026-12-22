@@ -558,6 +558,112 @@ public sealed class WorkbenchViewTests
         Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
     }
 
+    private void DoubleClick(Point at)
+    {
+        // Headless frames are slower than the platform's double-click time.
+        Find<WorkbenchView>(_window, "Workbench").DoubleClickTime = TimeSpan.FromSeconds(30);
+        for (var i = 0; i < 2; i++)
+        {
+            _window.MouseDown(at, MouseButton.Left);
+            _window.MouseUp(at, MouseButton.Left);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void A_double_click_on_the_wire_selected_adds_a_Corner_that_is_dragged_toggled_to_a_Bend_and_taken_off()
+    {
+        PlaceBoard();
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a20")));
+        Settle();
+        var wire = Assert.Single(Workbench.Layout.Wires);
+        var onCurve = wire.Curve.Samples[8].At;
+
+        // A double click on the wire: the first press selects it, the second adds a Corner; one BendWire only.
+        var sentBefore = _channels.Sent.Count;
+        DoubleClick(OnScreen(onCurve));
+        Settle();
+        var corner = Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.True(corner.Corner);
+        Assert.Equal(new BendHandle(new PaintPoint(corner.XMils, corner.YMils), true), Assert.Single(Workbench.SelectedBends));
+        Assert.Single(_channels.Sent.Skip(sentBefore).OfType<BendWire>());
+
+        // Dragged, the Corner moves and stays a Corner.
+        Drag(_window, OnScreen(new PaintPoint(corner.XMils, corner.YMils)), OnScreen(new PaintPoint(1250, 1250)));
+        Settle();
+        var moved = Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.True(moved.Corner);
+        Assert.InRange(moved.XMils, 1240, 1260);
+        Assert.InRange(moved.YMils, 1240, 1260);
+        Frames(2);
+        Screenshots.Save(_window, "corner-wire-selected.png");
+
+        // A double click on it turns it into a soft Bend, and back.
+        var at = OnScreen(new PaintPoint(moved.XMils, moved.YMils));
+        DoubleClick(at);
+        Settle();
+        Assert.False(Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends).Corner);
+        Assert.False(Assert.Single(Workbench.SelectedBends).Corner);
+        DoubleClick(at);
+        Settle();
+        Assert.True(Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends).Corner);
+
+        // A right click takes it off.
+        RightClick(at);
+        Settle();
+        Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.Single(Workbench.Layout.Wires);
+    }
+
+    /// <summary>Adds a Corner on the middle of the selected wire by a double click, then drags it to <paramref name="to"/>.</summary>
+    private void CornerAt(PaintPoint to)
+    {
+        var curve = Workbench.Layout.Wires.Single().Curve;
+        // The point of the wire farthest from the Corners it has, for the double click not to land on one.
+        var middle = curve.Samples.Select(sample => sample.At)
+            .MaxBy(at => Workbench.SelectedBends.Select(bend => Math.Abs(bend.At.X - at.X) + Math.Abs(bend.At.Y - at.Y)).DefaultIfEmpty(1e9).Min())!;
+        DoubleClick(OnScreen(middle));
+        Settle();
+        Drag(_window, OnScreen(middle), OnScreen(to));
+        Settle();
+    }
+
+    [AvaloniaFact]
+    public void A_wire_with_Corners_is_drawn_straight_between_sharp_angles_with_square_handles_for_the_author_to_review()
+    {
+        PlaceBoard();
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a30")));
+        Settle();
+        Click(_window, OnScreen(Workbench.Layout.Wires.Single().Curve.Samples[8].At));
+        CornerAt(new PaintPoint(1200, 1300));
+        CornerAt(new PaintPoint(2400, 1300));
+
+        Assert.Equal(2, Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends.Count);
+        Assert.All(Workbench.SelectedBends, bend => Assert.True(bend.Corner));
+        Frames(2);
+        Screenshots.Save(_window, "issue-268-corner-wire.png");
+    }
+
+    [AvaloniaFact]
+    public void A_cable_with_Corners_is_drawn_straight_between_sharp_angles_with_square_handles_for_the_author_to_review()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Cable.Id));
+        Click(_window, OnScreen(Hole("a5")));
+        Click(_window, OnScreen(Hole("a30")));
+        Settle();
+        Click(_window, OnScreen(Workbench.Layout.Wires.Single().Curve.Samples[Workbench.Layout.Wires.Single().Curve.Samples.Count / 2].At));
+        Assert.True(Workbench.Selected?.IsWire);
+        CornerAt(new PaintPoint(1200, 1300));
+        CornerAt(new PaintPoint(2400, 1300));
+
+        Assert.Equal(2, Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends.Count);
+        Assert.All(Workbench.SelectedBends, bend => Assert.True(bend.Corner));
+        Frames(2);
+        Screenshots.Save(_window, "issue-268-corner-cable.png");
+    }
+
     [AvaloniaFact]
     public void A_breadboard_with_a_DIP_a_bus_of_parallel_wires_and_a_bent_wire_for_the_author_to_review()
     {
