@@ -16,12 +16,28 @@ public sealed class Lcd8x1 : IChip
     /// <summary>The layout of its reading (see <see cref="St7066U"/>).</summary>
     public static ReadingLayout Reading { get; } = new St7066U(Columns, Rows).Layout;
 
-    /// <summary>Its board, and its 2×7 header on the left: the odd pins in the first column, the even ones beside them.</summary>
-    public static HeaderPackage Board { get; } = new(2300, 1300,
+    /// <summary>
+    /// The resistance of the ladder that ties V0 to VDD inside the module, in ohms: with V0 left in the air the contrast is
+    /// 0 and the screen is blank; a potentiometer to the ground sets the contrast against it.
+    /// </summary>
+    public const double ContrastLadderOhms = 11_000;
+
+    /// <summary>The voltage the contrast ladder is tied to: VDD, which is 5 V in the game.</summary>
+    public const double LadderVolts = 5;
+
+    /// <summary>The index of its one analog element, the contrast ladder.</summary>
+    public const int ContrastLadder = 0;
+
+    /// <summary>
+    /// Its board, 61 × 24.2 mm, and its 2×7 header in the strip of 8 mm on the left that carries the connector: the odd pins
+    /// in the first column, the even ones beside them, from the top.
+    /// </summary>
+    public static HeaderPackage Board { get; } = new(LcdLook.Eight1.BoardWidthMils, LcdLook.Eight1.BoardHeightMils,
     [
-        new PinHeader(100, 300, HeaderDirection.Down, [1, 3, 5, 7, 9, 11, 13]),
-        new PinHeader(200, 300, HeaderDirection.Down, [2, 4, 6, 8, 10, 12, 14]),
+        new PinHeader(80, 177, HeaderDirection.Down, [1, 3, 5, 7, 9, 11, 13]),
+        new PinHeader(180, 177, HeaderDirection.Down, [2, 4, 6, 8, 10, 12, 14]),
     ]);
+
 
     /// <summary>The data of the part, as its data file <c>parts/lcd-8x1.json</c> declares it.</summary>
     public static PartData Data { get; } = new(
@@ -37,7 +53,9 @@ public sealed class Lcd8x1 : IChip
         ],
         Board,
         new Money(850),
-        reading: Reading);
+        reading: Reading,
+        drawing: new LcdDrawing(LcdLook.Eight1, Reading),
+        analogElements: [new SourceElementData(St7066U.V0, 1 / ContrastLadderOhms, LadderVolts)]);
 
     private readonly St7066U _controller = new(Columns, Rows);
 

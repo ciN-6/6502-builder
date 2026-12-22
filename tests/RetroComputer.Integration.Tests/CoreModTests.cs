@@ -432,7 +432,7 @@ public sealed class CoreModTests
     /// <summary>The parts whose generated datasheet is enough: no written part.</summary>
     private static readonly string[] PartsWithoutText =
     [
-        "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.lcd-8x1", "core.led", "core.push-button",
+        "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
         "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.wire",
     ];
 

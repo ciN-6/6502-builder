@@ -5,12 +5,12 @@
   "price": 8.5,
   "package": {
     "kind": "headers",
-    "widthMils": 2300,
-    "heightMils": 1300,
+    "widthMils": 2402,
+    "heightMils": 953,
     "headers": [
       {
-        "xMils": 100,
-        "yMils": 300,
+        "xMils": 80,
+        "yMils": 177,
         "direction": "down",
         "pins": [
           1,
@@ -23,8 +23,8 @@
         ]
       },
       {
-        "xMils": 200,
-        "yMils": 300,
+        "xMils": 180,
+        "yMils": 177,
         "direction": "down",
         "pins": [
           2,
@@ -94,6 +94,16 @@
     {
       "name": "DB7",
       "kind": "bidirectional"
+    }
+  ],
+  "analogElements": [
+    {
+      "kind": "source",
+      "pins": [
+        3
+      ],
+      "siemens": 9.090909090909091E-05,
+      "volts": 5
     }
   ],
   "reading": [

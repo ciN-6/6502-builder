@@ -144,7 +144,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     }
 
     /// <summary>Moves the effects on by the real time since the previous frame.</summary>
-    public void Advance(TimeSpan elapsed) => Effects.Advance(elapsed);
+    public void Advance(TimeSpan elapsed)
+    {
+        Effects.Advance(elapsed);
+        ElectricalState.Advance(elapsed);
+    }
 
     private void OnWorkbenchChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -186,6 +190,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Build.Zoom = workbench.Zoom;
         Preview.Zoom = workbench.Zoom;
         Effects.Zoom = workbench.Zoom;
+        ElectricalState.Zoom = workbench.Zoom;
     }
 
     private void ApplyTransform()

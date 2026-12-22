@@ -31,6 +31,35 @@ public interface IPainter
     /// </summary>
     IReadOnlyList<double> Visuals => [];
 
+    /// <summary>
+    /// The part's reading, for an instrument: its <see cref="PartData.Reading"/>'s values as of the last snapshot, field after
+    /// field in the layout's order (<see cref="ReadingLayout.Offset"/>), as its chip last wrote them. Given only to
+    /// <see cref="IPartDrawing.DrawVisuals"/>, while the workbench is switched on; empty elsewhere, and for a part with no reading.
+    /// </summary>
+    IReadOnlyList<double> Reading => [];
+
+    /// <summary>
+    /// The time of the view's own clock, in seconds, at the frame being drawn: it only grows, from an origin that means
+    /// nothing, and is the same for every part of a frame. For an effect of the view alone, such as a fade or a blink: what a
+    /// drawing shows over time must follow it, never the number of frames, so that it looks the same at 30 and at 144 frames a
+    /// second. It is not simulated time: the simulation, the Reading and the judges never depend on it. 0 for a painter with no clock.
+    /// </summary>
+    double Seconds => 0;
+
+    /// <summary>
+    /// How many pixels of the screen a thousandth of an inch takes at the zoom of the workbench: what a drawing needs to
+    /// leave out what is too small to see. 1 for a painter that does not know.
+    /// </summary>
+    double PixelsPerMil => 1;
+
+    /// <summary>
+    /// What the drawing keeps of this part from one frame to the next, such as the level of each pixel of a fade: one object
+    /// of type <typeparamref name="T"/> for each part placed and each drawing, made the first time it is asked for. It is
+    /// the view's and lives only as long as the view: it is never saved, and the simulation never sees it. A painter that
+    /// keeps nothing gives a new one each time.
+    /// </summary>
+    T State<T>() where T : class, new() => new();
+
     /// <summary>A straight line.</summary>
     void Line(PaintPoint from, PaintPoint to, PaintStroke stroke);
 
@@ -67,8 +96,8 @@ public interface IPartDrawing
 
     /// <summary>
     /// Draws what its visual channels show, <see cref="IPainter.Visuals"/>, such as an LED's glow, over the build: the
-    /// view calls it at each snapshot while the workbench is switched on, in the layer of the electrical state, never
-    /// for a part with no visual channel. Does nothing by default.
+    /// view calls it at each frame while the workbench is switched on, in the layer of the electrical state, never
+    /// for a part with neither a visual channel nor a reading (<see cref="IPainter.Reading"/>). Does nothing by default.
     /// </summary>
     void DrawVisuals(IPainter painter) { }
 }

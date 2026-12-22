@@ -12,9 +12,14 @@ public sealed class RecordingPainter : IPainter
     /// <param name="controls">The values of the part's controls, in the order its data declares them; none by default.</param>
     /// <param name="grade">The grade the part is placed at; none by default.</param>
     /// <param name="visuals">The values of the part's visual channels, for <see cref="IPartDrawing.DrawVisuals"/>; none by default.</param>
+    /// <param name="reading">The part's reading, for <see cref="IPartDrawing.DrawVisuals"/>; none by default. It may be set again between two draws.</param>
+    /// <param name="pixelsPerMil">How many pixels of the screen a thousandth of an inch takes; 1 by default.</param>
     public RecordingPainter(
-        IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null, IReadOnlyList<double>? visuals = null)
+        IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null, IReadOnlyList<double>? visuals = null,
+        IReadOnlyList<double>? reading = null, double pixelsPerMil = 1)
     {
+        Reading = [.. reading ?? []];
+        PixelsPerMil = pixelsPerMil;
         Pins = [.. pins ?? []];
         Controls = [.. controls ?? []];
         Grade = grade;
@@ -23,6 +28,28 @@ public sealed class RecordingPainter : IPainter
 
     /// <inheritdoc/>
     public IReadOnlyList<double> Visuals { get; }
+
+    /// <summary>The part's reading; set it between two draws to give the drawing a new snapshot.</summary>
+    public IReadOnlyList<double> Reading { get; set; }
+
+    /// <summary>The view's clock, in seconds; set it between two draws to let time pass for a drawing that fades or blinks. It starts at 0.</summary>
+    public double Seconds { get; set; }
+
+    /// <summary>How many pixels of the screen a thousandth of an inch takes.</summary>
+    public double PixelsPerMil { get; set; }
+
+    /// <summary>What the drawing keeps from one draw to the next, as the view keeps it for a part placed: kept for as long as this painter lives.</summary>
+    public T State<T>() where T : class, new()
+    {
+        if (!_states.TryGetValue(typeof(T), out var state))
+            _states[typeof(T)] = state = new T();
+        return (T)state;
+    }
+
+    private readonly Dictionary<Type, object> _states = [];
+
+    /// <summary>Forgets the calls recorded so far, to record the next draw alone; what the drawing keeps (<see cref="State{T}"/>) stays.</summary>
+    public void Clear() => _calls.Clear();
 
     /// <inheritdoc/>
     public IReadOnlyList<PaintPoint> Pins { get; }

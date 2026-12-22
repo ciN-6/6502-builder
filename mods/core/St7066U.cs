@@ -37,7 +37,7 @@ namespace RetroComputer.Mods.Core;
 /// 1 while the display is on (D); <c>dots</c>, 8 rows of 5 dots for each visible cell, whatever its character, from the
 /// ROM or from the CGRAM; <c>cursor</c>, the cell the cursor lies in, or −1 when it is out of the window, then 1 if the
 /// underline is on (C) and 1 if the blink is on (B), whether the display is on or not; <c>lines</c>, how many lines the
-/// display scans, 1 or 2 (N + 1); <c>contrast</c>, left at 0 here, for the part to fill from V0.
+/// display scans, 1 or 2 (N + 1); <c>contrast</c>, <c>VDD − V0</c> in volts (never under 0), which the controller keeps up to date as the voltages move: it is what the screen's contrast is.
 /// </para>
 /// </remarks>
 public sealed class St7066U
@@ -186,6 +186,7 @@ public sealed class St7066U
             FollowEnable(context);
 
         // The weak levels are the chip's own pulls; a strong drive on DB is a read in progress.
+        UpdateContrast(context);
         context.Drive(Enable, NetValue.Weak0);
         context.Drive(Rs, NetValue.Weak1);
         context.Drive(ReadWrite, NetValue.Weak1);
@@ -458,7 +459,12 @@ public sealed class St7066U
         reading[CursorOffset + 1] = _cursorOn ? 1 : 0;
         reading[CursorOffset + 2] = _blinkOn ? 1 : 0;
         reading[LinesOffset] = _twoLines ? 2 : 1;
+        UpdateContrast(context);
     }
+
+    /// <summary>Writes the contrast, VDD − V0, into the reading.</summary>
+    private void UpdateContrast(IChipContext context) =>
+        context.Reading[ContrastOffset] = Math.Max(0, context.Voltage(Vdd) - context.Voltage(V0));
 
     /// <summary>The cell of the window the cursor lies in, or −1 when it is out of it or the counter addresses the CGRAM.</summary>
     private int CursorCell()

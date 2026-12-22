@@ -108,10 +108,12 @@ public sealed class W65C22Part : IPartClass
     public IPartDrawing? Drawing => W65C22.Data.Drawing;
 }
 
-/// <summary>The class of <c>core.lcd-8x1</c>: its chip, the ST7066U controller behind an 8×1 window.</summary>
+/// <summary>The class of <c>core.lcd-8x1</c>: its chip, the ST7066U controller behind an 8×1 window, and its screen.</summary>
 public sealed class Lcd8x1Part : IPartClass
 {
     public IChip? CreateChip() => new Lcd8x1();
+
+    public IPartDrawing? Drawing => Lcd8x1.Data.Drawing;
 }
 
 /// <summary>The class of <c>core.potentiometer-10k</c>: its drawing; it has no chip, its variable resistors are data.</summary>

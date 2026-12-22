@@ -204,6 +204,10 @@ _Avoid_: Measurement, sample, log
 A character display the player wires to the build by its pins, such as the 8×1 and the 8×2: a controller (the ST7066U) behind a window of visible cells onto 80 characters of memory. It takes an instruction or a character on the falling edge of E and is then busy for a while, which the busy flag tells; a write that arrives meanwhile is lost, without a message. It forgets what it shows when its supply is cut. It is an instrument by its Reading, which holds what each visible cell shows.
 _Avoid_: Screen, display module
 
+**Contrast**:
+What sets how dark an LCD's dots are: the voltage VDD − V0, which the controller writes into its Reading. Nothing shows at 3.8 V or less, the dots are pale but legible at 4.2 V, ideal at 4.4 V, the dots that are off start to show at 4.6 V, and at 5.0 V every dot of the lines scanned is a dark rectangle. The player sets it with a potentiometer on V0; an LCD whose V0 is left in the air is blank, because V0 is tied to VDD inside it.
+_Avoid_: Brightness, backlight
+
 **Busy flag**:
 The bit of an LCD's status, read with RS low and R/W high, that is 1 while the controller works on its last instruction; with it the address counter is read.
 _Avoid_: Ready bit
