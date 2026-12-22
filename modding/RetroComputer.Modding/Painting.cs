@@ -32,6 +32,19 @@ public interface IPainter
     IReadOnlyList<double> Visuals => [];
 
     /// <summary>
+    /// How far each of the part's elements is overloaded, from 0 (not at all) to 1 (burnt out), in the order of the
+    /// element numbers (<see cref="PartData.ElementCount"/>): what an element that shines too bright shows. Given only to
+    /// <see cref="IPartDrawing.DrawVisuals"/>; empty elsewhere, and while the workbench is switched off.
+    /// </summary>
+    IReadOnlyList<double> Overloads => [];
+
+    /// <summary>
+    /// The numbers of the part's elements that burnt out, in order; empty for an intact part, and for a painter that does
+    /// not know them. Given to <see cref="IPartDrawing.Draw"/> and <see cref="IPartDrawing.DrawVisuals"/>, switched on or off.
+    /// </summary>
+    IReadOnlyList<int> BurntElements => [];
+
+    /// <summary>
     /// The part's reading, for an instrument: its <see cref="PartData.Reading"/>'s values as of the last snapshot, field after
     /// field in the layout's order (<see cref="ReadingLayout.Offset"/>), as its chip last wrote them. Given only to
     /// <see cref="IPartDrawing.DrawVisuals"/>, while the workbench is switched on; empty elsewhere, and for a part with no reading.
@@ -100,6 +113,28 @@ public interface IPartDrawing
     /// for a part with neither a visual channel nor a reading (<see cref="IPainter.Reading"/>). Does nothing by default.
     /// </summary>
     void DrawVisuals(IPainter painter) { }
+
+    /// <summary>
+    /// Draws the mark a burnt-out part keeps (<see cref="IPainter.BurntElements"/>), over what <see cref="Draw"/> drew, where
+    /// the view draws it by default for every part. Returns <see langword="true"/> to replace the view's mark with its own,
+    /// <see langword="false"/> (the default, drawing nothing) to keep it.
+    /// </summary>
+    bool DrawBurntMark(IPainter painter) => false;
+
+    /// <summary>
+    /// Draws the cloud of smoke of a part that has just burnt out, <paramref name="age"/> seconds after it did, for the
+    /// <see cref="BurnOutEffects.SmokeSeconds"/> it lasts, in the layer of the electrical state. Returns
+    /// <see langword="true"/> to replace the view's smoke with its own, <see langword="false"/> (the default, drawing nothing) to keep it.
+    /// The age is the view's own time, never the number of frames: it looks the same at 30 and at 144 frames a second.
+    /// </summary>
+    bool DrawSmoke(IPainter painter, double age) => false;
+}
+
+/// <summary>What the view shows when a part burns out, for every part, with no code from the part.</summary>
+public static class BurnOutEffects
+{
+    /// <summary>How long the smoke lasts, in seconds of the view's clock.</summary>
+    public const double SmokeSeconds = 3;
 }
 
 /// <summary>A point, in thousandths of an inch.</summary>

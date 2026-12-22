@@ -14,10 +14,14 @@ public sealed class RecordingPainter : IPainter
     /// <param name="visuals">The values of the part's visual channels, for <see cref="IPartDrawing.DrawVisuals"/>; none by default.</param>
     /// <param name="reading">The part's reading, for <see cref="IPartDrawing.DrawVisuals"/>; none by default. It may be set again between two draws.</param>
     /// <param name="pixelsPerMil">How many pixels of the screen a thousandth of an inch takes; 1 by default.</param>
+    /// <param name="overloads">How far each of the part's elements is overloaded, from 0 to 1, for <see cref="IPartDrawing.DrawVisuals"/>; none by default.</param>
+    /// <param name="burntElements">The numbers of the part's elements that burnt out; none by default.</param>
     public RecordingPainter(
         IReadOnlyList<PaintPoint>? pins = null, IReadOnlyList<int>? controls = null, GradeData? grade = null, IReadOnlyList<double>? visuals = null,
-        IReadOnlyList<double>? reading = null, double pixelsPerMil = 1)
+        IReadOnlyList<double>? reading = null, double pixelsPerMil = 1, IReadOnlyList<double>? overloads = null, IReadOnlyList<int>? burntElements = null)
     {
+        Overloads = [.. overloads ?? []];
+        BurntElements = [.. burntElements ?? []];
         Reading = [.. reading ?? []];
         PixelsPerMil = pixelsPerMil;
         Pins = [.. pins ?? []];
@@ -28,6 +32,12 @@ public sealed class RecordingPainter : IPainter
 
     /// <inheritdoc/>
     public IReadOnlyList<double> Visuals { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<double> Overloads { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> BurntElements { get; }
 
     /// <summary>The part's reading; set it between two draws to give the drawing a new snapshot.</summary>
     public IReadOnlyList<double> Reading { get; set; }

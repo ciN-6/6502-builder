@@ -20,10 +20,13 @@ namespace RetroComputer.Presentation.Workbenches;
 /// <param name="seconds">The time of the view's clock; 0 by default.</param>
 /// <param name="pixelsPerMil">How many pixels of the screen a thousandth of an inch takes; 1 by default.</param>
 /// <param name="states">What the part's drawings keep from one frame to the next; none kept by default.</param>
+/// <param name="overloads">How far each of its elements is overloaded, for its visuals' drawing; none by default.</param>
+/// <param name="burntElements">The numbers of its elements that burnt out; none by default.</param>
 public sealed class PartPainter(
     IPainter workbench, PaintPoint origin, IReadOnlyList<PaintPoint> pins, IReadOnlyList<int>? controls = null, GradeData? grade = null,
     IReadOnlyList<double>? visuals = null, Orientation orientation = Orientation.None, IReadOnlyList<double>? reading = null,
-    double seconds = 0, double pixelsPerMil = 1, Dictionary<Type, object>? states = null) : IPainter
+    double seconds = 0, double pixelsPerMil = 1, Dictionary<Type, object>? states = null, IReadOnlyList<double>? overloads = null,
+    IReadOnlyList<int>? burntElements = null) : IPainter
 {
     /// <summary>The pins, from the part's origin, in the part's own coordinates, as if it were not turned.</summary>
     public IReadOnlyList<PaintPoint> Pins { get; } = [.. pins.Select(pin => orientation.Unrotate(pin - origin))];
@@ -36,6 +39,12 @@ public sealed class PartPainter(
 
     /// <inheritdoc/>
     public IReadOnlyList<double> Visuals { get; } = visuals ?? [];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<double> Overloads { get; } = overloads ?? [];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> BurntElements { get; } = burntElements ?? [];
 
     /// <inheritdoc/>
     public IReadOnlyList<double> Reading { get; } = reading ?? [];

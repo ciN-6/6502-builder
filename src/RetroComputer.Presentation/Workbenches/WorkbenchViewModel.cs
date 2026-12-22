@@ -158,6 +158,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             OnEvent(gameEvent);
     }
 
+    /// <summary>A part burnt out just now, for the view to show its smoke; a build opened with burnt parts raises nothing.</summary>
+    public event EventHandler<PartBurntOut>? BurntOut;
+
     /// <summary>Takes the latest snapshot, if one arrived, and follows it; it is the caller's until the next call.</summary>
     public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
     {
@@ -211,6 +214,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
                 break;
             case TechUnlocked unlocked:
                 _techUnlocked?.Invoke(unlocked);
+                break;
+            case PartBurntOut burntOut:
+                BurntOut?.Invoke(this, burntOut);
                 break;
         }
     }

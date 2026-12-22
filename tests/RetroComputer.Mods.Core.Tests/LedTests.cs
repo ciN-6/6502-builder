@@ -195,6 +195,32 @@ public sealed class LedTests
     }
 
     [Fact]
+    public void An_overloaded_LED_shines_too_bright_more_and_more_until_it_burns_out_and_goes_dark()
+    {
+        var pins = new[] { new PaintPoint(0, 0), new PaintPoint(300, 0) };
+        RecordingPainter Drawn(double brightness, double overload, int[]? burnt = null)
+        {
+            var painter = new RecordingPainter(pins: pins, visuals: [brightness], overloads: [overload], burntElements: burnt);
+            Led.Data.Drawing!.DrawVisuals(painter);
+            return painter;
+        }
+
+        double Reach(RecordingPainter painter) => painter.Calls.OfType<EllipseCall>().Max(call => call.RadiusX);
+        byte Core(RecordingPainter painter) => painter.Calls.OfType<EllipseCall>().Single(call => call.RadiusX == LedDrawing.Radius).Fill!.Value.G;
+
+        var normal = Drawn(1, 0);
+        var warm = Drawn(1, 0.3);
+        var hot = Drawn(1, 0.9);
+
+        Assert.True(Reach(warm) > Reach(normal));
+        Assert.True(Reach(hot) > Reach(warm));
+        // The core goes from red toward white.
+        Assert.True(Core(hot) > Core(warm) && Core(warm) > Core(normal));
+        // Burnt out, it is open: no current, no brightness, nothing drawn.
+        Assert.Empty(Drawn(0, 1, burnt: [0]).Calls);
+    }
+
+    [Fact]
     public void The_220_resistor_is_the_1k_s_twin_with_red_red_brown_bands()
     {
         var data = Resistor220.Data;

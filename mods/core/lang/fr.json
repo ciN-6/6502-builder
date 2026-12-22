@@ -5,6 +5,8 @@
   "core.ui.career.nothing-to-undo": "Rien à annuler ({shortcut})",
   "core.ui.career.nothing-to-redo": "Rien à rétablir ({shortcut})",
   "core.ui.career.undone": "Annulé : {step}",
+  "core.ui.career.part-burnt-out": "Grillé : {part}, trop de courant",
+  "core.ui.career.part-burnt-out-element": "Grillé : {part}, {element}, trop de courant",
   "core.ui.career.redone": "Rétabli : {step}",
   "core.ui.copy-needed.undo-title": "Impossible d'annuler : {step}",
   "core.ui.copy-needed.redo-title": "Impossible de rétablir : {step}",

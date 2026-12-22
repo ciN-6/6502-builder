@@ -40,6 +40,29 @@ public sealed class RecordingPainterTests
             painter.Calls);
     }
 
+    [Fact]
+    public void A_drawing_sees_the_overloads_and_the_burnt_elements_it_is_given_and_none_by_default()
+    {
+        var given = new RecordingPainter(overloads: [0.25, 1], burntElements: [1]);
+        var bare = new RecordingPainter();
+
+        Assert.Equal([0.25, 1], given.Overloads);
+        Assert.Equal([1], given.BurntElements);
+        Assert.Empty(bare.Overloads);
+        Assert.Empty(bare.BurntElements);
+    }
+
+    [Fact]
+    public void A_drawing_keeps_the_view_s_mark_and_smoke_unless_it_says_it_replaces_them()
+    {
+        IPartDrawing drawing = new LeadsJoined();
+        var painter = new RecordingPainter();
+
+        Assert.False(drawing.DrawBurntMark(painter));
+        Assert.False(drawing.DrawSmoke(painter, 0.5));
+        Assert.Empty(painter.Calls);
+    }
+
     /// <summary>A two-lead part drawing a line between its leads and its marking above.</summary>
     private sealed class LeadsJoined : IPartDrawing
     {

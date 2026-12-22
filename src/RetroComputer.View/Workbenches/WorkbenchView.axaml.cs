@@ -95,13 +95,17 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     {
         base.OnDataContextChanged(e);
         if (_workbench is not null)
+        {
             _workbench.PropertyChanged -= OnWorkbenchChanged;
+            _workbench.BurntOut -= OnPartBurntOut;
+        }
 
         _workbench = DataContext as WorkbenchViewModel;
         if (_workbench is null)
             return;
 
         _workbench.PropertyChanged += OnWorkbenchChanged;
+        _workbench.BurntOut += OnPartBurntOut;
         _workbench.SetViewport(Viewport.Bounds.Width, Viewport.Bounds.Height);
         Build.Log = _workbench.Log;
         Preview.Log = _workbench.Log;
@@ -149,6 +153,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Effects.Advance(elapsed);
         ElectricalState.Advance(elapsed);
     }
+
+    private void OnPartBurntOut(object? sender, PartBurntOut e) => ElectricalState.OnBurntOut(e.PlacedId);
 
     private void OnWorkbenchChanged(object? sender, PropertyChangedEventArgs e)
     {

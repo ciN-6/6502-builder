@@ -71,7 +71,8 @@ public sealed class LedChip : IChip
 
 /// <summary>
 /// The LED seen from above: a red dome across its leads, flat on the cathode's side; and, in the layer of the electrical
-/// state, its glow, as bright as it was lit since the frame before.
+/// state, its glow, as bright as it was lit since the frame before, and brighter and wider still the closer to burning out
+/// it is (<see cref="IPainter.Overloads"/>).
 /// </summary>
 public sealed class LedDrawing : IPartDrawing
 {
@@ -108,9 +109,14 @@ public sealed class LedDrawing : IPartDrawing
         if (brightness < 0.01)
             return;
 
-        painter.Ellipse(centre, Radius * 2.4, Radius * 2.4, Glow.WithAlpha((byte)(0x40 * brightness)));
-        painter.Ellipse(centre, Radius * 1.5, Radius * 1.5, Glow.WithAlpha((byte)(0x70 * brightness)));
-        painter.Ellipse(centre, Radius, Radius, Glow.WithAlpha((byte)(0xFF * brightness)));
+        // Past its limit it shines too bright, more and more: its halo spreads and its core goes from red toward white.
+        var overload = painter.Overloads.Count > Led.Element ? Math.Clamp(painter.Overloads[Led.Element], 0, 1) : 0;
+        var spread = 1 + 1.2 * overload;
+        var heat = new PaintColor(
+            Glow.R, (byte)(Glow.G + (0xF0 - Glow.G) * overload), (byte)(Glow.B + (0xE0 - Glow.B) * overload));
+        painter.Ellipse(centre, Radius * 2.4 * spread, Radius * 2.4 * spread, Glow.WithAlpha((byte)(0x40 * brightness)));
+        painter.Ellipse(centre, Radius * 1.5 * spread, Radius * 1.5 * spread, Glow.WithAlpha((byte)(0x70 * brightness)));
+        painter.Ellipse(centre, Radius, Radius, heat.WithAlpha((byte)(0xFF * brightness)));
         painter.Ellipse(centre, Radius * 0.45, Radius * 0.45, new PaintColor(0xFF, 0xD8, 0xC8, (byte)(0xE0 * brightness)));
     }
 

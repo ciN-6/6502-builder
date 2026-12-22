@@ -146,6 +146,9 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
         }
     } = 1;
 
+    /// <summary>Whether the layer is drawn again at each frame: a part with a reading is shown, or a part's smoke is under way.</summary>
+    public bool IsAnimated => _painter.IsAnimated;
+
     /// <summary>The time of the view's clock, in seconds: what the real time of the frames adds up to.</summary>
     public double Seconds => _seconds;
 
@@ -157,6 +160,13 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
             _layout = WorkbenchLayout.Of(snapshot.Topology);
         }
         _painter.Take(snapshot, _layout);
+        InvalidateVisual();
+    }
+
+    /// <summary>A part burnt out just now: its smoke starts with the next frame.</summary>
+    public void OnBurntOut(int placedId)
+    {
+        _painter.OnBurntOut(placedId);
         InvalidateVisual();
     }
 
