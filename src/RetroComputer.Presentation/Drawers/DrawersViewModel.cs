@@ -121,6 +121,22 @@ public sealed class DrawersViewModel
         drawer.IsOpen = true;
     }
 
+    private string? _activeId;
+
+    /// <summary>
+    /// The active panel: the panel the player last clicked or typed in, which the shortcuts that belong to a panel act on.
+    /// <see langword="null"/> when none was, when the player clicked the workbench since, or when its tab is no longer
+    /// shown (another tab in front, its drawer folded, the panel removed). Never saved.
+    /// </summary>
+    public PanelViewModel? ActivePanel =>
+        _activeId is not null && _shown.TryGetValue(_activeId, out var panel) && panel.IsActive
+        && All.Any(drawer => drawer.IsExpanded && drawer.Groups.Any(group => group.ActiveTab == panel))
+            ? panel
+            : null;
+
+    /// <summary>Makes the panel with this id the active one; <see langword="null"/> leaves none, as a click on the workbench does.</summary>
+    public void Activate(string? id) => _activeId = id;
+
     /// <summary>Whether the game knows a panel with this id.</summary>
     public bool Knows(string id) => _known.ContainsKey(id);
 

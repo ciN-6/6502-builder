@@ -7,7 +7,7 @@ using RetroComputer.Presentation.Panels;
 
 namespace RetroComputer.View.Screens;
 
-public sealed partial class InventoryView : UserControl
+public sealed partial class InventoryView : UserControl, IPanelSearch
 {
     private InventoryViewModel? _inventory;
 
@@ -24,6 +24,8 @@ public sealed partial class InventoryView : UserControl
                 _inventory.PropertyChanged += OnInventoryChanged;
         };
     }
+
+    public void OpenSearch() => Search.FocusAndSelectAll();
 
     /// <summary>A part taken in hand takes the keyboard away from the search field: R turns the part and writes nothing.</summary>
     private void OnInventoryChanged(object? sender, PropertyChangedEventArgs e)

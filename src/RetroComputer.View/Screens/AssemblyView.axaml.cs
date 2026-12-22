@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using AvaloniaEdit.Search;
 using RetroComputer.Presentation.Panels;
 
 namespace RetroComputer.View.Screens;
@@ -8,22 +9,30 @@ namespace RetroComputer.View.Screens;
 /// The Editor's Assembly tab. AvaloniaEdit's text is no bindable property, so its code-behind keeps the editor's document
 /// and the view model's source in step, and hands the segments and the errors to the <see cref="SourceColorizer"/>.
 /// </summary>
-public sealed partial class AssemblyView : UserControl
+public sealed partial class AssemblyView : UserControl, IPanelSearch
 {
     private readonly SourceColorizer _colorizer = new();
     private AssemblyViewModel? _assembly;
+    private readonly SearchPanel _search;
     private bool _following;
 
     public AssemblyView()
     {
         InitializeComponent();
         Source.TextArea.TextView.LineTransformers.Add(_colorizer);
+        _search = SearchPanel.Install(Source);
         Source.TextChanged += (_, _) =>
         {
             if (!_following && _assembly is not null)
                 _assembly.Source = Source.Text;
         };
     }
+
+    /// <summary>Opens the search AvaloniaEdit provides, with its replace toggle, on the source. Its texts are AvaloniaEdit's: English (or Chinese).</summary>
+    public void OpenSearch() => _search.Open();
+
+    /// <summary>The search AvaloniaEdit provides on the source, which the tests read.</summary>
+    public SearchPanel Search => _search;
 
     /// <summary>The colorizer of the source, which the tests read.</summary>
     public SourceColorizer Colorizer => _colorizer;
