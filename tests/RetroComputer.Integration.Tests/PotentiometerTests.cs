@@ -23,7 +23,7 @@ public sealed class PotentiometerTests : IDisposable
             Directory.Delete(_folder, recursive: true);
     }
 
-    /// <summary>A career with a potentiometer in its inventory: no tech sells it yet.</summary>
+    /// <summary>A career with a potentiometer in its inventory, with no need to unlock the tech that sells it.</summary>
     private static Career CareerWithAPot()
     {
         var career = new Career();
@@ -52,14 +52,13 @@ public sealed class PotentiometerTests : IDisposable
     private static NetValue Wiper(Snapshot snapshot) => FakeClient.ValueAtPin(snapshot, Pot, 2);
 
     [Fact]
-    public void The_pot_is_not_on_sale_until_the_tech_that_sells_it_exists()
+    public void The_pot_is_on_sale_from_the_tech_that_has_the_player_place_it_and_not_before()
     {
         var shop = new Shop(CoreMod.Loaded.Parts, CoreMod.Loaded.Techs);
-        var everyTech = CoreMod.Loaded.Techs.Techs.Select(tech => tech.Id).ToList();
+        string[] untilAssembly = ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly"];
 
-        Assert.True(CoreMod.Loaded.Parts.TryGet(PotId, out _));
-        Assert.DoesNotContain(shop.Offers(everyTech), offer => offer.PartId == PotId);
-        Assert.DoesNotContain(CoreMod.Loaded.Techs.Techs.SelectMany(tech => tech.UnlockedParts), part => part.PartId == PotId);
+        Assert.DoesNotContain(shop.Offers(untilAssembly), offer => offer.PartId == PotId);
+        Assert.Contains(shop.Offers([.. untilAssembly, "core.hello-one-line"]), offer => offer.PartId == PotId);
     }
 
     [Fact]

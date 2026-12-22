@@ -1,0 +1,23 @@
+{
+  "id": "core.hello-one-line",
+  "nameKey": "core.tech.hello-one-line",
+  "unlockConditions": [ { "succeeded": "core.assembly" } ],
+  "money": 15,
+  "unlockedParts": [
+    { "part": "core.lcd-8x1", "sale": "unlock" },
+    { "part": "core.potentiometer-10k", "sale": "unlock" }
+  ],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.scrolling-message", "metric": "work-units-per-second", "threshold": 0, "message": "Hello, world!" } ],
+  "hints": [
+    "core.tech.hello-one-line.hint.1",
+    "core.tech.hello-one-line.hint.2",
+    "core.tech.hello-one-line.hint.3",
+    "core.tech.hello-one-line.hint.4",
+    "core.tech.hello-one-line.hint.5"
+  ],
+  "partsToPlace": [
+    { "part": "core.lcd-8x1", "count": 1 },
+    { "part": "core.potentiometer-10k", "count": 1 }
+  ]
+}

@@ -18,7 +18,7 @@ namespace RetroComputer.View.Tests;
 
 /// <summary>
 /// The potentiometer's knob dragged with the mouse in the real window, with the core mod and the real logic thread: the
-/// part is in the Inventory of a saved career, since no tech sells it yet.
+/// part is in the Inventory of a saved career, with no need to unlock the tech that sells it.
 /// </summary>
 public sealed class PotentiometerViewTests : IDisposable
 {

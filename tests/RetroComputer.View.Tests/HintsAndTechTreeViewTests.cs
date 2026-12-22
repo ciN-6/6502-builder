@@ -95,10 +95,10 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Render();
         var tree = Assert.Single(Right.GetVisualDescendants().OfType<TechTreeView>());
         Assert.Equal(
-            ["A hard-wired NOP", "A ROM full of instructions", "Assembly"],
+            ["A hard-wired NOP", "A ROM full of instructions", "Assembly", "Hello, world! on one line"],
             tree.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tech-name")).Select(button => button.Content));
         var records = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("record")).Select(text => text.Text);
-        Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet", "Record of Rotation: none yet"], records);
+        Assert.Equal(["Record of NOP: none yet", "Record of Blink: none yet", "Record of Rotation: none yet", "Record of Scrolling message: none yet"], records);
         Screenshots.Save(_window, "tech-tree.png");
 
         // Choosing the tech in the tree shows its explanation in the Instruction panel, brought back to the front, its hints kept.

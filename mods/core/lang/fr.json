@@ -1,5 +1,11 @@
 {
   "core.ui.tech.buy-missing": "Acheter ce qui manque",
+  "core.tech.hello-one-line": "Hello, world! sur une ligne",
+  "core.tech.hello-one-line.hint.1": "L'écran est vide ou montre des rectangles sombres : tournez le [potentiomètre](part:core.potentiometer-10k) jusqu'à voir les rectangles, puis revenez juste assez pour qu'ils s'effacent.",
+  "core.tech.hello-one-line.hint.2": "Rien ne s'affiche : le LCD lit un octet quand [E](pin:core.lcd-8x1/6) redescend. Vérifiez que E est reliée à [PA7](pin:core.w65c22/9), que DDRB reçoit `$FF` et DDRA `%11100000`, et que chaque octet est suivi d'une impulsion sur E.",
+  "core.tech.hello-one-line.hint.3": "Des caractères bizarres, ou un LCD qui n'écoute pas : [RS](pin:core.lcd-8x1/4) est à 0 pour une instruction et à 1 pour un caractère, y compris pendant l'impulsion sur E, et [R/W](pin:core.lcd-8x1/5) est toujours à 0.",
+  "core.tech.hello-one-line.hint.4": "Le texte est en double ou décalé : un reset n'efface pas le LCD. Envoyez-lui `%00000001` pendant l'initialisation.",
+  "core.tech.hello-one-line.hint.5": "Le défilement ne compte pas : envoyez `%00011000` en boucle, une fois le message entier écrit. Au-dessus de 10 Hz, attendez au moins 250 ms entre deux décalages, avec `ldx`, `dex` et `bne`.",
   "core.ui.career.undo": "Annuler : {step} ({shortcut})",
   "core.ui.career.redo": "Rétablir : {step} ({shortcut})",
   "core.ui.career.nothing-to-undo": "Rien à annuler ({shortcut})",
