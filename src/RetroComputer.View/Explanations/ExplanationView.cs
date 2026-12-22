@@ -133,8 +133,9 @@ public sealed class ExplanationView : UserControl
             {
                 rank++;
                 body = new StackPanel { Spacing = 10, Classes = { "section-body" }, IsVisible = OpenSections.Contains(rank) };
-                _blocks.Children.Add(SectionHeader(heading, rank, body));
-                _blocks.Children.Add(body);
+                // PROTOTYPE (#323): header and body in the variant's section.
+                _blocks.Children.Add(new Avalonia.Controls.Primitives.HeaderedContentControl
+                    { Header = SectionHeader(heading, rank, body), Content = body, Classes = { "section" } });
             }
             else
                 (body?.Children ?? _blocks.Children).Add(Block(block));
@@ -207,6 +208,7 @@ public sealed class ExplanationView : UserControl
                 break;
             case "heading2":
                 Pixel(text);
+                text.ClearValue(TextBlock.ForegroundProperty);
                 text.Margin = new Thickness(0, 6, 0, 0);
                 break;
         }
@@ -286,13 +288,13 @@ public sealed class ExplanationView : UserControl
     }
 
     /// <summary>A table: a cell of text per cell, the header row bold, a rule under each row.</summary>
-    private Grid Table(Table table)
+    private Border Table(Table table)
     {
         var columns = table.Alignments.Count;
         foreach (var row in table.Rows)
             columns = Math.Max(columns, row.Cells.Count);
 
-        var grid = new Grid { Classes = { "table" } };
+        var grid = new Grid { Classes = { "table", "table-grid" } };
         for (var column = 0; column < columns; column++)
             grid.ColumnDefinitions.Add(new ColumnDefinition(column == columns - 1 ? GridLength.Star : GridLength.Auto));
 
@@ -304,23 +306,16 @@ public sealed class ExplanationView : UserControl
             {
                 var text = Text(row.Cells[column], row.IsHeader ? "header-cell" : "cell");
                 text.TextAlignment = column < table.Alignments.Count ? Alignment(table.Alignments[column]) : TextAlignment.Left;
-                if (row.IsHeader)
-                    text.FontWeight = FontWeight.SemiBold;
-
-                var cell = new Border
-                {
-                    Padding = new Thickness(6, 4, 10, 4),
-                    BorderBrush = RuleBrush,
-                    BorderThickness = new Thickness(0, 0, 0, 1),
-                    Child = text,
-                };
+                var cell = new Border { Child = text, Classes = { row.IsHeader ? "th" : "td" } };
+                // PROTOTYPE (#323): every other row, the header not counted, for variant 3.
+                cell.Classes.Set("alt", !row.IsHeader && index % 2 == 0);
                 Grid.SetRow(cell, index);
                 Grid.SetColumn(cell, column);
                 grid.Children.Add(cell);
             }
         }
 
-        return grid;
+        return new Border { Child = grid, Classes = { "table-frame" } };
     }
 
     private static TextAlignment Alignment(ColumnAlignment alignment) => alignment switch

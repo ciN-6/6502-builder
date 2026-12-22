@@ -14,20 +14,20 @@
               Padding="12,3" VerticalAlignment="Center" />
       <Border x:Name="OutOfDate" IsVisible="{Binding IsOutOfDate}" Background="{StaticResource WarningBackBrush}" BorderBrush="{StaticResource WarningBrush}"
               BorderThickness="1" CornerRadius="0" Padding="6,2" VerticalAlignment="Center">
-        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="12" Foreground="{StaticResource WarningBrush}"
+        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="14" Foreground="{StaticResource WarningBrush}"
                    TextWrapping="Wrap" MaxWidth="260" />
       </Border>
-      <TextBlock x:Name="Assembled" IsVisible="{Binding IsAssembled}" Text="{l:T core.ui.editor.assembled}" FontSize="12"
+      <TextBlock x:Name="Assembled" IsVisible="{Binding IsAssembled}" Text="{l:T core.ui.editor.assembled}" FontSize="14"
                  Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
     </StackPanel>
     <ItemsControl x:Name="ErrorList" DockPanel.Dock="Bottom" ItemsSource="{Binding Errors}" Margin="0,8,0,0" MaxHeight="120">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="panels:AssemblyErrorView">
-          <SelectableTextBlock Text="{Binding Text}" Foreground="{StaticResource DebtBrush}" FontSize="12" TextWrapping="Wrap" />
+          <SelectableTextBlock Text="{Binding Text}" Foreground="{StaticResource DebtBrush}" FontSize="14" TextWrapping="Wrap" />
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Border Background="{StaticResource WellBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="0" Padding="4">
+    <Border Classes="field-box">
       <ae:TextEditor x:Name="Source" FontFamily="{StaticResource MonospaceFont}" FontSize="14" ShowLineNumbers="True"
                      Foreground="{StaticResource TextBrush}" Background="Transparent" WordWrap="False" MinHeight="200"
                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />

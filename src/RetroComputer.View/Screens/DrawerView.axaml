@@ -4,6 +4,7 @@
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:views="using:RetroComputer.View.Screens"
              x:Class="RetroComputer.View.Screens.DrawerView"
+             xmlns:l="using:RetroComputer.View.Localization"
              x:DataType="drawers:DrawerViewModel">
 
   <UserControl.Resources>
@@ -97,7 +98,7 @@
                   <Panel>
                     <TextBlock Text="{Binding ActiveTab.Title.Text}" Classes="panel-title"
                                IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <views:ZoomHost Scale="{Binding ActiveTab.ZoomScale, FallbackValue=1}">
                     <ContentControl Content="{Binding ActiveTab.Content}">
                       <ContentControl.DataTemplates>
@@ -125,6 +126,9 @@
                         <DataTemplate DataType="panels:OpcodeSheetViewModel">
                           <views:OpcodeSheetView />
                         </DataTemplate>
+                        <DataTemplate DataType="p:ControlPanelMock">
+                          <p:ControlPanelView />
+                        </DataTemplate>
                         <DataTemplate DataType="panels:ConsoleViewModel">
                           <views:ConsoleView />
                         </DataTemplate>
@@ -140,7 +144,8 @@
                     </ScrollViewer>
                   </Panel>
                 </Border>
-                <Border Classes="frame-title"><TextBlock Text="{Binding ActiveTab.Title.Text}" /></Border>
+                <Border Classes="frame-title"><StackPanel Orientation="Horizontal"><p:Icon Kind="hand" Foreground="{StaticResource AccentBrush}" /><TextBlock Text="{Binding ActiveTab.Title.Text}" /></StackPanel></Border>
+                <Button Classes="frame-action" Content="{l:T core.ui.console.clear}" />
                 </Panel>
                 </DockPanel>
                 <!-- The handle between this group and the one before it; the first group has none. -->

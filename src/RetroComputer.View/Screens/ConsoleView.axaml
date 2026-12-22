@@ -19,8 +19,9 @@
     </Style>
   </UserControl.Styles>
 
-  <Border Background="{StaticResource WellBrush}" CornerRadius="0" Padding="8,6">
-   <Grid>
+  <Border Classes="console-well" Background="{StaticResource WellBrush}" CornerRadius="0" Padding="8,6">
+   <DockPanel>
+    <Button x:Name="ClearButton" Content="{l:T core.ui.console.clear}" Command="{Binding ClearCommand}" HorizontalAlignment="Right" />
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto">
       <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}">
         <ItemsControl.ItemsPanel>
@@ -35,8 +36,6 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
-    <Button x:Name="ClearButton" Content="{l:T core.ui.console.clear}" Command="{Binding ClearCommand}"
-            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,14,0" Padding="8,1" />
-   </Grid>
+   </DockPanel>
   </Border>
 </UserControl>

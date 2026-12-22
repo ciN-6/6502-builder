@@ -1,0 +1,20 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="using:RetroComputer.View.Prototype" xmlns:views="using:RetroComputer.View.Screens">
+  <!-- PROTOTYPE (#323): variant 1. -->
+  <Style Selector="HeaderedContentControl.section /template/ Border#Rule"><Setter Property="Background" Value="{StaticResource EdgeBrush}" /><Setter Property="Margin" Value="8,0,0,0" /></Style>
+  <Style Selector="TextBox:not(.never) /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+  <Style Selector="Border.field-box"><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+  <Style Selector="Border.field-box:focus-within"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ComboBox:not(.never) /template/ Border#Background"><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+  <Style Selector="ComboBox:focus-within /template/ Border#Background"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ButtonSpinner:not(.never) /template/ Border#Spin"><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+  <Style Selector="ButtonSpinner:focus-within /template/ Border#Spin"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ScrollBar:vertical"><Setter Property="Width" Value="8" /><Setter Property="MinWidth" Value="8" /></Style>
+  <Style Selector="ScrollBar:horizontal"><Setter Property="Height" Value="8" /><Setter Property="MinHeight" Value="8" /></Style>
+  <Style Selector="DockPanel.group-box.active-panel Border.group-frame"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="views|DrawerView DockPanel.group-box.active-panel Border.frame-title TextBlock"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="views|DrawerView DockPanel.group-box.has-action Button.frame-action"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="views|ConsoleView:not(.never) Button#ClearButton"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="StackPanel.positions.p1"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="NumericUpDown:not(.never) /template/ TextBox /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="Transparent" /></Style>
+</Styles>

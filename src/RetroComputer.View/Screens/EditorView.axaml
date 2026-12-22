@@ -11,7 +11,7 @@
   <UserControl.Styles>
     <Style Selector="TextBox.hex">
       <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="MinHeight" Value="26" />
       <Setter Property="Padding" Value="6,3" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -23,11 +23,6 @@
     </Style>
     <Style Selector="ToggleButton.tab">
       <Setter Property="Padding" Value="12,3" />
-    </Style>
-    <Style Selector="TextBlock.label">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
 
@@ -48,18 +43,18 @@
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock Classes="label" Text="{l:T core.ui.editor.fill-with}" />
-        <TextBox x:Name="FillBox" Classes="hex" Width="60" Text="{Binding FillText}" />
+        <TextBox x:Name="FillBox" Classes="hex" Width="72" Text="{Binding FillText}" />
         <Button x:Name="FillButton" Content="{l:T core.ui.editor.fill}" Command="{Binding FillCommand}" />
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="6">
+      <WrapPanel ItemSpacing="6" LineSpacing="6">
         <TextBlock Classes="label" Text="{l:T core.ui.editor.go-to}" />
-        <TextBox x:Name="GoToBox" Classes="hex" Width="76" Text="{Binding GoToText}" PlaceholderText="$7FFC" />
+        <TextBox x:Name="GoToBox" Classes="hex" Width="88" Text="{Binding GoToText}" PlaceholderText="$7FFC" />
         <Button x:Name="GoToButton" Content="{l:T core.ui.editor.go}" Command="{Binding GoToCommand}" />
-        <Button x:Name="UndoButton" Content="{l:T core.ui.editor.undo}" Command="{Binding UndoCommand}" Margin="12,0,0,0" />
+        <Button x:Name="UndoButton" Content="{l:T core.ui.editor.undo}" Command="{Binding UndoCommand}" />
         <Button x:Name="RedoButton" Content="{l:T core.ui.editor.redo}" Command="{Binding RedoCommand}" />
-      </StackPanel>
+      </WrapPanel>
     </StackPanel>
-    <Border Background="{StaticResource WellBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="0">
+    <Border x:Name="HexBox" Classes="field-box">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <views:HexView x:Name="Hex" Editor="{Binding}"
                        ChipHeader="{l:T core.ui.editor.chip}" CpuHeader="{l:T core.ui.editor.cpu}" />

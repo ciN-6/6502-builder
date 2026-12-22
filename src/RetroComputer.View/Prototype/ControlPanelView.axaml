@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:RetroComputer.View.Prototype"
+             x:Class="RetroComputer.View.Prototype.ControlPanelView">
+  <!-- PROTOTYPE (#323): a mock Control panel, hard-coded, to see its sections and controls in each variant. -->
+  <UserControl.Styles>
+    <Style Selector="HeaderedContentControl.section">
+      <Setter Property="Width" Value="178" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="ToggleButton.joined">
+      <Setter Property="Margin" Value="0,0,-2,0" />
+    </Style>
+  </UserControl.Styles>
+
+  <WrapPanel x:Name="Sections">
+    <HeaderedContentControl Classes="section" Header="Alimentation" Width="152">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <p:BigSwitch x:Name="Switch" />
+        <TextBlock x:Name="SwitchState" Classes="name-text" Text="Marche" VerticalAlignment="Center" />
+      </StackPanel>
+    </HeaderedContentControl>
+    <HeaderedContentControl Classes="section" Header="Module d'alimentation" Width="204">
+      <Panel>
+        <StackPanel Classes="positions p1" Spacing="4">
+          <RadioButton GroupName="P1" Content="3.3 V" />
+          <RadioButton GroupName="P1" Content="OFF" />
+          <RadioButton GroupName="P1" Content="5 V" IsChecked="True" />
+        </StackPanel>
+        <WrapPanel Classes="positions p2">
+          <ToggleButton Classes="joined" Content="3.3 V" />
+          <ToggleButton Classes="joined" Content="OFF" />
+          <ToggleButton Classes="joined" Content="5 V" IsChecked="True" />
+        </WrapPanel>
+        <StackPanel Classes="positions p3" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="Previous"><p:Icon Kind="prev" /></Button>
+          <TextBlock x:Name="Position" Classes="name-text" Text="5 V" Width="48" TextAlignment="Center" VerticalAlignment="Center" />
+          <Button x:Name="Next"><p:Icon Kind="section" /></Button>
+        </StackPanel>
+      </Panel>
+    </HeaderedContentControl>
+    <HeaderedContentControl Classes="section" Header="Bouton poussoir 1">
+      <Button x:Name="Push1" Content="Maintenir" />
+    </HeaderedContentControl>
+    <HeaderedContentControl Classes="section" Header="Bouton poussoir 2">
+      <Button x:Name="Push2" Content="Maintenir" />
+    </HeaderedContentControl>
+    <HeaderedContentControl Classes="section" Header="Potentiomètre">
+      <StackPanel Spacing="6">
+        <p:Knob x:Name="Dial" HorizontalAlignment="Left" />
+        <TextBlock x:Name="Value" Classes="name-text" Text="42 %" />
+      </StackPanel>
+    </HeaderedContentControl>
+  </WrapPanel>
+</UserControl>

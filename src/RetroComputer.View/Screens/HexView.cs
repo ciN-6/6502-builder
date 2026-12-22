@@ -138,11 +138,35 @@ public sealed class HexView : Control
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         if (_editor is null) return;
 
+        // PROTOTYPE (#323): the table's dressing, by variant.
+        var form = Prototype.Look.Form;
+        IBrush Role(string name) => (IBrush)Application.Current!.Resources[name]!;
+        var width = Bounds.Width;
+        var rows = _editor.VisibleRows.Count;
+        if (form == 0)
+            context.FillRectangle(Role("EdgeBrush"), new Rect(0, Padding + _rowHeight - 2, width, 2));
+        else if (form == 1)
+        {
+            var bottom = Padding + (rows + 1) * _rowHeight;
+            for (var line = 1; line <= rows; line++)
+                context.FillRectangle(Role("EdgeBrush"), new Rect(0, Padding + line * _rowHeight - 1, width, 1));
+            foreach (var column in new[] { CpuColumn, BytesColumn })
+                context.FillRectangle(Role("EdgeBrush"), new Rect(Math.Floor(Padding + (column - 0.5) * _charWidth), 0, 1, bottom));
+            context.FillRectangle(Role("EdgeBrush"), new Rect(0, bottom - 1, width, 1));
+        }
+        else
+        {
+            context.FillRectangle(Role("EdgeBrush"), new Rect(0, Padding, width, _rowHeight));
+            for (var line = 1; line < rows; line += 2)
+                context.FillRectangle(Role("PanelBrush"), new Rect(0, Padding + (line + 1) * _rowHeight, width, _rowHeight));
+        }
+        var head = form == 2 ? Text : Role("MutedBrush");
+
         var y = Padding;
-        context.DrawText(Formatted(ChipHeader, Address), new Point(Padding, y));
-        context.DrawText(Formatted(CpuHeader, Address), new Point(Padding + CpuColumn * _charWidth, y));
+        context.DrawText(Formatted(ChipHeader, head), new Point(Padding, y));
+        context.DrawText(Formatted(CpuHeader, head), new Point(Padding + CpuColumn * _charWidth, y));
         var header = string.Join(' ', Enumerable.Range(0, EditorViewModel.BytesPerRow).Select(column => $"+{column}"));
-        context.DrawText(Formatted(header, Address), new Point(Padding + BytesColumn * _charWidth, y));
+        context.DrawText(Formatted(header, head), new Point(Padding + BytesColumn * _charWidth, y));
         y += _rowHeight;
 
         foreach (var row in _editor.VisibleRows)

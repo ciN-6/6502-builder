@@ -9,27 +9,6 @@
 
   <!-- The Inventory: one line per part owned and not placed. A press on a line takes the
        part in hand; the career screen's code-behind handles the pointer. -->
-  <UserControl.Styles>
-    <Style Selector="Border.inventory-item">
-      <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Border.inventory-item:pointerover">
-      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
-    </Style>
-    <Style Selector="Border.inventory-item.in-hand">
-      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
-    </Style>
-    <!-- A reference hovered in the Instruction panel points at this part or one of its pins. -->
-    <Style Selector="Border.inventory-item.highlighted">
-      <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-    </Style>
-  </UserControl.Styles>
 
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" Classes="panel-title" Margin="0,0,0,8" />
@@ -47,11 +26,15 @@
                             Command="{Binding #Root.((panels:InventoryViewModel)DataContext).ReadDatasheetCommand}" CommandParameter="{Binding}" />
                 </ContextMenu>
               </Border.ContextMenu>
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal"><p:Icon Kind="hand" Classes="sym hand" Margin="0,0,6,0" Foreground="{StaticResource SelectionBrush}" /><p:Icon Kind="ref" Classes="sym ref" Margin="0,0,6,0" Foreground="{StaticResource HighlightBrush}" /><TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" /></StackPanel>
-                <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
-                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
-              </Grid>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="value" Text="{Binding Count, StringFormat='×{0}'}" Margin="6,0,0,0" />
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                  <p:Icon Kind="hand" Classes="mark hand" Margin="0,0,6,0" Foreground="{StaticResource SelectionBrush}" />
+                  <p:Icon Kind="ref" Classes="mark ref" Margin="0,0,6,0" Foreground="{StaticResource HighlightBrush}" />
+                  <TextBlock Classes="name-text" Text="{Binding Name.Text}" VerticalAlignment="Center" />
+                </StackPanel>
+                <p:Leader />
+              </DockPanel>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

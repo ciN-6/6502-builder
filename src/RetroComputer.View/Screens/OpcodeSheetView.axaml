@@ -6,17 +6,13 @@
              x:DataType="panels:OpcodeSheetViewModel">
 
   <UserControl.Styles>
-    <Style Selector="TextBlock.heading">
-      <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontWeight" Value="Bold" />
-    </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     </Style>
     <Style Selector="TextBlock.mono">
       <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
     </Style>
     <Style Selector="TextBlock.flag">
       <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
@@ -41,48 +37,73 @@
     <Style Selector="Border.chosenRow">
       <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
     </Style>
+    <Style Selector="Border.td.tight, Border.th.tight"><Setter Property="Padding" Value="4,2" /></Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
     <!-- One instruction: the same card in both views. -->
     <DataTemplate x:Key="OpcodeCard" x:DataType="panels:OpcodeMnemonicCard">
-      <StackPanel Margin="0,0,0,12" Spacing="3">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Classes="heading" Text="{Binding Mnemonic}" FontFamily="{StaticResource MonospaceFont}" />
-          <ItemsControl ItemsSource="{Binding Flags}" VerticalAlignment="Center" ToolTip.Tip="{l:T core.ui.opcode-sheet.flags}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="4" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="panels:OpcodeFlag">
-                <TextBlock Classes="flag" Classes.set="{Binding Modified}" Text="{Binding Letter}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+      <HeaderedContentControl Classes="section" Margin="0,0,0,10">
+        <HeaderedContentControl.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding Mnemonic}" />
+            <ItemsControl ItemsSource="{Binding Flags}" VerticalAlignment="Center" ToolTip.Tip="{l:T core.ui.opcode-sheet.flags}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="4" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="panels:OpcodeFlag">
+                  <TextBlock Classes="flag" Classes.set="{Binding Modified}" Text="{Binding Letter}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </HeaderedContentControl.Header>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="read" Text="{Binding Description}" TextWrapping="Wrap" />
+          <Border Classes="table-frame">
+          <StackPanel Classes="table-grid" Grid.IsSharedSizeScope="True">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="40" /><ColumnDefinition Width="64" /><ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="bytes" /><ColumnDefinition Width="Auto" SharedSizeGroup="cycles" />
+              </Grid.ColumnDefinitions>
+              <Border Classes="th tight"><TextBlock Text="Code" /></Border>
+              <Border Grid.Column="1" Classes="th tight"><TextBlock Text="Form" /></Border>
+              <Border Grid.Column="2" Classes="th tight"><TextBlock Text="Mode" /></Border>
+              <Border Grid.Column="3" Classes="th tight"><TextBlock Text="Size" /></Border>
+              <Border Grid.Column="4" Classes="th tight"><TextBlock Text="Time" /></Border>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Modes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="panels:OpcodeModeRow">
+                  <Border Classes="row" Classes.chosenRow="{Binding IsSelected}">
+                    <StackPanel>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="40" /><ColumnDefinition Width="64" /><ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="bytes" /><ColumnDefinition Width="Auto" SharedSizeGroup="cycles" />
+                        </Grid.ColumnDefinitions>
+                        <Border Classes="td tight"><TextBlock Classes="mono" Text="{Binding OpcodeText}" /></Border>
+                        <Border Grid.Column="1" Classes="td tight"><TextBlock Classes="mono muted" Text="{Binding Notation}" TextWrapping="Wrap" /></Border>
+                        <Border Grid.Column="2" Classes="td tight"><TextBlock Classes="muted" Text="{Binding Name}" TextWrapping="Wrap" /></Border>
+                        <Border Grid.Column="3" Classes="td tight"><TextBlock Classes="muted" Text="{Binding BytesText}" /></Border>
+                        <Border Grid.Column="4" Classes="td tight"><TextBlock Classes="muted" Text="{Binding CyclesText}" /></Border>
+                      </Grid>
+                      <Border Classes="td tight" IsVisible="{Binding AddedCycles, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Classes="muted" Margin="92,0,0,0" Text="{Binding AddedCycles}" TextWrapping="Wrap" />
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          </Border>
         </StackPanel>
-        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
-        <ItemsControl ItemsSource="{Binding Modes}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="panels:OpcodeModeRow">
-              <Border Classes.chosenRow="{Binding IsSelected}" Padding="2,1">
-                <StackPanel>
-                  <Grid ColumnDefinitions="38,52,*,Auto,Auto" ColumnSpacing="6">
-                    <TextBlock Classes="mono" Text="{Binding OpcodeText}" />
-                    <TextBlock Grid.Column="1" Classes="mono muted" Text="{Binding Notation}" />
-                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Name}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Column="3" Classes="muted" Text="{Binding BytesText}" />
-                    <TextBlock Grid.Column="4" Classes="muted" Text="{Binding CyclesText}" />
-                  </Grid>
-                  <TextBlock Classes="muted" Margin="96,0,0,0" Text="{Binding AddedCycles}" TextWrapping="Wrap"
-                             IsVisible="{Binding AddedCycles, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      </HeaderedContentControl>
     </DataTemplate>
   </UserControl.Resources>
 
@@ -109,7 +130,7 @@
 
     <!-- By mnemonic. -->
     <ScrollViewer Grid.Row="2" x:Name="MnemonicScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsByMnemonic}">
-      <ItemsControl x:Name="Cards" Margin="0,0,8,12" ItemsSource="{Binding Cards}">
+      <ItemsControl x:Name="Cards" Margin="0,0,6,12" ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:OpcodeMnemonicCard">
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource OpcodeCard}" />

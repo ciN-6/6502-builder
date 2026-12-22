@@ -43,6 +43,7 @@
   "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench.",
   "core.grade.standard": "Standard",
   "core.ui.panel.calculator": "Calculatrice",
+  "core.ui.panel.control-panel": "Panneau de commande",
   "core.ui.calculator.width": "Largeur",
   "core.ui.calculator.signed": "Signé",
   "core.ui.calculator.bits-8": "8 bits",

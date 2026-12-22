@@ -145,6 +145,8 @@ public sealed partial class CareerView : UserControl
     {
         if (DataContext is not CareerViewModel career)
             return;
+        // PROTOTYPE (#323): mark the new active panel once the click has been dealt with.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Prototype.Look.MarkActive(this));
         TabGroupViewModel? group = null;
         for (var element = source as Visual; element is not null; element = element.GetVisualParent())
         {

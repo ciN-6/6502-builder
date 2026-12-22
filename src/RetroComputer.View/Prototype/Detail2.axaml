@@ -1,0 +1,34 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="using:RetroComputer.View.Prototype" xmlns:views="using:RetroComputer.View.Screens">
+  <!-- PROTOTYPE (#323): variant 2. -->
+  <Style Selector="HeaderedContentControl.section /template/ Border#Frame"><Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /><Setter Property="Margin" Value="0,7,0,0" /></Style>
+  <Style Selector="HeaderedContentControl.section /template/ Border#Head"><Setter Property="Margin" Value="8,0,8,0" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Background" Value="{StaticResource PanelBrush}" /><Setter Property="Padding" Value="6,0" /><Setter Property="MinHeight" Value="16" /></Style>
+  <Style Selector="HeaderedContentControl.section /template/ ContentPresenter#Title"><Setter Property="TextElement.Foreground" Value="{StaticResource MutedBrush}" /></Style>
+  <Style Selector="HeaderedContentControl.section /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Margin" Value="10,6,10,10" /></Style>
+  <Style Selector="TextBox:not(.never) /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="2" /></Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="2" /></Style>
+  <Style Selector="Border.field-box"><Setter Property="BorderThickness" Value="2" /></Style>
+  <Style Selector="Border.field-box:focus-within"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ComboBox:not(.never) /template/ Border#Background"><Setter Property="BorderThickness" Value="2" /></Style>
+  <Style Selector="ComboBox:focus-within /template/ Border#Background"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ButtonSpinner:not(.never) /template/ Border#Spin"><Setter Property="BorderThickness" Value="2" /></Style>
+  <Style Selector="ButtonSpinner:focus-within /template/ Border#Spin"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="ScrollBar:vertical"><Setter Property="Width" Value="16" /><Setter Property="MinWidth" Value="16" /></Style>
+  <Style Selector="ScrollBar:horizontal"><Setter Property="Height" Value="16" /><Setter Property="MinHeight" Value="16" /></Style>
+  <Style Selector="ScrollBar:not(.never) /template/ Border#Bar"><Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{StaticResource LineBrush}" /></Style>
+  <Style Selector="ScrollBar /template/ RepeatButton.arrow"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="ScrollBar:vertical /template/ RepeatButton.arrow"><Setter Property="Height" Value="14" /></Style>
+  <Style Selector="ScrollBar:horizontal /template/ RepeatButton.arrow"><Setter Property="Width" Value="14" /></Style>
+  <Style Selector="Border.inventory-item, Border.shop-item, Border.tech-node"><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /><Setter Property="Margin" Value="0,0,0,6" /></Style>
+  <Style Selector="Border.inventory-item.in-hand"><Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" /></Style>
+  <Style Selector="Border.inventory-item.highlighted"><Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" /></Style>
+  <Style Selector="Border.table-frame"><Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /></Style>
+  <Style Selector="Grid.table-grid"><Setter Property="Margin" Value="0,0,-1,-1" /></Style>
+  <Style Selector="StackPanel.table-grid"><Setter Property="Margin" Value="0,0,0,-1" /></Style>
+  <Style Selector="Border.th, Border.td"><Setter Property="BorderThickness" Value="0,0,1,1" /><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /></Style>
+  <Style Selector="Border.console-well"><Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /></Style>
+  <Style Selector="views|DrawerView DockPanel.group-box.active-panel Border.frame-title"><Setter Property="Background" Value="{StaticResource AccentBrush}" /></Style>
+  <Style Selector="views|DrawerView DockPanel.group-box.active-panel Border.frame-title TextBlock"><Setter Property="Foreground" Value="{StaticResource InkBrush}" /></Style>
+  <Style Selector="views|ConsoleView:not(.never) Button#ClearButton"><Setter Property="DockPanel.Dock" Value="Bottom" /><Setter Property="Margin" Value="0,6,0,0" /></Style>
+  <Style Selector="WrapPanel.positions.p2"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="NumericUpDown:not(.never) /template/ TextBox /template/ Border#PART_BorderElement"><Setter Property="BorderThickness" Value="0" /><Setter Property="Background" Value="Transparent" /></Style>
+</Styles>

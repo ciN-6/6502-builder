@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RetroComputer.View.Screens"
              xmlns:l="using:RetroComputer.View.Localization"
@@ -8,16 +8,6 @@
              x:Name="Root">
 
   <!-- The Shop: one line per offer, its price, a quantity for copies and a button that buys. -->
-  <UserControl.Styles>
-    <Style Selector="Border.shop-item">
-      <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="0" />
-    </Style>
-    <Style Selector="Border.shop-item:pointerover">
-      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
-    </Style>
-  </UserControl.Styles>
-
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.shop}" Classes="panel-title" Margin="0,0,0,8" />
     <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
@@ -37,14 +27,17 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <StackPanel Spacing="4">
-                <TextBlock Classes="name" Text="{Binding Name.Text}" FontSize="14" TextWrapping="Wrap" />
-                <TextBlock Text="{l:T core.ui.shop.better-grade}" FontSize="12" Foreground="{StaticResource MutedBrush}"
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Classes="price price-inline" Text="{Binding Price.Text}" VerticalAlignment="Top" />
+                  <TextBlock DockPanel.Dock="Left" Classes="name name-text" Text="{Binding Name.Text}" TextWrapping="Wrap" MaxWidth="200" />
+                  <p:Leader />
+                </DockPanel>
+                <TextBlock Classes="value" Text="{l:T core.ui.shop.better-grade}"
                            IsVisible="{Binding IsEquipmentGrade}" />
                 <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Classes="price" Text="{Binding Price.Text}" FontSize="14" FontWeight="Bold"
-                             Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                  <TextBlock Classes="price price-below" Text="{Binding Price.Text}" />
                   <NumericUpDown Grid.Column="1" Classes="quantity" Value="{Binding Quantity}" Minimum="1"
-                                 Maximum="{Binding MaxQuantity}" Increment="1" FormatString="0" Width="110" Height="28"
+                                 Maximum="{Binding MaxQuantity}" Increment="1" FormatString="0" Width="110"
                                  VerticalAlignment="Center" IsVisible="{Binding HasQuantity}" />
                   <Button Grid.Column="2" Classes="buy" Content="{l:T core.ui.shop.buy}" Margin="6,0,0,0" Padding="12,3"
                           VerticalAlignment="Center"

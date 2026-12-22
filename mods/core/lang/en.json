@@ -63,6 +63,7 @@
   "core.ui.panel.tech-tree": "Tech tree",
   "core.ui.panel.editor": "Editor",
   "core.ui.panel.console": "Console",
+  "core.ui.panel.control-panel": "Control panel",
   "core.ui.panel.calculator": "Calculator",
   "core.ui.calculator.width": "Width",
   "core.ui.calculator.signed": "Signed",

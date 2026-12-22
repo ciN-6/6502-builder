@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => FrameLoop.Stop();
         void Label()
         {
-            FormButton.Content = "Icônes " + Look.Forms[Look.Form];
+            FormButton.Content = "Détail " + Look.Forms[Look.Form];
             PaletteButton.Content = "Palette " + Look.Palettes[Look.Palette];
         }
         FormButton.Click += (_, _) => Look.Set(Look.Form + 1, Look.Palette);
@@ -23,8 +23,8 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.F7) Look.Set(Look.Form + (e.KeyModifiers == KeyModifiers.Shift ? -1 : 1), Look.Palette);
-            else if (e.Key == Key.F9) Look.Toggle(!Look.Symbols, Look.Messages);
-            else if (e.Key == Key.F10) Look.Toggle(Look.Symbols, !Look.Messages);
+            else if (e.Key == Key.F6) Look.Show(Look.Scene + 1);
+            else if (e.Key == Key.F10) Look.Toggle(!Look.Messages);
             else if (e.Key == Key.F8) Look.Set(Look.Form, Look.Palette + (e.KeyModifiers == KeyModifiers.Shift ? -1 : 1));
         }, RoutingStrategies.Tunnel);
         Look.Changed += Label;
