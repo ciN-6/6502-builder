@@ -15,6 +15,7 @@ public sealed partial class InstructionPanelView : UserControl
         InitializeComponent();
         Explanation.ReferenceHovered += OnReferenceHovered;
         Hints.ReferenceHovered += OnReferenceHovered;
+        Explanation.SectionToggled += (_, e) => (DataContext as InstructionPanelViewModel)?.SetSectionOpen(e.Rank, e.Open);
         Explanation.DatasheetRequested += OnDatasheetRequested;
         Hints.DatasheetRequested += OnDatasheetRequested;
         // In a short drawer the progress takes at most as much height as it leaves the explanation.

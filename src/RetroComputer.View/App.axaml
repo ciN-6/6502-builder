@@ -44,6 +44,18 @@
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- The header of a foldable Section of an explanation: a plain row, not a button. -->
+    <Style Selector="Button.section-toggle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,2" />
+    </Style>
+    <Style Selector="Button.section-toggle TextBlock.mark">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    </Style>
+    <Style Selector="Button.section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="views|TrialCells">
       <Setter Property="Full" Value="{StaticResource AccentBrush}" />
       <Setter Property="Empty" Value="{StaticResource EdgeBrush}" />

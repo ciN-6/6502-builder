@@ -141,8 +141,8 @@ public sealed class HardWiredNopViewTests : IDisposable
         var explanation = Find<ExplanationView>(_window, "Explanation");
 
         Assert.Equal("A hard-wired NOP", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
-        Assert.Equal(4, explanation.Blocks.OfType<FigureControl>().Count());
-        Assert.Equal(2, explanation.Blocks.Count(block => block.Classes.Contains("table")));
+        Assert.Equal(4, explanation.GetVisualDescendants().OfType<FigureControl>().Count());
+        Assert.Equal(2, explanation.GetVisualDescendants().Count(block => block.Classes.Contains("table")));
 
         Career.Drawers.Right.Resize(520);
         Until(() => !Career.Announcement.IsShown, seconds: 10);

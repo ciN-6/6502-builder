@@ -95,7 +95,28 @@ public sealed class InstructionPanelViewTests : IDisposable
 
     private ExplanationView Explanation => Find<ExplanationView>(_window, "Explanation");
 
-    private T Block<T>(int index) where T : Control => Assert.IsType<T>(Explanation.Blocks[index]);
+    // The explanation is foldable: the blocks of "A section" sit, closed or open, in the body that follows its header, at index 3.
+    private T Block<T>(int index) where T : Control =>
+        Assert.IsType<T>(index < 3 ? Explanation.Blocks[index] : ((Panel)Explanation.Blocks[3]).Children[index - 3]);
+
+    [AvaloniaFact]
+    public void The_explanation_is_foldable_with_the_first_Section_open_and_a_click_on_its_header_closes_it_in_the_view_model()
+    {
+        Assert.True(Explanation.AreSectionsFoldable);
+        Assert.False(Find<ExplanationView>(_window, "Hints").AreSectionsFoldable);
+        Assert.Equal([0], Career.Instruction.OpenSections);
+        var body = Explanation.GetVisualDescendants().OfType<Control>().Single(c => c.Classes.Contains("section-body"));
+        Assert.True(body.IsVisible);
+
+        Click(_window, Explanation.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("section-toggle")));
+        Assert.Empty(Career.Instruction.OpenSections);
+        Assert.False(body.IsVisible);
+
+        // The view model drives the view back, as when the player returns to a tech.
+        Career.Instruction.SetSectionOpen(0, true);
+        Render();
+        Assert.True(Explanation.GetVisualDescendants().OfType<Control>().Single(c => c.Classes.Contains("section-body")).IsVisible);
+    }
 
     [AvaloniaFact]
     public void The_Instruction_panel_is_open_in_the_right_drawer_on_the_first_tech_unlocked()
@@ -110,8 +131,11 @@ public sealed class InstructionPanelViewTests : IDisposable
     public void Each_block_of_the_document_becomes_its_own_control()
     {
         Assert.Equal(
-            ["heading1", "paragraph", "heading2", "list", "list", "table", "code", "figure"],
+            ["heading1", "paragraph", "section-toggle", "section-body"],
             Explanation.Blocks.Select(block => block.Classes.Single()));
+        Assert.Equal(
+            ["list", "list", "table", "code", "figure"],
+            ((Panel)Explanation.Blocks[3]).Children.Select(block => block.Classes.Single()));
 
         // Text: selectable, wrapping, references kept where they are.
         var paragraph = Block<ExplanationTextBlock>(1);
@@ -122,7 +146,7 @@ public sealed class InstructionPanelViewTests : IDisposable
             [new ReferenceTarget(Cpu), new ReferenceTarget(Cpu, 40)],
             paragraph.References.Select(reference => reference.Target));
         Assert.Equal("Every block", Block<ExplanationTextBlock>(0).PlainText);
-        Assert.True(Block<ExplanationTextBlock>(0).FontSize > Block<ExplanationTextBlock>(2).FontSize);
+        Assert.True(Block<ExplanationTextBlock>(0).FontSize > Explanation.Blocks[2].GetVisualDescendants().OfType<ExplanationTextBlock>().Single().FontSize);
 
         // Lists: a marker beside each item.
         var bullets = Block<Grid>(3);
