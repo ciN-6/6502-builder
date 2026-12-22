@@ -26,6 +26,12 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:ShopItemViewModel">
             <Border Classes="shop-item">
+              <Border.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Classes="datasheet" Header="{l:T core.ui.part.datasheet}"
+                            Command="{Binding #Root.((panels:ShopViewModel)DataContext).ReadDatasheetCommand}" CommandParameter="{Binding}" />
+                </ContextMenu>
+              </Border.ContextMenu>
               <StackPanel Spacing="4">
                 <TextBlock Classes="name" Text="{Binding Name.Text}" FontSize="13" TextWrapping="Wrap" />
                 <TextBlock Text="{l:T core.ui.shop.better-grade}" FontSize="11" Foreground="{StaticResource MutedBrush}"

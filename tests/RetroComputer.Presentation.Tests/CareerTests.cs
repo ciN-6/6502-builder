@@ -42,7 +42,7 @@ public sealed class CareerTests
         var career = NewCareer();
 
         Assert.Equal([CorePanels.Inventory, CorePanels.Shop], career.Drawers.Left.Tabs.Select(tab => tab.Id));
-        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree], career.Drawers.Right.Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], career.Drawers.Right.Tabs.Select(tab => tab.Id));
         Assert.Empty(career.Drawers.Bottom.Tabs);
         Assert.Empty(career.Drawers.Top.Tabs);
     }

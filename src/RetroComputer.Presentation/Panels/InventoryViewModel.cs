@@ -71,6 +71,20 @@ public sealed partial class InventoryViewModel : ObservableObject
         SetInHand(InHand == item ? null : item);
     }
 
+    /// <summary>The player asked, in the context menu of a part, to read its Datasheet; carries the part's id.</summary>
+    public event EventHandler<string>? DatasheetRequested;
+
+    /// <summary>The player asks to read the Datasheet of a part.</summary>
+    public void RequestDatasheet(string partId)
+    {
+        ArgumentNullException.ThrowIfNull(partId);
+        DatasheetRequested?.Invoke(this, partId);
+    }
+
+    /// <summary>The context menu of a line: asks for the Datasheet of its part.</summary>
+    [RelayCommand]
+    private void ReadDatasheet(InventoryItemViewModel item) => RequestDatasheet(item.PartId);
+
     /// <summary>Marks the line of <paramref name="partId"/>, which a reference hovered points at; <see langword="null"/> marks none.</summary>
     public void Highlight(string? partId)
     {

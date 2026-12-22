@@ -93,6 +93,12 @@ public sealed class Career
     /// <summary>What its Instruction panel shows; <see langword="null"/> until the view says.</summary>
     public InstructionPanelState? InstructionPanel { get; set; }
 
+    /// <summary>What its Datasheet shows; <see langword="null"/> until the view says.</summary>
+    public DatasheetPanelState? DatasheetPanel { get; set; }
+
+    /// <summary>What its Opcode sheet shows; <see langword="null"/> until the view says.</summary>
+    public OpcodeSheetPanelState? OpcodeSheetPanel { get; set; }
+
     /// <summary>
     /// Unlocks every locked tech whose unlock conditions are all met, a tech with none included: its
     /// money is paid, which clears any debt first. It adds no copy to the inventory: parts are bought in the Shop.

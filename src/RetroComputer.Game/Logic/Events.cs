@@ -109,7 +109,9 @@ public sealed record SourceAssembled(long CommandId, IReadOnlyList<AssemblerErro
 /// <param name="CareerId">The career's id.</param>
 /// <param name="DrawerLayout">Where the panels of its drawers sat; <see langword="null"/> for the default arrangement.</param>
 /// <param name="InstructionPanel">What its Instruction panel showed; <see langword="null"/> if it kept nothing of it.</param>
-public sealed record CareerOpened(long CommandId, string CareerId, DrawerLayout? DrawerLayout, InstructionPanelState? InstructionPanel) : GameEvent;
+/// <param name="DatasheetPanel">What its Datasheet showed; <see langword="null"/> if it kept nothing of it.</param>
+/// <param name="OpcodeSheetPanel">What its Opcode sheet showed; <see langword="null"/> if it kept nothing of it.</param>
+public sealed record CareerOpened(long CommandId, string CareerId, DrawerLayout? DrawerLayout, InstructionPanelState? InstructionPanel, DatasheetPanelState? DatasheetPanel = null, OpcodeSheetPanelState? OpcodeSheetPanel = null) : GameEvent;
 
 /// <summary>The career could not be saved; the game goes on and tries again at the next save.</summary>
 /// <param name="CareerId">The career's id.</param>

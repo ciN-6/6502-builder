@@ -9,7 +9,7 @@ public sealed class OldstyleAssemblerTests
         Array.Fill(opcodes, new OpcodeData(null, AddressingMode.Implied, 1, 2));
         opcodes[0xEA] = new OpcodeData("NOP", AddressingMode.Implied, 1, 2);
         opcodes[0xA9] = new OpcodeData("LDA", AddressingMode.Immediate, 2, 2);
-        var assembler = new OldstyleAssembler(new OpcodeTable(opcodes));
+        var assembler = new OldstyleAssembler(OpcodeTableTests.Table(opcodes));
 
         var result = assembler.Assemble("  .org $8000\n  lda #$42\n  nop\n");
 
@@ -27,7 +27,7 @@ public sealed class OldstyleAssemblerTests
     {
         var opcodes = new OpcodeData[256];
         Array.Fill(opcodes, new OpcodeData(null, AddressingMode.Implied, 1, 2));
-        var assembler = new OldstyleAssembler(new OpcodeTable(opcodes));
+        var assembler = new OldstyleAssembler(OpcodeTableTests.Table(opcodes));
 
         var result = assembler.Assemble("  nop\n");
 

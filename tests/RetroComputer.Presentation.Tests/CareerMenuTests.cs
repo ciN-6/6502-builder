@@ -171,7 +171,7 @@ public sealed class CareerMenuTests : IDisposable
         var drawers = Career(shell).Drawers;
         Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction], drawers.Left.Tabs.Select(tab => tab.Id));
         Assert.Equal(CorePanels.Instruction, drawers.Left.ActiveTab?.Id);
-        Assert.Equal([CorePanels.TechTree], drawers.Right.Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], drawers.Right.Tabs.Select(tab => tab.Id));
         Assert.Equal(500, drawers.Right.Size);
         Assert.False(drawers.Bottom.IsOpen);
         Assert.Same(Career(shell).Workbench.Inventory, drawers.Left.Tabs[0].Content);

@@ -35,6 +35,9 @@ public sealed partial class App : Application
     /// <summary>The techs' explanations in the mods loaded, read once at startup for their errors.</summary>
     public TechExplanations Explanations { get; private set; } = null!;
 
+    /// <summary>The parts' datasheet texts in the mods loaded, read once at startup for their errors.</summary>
+    public PartDatasheets Datasheets { get; private set; } = null!;
+
     /// <summary>The sketches in the mods loaded, read once at startup.</summary>
     public Sketches Sketches { get; private set; } = Sketches.None;
 
@@ -45,6 +48,7 @@ public sealed partial class App : Application
         foreach (var mod in Mods.Mods)
             Localizer.AddModTables(mod.Folder);
         Explanations = TechExplanations.Load(Mods, Localizer);
+        Datasheets = PartDatasheets.Load(Mods, Localizer);
         Sketches = Sketches.Load(Mods);
         AvaloniaXamlLoader.Load(this);
     }
@@ -99,7 +103,7 @@ public sealed partial class App : Application
         var window = new MainWindow();
         window.DataContext = new ShellViewModel(
             Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches,
-            openFolder: openFolder ?? (path => OpenInFileExplorer(window, path)));
+            openFolder: openFolder ?? (path => OpenInFileExplorer(window, path)), datasheets: Datasheets);
         return window;
     }
 

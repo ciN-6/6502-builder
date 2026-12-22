@@ -34,6 +34,14 @@ public sealed record SetDrawerLayout(long Id, DrawerLayout Layout) : Command(Id)
 /// <param name="State">What it shows.</param>
 public sealed record SetInstructionPanel(long Id, InstructionPanelState State) : Command(Id);
 
+/// <summary>What the career's Datasheet shows now, to save with the career.</summary>
+/// <param name="State">What it shows.</param>
+public sealed record SetDatasheetPanel(long Id, DatasheetPanelState State) : Command(Id);
+
+/// <summary>What the career's Opcode sheet shows now, to save with the career.</summary>
+/// <param name="State">What it shows.</param>
+public sealed record SetOpcodeSheetPanel(long Id, OpcodeSheetPanelState State) : Command(Id);
+
 /// <summary>Places a part, taking one copy of it from the inventory.</summary>
 /// <param name="PlacedId">Its id in the build, not yet taken by a part or a wire.</param>
 /// <param name="PartId">The id of the part: <c>core.w65c02s</c>.</param>

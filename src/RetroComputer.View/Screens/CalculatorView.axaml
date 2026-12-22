@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             x:Class="RetroComputer.View.Screens.CalculatorView"
+             x:DataType="panels:CalculatorViewModel">
+
+  <!-- The Calculator: A and B each in binary, hex and decimal, editable in any of them (a text that is no value gets a
+       red border); the width, the reading and the operation above; the result and its flags C, Z, N, V below. -->
+  <UserControl.Styles>
+    <Style Selector="TextBox.value">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.value.invalid">
+      <Setter Property="BorderBrush" Value="#E04040" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.flag">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.flag.set">
+      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="8">
+      <TextBlock Text="{l:T core.ui.panel.calculator}" FontSize="15" FontWeight="SemiBold" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="label" Text="{l:T core.ui.calculator.width}" />
+        <RadioButton x:Name="Bits8" GroupName="CalculatorWidth" Content="{l:T core.ui.calculator.bits-8}"
+                     IsChecked="{Binding !IsWord, Mode=TwoWay}" />
+        <RadioButton x:Name="Bits16" GroupName="CalculatorWidth" Content="{l:T core.ui.calculator.bits-16}"
+                     IsChecked="{Binding IsWord, Mode=TwoWay}" />
+        <CheckBox x:Name="SignedBox" Content="{l:T core.ui.calculator.signed}" IsChecked="{Binding IsSigned}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="4" RowSpacing="4">
+        <TextBlock Grid.Column="1" Classes="label" Text="{l:T core.ui.calculator.binary}" />
+        <TextBlock Grid.Column="2" Classes="label" Text="{l:T core.ui.calculator.hex}" />
+        <TextBlock Grid.Column="3" Classes="label" Text="{l:T core.ui.calculator.decimal}" />
+    <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:T core.ui.calculator.a}" />
+    <TextBox x:Name="ABinary" Grid.Row="1" Grid.Column="1" Classes="value" Classes.invalid="{Binding A.BinaryInvalid}" Text="{Binding A.Binary, Mode=TwoWay}" />
+    <TextBox x:Name="AHex" Grid.Row="1" Grid.Column="2" Classes="value" Classes.invalid="{Binding A.HexInvalid}" Text="{Binding A.Hex, Mode=TwoWay}" />
+    <TextBox x:Name="ADecimal" Grid.Row="1" Grid.Column="3" Classes="value" Classes.invalid="{Binding A.DecimalInvalid}" Text="{Binding A.Decimal, Mode=TwoWay}" />
+    <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{l:T core.ui.calculator.b}" />
+    <TextBox x:Name="BBinary" Grid.Row="2" Grid.Column="1" Classes="value" Classes.invalid="{Binding B.BinaryInvalid}" Text="{Binding B.Binary, Mode=TwoWay}" />
+    <TextBox x:Name="BHex" Grid.Row="2" Grid.Column="2" Classes="value" Classes.invalid="{Binding B.HexInvalid}" Text="{Binding B.Hex, Mode=TwoWay}" />
+    <TextBox x:Name="BDecimal" Grid.Row="2" Grid.Column="3" Classes="value" Classes.invalid="{Binding B.DecimalInvalid}" Text="{Binding B.Decimal, Mode=TwoWay}" />
+    <TextBlock Grid.Row="3" Grid.Column="0" Classes="label" Text="{l:T core.ui.calculator.result}" />
+    <TextBox x:Name="ResultBinary" Grid.Row="3" Grid.Column="1" Classes="value" Classes.invalid="{Binding Result.BinaryInvalid}" Text="{Binding Result.Binary, Mode=TwoWay}" IsReadOnly="True" />
+    <TextBox x:Name="ResultHex" Grid.Row="3" Grid.Column="2" Classes="value" Classes.invalid="{Binding Result.HexInvalid}" Text="{Binding Result.Hex, Mode=TwoWay}" IsReadOnly="True" />
+    <TextBox x:Name="ResultDecimal" Grid.Row="3" Grid.Column="3" Classes="value" Classes.invalid="{Binding Result.DecimalInvalid}" Text="{Binding Result.Decimal, Mode=TwoWay}" IsReadOnly="True" />
+      </Grid>
+      <TextBlock Classes="label" Text="{l:T core.ui.calculator.operation}" />
+      <ListBox x:Name="OperationList" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="panels:CalculatorOperationItem">
+            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource MonospaceFont}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <CheckBox x:Name="CarryInBox" Content="{l:T core.ui.calculator.carry-in}" IsChecked="{Binding CarryIn}" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Classes="label" Text="{l:T core.ui.calculator.flags}" />
+        <TextBlock x:Name="CarryFlag" Classes="flag" Classes.set="{Binding Carry}" Text="C" />
+        <TextBlock x:Name="ZeroFlag" Classes="flag" Classes.set="{Binding Zero}" Text="Z" />
+        <TextBlock x:Name="NegativeFlag" Classes="flag" Classes.set="{Binding Negative}" Text="N" />
+        <TextBlock x:Name="OverflowFlag" Classes="flag" Classes.set="{Binding Overflow}" Text="V" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

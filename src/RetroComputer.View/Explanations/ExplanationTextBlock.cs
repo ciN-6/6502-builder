@@ -22,14 +22,18 @@ public sealed class ExplanationTextBlock : SelectableTextBlock
 
     private readonly List<(int Start, int End, ReferenceTarget Target)> _references = [];
     private readonly StringBuilder _text = new();
+    private readonly Action<ReferenceTarget>? _datasheet;
     private ReferenceTarget? _hovered;
 
     /// <param name="inlines">What it says.</param>
     /// <param name="hovered">Told of the reference under the pointer each time it changes, or of none.</param>
-    public ExplanationTextBlock(IReadOnlyList<ExplanationInline> inlines, Action<ReferenceTarget?> hovered)
+    /// <param name="datasheet">Told of the part whose Datasheet the context menu of a reference asked for; with none, a reference has no menu.</param>
+    public ExplanationTextBlock(IReadOnlyList<ExplanationInline> inlines, Action<ReferenceTarget?> hovered, Action<ReferenceTarget>? datasheet = null)
     {
         ArgumentNullException.ThrowIfNull(inlines);
         Hovered = hovered;
+        _datasheet = datasheet;
+        AddHandler(ContextRequestedEvent, OnContextRequested, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         TextWrapping = TextWrapping.Wrap;
         Inlines = [];
         foreach (var inline in inlines)
@@ -66,6 +70,26 @@ public sealed class ExplanationTextBlock : SelectableTextBlock
 
         return null;
     }
+
+    /// <summary>
+    /// A context menu over a reference offers "Datasheet", which asks for the part it points at; elsewhere in the text the menu
+    /// is the text's own.
+    /// </summary>
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (_datasheet is { } datasheet && e.TryGetPosition(this, out var at) && ReferenceAt(at) is { } target)
+        {
+            var item = new MenuItem { Header = Localizer?["core.ui.part.datasheet"] ?? "Datasheet", Classes = { "datasheet" } };
+            item.Click += (_, _) => datasheet(target);
+            ContextMenu = new ContextMenu { Items = { item } };
+        }
+        else
+        {
+            ContextMenu = null;
+        }
+    }
+
+    private static Presentation.Localization.Localizer? Localizer => (Application.Current as App)?.Localizer;
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {

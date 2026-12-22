@@ -398,6 +398,48 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void Every_datasheet_text_of_core_reads_with_no_error_and_the_W65C02S_has_one_in_English()
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        var datasheets = PartDatasheets.Load(Loaded, localizer);
+
+        Assert.True(datasheets.Errors.Count == 0, string.Join(Environment.NewLine, datasheets.Errors.Select(error => error.Error)));
+        var document = datasheets.Document("core.w65c02s");
+        Assert.NotNull(document);
+        Assert.Contains(document.Blocks, block => block is Figure { Kind: "pinout" });
+    }
+
+    /// <summary>The parts whose generated datasheet is enough: no written part.</summary>
+    private static readonly string[] PartsWithoutText =
+    [
+        "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
+        "core.resistor-1k", "core.resistor-220", "core.wire",
+    ];
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void Every_part_of_core_that_needs_a_datasheet_text_has_one_that_reads_with_no_error_in_each_language(string language)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+        var datasheets = PartDatasheets.Load(Loaded, localizer);
+
+        Assert.True(datasheets.Errors.Count == 0, string.Join(Environment.NewLine, datasheets.Errors.Select(error => error.Error)));
+        Assert.Equal(PartsWithoutText.Order(StringComparer.Ordinal), datasheets.Missing(language));
+        foreach (var part in Loaded.Parts.Parts.Select(part => part.Data.Id).Except(PartsWithoutText))
+        {
+            var document = datasheets.Document(part);
+            Assert.NotNull(document);
+            Assert.NotEmpty(document.Blocks);
+            Assert.DoesNotContain(document.Blocks, block => block is RawText);
+            Assert.Contains(document.Blocks, block => block is Heading);
+        }
+    }
+
+    [Fact]
     public void No_tech_of_core_misses_an_explanation_in_a_language_core_ships()
     {
         var explanations = Explanations();
@@ -547,4 +589,25 @@ public sealed class CoreModTests
         Emphasis emphasis => TextOf(emphasis.Inlines),
         _ => "",
     }));
+
+    [Fact]
+    public void Every_mnemonic_of_the_W65C02S_has_its_description_in_English_and_in_French_and_its_flags()
+    {
+        Assert.True(Loaded.Parts.TryGet("core.w65c02s", out var cpu));
+        var table = cpu.Data.Opcodes!;
+        var tables = new[] { "en", "fr" }.ToDictionary(
+            language => language,
+            language => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", language + ".json")))!);
+
+        Assert.Equal(98, table.Mnemonics.Count);
+        foreach (var (mnemonic, data) in table.Mnemonics)
+        {
+            foreach (var (language, strings) in tables)
+                Assert.True(strings.TryGetValue(data.DescriptionKey, out var text) && text.Length > 0, $"{mnemonic} has no {language} description {data.DescriptionKey}.");
+        }
+
+        Assert.Equal(StatusFlags.Negative | StatusFlags.Zero | StatusFlags.Carry, table.Mnemonics["ASL"].Modifies);
+        Assert.Equal(StatusFlags.None, table.Mnemonics["STA"].Modifies);
+        Assert.Equal(StatusFlags.Zero, table.Mnemonics["TSB"].Modifies);
+    }
 }

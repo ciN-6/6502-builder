@@ -1059,6 +1059,26 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>A part clicked on the workbench, such as an instrument whose face opens.</summary>
     public event EventHandler<TopologyPart>? PartClicked;
 
+    /// <summary>The player asked, in the context menu of a part, to read its Datasheet; carries the part's id.</summary>
+    public event EventHandler<string>? DatasheetRequested;
+
+    /// <summary>The player asks to read the Datasheet of a part.</summary>
+    public void RequestDatasheet(string partId)
+    {
+        ArgumentNullException.ThrowIfNull(partId);
+        DatasheetRequested?.Invoke(this, partId);
+    }
+
+    /// <summary>Asks for the Datasheet of the part placed under a point, if there is one; wires are not asked for.</summary>
+    /// <returns>Whether a part was there.</returns>
+    public bool RequestDatasheetAt(PaintPoint at)
+    {
+        if (Layout.PartAt(at) is not { } part)
+            return false;
+        RequestDatasheet(part.Part.Part.PartId);
+        return true;
+    }
+
     /// <summary>A click on the workbench: selects the part or wire under the pointer, or nothing.</summary>
     public void Select(PaintPoint at)
     {

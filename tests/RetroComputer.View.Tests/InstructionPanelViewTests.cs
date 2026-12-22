@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input.Platform;
@@ -10,6 +12,7 @@ using AvaloniaEdit;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Mods;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Panels;
 using RetroComputer.Presentation.Screens;
@@ -70,7 +73,7 @@ public sealed class InstructionPanelViewTests : IDisposable
         var explanations = TechExplanations.Load(CurrentApp.Mods with { Mods = [.. CurrentApp.Mods.Mods, manifest] }, CurrentApp.Localizer);
         Assert.Empty(explanations.Errors);
 
-        var shell = new ShellViewModel(CurrentApp.Localizer, quit: () => { }, _logic, CurrentApp.Mods.Parts, explanations: explanations, techs: CurrentApp.Mods.Techs);
+        var shell = new ShellViewModel(CurrentApp.Localizer, quit: () => { }, _logic, CurrentApp.Mods.Parts, explanations: explanations, datasheets: PartDatasheets.Load(CurrentApp.Mods, CurrentApp.Localizer), techs: CurrentApp.Mods.Techs);
         _window = new MainWindow { DataContext = shell };
         _window.Show();
         Click(_window, Find<Button>(_window, "NewCareerButton"));
@@ -199,6 +202,38 @@ public sealed class InstructionPanelViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Null(Career.Instruction.Hovered);
         Assert.Empty(Find<EffectsLayer>(_window, "Effects").Highlights.Pins);
+    }
+
+    [AvaloniaFact]
+    public void The_context_menu_of_a_reference_opens_the_Datasheet_of_its_part_and_elsewhere_in_the_text_has_no_Datasheet()
+    {
+        var paragraph = Block<ExplanationTextBlock>(1);
+        Assert.NotEqual(CorePanels.Datasheet, Career.Drawers.Right.ActiveTab?.Id);
+
+        // Off a reference: the text's own menu, with no Datasheet in it.
+        var elsewhere = OnScreen(paragraph, "paragraph");
+        _window.MouseDown(elsewhere, MouseButton.Right);
+        _window.MouseUp(elsewhere, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(paragraph.ContextMenu?.Items.OfType<MenuItem>() ?? [], item => item.Classes.Contains("datasheet"));
+        Assert.Null(Career.Datasheet.PartId);
+        paragraph.ContextFlyout?.Hide();
+        paragraph.ContextMenu?.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        // On the reference to the part: "Datasheet", in the player's language.
+        var onPart = OnScreen(paragraph, "W65C02S");
+        _window.MouseDown(onPart, MouseButton.Right);
+        _window.MouseUp(onPart, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        var item = Assert.Single(paragraph.ContextMenu!.Items.OfType<MenuItem>());
+        Assert.Equal("Datasheet", item.Header);
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Cpu, Career.Datasheet.PartId);
+        Assert.True(Career.Drawers.Right.IsOpen);
+        Assert.Equal(CorePanels.Datasheet, Career.Drawers.Right.ActiveTab?.Id);
     }
 
     /// <summary>The middle of the first letter after the start of <paramref name="word"/> in a block of text, in the window.</summary>

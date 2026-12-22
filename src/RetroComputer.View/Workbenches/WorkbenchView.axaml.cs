@@ -216,6 +216,13 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             e.Handled = true;
             return;
         }
+        else if (point.Properties.IsRightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            // Shift and a right click on a part open its context menu, where a right click alone removes it.
+            OpenPartMenu(workbench, at);
+            e.Handled = true;
+            return;
+        }
         else if (point.Properties.IsRightButtonPressed)
         {
             // With a part in hand, the career screen empties it, and nothing is removed.
@@ -262,6 +269,21 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Handled = true;
         UpdateNetTrace();
     }
+
+    /// <summary>The context menu of the part under a point of the viewport: "Datasheet", which opens the part's Datasheet. None where no part is.</summary>
+    private void OpenPartMenu(WorkbenchViewModel workbench, Point at)
+    {
+        var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
+        if (workbench.Layout.PartAt(onWorkbench) is null)
+            return;
+        var item = new MenuItem { Header = (Application.Current as App)?.Localizer["core.ui.part.datasheet"] ?? "Datasheet", Classes = { "datasheet" } };
+        item.Click += (_, _) => workbench.RequestDatasheetAt(onWorkbench);
+        PartMenu = new ContextMenu { Items = { item } };
+        PartMenu.Open(Viewport);
+    }
+
+    /// <summary>The menu opened over a part, kept for whoever drives the view.</summary>
+    public ContextMenu? PartMenu { get; private set; }
 
     /// <summary>The pin under the pointer is named whatever the hand holds; with a part in hand, its preview marks the holes instead.</summary>
     private void UpdateHoveredPin()

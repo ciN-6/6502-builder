@@ -381,6 +381,16 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         HintsChanged(textsToo: true);
     }
 
+    /// <summary>The player asked, in the context menu of a part, to read its Datasheet; carries the part's id.</summary>
+    public event EventHandler<string>? DatasheetRequested;
+
+    /// <summary>The player asks to read the Datasheet of a part.</summary>
+    public void RequestDatasheet(string partId)
+    {
+        ArgumentNullException.ThrowIfNull(partId);
+        DatasheetRequested?.Invoke(this, partId);
+    }
+
     /// <summary>The pointer over a reference of the explanation, or over none.</summary>
     public void Hover(ReferenceTarget? target)
     {
