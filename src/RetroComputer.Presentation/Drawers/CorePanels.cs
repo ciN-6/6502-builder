@@ -12,6 +12,7 @@ public static class CorePanels
     public const string Editor = "core.editor";
     public const string Calculator = "core.calculator";
     public const string Datasheet = "core.datasheet";
+    public const string OpcodeSheet = "core.opcode-sheet";
 
     /// <summary>The Editor's Assembly tab: not a panel of its own, but a tech opens it as one, by this id.</summary>
     public const string EditorAssembly = "core.editor.assembly";
@@ -35,6 +36,7 @@ public static class CorePanels
         new(Editor, "core.ui.panel.editor", DrawerSide.Right),
         new(Calculator, "core.ui.panel.calculator", DrawerSide.Right),
         new(Datasheet, "core.ui.panel.datasheet", DrawerSide.Right),
+        new(OpcodeSheet, "core.ui.panel.opcode-sheet", DrawerSide.Right),
         new(Console, "core.ui.panel.console", DrawerSide.Bottom),
         new(ArduinoMegaFace, "core.ui.panel.arduino-mega", DrawerSide.Top),
         new(ProgrammerFace, "core.ui.panel.programmer", DrawerSide.Top),

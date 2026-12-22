@@ -40,6 +40,9 @@ internal sealed class CareerFile
     /// <summary>What its Datasheet shows; none until the view says.</summary>
     public DatasheetPanelFile? DatasheetPanel { get; init; }
 
+    /// <summary>What its Opcode sheet shows; none until the view says.</summary>
+    public OpcodeSheetPanelFile? OpcodeSheetPanel { get; init; }
+
     /// <summary>The Editor's image, its 32 KiB in base 64; none while it is erased.</summary>
     public string? Editor { get; init; }
 
@@ -123,6 +126,15 @@ internal sealed class DatasheetPanelFile
 {
     /// <summary>The part whose datasheet it shows; none while it shows none.</summary>
     public string? ShownPart { get; init; }
+}
+
+internal sealed class OpcodeSheetPanelFile
+{
+    /// <summary>The processor whose instruction set it shows; none while it shows none.</summary>
+    public string? Processor { get; init; }
+
+    /// <summary>How the player reads it.</summary>
+    public OpcodeSheetMode Mode { get; init; }
 }
 
 internal sealed class DrawerFile

@@ -130,6 +130,9 @@
                         <DataTemplate DataType="panels:DatasheetViewModel">
                           <views:DatasheetView />
                         </DataTemplate>
+                        <DataTemplate DataType="panels:OpcodeSheetViewModel">
+                          <views:OpcodeSheetView />
+                        </DataTemplate>
                         <DataTemplate DataType="panels:ConsoleViewModel">
                           <views:ConsoleView />
                         </DataTemplate>

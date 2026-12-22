@@ -555,4 +555,25 @@ public sealed class CoreModTests
         Emphasis emphasis => TextOf(emphasis.Inlines),
         _ => "",
     }));
+
+    [Fact]
+    public void Every_mnemonic_of_the_W65C02S_has_its_description_in_English_and_in_French_and_its_flags()
+    {
+        Assert.True(Loaded.Parts.TryGet("core.w65c02s", out var cpu));
+        var table = cpu.Data.Opcodes!;
+        var tables = new[] { "en", "fr" }.ToDictionary(
+            language => language,
+            language => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", language + ".json")))!);
+
+        Assert.Equal(98, table.Mnemonics.Count);
+        foreach (var (mnemonic, data) in table.Mnemonics)
+        {
+            foreach (var (language, strings) in tables)
+                Assert.True(strings.TryGetValue(data.DescriptionKey, out var text) && text.Length > 0, $"{mnemonic} has no {language} description {data.DescriptionKey}.");
+        }
+
+        Assert.Equal(StatusFlags.Negative | StatusFlags.Zero | StatusFlags.Carry, table.Mnemonics["ASL"].Modifies);
+        Assert.Equal(StatusFlags.None, table.Mnemonics["STA"].Modifies);
+        Assert.Equal(StatusFlags.Zero, table.Mnemonics["TSB"].Modifies);
+    }
 }

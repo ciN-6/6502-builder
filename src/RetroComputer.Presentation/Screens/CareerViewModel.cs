@@ -57,7 +57,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -92,6 +92,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Calculator, Calculator);
         Datasheet = new DatasheetViewModel(datasheets, new KnownParts(parts, _techs), parts);
         Drawers.SetPanelContent(CorePanels.Datasheet, Datasheet);
+        OpcodeSheet = new OpcodeSheetViewModel(localizer, new KnownParts(parts, _techs), parts);
+        Drawers.SetPanelContent(CorePanels.OpcodeSheet, OpcodeSheet);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
@@ -112,6 +114,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Datasheet: one part the player knows, what the game draws from its data and what its mod wrote of it.</summary>
     public DatasheetViewModel Datasheet { get; }
+
+    /// <summary>The Opcode sheet: the instruction set of a processor the player knows, by mnemonic or as a grid.</summary>
+    public OpcodeSheetViewModel OpcodeSheet { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }
@@ -234,6 +239,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Datasheet.Update(snapshot.Career);
         Datasheet.OnPartsPlaced(snapshot.Topology.Parts);
         SendDatasheetPanelIfChanged();
+        OpcodeSheet.Update(snapshot.Career);
+        OpcodeSheet.OnPartsPlaced(snapshot.Topology.Parts);
+        SendOpcodeSheetPanelIfChanged();
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
         Editor.OnSnapshot(snapshot);
@@ -397,6 +405,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
                     Instruction.Restore(panel);
                 if (opened.DatasheetPanel is { } datasheet)
                     Datasheet.Restore(datasheet);
+                if (opened.OpcodeSheetPanel is { } opcodeSheet)
+                    OpcodeSheet.Restore(opcodeSheet);
                 break;
             case Undone undone:
                 UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))));
@@ -452,6 +462,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         if (Datasheet.TryTakeState(out var state))
             _channels.Send(id => new SetDatasheetPanel(id, state));
+    }
+
+    /// <summary>Sends the processor and the reading of the Opcode sheet to be saved with the career, if they changed since last sent.</summary>
+    private void SendOpcodeSheetPanelIfChanged()
+    {
+        if (OpcodeSheet.TryTakeState(out var state))
+            _channels.Send(id => new SetOpcodeSheetPanel(id, state));
     }
 
     private void OnLayoutChanged(object? sender, EventArgs e) => _layoutChanged = true;
@@ -541,9 +558,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
         SendLayoutIfChanged();
         SendInstructionPanelIfChanged();
         SendDatasheetPanelIfChanged();
+        SendOpcodeSheetPanelIfChanged();
         IsPowered = false;
         Instruction.Dispose();
         Datasheet.Dispose();
+        OpcodeSheet.Dispose();
         TechTree.Dispose();
         Console.Dispose();
         ProgrammerFace.Dispose();

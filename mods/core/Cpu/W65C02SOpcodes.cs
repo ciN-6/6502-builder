@@ -29,9 +29,9 @@ internal static class W65C02SOpcodes
         new("TSB", AddressingMode.Absolute, 3, 6), // $0C
         new("ORA", AddressingMode.Absolute, 3, 4), // $0D
         new("ASL", AddressingMode.Absolute, 3, 6), // $0E
-        new("BBR0", AddressingMode.ZeroPageRelative, 3, 5), // $0F
-        new("BPL", AddressingMode.Relative, 2, 2), // $10
-        new("ORA", AddressingMode.ZeroPageIndirectY, 2, 5), // $11
+        new("BBR0", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $0F
+        new("BPL", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $10
+        new("ORA", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $11
         new("ORA", AddressingMode.ZeroPageIndirect, 2, 5), // $12
         new(null, AddressingMode.Implied, 1, 1), // $13
         new("TRB", AddressingMode.ZeroPage, 2, 5), // $14
@@ -39,13 +39,13 @@ internal static class W65C02SOpcodes
         new("ASL", AddressingMode.ZeroPageX, 2, 6), // $16
         new("RMB1", AddressingMode.ZeroPage, 2, 5), // $17
         new("CLC", AddressingMode.Implied, 1, 2), // $18
-        new("ORA", AddressingMode.AbsoluteY, 3, 4), // $19
+        new("ORA", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $19
         new("INC", AddressingMode.Accumulator, 1, 2), // $1A
         new(null, AddressingMode.Implied, 1, 1), // $1B
         new("TRB", AddressingMode.Absolute, 3, 6), // $1C
-        new("ORA", AddressingMode.AbsoluteX, 3, 4), // $1D
-        new("ASL", AddressingMode.AbsoluteX, 3, 6), // $1E
-        new("BBR1", AddressingMode.ZeroPageRelative, 3, 5), // $1F
+        new("ORA", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $1D
+        new("ASL", AddressingMode.AbsoluteX, 3, 6, pageCrossedCycles: 1), // $1E
+        new("BBR1", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $1F
         new("JSR", AddressingMode.Absolute, 3, 6), // $20
         new("AND", AddressingMode.ZeroPageXIndirect, 2, 6), // $21
         new(null, AddressingMode.Immediate, 2, 2), // $22
@@ -61,9 +61,9 @@ internal static class W65C02SOpcodes
         new("BIT", AddressingMode.Absolute, 3, 4), // $2C
         new("AND", AddressingMode.Absolute, 3, 4), // $2D
         new("ROL", AddressingMode.Absolute, 3, 6), // $2E
-        new("BBR2", AddressingMode.ZeroPageRelative, 3, 5), // $2F
-        new("BMI", AddressingMode.Relative, 2, 2), // $30
-        new("AND", AddressingMode.ZeroPageIndirectY, 2, 5), // $31
+        new("BBR2", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $2F
+        new("BMI", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $30
+        new("AND", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $31
         new("AND", AddressingMode.ZeroPageIndirect, 2, 5), // $32
         new(null, AddressingMode.Implied, 1, 1), // $33
         new("BIT", AddressingMode.ZeroPageX, 2, 4), // $34
@@ -71,13 +71,13 @@ internal static class W65C02SOpcodes
         new("ROL", AddressingMode.ZeroPageX, 2, 6), // $36
         new("RMB3", AddressingMode.ZeroPage, 2, 5), // $37
         new("SEC", AddressingMode.Implied, 1, 2), // $38
-        new("AND", AddressingMode.AbsoluteY, 3, 4), // $39
+        new("AND", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $39
         new("DEC", AddressingMode.Accumulator, 1, 2), // $3A
         new(null, AddressingMode.Implied, 1, 1), // $3B
-        new("BIT", AddressingMode.AbsoluteX, 3, 4), // $3C
-        new("AND", AddressingMode.AbsoluteX, 3, 4), // $3D
-        new("ROL", AddressingMode.AbsoluteX, 3, 6), // $3E
-        new("BBR3", AddressingMode.ZeroPageRelative, 3, 5), // $3F
+        new("BIT", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $3C
+        new("AND", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $3D
+        new("ROL", AddressingMode.AbsoluteX, 3, 6, pageCrossedCycles: 1), // $3E
+        new("BBR3", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $3F
         new("RTI", AddressingMode.Stack, 1, 6), // $40
         new("EOR", AddressingMode.ZeroPageXIndirect, 2, 6), // $41
         new(null, AddressingMode.Immediate, 2, 2), // $42
@@ -93,9 +93,9 @@ internal static class W65C02SOpcodes
         new("JMP", AddressingMode.Absolute, 3, 3), // $4C
         new("EOR", AddressingMode.Absolute, 3, 4), // $4D
         new("LSR", AddressingMode.Absolute, 3, 6), // $4E
-        new("BBR4", AddressingMode.ZeroPageRelative, 3, 5), // $4F
-        new("BVC", AddressingMode.Relative, 2, 2), // $50
-        new("EOR", AddressingMode.ZeroPageIndirectY, 2, 5), // $51
+        new("BBR4", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $4F
+        new("BVC", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $50
+        new("EOR", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $51
         new("EOR", AddressingMode.ZeroPageIndirect, 2, 5), // $52
         new(null, AddressingMode.Implied, 1, 1), // $53
         new(null, AddressingMode.ZeroPageX, 2, 4), // $54
@@ -103,13 +103,13 @@ internal static class W65C02SOpcodes
         new("LSR", AddressingMode.ZeroPageX, 2, 6), // $56
         new("RMB5", AddressingMode.ZeroPage, 2, 5), // $57
         new("CLI", AddressingMode.Implied, 1, 2), // $58
-        new("EOR", AddressingMode.AbsoluteY, 3, 4), // $59
+        new("EOR", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $59
         new("PHY", AddressingMode.Stack, 1, 3), // $5A
         new(null, AddressingMode.Implied, 1, 1), // $5B
         new(null, AddressingMode.Absolute, 3, 4), // $5C
-        new("EOR", AddressingMode.AbsoluteX, 3, 4), // $5D
-        new("LSR", AddressingMode.AbsoluteX, 3, 6), // $5E
-        new("BBR5", AddressingMode.ZeroPageRelative, 3, 5), // $5F
+        new("EOR", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $5D
+        new("LSR", AddressingMode.AbsoluteX, 3, 6, pageCrossedCycles: 1), // $5E
+        new("BBR5", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $5F
         new("RTS", AddressingMode.Stack, 1, 6), // $60
         new("ADC", AddressingMode.ZeroPageXIndirect, 2, 6), // $61
         new(null, AddressingMode.Immediate, 2, 2), // $62
@@ -125,9 +125,9 @@ internal static class W65C02SOpcodes
         new("JMP", AddressingMode.AbsoluteIndirect, 3, 6), // $6C
         new("ADC", AddressingMode.Absolute, 3, 4), // $6D
         new("ROR", AddressingMode.Absolute, 3, 6), // $6E
-        new("BBR6", AddressingMode.ZeroPageRelative, 3, 5), // $6F
-        new("BVS", AddressingMode.Relative, 2, 2), // $70
-        new("ADC", AddressingMode.ZeroPageIndirectY, 2, 5), // $71
+        new("BBR6", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $6F
+        new("BVS", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $70
+        new("ADC", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $71
         new("ADC", AddressingMode.ZeroPageIndirect, 2, 5), // $72
         new(null, AddressingMode.Implied, 1, 1), // $73
         new("STZ", AddressingMode.ZeroPageX, 2, 4), // $74
@@ -135,14 +135,14 @@ internal static class W65C02SOpcodes
         new("ROR", AddressingMode.ZeroPageX, 2, 6), // $76
         new("RMB7", AddressingMode.ZeroPage, 2, 5), // $77
         new("SEI", AddressingMode.Implied, 1, 2), // $78
-        new("ADC", AddressingMode.AbsoluteY, 3, 4), // $79
+        new("ADC", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $79
         new("PLY", AddressingMode.Stack, 1, 4), // $7A
         new(null, AddressingMode.Implied, 1, 1), // $7B
         new("JMP", AddressingMode.AbsoluteXIndirect, 3, 6), // $7C
-        new("ADC", AddressingMode.AbsoluteX, 3, 4), // $7D
-        new("ROR", AddressingMode.AbsoluteX, 3, 6), // $7E
-        new("BBR7", AddressingMode.ZeroPageRelative, 3, 5), // $7F
-        new("BRA", AddressingMode.Relative, 2, 3), // $80
+        new("ADC", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $7D
+        new("ROR", AddressingMode.AbsoluteX, 3, 6, pageCrossedCycles: 1), // $7E
+        new("BBR7", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $7F
+        new("BRA", AddressingMode.Relative, 2, 3, pageCrossedCycles: 1), // $80
         new("STA", AddressingMode.ZeroPageXIndirect, 2, 6), // $81
         new(null, AddressingMode.Immediate, 2, 2), // $82
         new(null, AddressingMode.Implied, 1, 1), // $83
@@ -157,8 +157,8 @@ internal static class W65C02SOpcodes
         new("STY", AddressingMode.Absolute, 3, 4), // $8C
         new("STA", AddressingMode.Absolute, 3, 4), // $8D
         new("STX", AddressingMode.Absolute, 3, 4), // $8E
-        new("BBS0", AddressingMode.ZeroPageRelative, 3, 5), // $8F
-        new("BCC", AddressingMode.Relative, 2, 2), // $90
+        new("BBS0", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $8F
+        new("BCC", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $90
         new("STA", AddressingMode.ZeroPageIndirectY, 2, 6), // $91
         new("STA", AddressingMode.ZeroPageIndirect, 2, 5), // $92
         new(null, AddressingMode.Implied, 1, 1), // $93
@@ -173,7 +173,7 @@ internal static class W65C02SOpcodes
         new("STZ", AddressingMode.Absolute, 3, 4), // $9C
         new("STA", AddressingMode.AbsoluteX, 3, 5), // $9D
         new("STZ", AddressingMode.AbsoluteX, 3, 5), // $9E
-        new("BBS1", AddressingMode.ZeroPageRelative, 3, 5), // $9F
+        new("BBS1", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $9F
         new("LDY", AddressingMode.Immediate, 2, 2), // $A0
         new("LDA", AddressingMode.ZeroPageXIndirect, 2, 6), // $A1
         new("LDX", AddressingMode.Immediate, 2, 2), // $A2
@@ -189,9 +189,9 @@ internal static class W65C02SOpcodes
         new("LDY", AddressingMode.Absolute, 3, 4), // $AC
         new("LDA", AddressingMode.Absolute, 3, 4), // $AD
         new("LDX", AddressingMode.Absolute, 3, 4), // $AE
-        new("BBS2", AddressingMode.ZeroPageRelative, 3, 5), // $AF
-        new("BCS", AddressingMode.Relative, 2, 2), // $B0
-        new("LDA", AddressingMode.ZeroPageIndirectY, 2, 5), // $B1
+        new("BBS2", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $AF
+        new("BCS", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $B0
+        new("LDA", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $B1
         new("LDA", AddressingMode.ZeroPageIndirect, 2, 5), // $B2
         new(null, AddressingMode.Implied, 1, 1), // $B3
         new("LDY", AddressingMode.ZeroPageX, 2, 4), // $B4
@@ -199,13 +199,13 @@ internal static class W65C02SOpcodes
         new("LDX", AddressingMode.ZeroPageY, 2, 4), // $B6
         new("SMB3", AddressingMode.ZeroPage, 2, 5), // $B7
         new("CLV", AddressingMode.Implied, 1, 2), // $B8
-        new("LDA", AddressingMode.AbsoluteY, 3, 4), // $B9
+        new("LDA", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $B9
         new("TSX", AddressingMode.Implied, 1, 2), // $BA
         new(null, AddressingMode.Implied, 1, 1), // $BB
-        new("LDY", AddressingMode.AbsoluteX, 3, 4), // $BC
-        new("LDA", AddressingMode.AbsoluteX, 3, 4), // $BD
-        new("LDX", AddressingMode.AbsoluteY, 3, 4), // $BE
-        new("BBS3", AddressingMode.ZeroPageRelative, 3, 5), // $BF
+        new("LDY", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $BC
+        new("LDA", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $BD
+        new("LDX", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $BE
+        new("BBS3", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $BF
         new("CPY", AddressingMode.Immediate, 2, 2), // $C0
         new("CMP", AddressingMode.ZeroPageXIndirect, 2, 6), // $C1
         new(null, AddressingMode.Immediate, 2, 2), // $C2
@@ -221,9 +221,9 @@ internal static class W65C02SOpcodes
         new("CPY", AddressingMode.Absolute, 3, 4), // $CC
         new("CMP", AddressingMode.Absolute, 3, 4), // $CD
         new("DEC", AddressingMode.Absolute, 3, 6), // $CE
-        new("BBS4", AddressingMode.ZeroPageRelative, 3, 5), // $CF
-        new("BNE", AddressingMode.Relative, 2, 2), // $D0
-        new("CMP", AddressingMode.ZeroPageIndirectY, 2, 5), // $D1
+        new("BBS4", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $CF
+        new("BNE", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $D0
+        new("CMP", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $D1
         new("CMP", AddressingMode.ZeroPageIndirect, 2, 5), // $D2
         new(null, AddressingMode.Implied, 1, 1), // $D3
         new(null, AddressingMode.ZeroPageX, 2, 4), // $D4
@@ -231,13 +231,13 @@ internal static class W65C02SOpcodes
         new("DEC", AddressingMode.ZeroPageX, 2, 6), // $D6
         new("SMB5", AddressingMode.ZeroPage, 2, 5), // $D7
         new("CLD", AddressingMode.Implied, 1, 2), // $D8
-        new("CMP", AddressingMode.AbsoluteY, 3, 4), // $D9
+        new("CMP", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $D9
         new("PHX", AddressingMode.Stack, 1, 3), // $DA
         new("STP", AddressingMode.Implied, 1, 3), // $DB
         new(null, AddressingMode.Absolute, 3, 4), // $DC
-        new("CMP", AddressingMode.AbsoluteX, 3, 4), // $DD
+        new("CMP", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $DD
         new("DEC", AddressingMode.AbsoluteX, 3, 7), // $DE
-        new("BBS5", AddressingMode.ZeroPageRelative, 3, 5), // $DF
+        new("BBS5", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $DF
         new("CPX", AddressingMode.Immediate, 2, 2), // $E0
         new("SBC", AddressingMode.ZeroPageXIndirect, 2, 6), // $E1
         new(null, AddressingMode.Immediate, 2, 2), // $E2
@@ -253,9 +253,9 @@ internal static class W65C02SOpcodes
         new("CPX", AddressingMode.Absolute, 3, 4), // $EC
         new("SBC", AddressingMode.Absolute, 3, 4), // $ED
         new("INC", AddressingMode.Absolute, 3, 6), // $EE
-        new("BBS6", AddressingMode.ZeroPageRelative, 3, 5), // $EF
-        new("BEQ", AddressingMode.Relative, 2, 2), // $F0
-        new("SBC", AddressingMode.ZeroPageIndirectY, 2, 5), // $F1
+        new("BBS6", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1), // $EF
+        new("BEQ", AddressingMode.Relative, 2, 2, pageCrossedCycles: 1, branchTakenCycles: 1), // $F0
+        new("SBC", AddressingMode.ZeroPageIndirectY, 2, 5, pageCrossedCycles: 1), // $F1
         new("SBC", AddressingMode.ZeroPageIndirect, 2, 5), // $F2
         new(null, AddressingMode.Implied, 1, 1), // $F3
         new(null, AddressingMode.ZeroPageX, 2, 4), // $F4
@@ -263,12 +263,12 @@ internal static class W65C02SOpcodes
         new("INC", AddressingMode.ZeroPageX, 2, 6), // $F6
         new("SMB7", AddressingMode.ZeroPage, 2, 5), // $F7
         new("SED", AddressingMode.Implied, 1, 2), // $F8
-        new("SBC", AddressingMode.AbsoluteY, 3, 4), // $F9
+        new("SBC", AddressingMode.AbsoluteY, 3, 4, pageCrossedCycles: 1), // $F9
         new("PLX", AddressingMode.Stack, 1, 4), // $FA
         new(null, AddressingMode.Implied, 1, 1), // $FB
         new(null, AddressingMode.Absolute, 3, 4), // $FC
-        new("SBC", AddressingMode.AbsoluteX, 3, 4), // $FD
+        new("SBC", AddressingMode.AbsoluteX, 3, 4, pageCrossedCycles: 1), // $FD
         new("INC", AddressingMode.AbsoluteX, 3, 7), // $FE
-        new("BBS7", AddressingMode.ZeroPageRelative, 3, 5) // $FF
-    ]);
+        new("BBS7", AddressingMode.ZeroPageRelative, 3, 5, pageCrossedCycles: 1, branchTakenCycles: 1) // $FF
+    ], W65C02SMnemonics.All);
 }

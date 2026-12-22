@@ -112,6 +112,9 @@ public sealed class Career
     /// <summary>What its Datasheet shows; <see langword="null"/> until the view says.</summary>
     public DatasheetPanelState? DatasheetPanel { get; set; }
 
+    /// <summary>What its Opcode sheet shows; <see langword="null"/> until the view says.</summary>
+    public OpcodeSheetPanelState? OpcodeSheetPanel { get; set; }
+
     /// <summary>
     /// A part was placed on <paramref name="workbench"/>. On the main build, it fills for good the "part
     /// placed" unlock condition of each locked tech waiting for that part, whatever its grade; the part

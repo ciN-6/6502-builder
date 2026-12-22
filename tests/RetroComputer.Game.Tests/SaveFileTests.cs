@@ -176,6 +176,28 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void The_Opcode_sheet_s_processor_and_reading_make_the_round_trip_in_career_json_even_when_no_mod_gives_the_processor_any_more()
+    {
+        var career = new Career { OpcodeSheetPanel = new OpcodeSheetPanelState("some-mod.retired", OpcodeSheetMode.Grid) };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+
+        Assert.Contains("opcodeSheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).OpcodeSheetPanel;
+        Assert.Equal("some-mod.retired", loaded?.Processor);
+        Assert.Equal(OpcodeSheetMode.Grid, loaded?.Mode);
+    }
+
+    [Fact]
+    public void A_career_whose_Opcode_sheet_was_never_sent_keeps_nothing_of_it()
+    {
+        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
+
+        Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).OpcodeSheetPanel);
+        Assert.DoesNotContain("opcodeSheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
+    }
+
+    [Fact]
     public void A_career_whose_Datasheet_was_never_sent_keeps_nothing_of_it()
     {
         _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);

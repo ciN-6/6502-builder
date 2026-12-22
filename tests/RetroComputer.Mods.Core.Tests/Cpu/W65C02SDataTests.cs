@@ -106,6 +106,7 @@ public sealed class W65C02SDataTests
     [InlineData(0x02, null, AddressingMode.Immediate, 2, 2)]
     public void An_entry_matches_the_datasheet(int code, string? mnemonic, AddressingMode mode, int bytes, int cycles)
     {
-        Assert.Equal(new OpcodeData(mnemonic, mode, bytes, cycles), W65C02S.Opcodes[(byte)code]);
+        var entry = W65C02S.Opcodes[(byte)code];
+        Assert.Equal((mnemonic, mode, bytes, cycles), (entry.Mnemonic, entry.Mode, entry.Bytes, entry.Cycles));
     }
 }

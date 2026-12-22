@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             x:Class="RetroComputer.View.Screens.OpcodeSheetView"
+             x:DataType="panels:OpcodeSheetViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.flag">
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="TextBlock.flag.set">
+      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.cell">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="1" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cell.undefined">
+      <Setter Property="Opacity" Value="0.3" />
+    </Style>
+    <Style Selector="Border.chosenRow">
+      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- One instruction: the same card in both views. -->
+    <DataTemplate x:Key="OpcodeCard" x:DataType="panels:OpcodeMnemonicCard">
+      <StackPanel Margin="0,0,0,12" Spacing="3">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="heading" Text="{Binding Mnemonic}" FontFamily="{StaticResource MonospaceFont}" />
+          <ItemsControl ItemsSource="{Binding Flags}" VerticalAlignment="Center" ToolTip.Tip="{l:T core.ui.opcode-sheet.flags}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="panels:OpcodeFlag">
+                <TextBlock Classes="flag" Classes.set="{Binding Modified}" Text="{Binding Letter}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Modes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="panels:OpcodeModeRow">
+              <Border Classes.chosenRow="{Binding IsSelected}" Padding="2,1">
+                <StackPanel>
+                  <Grid ColumnDefinitions="38,52,*,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock Classes="mono" Text="{Binding OpcodeText}" />
+                    <TextBlock Grid.Column="1" Classes="mono muted" Text="{Binding Notation}" />
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="3" Classes="muted" Text="{Binding BytesText}" />
+                    <TextBlock Grid.Column="4" Classes="muted" Text="{Binding CyclesText}" />
+                  </Grid>
+                  <TextBlock Classes="muted" Margin="96,0,0,0" Text="{Binding AddedCycles}" TextWrapping="Wrap"
+                             IsVisible="{Binding AddedCycles, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- The Opcode sheet: above, the processor among those the player knows (no selector for a single one) and the way to read
+       it; under it, the instructions by mnemonic, each with its description, its flags and its addressing modes, or the grid of
+       the 256 opcodes with the card of the opcode chosen. -->
+  <Grid RowDefinitions="Auto,Auto,*">
+    <TextBlock x:Name="NoProcessor" Text="{l:T core.ui.opcode-sheet.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+               IsVisible="{Binding !HasProcessor}" />
+    <ComboBox x:Name="ProcessorChoice" Margin="0,0,8,6" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.opcode-sheet.choose}"
+              IsVisible="{Binding HasSelector}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Shown, Mode=TwoWay}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="panels:OpcodeSheetChoice">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding HasProcessor}">
+      <RadioButton x:Name="ByMnemonicChoice" GroupName="OpcodeSheetMode" Content="{l:T core.ui.opcode-sheet.by-mnemonic}"
+                   IsChecked="{Binding IsByMnemonic, Mode=TwoWay}" />
+      <RadioButton x:Name="GridChoice" GroupName="OpcodeSheetMode" Content="{l:T core.ui.opcode-sheet.grid}"
+                   IsChecked="{Binding IsGrid, Mode=TwoWay}" />
+    </StackPanel>
+
+    <!-- By mnemonic. -->
+    <ScrollViewer Grid.Row="2" x:Name="MnemonicScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsByMnemonic}">
+      <ItemsControl x:Name="Cards" Margin="0,0,8,12" ItemsSource="{Binding Cards}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="panels:OpcodeMnemonicCard">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource OpcodeCard}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- The grid: the row is the high nibble, the column the low one; under it, the card of the opcode chosen. -->
+    <ScrollViewer Grid.Row="2" x:Name="GridScroll" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding IsGrid}">
+      <StackPanel Margin="0,0,8,12" Spacing="10">
+        <StackPanel MinWidth="640">
+          <Grid ColumnDefinitions="22,*">
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding ColumnLabels}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="mono muted" Text="{Binding}" HorizontalAlignment="Center" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <ItemsControl x:Name="GridRows" ItemsSource="{Binding GridRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="panels:OpcodeGridRow">
+                <Grid ColumnDefinitions="22,*">
+                  <TextBlock Classes="mono muted" Text="{Binding Label}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="panels:OpcodeCell">
+                        <Button Classes="cell" Classes.undefined="{Binding IsUndefined}" Click="OnCellClick" ToolTip.Tip="{Binding OpcodeText}">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Mnemonic}" FontFamily="{StaticResource MonospaceFont}" FontSize="10" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding ModeText}" FontFamily="{StaticResource MonospaceFont}" FontSize="8"
+                                       Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <TextBlock x:Name="ChooseCell" Classes="muted" Text="{l:T core.ui.opcode-sheet.choose-cell}"
+                   IsVisible="{Binding SelectedOpcode, Converter={x:Static ObjectConverters.IsNull}}" />
+        <TextBlock x:Name="Undefined" Classes="muted" Text="{Binding SelectedUndefined}" TextWrapping="Wrap"
+                   IsVisible="{Binding SelectedUndefined, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ContentControl x:Name="SelectedCardView" Content="{Binding SelectedCard}" ContentTemplate="{StaticResource OpcodeCard}"
+                        IsVisible="{Binding SelectedCard, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
