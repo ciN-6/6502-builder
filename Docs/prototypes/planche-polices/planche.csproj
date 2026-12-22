@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" /><PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" /><PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <AvaloniaResource Include="Fonts\*" />
+  </ItemGroup>
+</Project>
