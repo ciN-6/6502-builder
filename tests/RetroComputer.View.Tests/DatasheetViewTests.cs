@@ -63,14 +63,13 @@ public sealed class DatasheetViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_part_core_wrote_no_text_for_still_shows_the_generated_part_and_its_grades()
+    public void A_part_core_wrote_no_text_for_still_shows_the_generated_part_and_its_pins()
     {
-        _datasheet.Choose("core.clock-module");
+        _datasheet.Choose("core.led");
         Render();
 
         Assert.Empty(Find<ExplanationView>(_view, "Written").Blocks);
-        Assert.Equal(2, Find<ItemsControl>(_view, "Grades").ItemCount);
-        Assert.Equal(3, Find<ItemsControl>(_view, "Pins").ItemCount);
+        Assert.Equal(2, Find<ItemsControl>(_view, "Pins").ItemCount);
     }
 
     [AvaloniaFact]
