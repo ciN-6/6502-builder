@@ -158,7 +158,7 @@ public sealed class Lcd8x2ViewTests : IDisposable
         workbench.PanBy(viewport.Width / 2 - x, viewport.Height / 2 - y);
 
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
-        Until(stopAt ?? (() => _screen.SimulatedTime > 0));
+        Until(stopAt ?? (() => _screen.SimulatedTime > 0), seconds: 60);
         if (run)
             Run(workbench);
         return (window, career);

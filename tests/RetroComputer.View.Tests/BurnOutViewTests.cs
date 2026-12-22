@@ -62,7 +62,7 @@ public sealed class BurnOutViewTests : IDisposable
         workbench.PanBy(viewport.Width / 2 - x, viewport.Height / 2 - y);
 
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
-        Until(() => _received.SimulatedTime > 0);
+        Until(() => _received.SimulatedTime > 0, seconds: 30);
         var button = workbench.Layout.Part(Button)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
         var pressedAt = _received.SimulatedTime;

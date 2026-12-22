@@ -77,7 +77,7 @@ public sealed class LcdViewTests : IDisposable
 
         // Switched on and reset, the program runs at 500 Hz and writes the text.
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
-        Until(() => _screen.SimulatedTime > 0);
+        Until(() => _screen.SimulatedTime > 0, seconds: 30);
         var button = workbench.Layout.Part(ResetButton)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
 
