@@ -4,11 +4,10 @@ namespace RetroComputer.Mods.Core.Cpu;
 
 /// <summary>The opcode table of the W65C02S, which its part declares and the assembler shares.</summary>
 /// <remarks>
-/// Frozen data, from the W65C02S datasheet and the reference behaviour in <c>game/js/cpu.js</c>, which the
-/// Harte and Klaus Dormann suites check. Cycles are those of the shortest path (no page crossed, no
-/// branch taken, binary mode). The 44 opcodes the datasheet leaves undefined have no mnemonic: the
-/// W65C02S runs them as no-operations of the bytes and cycles given. BRK moves the program counter two
-/// bytes on: the byte after it is skipped.
+/// Frozen data, from the W65C02S datasheet, which the Harte and Klaus Dormann suites check. Cycles are
+/// those of the shortest path (no page crossed, no branch taken, binary mode). The 44 opcodes the
+/// datasheet leaves undefined have no mnemonic: the W65C02S runs them as no-operations of the bytes and
+/// cycles given. BRK moves the program counter two bytes on: the byte after it is skipped.
 /// </remarks>
 internal static class W65C02SOpcodes
 {

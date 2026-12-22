@@ -23,7 +23,3 @@ for f in 6502_functional_test.bin 65C02_extended_opcodes_test.bin; do
 done
 echo "Done. Run:"
 echo "  dotnet test --project tests/RetroComputer.Mods.Core.Tests"
-echo "or the JavaScript reference:"
-echo "  node tests/harte.js tests/data/harte"
-echo "  node tests/klaus.js tests/data/klaus/6502_functional_test.bin 3469"
-echo "  node tests/klaus.js tests/data/klaus/65C02_extended_opcodes_test.bin 24f1"

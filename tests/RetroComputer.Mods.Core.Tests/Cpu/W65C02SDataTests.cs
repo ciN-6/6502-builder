@@ -19,7 +19,7 @@ public sealed class W65C02SDataTests
     [Fact]
     public void Its_pins_follow_the_datasheet()
     {
-        // The pinout of the W65C02S datasheet, as game/js/pins.js has it.
+        // The pinout of the W65C02S datasheet.
         string[] names =
         [
             "VPB", "RDY", "PHI1O", "IRQB", "MLB", "NMIB", "SYNC", "VDD",
