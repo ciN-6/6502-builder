@@ -504,7 +504,7 @@ public sealed class CoreModTests
         var english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", "en.json")))!;
         var keys = Loaded.Parts.Parts.Select(part => part.Data.NameKey)
             .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
-            .Concat(Loaded.Techs.Validations.SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
+            .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
             .Concat(RejectionKeys.All)

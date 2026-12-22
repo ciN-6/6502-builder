@@ -1,6 +1,7 @@
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Persistence;
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 using RetroComputer.Mods.Core;
 using RetroComputer.Simulation;
@@ -103,6 +104,36 @@ public sealed class LogicLoopAllocationTests
     }
 
     /// <summary>
+    /// Two techs ask a validation with a parameter for two values: each has its own judge, and its own trial in the
+    /// snapshot, which complete again and again and meet a condition, all without the loop allocating.
+    /// </summary>
+    [Fact]
+    public void Two_techs_on_one_validation_with_two_values_do_not_allocate()
+    {
+        TechData Asking(string id, int length) => new(
+            id, $"test.tech.{id}", [],
+            successConditions: [new SuccessCondition(ParametricCount.ValidationId, "work-units-per-second", 0, ParametricCount.Values(length))]);
+        TechData[] more = [Asking("test.length-300", 300), Asking("test.length-500", 500)];
+        var (loop, clock, _, _, career, _) = PoweredLoop([new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable)], more);
+        for (var slice = 0; slice < 10; slice++)
+            Slice(loop, clock);
+        while (loop.TryTakeEvent(out _)) { }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Snapshot? last = null;
+        for (var slice = 0; slice < 100; slice++)
+            last = Slice(loop, clock);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.NotNull(last);
+        Assert.Equal(0, after - before);
+        Assert.True(last.TrialOf(CycleCount.ValidationId).Progress > 1000);
+        // Both conditions were met, in their own tech, and their judges left.
+        Assert.All(more, tech => Assert.NotEmpty(career.RecordsOf(tech.Id)));
+        Assert.Equal(2, career.RecordsOf(more[0].Id).Count + career.RecordsOf(more[1].Id).Count);
+    }
+
+    /// <summary>
     /// A complete trial that meets a success condition, the tech still short of another, allocates nothing in the logic
     /// loop: the career's room for it was made when the judges were refreshed. The allocations of a tech that succeeds,
     /// its announcement and what it unlocks, are one-shot messages and not counted here.
@@ -127,7 +158,11 @@ public sealed class LogicLoopAllocationTests
     /// <paramref name="conditions"/> of the validations <see cref="NopValidation"/>, <see cref="CycleCount"/> and
     /// <see cref="QuickCount"/>.
     /// </summary>
-    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career, QuickCount Quick) PoweredLoop(params SuccessCondition[] conditions)
+    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career, QuickCount Quick) PoweredLoop(params SuccessCondition[] conditions) =>
+        PoweredLoop(conditions, []);
+
+    private static (LogicLoop Loop, SliceClock Clock, DataFolder Data, int Arduino, Career Career, QuickCount Quick) PoweredLoop(
+        SuccessCondition[] conditions, TechData[] moreTechs)
     {
         var registry = new PartRegistry();
         registry.Register(Breadboard.Data);
@@ -148,8 +183,8 @@ public sealed class LogicLoopAllocationTests
         var data = new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N")));
         var quick = new QuickCount();
         var techs = new TechTree(
-            [new TechData("test.nop", "test.tech.nop", [], successConditions: conditions)],
-            registry, [new NopValidation(), new CycleCount(), quick]);
+            [new TechData("test.nop", "test.tech.nop", [], successConditions: conditions), .. moreTechs],
+            registry, [new NopValidation(), new CycleCount(), quick, new ParametricCount()]);
         // The tech that asks for the validations is already unlocked: only then do their judges run.
         career.UnlockReadyTechs(techs);
         var loop = new LogicLoop(registry, career, clock, () => 5, techs, data: data);
@@ -268,6 +303,30 @@ public sealed class LogicLoopAllocationTests
         public List<long> CompletionAllocations { get; } = new(64);
 
         public IJudge CreateJudge() => new CycleCount.Judge(Length, CompletionAllocations);
+    }
+
+    /// <summary>The same count as <see cref="QuickCount"/>, in trials as long as its <c>length</c> parameter says.</summary>
+    private sealed class ParametricCount(int length = 0) : IValidation
+    {
+        public const string ValidationId = "test.parametric-count";
+
+        public static ValidationValues Values(int length) =>
+            new([new("length", length.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+
+        public string Id => ValidationId;
+
+        public string InterfacePart => ArduinoMega.Data.Id;
+
+        public IReadOnlyList<string> Parameters { get; } = ["length"];
+
+        public IValidation Configure(IReadOnlyDictionary<string, string> values) =>
+            new ParametricCount(int.Parse(values["length"], System.Globalization.CultureInfo.InvariantCulture));
+
+        public int TrialLength => length;
+
+        public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
+
+        public IJudge CreateJudge() => new CycleCount.Judge(length);
     }
 
     private sealed class Supply : IChip

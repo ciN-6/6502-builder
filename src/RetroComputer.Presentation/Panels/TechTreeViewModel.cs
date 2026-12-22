@@ -117,8 +117,8 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     };
 
     private string SuccessCondition(SuccessCondition condition) => _localizer.Format(new Message(SuccessConditionKey,
-        ValidationName(condition.ValidationId),
-        MessageArgument.Raw("threshold", RecordValues.Value(_localizer, _techs, condition.ValidationId, condition.Metric, condition.Threshold))));
+        ValidationName(condition.ValidationKey),
+        MessageArgument.Raw("threshold", RecordValues.Value(_localizer, _techs, condition.ValidationKey, condition.Metric, condition.Threshold))));
 
     private IEnumerable<string> RecordsOf(TechData tech, ImmutableSortedDictionary<RecordId, double> records)
     {

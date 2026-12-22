@@ -17,12 +17,13 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
     private readonly IObservedPart?[] _copies;
     private IObservedPart? _part;
 
-    /// <param name="validation">The validation.</param>
+    /// <param name="instance">The validation, for its values.</param>
     /// <param name="partIds">The ids of the copies of its interface part it reads, in the order its judge sees them: one unless it reads every copy.</param>
     /// <param name="listener">Told of each complete trial.</param>
-    public ValidationRun(IValidation validation, IReadOnlyList<int> partIds, ITrialListener listener)
+    public ValidationRun(ValidationInstance instance, IReadOnlyList<int> partIds, ITrialListener listener)
     {
-        Validation = validation;
+        Instance = instance;
+        var validation = instance.Validation;
         PartIds = [.. partIds];
         _copies = new IObservedPart?[PartIds.Length];
         TrialLength = Math.Max(1, validation.TrialLength);
@@ -31,7 +32,14 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
         _generator = validation.CreateGenerator();
     }
 
-    public IValidation Validation { get; }
+    /// <summary>The validation it runs, for its values.</summary>
+    public ValidationInstance Instance { get; }
+
+    /// <summary>The validation it runs, configured for its values.</summary>
+    public IValidation Validation => Instance.Validation;
+
+    /// <summary>The key of the validation it runs, which its trials and gaps are told by.</summary>
+    public string Key => Instance.Key;
 
     /// <summary>The ids of the copies of its interface part it reads, in the build.</summary>
     public int[] PartIds { get; }

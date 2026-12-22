@@ -1406,13 +1406,14 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var watching = new Dictionary<int, List<(ValidationRun Run, int Copy)>>();
         var started = new List<ValidationRun>();
-        foreach (var validation in _techs.Validations)
+        foreach (var instance in _techs.Validations)
         {
-            if (!judged.Contains(validation.Id)) continue;
+            if (!judged.Contains(instance.Key)) continue;
+            var validation = instance.Validation;
             var goingOn = false;
             foreach (var run in running)
             {
-                if (run.Validation != validation) continue;
+                if (run.Instance != instance) continue;
                 goingOn = true;
                 _runs.Add(run);
                 for (var c = 0; c < run.PartIds.Length; c++)
@@ -1438,7 +1439,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 var ids = new int[copies.Count];
                 for (var c = 0; c < ids.Length; c++)
                     ids[c] = copies[c].Id;
-                var run = new ValidationRun(validation, ids, this);
+                var run = new ValidationRun(instance, ids, this);
                 _runs.Add(run);
                 started.Add(run);
                 for (var c = 0; c < ids.Length; c++)
@@ -1448,7 +1449,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             {
                 foreach (var part in copies)
                 {
-                    var run = new ValidationRun(validation, [part.Id], this);
+                    var run = new ValidationRun(instance, [part.Id], this);
                     _runs.Add(run);
                     started.Add(run);
                     Watching(part.Id).Add((run, 0));
@@ -1504,7 +1505,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     }
 
     /// <summary>
-    /// The ids of the validations some unlocked tech of the career still has a success condition on, not yet met: the only
+    /// The keys of the validations some unlocked tech of the career still has a success condition on, not yet met: the only
     /// ones a judge runs for. Makes the list of those conditions the trials are checked against, and everything meeting
     /// one will need: the career's room for it and the buffers, so that nothing allocates when a trial meets a condition.
     /// </summary>
@@ -1523,9 +1524,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 foreach (var condition in tech.SuccessConditions)
                 {
                     if (_career.IsConditionMet(tech.Id, condition)) continue;
-                    judged.Add(condition.ValidationId);
+                    judged.Add(condition.ValidationKey);
                     active.Add(new ActiveCondition(tech, condition));
-                    var metrics = _techs.TryGetValidation(condition.ValidationId, out var validation) ? validation.Metrics.Count : 0;
+                    var metrics = _techs.TryGetValidation(condition.ValidationKey, out var validation) ? validation.Metrics.Count : 0;
                     unmet++;
                     records += metrics;
                     widest = Math.Max(widest, metrics);
@@ -1567,8 +1568,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     {
         foreach (var run in _runs)
         {
-            if (run.LastGap is not null && LastGapOf(run.Validation.Id) is { } latest)
-                _lastGaps[run.Validation.Id] = latest;
+            if (run.LastGap is not null && LastGapOf(run.Key) is { } latest)
+                _lastGaps[run.Key] = latest;
         }
         _runs.Clear();
     }
@@ -1579,7 +1580,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         ValidationRun? latest = null;
         foreach (var run in _runs)
         {
-            if (run.Validation.Id == validationId && run.LastGap is not null && (latest is null || run.LastGapTime > latest.LastGapTime))
+            if (run.Key == validationId && run.LastGap is not null && (latest is null || run.LastGapTime > latest.LastGapTime))
                 latest = run;
         }
         return latest?.LastGap;
@@ -1606,7 +1607,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             var trialOpen = false;
             foreach (var run in _runs)
             {
-                if (run.Validation.Id != validationId) continue;
+                if (run.Key != validationId) continue;
                 watching = true;
                 trialOpen |= run.IsTrialOpen;
             }
@@ -1624,7 +1625,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var career = PlayedCareer;
         var active = _active;
         var metrics = run.Validation.Metrics;
-        var validationId = run.Validation.Id;
+        var validationId = run.Key;
         var values = _trialValues;
         var measured = 0;
         var anyMet = false;
@@ -1632,7 +1633,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         for (var a = 0; a < active.Length; a++)
         {
             var candidate = active[a];
-            if (candidate.Condition.ValidationId != validationId || career.IsConditionMet(candidate.Tech.Id, candidate.Condition)) continue;
+            if (candidate.Condition.ValidationKey != validationId || career.IsConditionMet(candidate.Tech.Id, candidate.Condition)) continue;
 
             if (measured == 0)
             {
@@ -1859,12 +1860,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             ValidationRun? shown = null;
             foreach (var run in _runs)
             {
-                if (run.Validation != validation) continue;
+                if (run.Instance != validation) continue;
                 if (shown is null || (run.IsTrialOpen && (!shown.IsTrialOpen || run.Progress > shown.Progress)))
                     shown = run;
             }
             trials[v] = new TrialState(
-                validation.Id, shown?.Progress ?? 0, shown?.TrialLength ?? 0, shown is { IsTrialOpen: true } ? shown.TrialStart : 0);
+                validation.Key, shown?.Progress ?? 0, shown?.TrialLength ?? 0, shown is { IsTrialOpen: true } ? shown.TrialStart : 0);
         }
         snapshot.TrialsBrokenAt = _trialsBrokenAt;
     }

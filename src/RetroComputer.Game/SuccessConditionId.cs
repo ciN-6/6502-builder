@@ -4,7 +4,7 @@ namespace RetroComputer.Game;
 /// Which success condition of a tech: the metric of a validation it is on. A tech has at most one on each, so it names
 /// the condition among the tech's, whatever its threshold. Not a record, which is the value a metric took.
 /// </summary>
-/// <param name="Validation">The validation's id: <c>core.nop</c>.</param>
+/// <param name="Validation">The validation's key: <c>core.nop</c>, or its id and the values it was given (<see cref="SuccessCondition.ValidationKey"/>).</param>
 /// <param name="Metric">The metric's id: <c>work-units-per-second</c>.</param>
 public readonly record struct SuccessConditionId(string Validation, string Metric)
 {

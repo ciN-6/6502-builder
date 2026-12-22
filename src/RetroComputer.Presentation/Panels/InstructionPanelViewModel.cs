@@ -342,7 +342,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         trial.IsMet = tech.HasMetConditionOn(trial.ValidationId, kept);
         trial.IsOpen = tech.HasUnmetConditionOn(trial.ValidationId, kept);
         trial.Records = _techs!.TryGetValidation(trial.ValidationId, out var validation)
-            ? RecordValues.Of(_explanations!.Context.Localizer, _techs, validation, kept.Values)
+            ? RecordValues.Of(_explanations!.Context.Localizer, _techs, trial.ValidationId, validation, kept.Values)
             : [];
     }
 

@@ -32,17 +32,82 @@ public interface IValidation
     /// </summary>
     bool ReadsEveryCopy => false;
 
-    /// <summary>How many work units in a row make a complete trial, at least one.</summary>
+    /// <summary>
+    /// The names of the parameters a tech's success condition gives it values for, such as <c>message</c>; none by
+    /// default. All are required, and no other is accepted: the game checks that before it calls
+    /// <see cref="Configure"/>. Tell a validation apart by its id and these values: two techs that give the same
+    /// values share the validation's judges, trials and records; different values make each its own.
+    /// </summary>
+    IReadOnlyList<string> Parameters => [];
+
+    /// <summary>
+    /// The validation for these values, one for each name of <see cref="Parameters"/>: it has its own
+    /// <see cref="TrialLength"/>, and makes the judges (<see cref="CreateJudge"/>) of those values. Called when the
+    /// techs are loaded, never in the simulation loop. A validation with no parameters is its own result.
+    /// </summary>
+    /// <param name="values">What each success condition says for each of the <see cref="Parameters"/>.</param>
+    /// <exception cref="ArgumentException">
+    /// The values are refused: its message says why, and the game shows it as a load error naming the tech's file.
+    /// </exception>
+    IValidation Configure(IReadOnlyDictionary<string, string> values) =>
+        values.Count == 0 ? this : throw new ArgumentException($"The validation '{Id}' takes no parameter.", nameof(values));
+
+    /// <summary>
+    /// How many work units in a row make a complete trial, at least one. For a validation with
+    /// <see cref="Parameters"/>, only what <see cref="Configure"/> gave is read.
+    /// </summary>
     int TrialLength { get; }
 
     /// <summary>The metrics taken over each complete trial, ids unique; a record is kept for each.</summary>
     IReadOnlyList<Metric> Metrics { get; }
 
-    /// <summary>A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation loop.</summary>
+    /// <summary>
+    /// A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation
+    /// loop. For a validation with <see cref="Parameters"/>, only what <see cref="Configure"/> gave is called.
+    /// </summary>
     IJudge CreateJudge();
 
     /// <summary>A new generator, or <see langword="null"/> for a validation that only watches. None by default.</summary>
     IGenerator? CreateGenerator() => null;
+}
+
+/// <summary>
+/// What a tech's file says of a validation's parameters, checked by the contract's rule: the game and a mod's tests
+/// (<c>ValidationTestBench</c>) both go through it.
+/// </summary>
+public static class ValidationParameters
+{
+    /// <summary>
+    /// The validation for these values: an unknown or a missing parameter, or values the validation refuses, are an error.
+    /// </summary>
+    /// <exception cref="ArgumentException">The values are refused; its message says why.</exception>
+    public static IValidation Configure(IValidation validation, IReadOnlyDictionary<string, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(validation);
+        ArgumentNullException.ThrowIfNull(values);
+
+        var declared = validation.Parameters;
+        foreach (var name in values.Keys)
+        {
+            if (!declared.Contains(name))
+                throw new ArgumentException(declared.Count == 0
+                    ? $"the validation '{validation.Id}' takes no parameter, not '{name}'."
+                    : $"'{name}' is not a parameter of the validation '{validation.Id}': {string.Join(", ", declared)}.", nameof(values));
+        }
+        foreach (var name in declared)
+        {
+            if (!values.ContainsKey(name))
+                throw new ArgumentException($"the validation '{validation.Id}' needs its parameter '{name}'.", nameof(values));
+        }
+        try
+        {
+            return validation.Configure(values);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ArgumentException($"the validation '{validation.Id}' refuses its parameters: {exception.Message}", nameof(values), exception);
+        }
+    }
 }
 
 /// <summary>

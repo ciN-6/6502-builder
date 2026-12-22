@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Game.Mods;
@@ -384,7 +385,7 @@ public static class ModLoader
                 MoneyOf(file, read.Money),
                 read.Panels,
                 read.SimulationSpeedCeiling ?? 1,
-                read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold)).ToList(),
+                read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold, ParameterValues(file, condition))).ToList(),
                 read.Hints,
                 read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade, ParseKind<SaleMoment>(file, unlocked.Sale, "sale moment"))).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
@@ -394,6 +395,21 @@ public static class ModLoader
         {
             throw new ModLoadException(file, exception.Message, exception);
         }
+    }
+
+    /// <summary>The values a success condition gives its validation's parameters: its other members, each a text.</summary>
+    private static ValidationValues ParameterValues(string file, SuccessConditionFile condition)
+    {
+        if (condition.Parameters is not { Count: > 0 } parameters)
+            return ValidationValues.None;
+        var values = new List<KeyValuePair<string, string>>(parameters.Count);
+        foreach (var (name, value) in parameters)
+        {
+            if (value.ValueKind != JsonValueKind.String)
+                throw new ModLoadException(file, $"the parameter '{name}' of a success condition on '{condition.Validation}' is a text.");
+            values.Add(new(name, value.GetString()!));
+        }
+        return new ValidationValues(values);
     }
 
     /// <summary>An amount in the game's currency, such as <c>8.00</c>, exact to the cent.</summary>

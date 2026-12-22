@@ -79,7 +79,7 @@ public sealed record TechSucceeded(string TechId, string NameKey) : GameEvent;
 public sealed record HintGiven(long CommandId, string TechId, IReadOnlyList<WhatTheJudgeSaw> Seen) : GameEvent;
 
 /// <summary>What the judge of one validation saw, for a hint.</summary>
-/// <param name="ValidationId">The validation's id: <c>core.nop</c>.</param>
+/// <param name="ValidationId">The validation's key: <c>core.nop</c>, or its id and the values given to its parameters (<see cref="SuccessCondition.ValidationKey"/>).</param>
 /// <param name="InterfacePartNameKey">The key of the name of its interface part, the only part its judge reads.</param>
 /// <param name="IsWatching">Whether its interface part is on the running main build, so that a judge watches it now.</param>
 /// <param name="IsTrialOpen">Whether a judge watching now has a trial open: it saw what a trial starts from, and no gap since.</param>

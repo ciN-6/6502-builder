@@ -53,13 +53,13 @@ public sealed class NopValidationTests : IDisposable
     /// <summary>The core mod with a tech of the test added to its tree.</summary>
     private static LoadedMods WithNopPassed() => CoreMod.Loaded with
     {
-        Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, NopPassed], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations),
+        Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, NopPassed], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations.Select(instance => instance.Validation)),
     };
 
     /// <summary>The core mod with a tech of the test that keeps the NOP judge on the build, to see more than one trial.</summary>
     private static LoadedMods WithKeeper() => CoreMod.Loaded with
     {
-        Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, Keeper], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations),
+        Techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, Keeper], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations.Select(instance => instance.Validation)),
     };
 
     /// <summary>Copies the reference build's career into the data folder, as if it had been saved there.</summary>

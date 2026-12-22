@@ -63,10 +63,10 @@ public sealed class Snapshot
     /// <summary>What can be undone and redone on the workbench; the same instance as long as its steps do not change.</summary>
     public UndoSummary Undo { get; internal set; } = UndoSummary.None;
 
-    /// <summary>The current trial of every validation the mods give, in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
+    /// <summary>The current trial of every validation the mods give and the techs use (one for each set of values of a validation's parameters), in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
     public ReadOnlySpan<TrialState> Trials => _trials.AsSpan(0, _trialCount);
 
-    /// <summary>The current trial of one validation; an empty one for a validation no mod gives.</summary>
+    /// <summary>The current trial of one validation, by its key (<see cref="SuccessCondition.ValidationKey"/>); an empty one for a validation no mod gives.</summary>
     public TrialState TrialOf(string validationId)
     {
         foreach (var trial in Trials)
@@ -140,7 +140,7 @@ public sealed class Snapshot
 }
 
 /// <summary>The current trial of one validation, as the snapshot gives it.</summary>
-/// <param name="ValidationId">The validation's id.</param>
+/// <param name="ValidationId">The validation's key: its id, and the values given to its parameters (<see cref="SuccessCondition.ValidationKey"/>).</param>
 /// <param name="Progress">
 /// The trial's work units so far: it grows with each work unit, and starts over from 0 when the trial breaks or completes.
 /// 0 while none is open. With a judge per copy of the interface part, the trial is the one furthest along.

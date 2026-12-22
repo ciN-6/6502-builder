@@ -20,6 +20,10 @@ _Avoid_: Run, play session
 A continuous check the game runs on the build while it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the player buys like any other and the validation fills; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. On the main build it is a tool the techs use to tell when they succeed: it runs only while an unlocked tech has a **success condition** on it still unmet, and stops for good once none has. An order runs it on its product at delivery.
 _Avoid_: Workload, mission, objective, job, test
 
+**Validation parameter**:
+A value a success condition gives its validation, beside its name, such as the message a display should show: the validation takes from it its trial length and its judge, or refuses it. Two techs that give a validation the same values share its judge, its trial and its records; different values make each tech's own, as if they were two validations. An unknown, a missing or a refused parameter is a load error.
+_Avoid_: Argument, option, setting
+
 **Interface part**:
 A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation a tech still needs runs as soon as its interface part is on the running main build, with nothing to start.
 _Avoid_: Probe, sensor, port

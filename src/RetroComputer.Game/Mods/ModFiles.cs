@@ -268,7 +268,10 @@ internal sealed class UnlockConditionFile
     public required string Succeeded { get; init; }
 }
 
-/// <summary>A success condition: a metric of a validation reaching a threshold.</summary>
+/// <summary>
+/// A success condition: a metric of a validation reaching a threshold. What else it says are the values of the
+/// validation's parameters, by name.
+/// </summary>
 internal sealed class SuccessConditionFile
 {
     public required string Validation { get; init; }
@@ -276,6 +279,10 @@ internal sealed class SuccessConditionFile
     public required string Metric { get; init; }
 
     public required double Threshold { get; init; }
+
+    /// <summary>Every other member: the parameters of the validation, checked against what it declares.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Parameters { get; set; }
 }
 
 internal sealed class UnlockedPartFile
