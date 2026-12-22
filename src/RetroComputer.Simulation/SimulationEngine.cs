@@ -42,6 +42,17 @@ public sealed class SimulationEngine
     private double[] _netVolts = [];
     private bool[] _netSolved = [];
 
+    /// <summary>The elements that may burn out, whose current is followed, and which of them touch each net.</summary>
+    private (PartSlot Part, int Element)[] _limited = [];
+    private int[] _netLimitStart = [];
+    private int[] _netLimits = [];
+    private bool[] _limitDirty = [];
+    private int[] _dirtyLimits = [];
+    private int _dirtyLimitCount;
+
+    /// <summary>When the next of them burns out, if nothing changes until then.</summary>
+    private long _nextBurn = ElementOverload.Never;
+
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -74,8 +85,8 @@ public sealed class SimulationEngine
     internal SeededRandom Random { get; }
 
     /// <summary>
-    /// What happened since the reports were last cleared, in order: short circuits as they start, a
-    /// part's exception. The caller reads them after each call and clears them.
+    /// What happened since the reports were last cleared, in order: short circuits as they start, elements
+    /// as they burn out, a part's exception. The caller reads them after each call and clears them.
     /// </summary>
     public ReadOnlySpan<SimulationReport> Reports => _reports.AsSpan(0, _reportCount);
 
@@ -133,12 +144,17 @@ public sealed class SimulationEngine
                         shortedBefore.Add((slot, pin));
                 }
                 seenBefore.Add((slot, seen, volts));
+                foreach (var element in part.BurntElements ?? [])
+                    slot.Burnt[element] = true;
                 kept.Add(slot);
                 slots[p] = slot;
             }
             else
             {
+                // A part with no chip has nothing to keep but its elements' overload.
                 slots[p] = new PartSlot(this, part);
+                if (slot is not null && part.Chip is null && slot.Chip is null && ReferenceEquals(slot.Data, part.Data))
+                    slots[p].TakeOverloadsOf(slot);
                 newSlots.Add(slots[p]);
             }
             slots[p].Rewire(compiled.NetOfPin[p]);
@@ -176,6 +192,7 @@ public sealed class SimulationEngine
         _outputs = new NetSources[_analog is null ? 0 : netCount];
         _netVolts = new double[_outputs.Length];
         _netSolved = new bool[_outputs.Length];
+        FollowLimits();
 
         // A short that lasts through the recompilation is not reported again.
         foreach (var (slot, pin) in shortedBefore)
@@ -246,8 +263,18 @@ public sealed class SimulationEngine
         var target = Now + nanoseconds;
         try
         {
-            while (_events.TryDequeueDue(target, out var due))
+            while (true)
             {
+                // The current was constant until now: what burns out at an instant burns before the events due at it.
+                if (_nextBurn <= target && !_events.HasDueBefore(_nextBurn))
+                {
+                    Now = _nextBurn;
+                    BurnOutDue();
+                    Settle();
+                    continue;
+                }
+                if (!_events.TryDequeueDue(target, out var due)) break;
+
                 Now = due.Time;
                 var part = due.Part;
                 if (due.Generation != part.Generation) continue;
@@ -357,6 +384,7 @@ public sealed class SimulationEngine
             _links!.SetOhms(link, part.OhmsOf((VariableResistorData)part.Data.AnalogElements[element]));
             foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
                 MarkDirty(net);
+            MarkLimit(part.LimitOfElement[element]);
             contactsChanged = true;
         }
 
@@ -408,8 +436,20 @@ public sealed class SimulationEngine
         _slotById.TryGetValue(partId, out var slot) ? slot.Current(element) : throw new ArgumentException($"No part {partId} is in the circuit.", nameof(partId));
 
     /// <summary>
+    /// The overload of an element of a part, by its number (<see cref="PartData.ElementCount"/>), from 0 to 1, at which it
+    /// burns out; 0 for one that never burns out and for one that did, and for no part with that id in the circuit.
+    /// </summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such element.</exception>
+    public double Overload(int partId, int element) =>
+        _slotById.TryGetValue(partId, out var slot) && !slot.Burnt[element] && slot.Overloads[element] is { } overload ? overload.At(Now) : 0;
+
+    /// <summary>Whether an element of a part burnt out, by its number; false for no part with that id in the circuit.</summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such element.</exception>
+    public bool IsBurnt(int partId, int element) => _slotById.TryGetValue(partId, out var slot) && slot.Burnt[element];
+
+    /// <summary>
     /// A fingerprint of the simulation state: simulated time, events delivered, every net's value and
-    /// short, the voltage of every analog net, every part's power and drives. The same circuit with the same seed after the same events
+    /// short, the voltage of every analog net, every part's power and drives, the elements burnt or overloaded. The same circuit with the same seed after the same events
     /// always gives the same fingerprint, on every machine; tests freeze it to catch a change of behaviour.
     /// </summary>
     /// <remarks>FNV-1a over 64 bits; it does not see inside chips, only what they drive.</remarks>
@@ -430,6 +470,12 @@ public sealed class SimulationEngine
             hash = Mix(hash, slot.IsOn ? 1UL : 0);
             foreach (var drive in slot.Drives)
                 hash = Mix(hash, (ulong)drive);
+        }
+        foreach (var (part, element) in _limited)
+        {
+            var overload = part.Burnt[element] ? 1 : part.Overloads[element]!.At(Now);
+            if (overload > 0)
+                hash = Mix(Mix(hash, (ulong)(uint)part.Id << 32 | (uint)element), (ulong)BitConverter.DoubleToInt64Bits(overload));
         }
         return hash;
     }
@@ -481,6 +527,7 @@ public sealed class SimulationEngine
             _netTimeAtOne[net] += Now - _netAtOneSince[net];
         _netValues[net] = value;
         _netAtOneSince[net] = Now;
+        MarkLimits(net);
     }
 
     internal void MarkDirty(int net)
@@ -493,7 +540,8 @@ public sealed class SimulationEngine
     /// <summary>A chip changed a source element of its part: its net follows, and the chip hears of the current it now has.</summary>
     internal void SetSource(PartSlot part, int element)
     {
-        if (_analog is null) return;
+        if (_analog is null || part.Burnt[element]) return;
+        MarkLimit(part.LimitOfElement[element]);
         _analog.SetSource(part.SourceOfElement[element], part.ElementSiemens[element], part.ElementVolts[element]);
         MarkDirty(part.NetOfPin[((SourceElementData)part.Data.AnalogElements[element]).Pin - 1]);
         QueueToSettle(part);
@@ -505,7 +553,122 @@ public sealed class SimulationEngine
     private static bool StaysInPlace(PartSlot slot, CircuitPart part) =>
         ReferenceEquals(slot.Data, part.Data) && slot.Chip is not null && ReferenceEquals(slot.Chip, part.Chip);
 
+    /// <summary>Settles the nets and the parts, then follows the currents they leave: no simulated time passes meanwhile.</summary>
     private void Settle()
+    {
+        SettleNets();
+        FollowCurrents();
+    }
+
+    // ---- Elements that burn out. ----
+
+    /// <summary>Lists the elements of a new compilation that may burn out, and marks them all: their currents are to work out.</summary>
+    private void FollowLimits()
+    {
+        var limited = new List<(PartSlot Part, int Element)>();
+        var ofNet = new List<int>?[_netValues.Length];
+        foreach (var slot in _slots)
+        {
+            for (var e = 0; e < slot.Overloads.Length; e++)
+            {
+                slot.LimitOfElement[e] = slot.Overloads[e] is null || slot.Burnt[e] ? -1 : limited.Count;
+                if (slot.LimitOfElement[e] < 0) continue;
+                limited.Add((slot, e));
+                foreach (var pin in PinsOf(slot.Data, e))
+                    (ofNet[slot.NetOfPin[pin - 1]] ??= []).Add(slot.LimitOfElement[e]);
+            }
+        }
+
+        _limited = [.. limited];
+        _netLimitStart = new int[ofNet.Length + 1];
+        var all = new List<int>();
+        for (var net = 0; net < ofNet.Length; net++)
+        {
+            all.AddRange(ofNet[net] ?? []);
+            _netLimitStart[net + 1] = all.Count;
+        }
+        _netLimits = [.. all];
+        _limitDirty = new bool[_limited.Length];
+        _dirtyLimits = new int[_limited.Length];
+        _dirtyLimitCount = 0;
+        for (var limit = 0; limit < _limited.Length; limit++)
+            MarkLimit(limit);
+        FindNextBurn();
+    }
+
+    private static IEnumerable<int> PinsOf(PartData data, int element) => element < data.AnalogElements.Count
+        ? data.AnalogElements[element].Pins
+        : [data.Resistors[element - data.AnalogElements.Count].FirstPin, data.Resistors[element - data.AnalogElements.Count].SecondPin];
+
+    /// <summary>The net's voltage moved: the elements that touch it may have another current.</summary>
+    private void MarkLimits(int net)
+    {
+        for (var i = _netLimitStart[net]; i < _netLimitStart[net + 1]; i++)
+            MarkLimit(_netLimits[i]);
+    }
+
+    private void MarkLimit(int limit)
+    {
+        if (limit < 0 || _limitDirty[limit]) return;
+        _limitDirty[limit] = true;
+        _dirtyLimits[_dirtyLimitCount++] = limit;
+    }
+
+    /// <summary>Gives each element marked the current it now has, which says when it burns out.</summary>
+    private void FollowCurrents()
+    {
+        var moved = false;
+        for (var i = 0; i < _dirtyLimitCount; i++)
+        {
+            var (part, element) = _limited[_dirtyLimits[i]];
+            _limitDirty[_dirtyLimits[i]] = false;
+            if (!part.Burnt[element])
+                moved |= part.Overloads[element]!.Follow(part.Flow(element), Now);
+        }
+        _dirtyLimitCount = 0;
+        if (moved)
+            FindNextBurn();
+    }
+
+    private void FindNextBurn()
+    {
+        _nextBurn = ElementOverload.Never;
+        foreach (var (part, element) in _limited)
+        {
+            if (!part.Burnt[element])
+                _nextBurn = Math.Min(_nextBurn, part.Overloads[element]!.BurnsAt);
+        }
+    }
+
+    /// <summary>Burns out every element whose instant has come: each an open circuit from now on, reported once.</summary>
+    private void BurnOutDue()
+    {
+        foreach (var (part, element) in _limited)
+        {
+            if (part.Burnt[element] || part.Overloads[element]!.BurnsAt > Now) continue;
+            part.Burnt[element] = true;
+            Report(new SimulationReport(SimulationReportKind.BurnOut, Now, part.Id, 0, null, element));
+            if (part.LinkOfElement[element] is >= 0 and var link)
+            {
+                // Nothing is compiled again: the nets it joined are worked out anew without it.
+                _links!.Open(link);
+                _analog?.FindAnalogNets();
+                foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                    MarkDirty(net);
+            }
+            else if (element < part.Data.AnalogElements.Count && part.Data.AnalogElements[element] is SourceElementData source)
+            {
+                _analog!.SetSource(part.SourceOfElement[element], 0, 0);
+                MarkDirty(part.NetOfPin[source.Pin - 1]);
+            }
+
+            // Its chip hears of the current gone, even where no voltage moves.
+            QueueToSettle(part);
+        }
+        FindNextBurn();
+    }
+
+    private void SettleNets()
     {
         var rounds = 0;
         while (true)
@@ -585,6 +748,7 @@ public sealed class SimulationEngine
             SetNetValue(net, NetValue.X);
             if (_analog is not null && !_analog.IsAnalog(net))
                 _netVolts[net] = AnalogNets.NominalVolts(NetValue.X);
+            MarkLimits(net);
         }
 
         while (_settleCount > 0)
@@ -668,6 +832,7 @@ public sealed class SimulationEngine
     {
         if (Math.Abs(volts - _netVolts[net]) <= AnalogNets.VoltsTolerance) return;
         _netVolts[net] = volts;
+        MarkLimits(net);
         var circuit = _circuit!;
         for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
         {
@@ -758,6 +923,7 @@ public sealed class SimulationEngine
         {
             slot.SwitchedLinks = [];
             slot.VariableLinks = [];
+            Array.Fill(slot.LinkOfElement, -1);
         }
         if (compiled.Links.Count == 0)
             return null;
@@ -773,8 +939,13 @@ public sealed class SimulationEngine
             var (part, control, _, element) = compiled.Links[l];
             if (element >= 0)
             {
+                slots[part].LinkOfElement[element] = l;
+                if (slots[part].Burnt[element])
+                    links.Open(l);
+                if (element >= slots[part].Data.AnalogElements.Count || slots[part].Data.AnalogElements[element] is not VariableResistorData resistor)
+                    continue;
+
                 // A knob's resistance is where the slot, which keeps the value, has it set.
-                var resistor = (VariableResistorData)slots[part].Data.AnalogElements[element];
                 var knob = slots[part].Data.ControlIndex(resistor.ControlId);
                 links.SetOhms(l, slots[part].OhmsOf(resistor));
                 (variable[part] ??= []).Add((knob, l, element));
@@ -810,7 +981,7 @@ public sealed class SimulationEngine
                 any = true;
                 if (slot.Data.AnalogElements[e] is not SourceElementData source) continue;
                 slot.SourceOfElement[e] = sources.Count;
-                sources.Add(new AnalogSource(slot.NetOfPin[source.Pin - 1], slot.ElementSiemens[e], slot.ElementVolts[e]));
+                sources.Add(new AnalogSource(slot.NetOfPin[source.Pin - 1], slot.Burnt[e] ? 0 : slot.ElementSiemens[e], slot.ElementVolts[e]));
             }
             foreach (var pin in slot.Data.Pins)
             {

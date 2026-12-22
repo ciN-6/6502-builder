@@ -25,7 +25,7 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
             ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly"],
@@ -52,6 +52,7 @@ public sealed class CoreModTests
         Assert.Equal("10.00", Price("core.clock-module"));
         Assert.Equal("10.00", Price("core.clock-module", "slow"));
         Assert.Equal("30.00", Price("core.clock-module", "fast"));
+        Assert.Equal("0.10", Price("core.resistor-15"));
         Assert.Equal("0.10", Price("core.resistor-1k"));
         Assert.Equal("0.10", Price("core.resistor-220"));
         Assert.Equal("0.20", Price("core.led"));
@@ -115,6 +116,14 @@ public sealed class CoreModTests
                 Assert.Contains(offers, offer => offer.PartId == partId && offer.Grade == part.Data.LowestGrade.Id);
             }
         }
+    }
+
+    [Fact]
+    public void The_15_ohm_resistor_is_not_on_sale_until_the_tech_that_sells_it_exists()
+    {
+        var everyTech = Loaded.Techs.Techs.Select(tech => tech.Id).ToList();
+
+        Assert.DoesNotContain(new Shop(Loaded.Parts, Loaded.Techs).Offers(everyTech), offer => offer.PartId == "core.resistor-15");
     }
 
     [Fact]
@@ -184,6 +193,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.Resistor220")]
+    [InlineData("RetroComputer.Mods.Core.Resistor15")]
     [InlineData("RetroComputer.Mods.Core.Led")]
     [InlineData("RetroComputer.Mods.Core.PushButton")]
     [InlineData("RetroComputer.Mods.Core.ArduinoMega")]
@@ -220,6 +230,8 @@ public sealed class CoreModTests
             declared.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)),
             data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
         Assert.Equal(declared.Resistors, data.Resistors);
+        Assert.Equal(
+            declared.AnalogElements.Select(element => (element.NameKey, element.MaxAmperes)), data.AnalogElements.Select(element => (element.NameKey, element.MaxAmperes)));
         Assert.Equal(declared.Reading, data.Reading);
         Assert.Equal(declared.Content, data.Content);
         Assert.Equal(declared.Socket, data.Socket);
@@ -421,7 +433,7 @@ public sealed class CoreModTests
     private static readonly string[] PartsWithoutText =
     [
         "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.lcd-8x1", "core.led", "core.push-button",
-        "core.resistor-1k", "core.resistor-220", "core.wire",
+        "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.wire",
     ];
 
     [Theory]

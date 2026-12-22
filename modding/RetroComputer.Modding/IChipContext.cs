@@ -34,7 +34,7 @@ public interface IChipContext
     /// <summary>
     /// The current of one of the part's analog elements, in amperes, by its index in
     /// <see cref="PartData.AnalogElements"/>: through a one-way element from anode to cathode, never negative; out of a
-    /// source element into its net, negative when the net pushes back. 0 while a pin of it is wired to nothing. The chip
+    /// source element into its net, negative when the net pushes back. 0 while a pin of it is wired to nothing, and once it burnt out. The chip
     /// is called when it changes.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>

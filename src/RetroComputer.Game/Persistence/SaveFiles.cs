@@ -207,6 +207,9 @@ internal sealed class PlacedPartFile
 
     /// <summary>Whether that source no longer matched the bytes written; none while it did.</summary>
     public bool? SourceOutOfDate { get; init; }
+
+    /// <summary>The numbers of its elements that burnt out; none for an intact part. The overload under way is never saved.</summary>
+    public List<int>? Burnt { get; init; }
 }
 
 internal sealed class PlantedPinFile

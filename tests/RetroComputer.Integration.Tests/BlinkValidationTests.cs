@@ -57,6 +57,7 @@ public sealed class BlinkValidationTests : IDisposable
 
         Assert.Empty(events.OfType<Rejected>());
         Assert.Empty(events.OfType<ShortCircuit>());
+        Assert.Empty(events.OfType<PartBurntOut>());
         Assert.Empty(events.OfType<PartExceptionThrown>());
         // The LEDs alternate, every other one lit, each snapshot's brightness 0 or 1 at 10 Hz.
         var alternating = patterns.SkipWhile(pattern => pattern is not (0x55 or 0xAA)).ToList();
@@ -116,6 +117,25 @@ public sealed class BlinkValidationTests : IDisposable
         Assert.False(career.RecordsOf("core.rom-full-of-instructions").ContainsKey(BlinkRecord));
         var seen = Assert.Single(Assert.Single(events.OfType<HintGiven>()).Seen);
         Assert.Equal(new WhatTheJudgeSaw("core.blink", "core.part.led", true, false, new Gap("core.blink.gap.leds", 8, 7)), seen);
+    }
+
+    [Fact]
+    public void With_an_LED_burnt_out_the_seven_others_blink_and_no_record_is_set()
+    {
+        CopyReference(Changed, workbench =>
+        {
+            workbench["parts"]!.AsArray().Single(part => (int)part!["id"]! == Leds[3])!["burnt"] = new JsonArray(0);
+            return workbench;
+        });
+        var career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+        var patterns = new HashSet<int>();
+
+        var events = Run(career, snapshot => patterns.Add(Pattern(snapshot)));
+
+        Assert.Empty(events.OfType<PartBurntOut>());
+        Assert.Contains(0xAA & ~(1 << 3), patterns);
+        Assert.DoesNotContain(patterns, pattern => pattern >= 0 && (pattern & 1 << 3) != 0);
+        Assert.False(career.RecordsOf("core.rom-full-of-instructions").ContainsKey(BlinkRecord));
     }
 
     /// <summary>The pattern the LEDs show in a snapshot, PB0's as bit 0; −1 while one is neither fully lit nor fully dark.</summary>

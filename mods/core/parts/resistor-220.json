@@ -8,5 +8,5 @@
     { "name": "1", "kind": "passive" },
     { "name": "2", "kind": "passive" }
   ],
-  "resistors": [ { "pins": [1, 2], "ohms": 220 } ]
+  "resistors": [ { "pins": [1, 2], "ohms": 220, "maxWatts": 0.25 } ]
 }

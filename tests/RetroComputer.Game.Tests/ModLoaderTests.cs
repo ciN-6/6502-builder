@@ -210,6 +210,8 @@ public sealed class ModLoaderTests
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [1], "volts": 2 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [2], "siemens": 0.001, "volts": 2 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "one-way", "pins": [1], "volts": 2, "ohms": 10 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "K", "kind": "passive" } ], "analogElements": [ { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10, "maxAmperes": 0 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "K", "kind": "passive" } ], "resistors": [ { "pins": [1, 2], "ohms": 10, "maxWatts": -1 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "analogElements": [ { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "analogElements": [ { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0, "ohmsAtLastStop": 100 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "controls": [ { "id": "angle", "nameKey": "k", "kind": "knob", "knobPositions": 1 } ] }""")]
@@ -291,7 +293,8 @@ public sealed class ModLoaderTests
               "id": "full.lamp", "nameKey": "full.part.lamp", "package": { "kind": "module", "pins": 2 },
               "pins": [ { "name": "OUT", "kind": "push-pull", "outputOhms": 50 }, { "name": "V0", "kind": "analog" } ],
               "analogElements": [ { "kind": "source", "pins": [2], "siemens": 0.0001, "volts": 5 },
-                                  { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10 } ]
+                                  { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10, "nameKey": "full.lamp.light", "maxAmperes": 0.03 } ],
+              "resistors": [ { "pins": [1, 2], "ohms": 100, "maxWatts": 0.25 } ]
             }
             """);
 
@@ -302,6 +305,9 @@ public sealed class ModLoaderTests
         Assert.Equal((2, 0.0001, 5), (source.Pin, source.Siemens, source.Volts));
         var oneWay = Assert.IsType<OneWayElementData>(data.AnalogElements[1]);
         Assert.Equal((1, 2, 2, 10), (oneWay.Anode, oneWay.Cathode, oneWay.ThresholdVolts, oneWay.Ohms));
+        Assert.Equal(("full.lamp.light", 0.03), (oneWay.NameKey, oneWay.MaxAmperes));
+        Assert.Equal((null, null), (source.NameKey, source.MaxAmperes));
+        Assert.Equal(0.25, Assert.Single(data.Resistors).MaxWatts);
     }
 
     [Fact]

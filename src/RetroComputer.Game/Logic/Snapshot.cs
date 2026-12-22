@@ -14,11 +14,13 @@ public sealed class Snapshot
     private float[] _netFractionsAtOne = [];
     private float[] _partVisuals = [];
     private double[] _readings = [];
+    private float[] _overloads = [];
     private TrialState[] _trials = [];
     private int _trialCount;
     private int _netCount;
     private int _visualCount;
     private int _readingSize;
+    private int _elementCount;
 
     internal Snapshot()
     {
@@ -102,6 +104,13 @@ public sealed class Snapshot
     public ReadOnlySpan<double> Readings => _readings.AsSpan(0, _readingSize);
 
     /// <summary>
+    /// The overload of each element of each part at the end of the slice, from 0 to 1, at which it burns out, at the offsets
+    /// the <see cref="Topology"/> gives, which also says which burnt out; 0 for those, for one that never burns out and
+    /// while switched off.
+    /// </summary>
+    public ReadOnlySpan<float> Overloads => _overloads.AsSpan(0, _elementCount);
+
+    /// <summary>
     /// Sizes the arrays for a topology, growing them only when they are too small, which happens only
     /// after the build changed.
     /// </summary>
@@ -110,6 +119,7 @@ public sealed class Snapshot
         _netCount = topology.NetCount;
         _visualCount = topology.VisualCount;
         _readingSize = topology.ReadingSize;
+        _elementCount = topology.ElementCount;
         if (_netValues.Length < _netCount)
         {
             _netValues = new NetValue[_netCount];
@@ -119,6 +129,8 @@ public sealed class Snapshot
             _partVisuals = new float[_visualCount];
         if (_readings.Length < _readingSize)
             _readings = new double[_readingSize];
+        if (_overloads.Length < _elementCount)
+            _overloads = new float[_elementCount];
     }
 
     /// <summary>The trials to write, one per validation; the array is made once, as a loop's validations never change.</summary>
@@ -135,6 +147,8 @@ public sealed class Snapshot
     internal Span<float> WritableNetFractionsAtOne => _netFractionsAtOne.AsSpan(0, _netCount);
 
     internal Span<float> WritablePartVisuals => _partVisuals.AsSpan(0, _visualCount);
+
+    internal Span<float> WritableOverloads => _overloads.AsSpan(0, _elementCount);
 
     internal Span<double> WritableReadings => _readings.AsSpan(0, _readingSize);
 }

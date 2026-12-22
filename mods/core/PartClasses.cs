@@ -53,6 +53,9 @@ public sealed class ResistorPart() : ResistorClass(Resistor.Data);
 /// <summary>The class of <c>core.resistor-220</c>: red, red, brown bands.</summary>
 public sealed class Resistor220Part() : ResistorClass(Resistor220.Data);
 
+/// <summary>The class of <c>core.resistor-15</c>: brown, green, black bands.</summary>
+public sealed class Resistor15Part() : ResistorClass(Resistor15.Data);
+
 /// <summary>The class of <c>core.led</c>: its chip, which shows its brightness, and its dome.</summary>
 public sealed class LedPart : IPartClass
 {

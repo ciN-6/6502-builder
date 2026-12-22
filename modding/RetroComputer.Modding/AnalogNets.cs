@@ -69,7 +69,8 @@ public readonly record struct AnalogSource(int Net, double Siemens, double Volts
 /// <remarks>
 /// <para>
 /// A net is analog when an analog element or a <see cref="PinKind.Analog"/> pin touches it, or when resistors or made
-/// contacts lead from it to such a net. The others keep the rule of <see cref="NetLinks"/>, untouched.
+/// contacts lead from it to such a net; an element that burnt out still makes its nets analog, though it joins them no more, so
+/// that their values do not depend on when it burnt. The others keep the rule of <see cref="NetLinks"/>, untouched.
 /// </para>
 /// <para>
 /// There is no general solver (ADR-0002): each net is worked out alone, from what each resistor or one-way element
@@ -251,7 +252,7 @@ public sealed class AnalogNets
     public bool IsAnalog(int net) => _isAnalog[net];
 
     /// <summary>
-    /// Finds which nets are analog; to call again once contacts of the links were made or broken, the voltages of their
+    /// Finds which nets are analog; to call again once contacts of the links were made or broken, or an element burnt out, the voltages of their
     /// <see cref="NetLinks.Neighbourhood"/> being then to work out again.
     /// </summary>
     public void FindAnalogNets()
@@ -344,7 +345,7 @@ public sealed class AnalogNets
             {
                 foreach (var link in _links.LinksOf(_nets[n]))
                 {
-                    if (_links.LinkAt(link).Kind == NetLinkKind.Contact) continue;
+                    if (_links.LinkAt(link).Kind == NetLinkKind.Contact || !_links.IsClosed(link)) continue;
                     var other = _links.OtherEnd(link, _nets[n]);
                     if (_nodeOfNet[other] < 0)
                         AddNode(other, outputs);

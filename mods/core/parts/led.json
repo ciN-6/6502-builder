@@ -10,6 +10,6 @@
   ],
   "visualChannels": [ "brightness" ],
   "analogElements": [
-    { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10 }
+    { "kind": "one-way", "pins": [1, 2], "volts": 2, "ohms": 10, "maxAmperes": 0.03 }
   ]
 }

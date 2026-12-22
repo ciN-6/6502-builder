@@ -228,6 +228,10 @@ _Avoid_: Voltage net, analog signal
 What inside a part makes the nets of its pins analog: a voltage behind a resistance on one pin, which the part's chip may change; a one-way element between two pins, which lets current through from its anode to its cathode only, above a threshold, as an LED does; or a resistance between two pins that a knob sets, as a potentiometer's two halves. A part may have several.
 _Avoid_: Diode (one kind of it), component, source
 
+**Overload**:
+How far an element of a part, such as an LED or a resistor, has come towards burning out from too much current. It builds up while the current is above what the element stands, the faster the further above, and never goes down while the power is on; cutting the power clears it. When it is full the element burns out: it lets nothing through any more. An element with no limit never has any.
+_Avoid_: Heat, wear, damage
+
 **Potentiometer**:
 A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
 _Avoid_: Pot, trimmer, variable resistor

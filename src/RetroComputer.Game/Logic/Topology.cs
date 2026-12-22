@@ -20,13 +20,16 @@ public sealed class Topology
         NetCount = netCount;
         var visuals = 0;
         var readings = 0;
+        var elements = 0;
         foreach (var part in parts)
         {
             visuals += part.Data.VisualChannels.Count;
             readings += part.Data.Reading?.Size ?? 0;
+            elements += part.Data.ElementCount;
         }
         VisualCount = visuals;
         ReadingSize = readings;
+        ElementCount = elements;
     }
 
     /// <summary>The nets of the circuit this was made from, kept to tell which net a hole is on; none for the empty build.</summary>
@@ -57,6 +60,9 @@ public sealed class Topology
     /// <summary>How many values the instruments' readings hold: the length of <see cref="Snapshot.Readings"/>.</summary>
     public int ReadingSize { get; }
 
+    /// <summary>How many elements the parts have: the length of <see cref="Snapshot.Overloads"/>.</summary>
+    public int ElementCount { get; }
+
     /// <summary>The empty build's, version 0.</summary>
     internal static Topology Empty { get; } = new(0, [], [], 0);
 }
@@ -71,7 +77,17 @@ public sealed class Topology
 /// <param name="Standing">Whether it is installed, or a ghost part or a pending part.</param>
 public sealed record TopologyPart(
     PlacedPart Part, PartData Data, ImmutableArray<int> NetOfPin, ImmutableArray<int> ControlValues, int VisualOffset, int ReadingOffset,
-    PartStanding Standing = PartStanding.Installed);
+    PartStanding Standing = PartStanding.Installed)
+{
+    /// <summary>Where the overloads of its elements start in <see cref="Snapshot.Overloads"/>, one per element (<see cref="PartData.ElementCount"/>).</summary>
+    public int ElementOffset { get; init; }
+
+    /// <summary>The numbers of its elements that burnt out, in order, the power on or off; empty for an intact part.</summary>
+    public ImmutableArray<int> BurntElements { get; init; } = [];
+
+    /// <summary>Whether the part counts as burnt out: one of its elements did.</summary>
+    public bool IsBurnt => !BurntElements.IsEmpty;
+}
 
 /// <summary>How a part of the <see cref="Topology"/> stands in the build. Every part is installed until the rules layer makes the others.</summary>
 public enum PartStanding

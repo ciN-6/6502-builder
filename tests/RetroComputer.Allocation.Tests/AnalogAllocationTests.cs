@@ -110,6 +110,43 @@ public sealed class AnalogAllocationTests
         }
     }
 
+    /// <summary>Elements above and under their limit, their currents moving all the time, none long enough to burn out.</summary>
+    [Fact]
+    public void Following_the_overload_of_elements_does_not_allocate()
+    {
+        const int clock = 1, low = 2, led = 3, resistor = 4;
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(new Circuit(
+            [
+                new CircuitPart(clock, ClockData, new Clock()), new CircuitPart(low, LowData, new Low()),
+                new CircuitPart(led, Led.Data, new LedChip()), new CircuitPart(resistor, Resistor220.Data, null),
+            ],
+            [Wire(1, clock, 1, led, 1), Wire(2, led, 2, low, 1), Wire(3, clock, 1, resistor, 1), Wire(4, resistor, 2, low, 1)]));
+        var bench = new PartTestBench(seed: 5);
+        var (output, ground) = (bench.AddNet(), bench.AddNet());
+        bench.Drive(ground, NetValue.Strong0);
+        var placed = bench.Place(Led.Data, new LedChip());
+        bench.Connect(placed, 1, output);
+        bench.Connect(placed, 2, ground);
+        bench.Connect(bench.Place(ClockData, new Clock()), 1, output);
+        engine.Advance(5_000);
+        bench.Advance(5_000);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+        {
+            engine.Advance(5_000);
+            bench.Advance(5_000);
+            _ = engine.StateFingerprint();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.InRange(engine.Overload(led, 0), 1e-6, 0.99);
+        Assert.InRange(bench.Overload(placed, 0), 1e-6, 0.99);
+        Assert.False(engine.IsBurnt(led, 0) || bench.IsBurnt(placed, 0));
+        Assert.Equal(0, after - before);
+    }
+
     /// <summary>A potentiometer between a supply's rails, its knob turned back and forth while the engine runs.</summary>
     [Fact]
     public void Turning_a_knob_that_sets_a_resistance_does_not_allocate()

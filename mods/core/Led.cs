@@ -30,6 +30,9 @@ public static class Led
     /// <summary>Its internal resistance, in ohms.</summary>
     public const double InternalOhms = 10;
 
+    /// <summary>The most current it stands, in amperes: 30 mA, the continuous current of a Kingbright WP7113ID.</summary>
+    public const double MaxAmperes = 0.030;
+
     /// <summary>It is lit from this current up, in amperes: 1 mA.</summary>
     public const double LitAmperes = 0.001;
 
@@ -45,7 +48,7 @@ public static class Led
         new Money(20),
         visualChannels: [new VisualChannelData("brightness")],
         drawing: new LedDrawing(),
-        analogElements: [new OneWayElementData(Anode, Cathode, ThresholdVolts, InternalOhms)]);
+        analogElements: [new OneWayElementData(Anode, Cathode, ThresholdVolts, InternalOhms) { MaxAmperes = MaxAmperes }]);
 
     /// <summary>Whether an LED with this current through it, in amperes, is lit: from 1 mA up.</summary>
     public static bool IsLit(double amperes) => amperes >= LitAmperes;

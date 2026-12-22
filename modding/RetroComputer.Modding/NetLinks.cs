@@ -43,7 +43,7 @@ public readonly record struct NetLink(int FirstNet, int SecondNet, NetLinkKind K
 /// oscillate.
 /// </para>
 /// <para>
-/// Building the links allocates; <see cref="SetClosed"/>, <see cref="Neighbourhood"/>, <see cref="JoinedNets"/>,
+/// Building the links allocates; <see cref="SetClosed"/>, <see cref="Open"/>, <see cref="Neighbourhood"/>, <see cref="JoinedNets"/>,
 /// <see cref="Joined"/> and <see cref="Resolve"/> do not. They are not thread-safe.
 /// </para>
 /// </remarks>
@@ -53,6 +53,7 @@ public sealed class NetLinks
 
     private readonly NetLink[] _links;
     private readonly bool[] _closed;
+    private readonly bool[] _open;
     private readonly int[] _linkStart;
     private readonly int[] _linksOfNet;
     private readonly int[] _componentOf;
@@ -81,6 +82,7 @@ public sealed class NetLinks
         NetCount = netCount;
         _links = [.. links];
         _closed = new bool[_links.Length];
+        _open = new bool[_links.Length];
 
         // The links of each net, in the order they were given.
         _linkStart = new int[netCount + 1];
@@ -141,9 +143,22 @@ public sealed class NetLinks
     /// <summary>The links, in the order they were given; a link's index is its place here.</summary>
     public IReadOnlyList<NetLink> Links => _links;
 
-    /// <summary>Whether a contact is made; a resistor or a one-way element is always in place.</summary>
+    /// <summary>Whether a contact is made; a resistor or a one-way element is in place until it burns out (<see cref="Open"/>).</summary>
     /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
-    public bool IsClosed(int link) => _links[link].Kind != NetLinkKind.Contact || _closed[link];
+    public bool IsClosed(int link) => _links[link].Kind == NetLinkKind.Contact ? _closed[link] : !_open[link];
+
+    /// <summary>
+    /// Opens a resistor or a one-way element that burnt out, for good: it joins nothing any more. The values of the nets of
+    /// <see cref="Neighbourhood"/> may change.
+    /// </summary>
+    /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
+    /// <exception cref="InvalidOperationException">The link is a contact.</exception>
+    public void Open(int link)
+    {
+        if (_links[link].Kind == NetLinkKind.Contact)
+            throw new InvalidOperationException($"The link {link} is a contact; it is made or broken, it does not burn out.");
+        _open[link] = true;
+    }
 
     /// <summary>Makes or breaks a contact. The values of the nets of <see cref="Neighbourhood"/> may change.</summary>
     /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
@@ -225,7 +240,7 @@ public sealed class NetLinks
             for (var i = _linkStart[at]; i < _linkStart[at + 1]; i++)
             {
                 var link = _linksOfNet[i];
-                if (_links[link].Kind != NetLinkKind.Resistor) continue;
+                if (_links[link].Kind != NetLinkKind.Resistor || _open[link]) continue;
                 var other = OtherEnd(link, at);
                 if (_seen[other] == _stamp) continue;
 

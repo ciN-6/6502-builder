@@ -11,8 +11,24 @@ public abstract record AnalogElementData
     {
     }
 
+    private readonly double? _maxAmperes;
+
     /// <summary>The pins it touches.</summary>
     public abstract IReadOnlyList<int> Pins { get; }
+
+    /// <summary>The key of its translated name, such as a backlight's; <see langword="null"/>, the default, when the part's name says enough.</summary>
+    public string? NameKey { get; init; }
+
+    /// <summary>
+    /// The most current it stands, in amperes, either way: above it an overload builds up until it burns out
+    /// (<see cref="ElementOverload"/>). <see langword="null"/>, the default, for one that never burns out.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">It is not more than 0, or not finite.</exception>
+    public double? MaxAmperes
+    {
+        get => _maxAmperes;
+        init => _maxAmperes = value is { } amperes ? ElementOverload.CheckLimit(amperes, nameof(MaxAmperes)) : null;
+    }
 }
 
 /// <summary>

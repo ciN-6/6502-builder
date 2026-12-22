@@ -76,6 +76,18 @@ internal sealed class PartSlot : IChipContext, IObservedPart
                 (ElementSiemens[e], ElementVolts[e]) = (source.Siemens, source.Volts);
         }
 
+        Burnt = new bool[part.Data.ElementCount];
+        foreach (var element in part.BurntElements ?? [])
+            Burnt[element] = true;
+        LinkOfElement = new int[Burnt.Length];
+        LimitOfElement = new int[Burnt.Length];
+        Overloads = new ElementOverload?[Burnt.Length];
+        for (var e = 0; e < Burnt.Length; e++)
+        {
+            if (part.Data.MaxAmperes(e) is { } maxAmperes)
+                Overloads[e] = new ElementOverload(maxAmperes);
+        }
+
         _powerPins = [.. power];
         _groundPins = [.. ground];
     }
@@ -112,6 +124,37 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>The engine's number for each of its source elements; meaningless for the others.</summary>
     public int[] SourceOfElement { get; }
+
+    /// <summary>Whether each of its elements burnt out, by its number (<see cref="PartData.ElementCount"/>).</summary>
+    public bool[] Burnt { get; }
+
+    /// <summary>The overload of each of its elements, by its number; <see langword="null"/> for one that never burns out.</summary>
+    public ElementOverload?[] Overloads { get; }
+
+    /// <summary>The engine's link each of its elements is, by its number; −1 for one that joins no two nets.</summary>
+    public int[] LinkOfElement { get; }
+
+    /// <summary>Where each of its elements is among those the engine follows the current of, by its number; −1 for the others.</summary>
+    public int[] LimitOfElement { get; }
+
+    /// <summary>Takes over what a part with no chip went through under another circuit: the overload of its elements that did not burn.</summary>
+    public void TakeOverloadsOf(PartSlot before)
+    {
+        for (var e = 0; e < Overloads.Length; e++)
+        {
+            if (!before.Burnt[e])
+                Overloads[e] = before.Overloads[e];
+        }
+    }
+
+    /// <summary>The current through one of its elements, by its number, resistors included; 0 once it burnt out.</summary>
+    public double Flow(int element)
+    {
+        if (element < _elements.Count) return Current(element);
+        if (Burnt[element]) return 0;
+        var resistor = Data.Resistors[element - _elements.Count];
+        return (Voltage(resistor.FirstPin) - Voltage(resistor.SecondPin)) / resistor.Ohms;
+    }
 
     /// <summary>The net of each pin, or −1 for a pin on no net; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public int[] NetOfPin { get; private set; }
@@ -210,6 +253,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     {
         if ((uint)element >= (uint)_elements.Count)
             ThrowNoSuchElement(element);
+        if (Burnt[element]) return 0;
         return _elements[element] switch
         {
             OneWayElementData oneWay => oneWay.CurrentAt(Voltage(oneWay.Anode), Voltage(oneWay.Cathode)),

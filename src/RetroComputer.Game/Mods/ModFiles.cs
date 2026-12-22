@@ -101,6 +101,9 @@ internal sealed class ResistorFile
     public required List<int> Pins { get; init; }
 
     public required double Ohms { get; init; }
+
+    /// <summary>The most power it stands, in watts; none for one that never burns out.</summary>
+    public double? MaxWatts { get; init; }
 }
 
 /// <summary>An analog element: a <c>source</c> on one pin, a <c>one-way</c> one between two, or a <c>variable-resistor</c> a knob sets.</summary>
@@ -128,6 +131,12 @@ internal sealed class AnalogElementFile
 
     /// <summary>For a one-way element, its internal resistance.</summary>
     public double? Ohms { get; init; }
+
+    /// <summary>The key of its translated name; none when the part's says enough.</summary>
+    public string? NameKey { get; init; }
+
+    /// <summary>The most current it stands, in amperes; none for one that never burns out.</summary>
+    public double? MaxAmperes { get; init; }
 }
 
 internal sealed class PackageFile

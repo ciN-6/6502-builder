@@ -101,6 +101,15 @@ internal static class TestParts
         "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
         new TwoLeadPackage(maxSpan: 1), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
 
+    /// <summary>
+    /// Two lights side by side with no chip, between two leads: a dim one that stands anything, and a backlight that takes
+    /// 60 mA from 5 V and stands 40, so burns out after 2 s.
+    /// </summary>
+    public static readonly PartData Lights = new(
+        "test.lights", "test.part.lights", [new(1, "A", PinKind.Passive), new(2, "K", PinKind.Passive)],
+        new TwoLeadPackage(maxSpan: 1), new Money(10),
+        analogElements: [new OneWayElementData(1, 2, 2, 3000), new OneWayElementData(1, 2, 2, 50) { NameKey = "test.element.backlight", MaxAmperes = 0.04 }]);
+
     /// <summary>A memory of four bytes, erased to <c>$FF</c>, in a two-pin DIP, driving OUT from bit 0 of its first byte.</summary>
     public static readonly PartData Memory = new(
         "test.memory", "test.part.memory",
@@ -152,6 +161,7 @@ internal static class TestParts
         registry.Register(Lever, () => new LeverChip());
         registry.Register(Trimmer, () => new Tie(NetValue.Strong0));
         registry.Register(Resistor);
+        registry.Register(Lights);
         registry.Register(Meter, () => new MeterChip());
         registry.Register(Memory, () => new MemoryChip());
         registry.Register(WideMemory);
@@ -177,6 +187,7 @@ internal static class TestParts
         career.Inventory.Add(Knob.Id, "good", 1);
         career.Inventory.Add(Resistor.Id, 2);
         career.Inventory.Add(Trimmer.Id, 3);
+        career.Inventory.Add(Lights.Id, 2);
         return career;
     }
 }

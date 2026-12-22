@@ -547,48 +547,48 @@ public sealed class ValidationTests : IDisposable
     }
 
     private static (int Progress, int Length) Trial(Snapshot snapshot) => (snapshot.TrialOf(Ticks.Id).Progress, snapshot.TrialOf(Ticks.Id).Length);
+}
 
-    /// <summary>
-    /// Counts the microseconds of the meter's reading as work units, from those it starts a trial at, and breaks the
-    /// trial at <paramref name="breakAt"/>; with no start given, a trial starts when the judge begins.
-    /// </summary>
-    private sealed class TestValidation(string id, string part, int length, int[]? startAt = null, int breakAt = -1) : IValidation
+/// <summary>
+/// Counts the microseconds of the meter's reading as work units, from those it starts a trial at, and breaks the
+/// trial at <paramref name="breakAt"/>; with no start given, a trial starts when the judge begins.
+/// </summary>
+internal sealed class TestValidation(string id, string part, int length, int[]? startAt = null, int breakAt = -1) : IValidation
+{
+    public string Id => id;
+
+    public string InterfacePart => part;
+
+    public int TrialLength => length;
+
+    public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
+
+    public IJudge CreateJudge() => new Judge(startAt, breakAt);
+
+    private sealed class Judge(int[]? startAt, int breakAt) : IJudge
     {
-        public string Id => id;
+        private double _seen;
 
-        public string InterfacePart => part;
-
-        public int TrialLength => length;
-
-        public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
-
-        public IJudge CreateJudge() => new Judge(startAt, breakAt);
-
-        private sealed class Judge(int[]? startAt, int breakAt) : IJudge
+        public void Begin(IJudgeContext context)
         {
-            private double _seen;
+            _seen = context.Reading[1];
+            if (startAt is null)
+                context.StartTrial();
+        }
 
-            public void Begin(IJudgeContext context)
+        public void Observe(IJudgeContext context)
+        {
+            var ticks = context.Reading[1];
+            if (ticks == _seen) return;
+            _seen = ticks;
+            if (ticks == breakAt)
             {
-                _seen = context.Reading[1];
-                if (startAt is null)
-                    context.StartTrial();
+                context.Break(new Gap("test.gap.tick", (long)ticks - 1, (long)ticks));
+                return;
             }
-
-            public void Observe(IJudgeContext context)
-            {
-                var ticks = context.Reading[1];
-                if (ticks == _seen) return;
-                _seen = ticks;
-                if (ticks == breakAt)
-                {
-                    context.Break(new Gap("test.gap.tick", (long)ticks - 1, (long)ticks));
-                    return;
-                }
-                if (startAt is not null && Array.IndexOf(startAt, (int)ticks) >= 0)
-                    context.StartTrial();
-                context.WorkUnit();
-            }
+            if (startAt is not null && Array.IndexOf(startAt, (int)ticks) >= 0)
+                context.StartTrial();
+            context.WorkUnit();
         }
     }
 }

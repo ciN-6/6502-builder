@@ -21,10 +21,11 @@ public sealed class LedTests
     }
 
     [Fact]
-    public void It_declares_a_one_way_element_with_a_2_V_threshold_and_10_ohms_inside()
+    public void It_declares_a_one_way_element_with_a_2_V_threshold_and_10_ohms_inside_that_stands_30_mA()
     {
         var element = Assert.IsType<OneWayElementData>(Assert.Single(Led.Data.AnalogElements));
         Assert.Equal((Led.Anode, Led.Cathode, 2.0, 10.0), (element.Anode, element.Cathode, element.ThresholdVolts, element.Ohms));
+        Assert.Equal((0.03, null), (element.MaxAmperes, element.NameKey));
     }
 
     [Theory]
@@ -201,7 +202,7 @@ public sealed class LedTests
         Assert.Equal(("core.resistor-220", "core.part.resistor-220"), (data.Id, data.NameKey));
         Assert.Equal(Resistor.Data.Package, data.Package);
         Assert.Equal(Resistor.Data.Pins, data.Pins);
-        Assert.Equal(new ResistorData(1, 2, 220), Assert.Single(data.Resistors));
+        Assert.Equal(new ResistorData(1, 2, 220) { MaxWatts = 0.25 }, Assert.Single(data.Resistors));
         Assert.Null(((IPartClass)new Resistor220Part()).CreateChip());
         Assert.Same(data.Drawing, ((IPartClass)new Resistor220Part()).Drawing);
         Assert.Equal(ResistorDrawing.BandsOf(220), Assert.IsType<ResistorDrawing>(data.Drawing).Bands);

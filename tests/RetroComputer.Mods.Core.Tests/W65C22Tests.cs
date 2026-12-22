@@ -244,6 +244,29 @@ public sealed class W65C22Tests
         Assert.Equal(1, via.Bench.Visual(led, "brightness"));
     }
 
+    [Fact]
+    public void An_LED_straight_on_an_output_burns_out_after_one_second_and_a_half_and_the_output_goes_on()
+    {
+        var via = new Via();
+        via.Write(2, 0x01); // DDRB: PB0 an output
+        via.Write(0, 0x01); // ORB: PB0 at 1
+        var cathode = via.Bench.AddNet();
+        via.Bench.Drive(cathode, NetValue.Strong0);
+        var led = via.Bench.Place(Led.Data, new LedChip());
+        via.Bench.Connect(led, Led.Anode, via.PortB[0]);
+        via.Bench.Connect(led, Led.Cathode, cathode);
+        Assert.Equal(0.050, via.Bench.Current(led, Led.Element), 1e-6);
+
+        via.Bench.Advance(1_485_000_000);
+        Assert.False(via.Bench.IsBurnt(led, Led.Element));
+        Assert.InRange(via.Bench.Overload(led, Led.Element), 0.98, 1);
+        via.Bench.Advance(30_000_000);
+
+        Assert.True(via.Bench.IsBurnt(led, Led.Element));
+        Assert.Equal((0, 0), (via.Bench.Overload(led, Led.Element), via.Bench.Visual(led, "brightness")));
+        Assert.Equal((NetValue.Strong1, 5.0), (via.Bench.Read(via.PortB[0]), Math.Round(via.Bench.Voltage(via.PortB[0]), 6)));
+    }
+
     /// <summary>A 65C22 on the bench, every pin on a net of its own, reset once so that it starts cleared.</summary>
     private sealed class Via
     {

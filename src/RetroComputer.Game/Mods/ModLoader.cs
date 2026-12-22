@@ -294,7 +294,7 @@ public static class ModLoader
                 partClass?.Assembler,
                 read.Contacts?.Select(contact => new ContactData(contact.Pins, contact.Control)).ToList(),
                 read.Resistors?.Select(resistor => resistor.Pins.Count == 2
-                    ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms)
+                    ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms) { MaxWatts = resistor.MaxWatts }
                     : throw new ModLoadException(file, $"a resistor joins two pins, not {resistor.Pins.Count}.")).ToList(),
                 read.Content is null ? null : new ContentData(
                     read.Content.Size,
@@ -303,7 +303,7 @@ public static class ModLoader
                         : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
                 read.Socket is null ? null : new SocketData(
                     read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
-                read.AnalogElements?.Select(element => AnalogElement(file, element)).ToList());
+                read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList());
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);

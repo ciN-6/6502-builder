@@ -213,6 +213,21 @@ public sealed class PartData
     public IReadOnlyList<AnalogElementData> AnalogElements { get; }
 
     /// <summary>
+    /// How many elements it has that may burn out: its analog elements, then its resistors. An element's number, from 0, is
+    /// its index in <see cref="AnalogElements"/>, or, for a resistor, their count plus its index in <see cref="Resistors"/>.
+    /// </summary>
+    public int ElementCount => AnalogElements.Count + Resistors.Count;
+
+    /// <summary>The most current an element stands, in amperes, by its number (<see cref="ElementCount"/>); <see langword="null"/> for one that never burns out.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
+    public double? MaxAmperes(int element)
+    {
+        if ((uint)element >= (uint)ElementCount)
+            throw new ArgumentOutOfRangeException(nameof(element), element, $"'{Id}' has {ElementCount} elements.");
+        return element < AnalogElements.Count ? AnalogElements[element].MaxAmperes : Resistors[element - AnalogElements.Count].MaxAmperes;
+    }
+
+    /// <summary>
     /// For a chip with non-volatile memory, how much it holds and what an erased one holds; <see langword="null"/> for
     /// a part with none. Its bytes are part of the build: they go with the chip, survive power-off and are saved, and
     /// its chip reads them through <see cref="IChipContext.Content"/>.

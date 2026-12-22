@@ -130,11 +130,12 @@ internal sealed class CompiledCircuit
                         links.Add(new CompiledLink(p, control, new NetLink(first, other, NetLinkKind.Contact)));
                 }
             }
-            foreach (var resistor in data.Resistors)
+            for (var r = 0; r < data.Resistors.Count; r++)
             {
+                var resistor = data.Resistors[r];
                 var (first, second) = (netOfPin[resistor.FirstPin - 1], netOfPin[resistor.SecondPin - 1]);
                 if (first != second)
-                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor, resistor.Ohms)));
+                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor, resistor.Ohms), data.AnalogElements.Count + r));
             }
             for (var e = 0; e < data.AnalogElements.Count; e++)
             {
@@ -150,7 +151,7 @@ internal sealed class CompiledCircuit
                 if (data.AnalogElements[e] is not OneWayElementData oneWay) continue;
                 var (anode, cathode) = (netOfPin[oneWay.Anode - 1], netOfPin[oneWay.Cathode - 1]);
                 if (anode != cathode)
-                    links.Add(new CompiledLink(p, -1, new NetLink(anode, cathode, NetLinkKind.OneWay, oneWay.Ohms, oneWay.ThresholdVolts)));
+                    links.Add(new CompiledLink(p, -1, new NetLink(anode, cathode, NetLinkKind.OneWay, oneWay.Ohms, oneWay.ThresholdVolts), e));
             }
         }
         Links = links;
@@ -158,8 +159,8 @@ internal sealed class CompiledCircuit
 
     /// <summary>
     /// The contacts a control makes, the resistors and the one-way elements between nets, in the order of parts: each with
-    /// the index of its part in the circuit and, for a contact, of the control that makes it (−1 for the others); for a
-    /// variable resistor, the index of its analog element in the part.
+    /// the index of its part in the circuit and, for a contact, of the control that makes it (−1 for the others); for
+    /// the others, the number of its element in the part (<see cref="PartData.ElementCount"/>), −1 for a contact.
     /// </summary>
     public IReadOnlyList<CompiledLink> Links { get; }
 
