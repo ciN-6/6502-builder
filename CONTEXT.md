@@ -200,6 +200,14 @@ _Avoid_: Tool, probe, device
 What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
 _Avoid_: Measurement, sample, log
 
+**LCD**:
+A character display the player wires to the build by its pins, such as the 8×1 and the 8×2: a controller (the ST7066U) behind a window of visible cells onto 80 characters of memory. It takes an instruction or a character on the falling edge of E and is then busy for a while, which the busy flag tells; a write that arrives meanwhile is lost, without a message. It forgets what it shows when its supply is cut. It is an instrument by its Reading, which holds what each visible cell shows.
+_Avoid_: Screen, display module
+
+**Busy flag**:
+The bit of an LCD's status, read with RS low and R/W high, that is 1 while the controller works on its last instruction; with it the address counter is read.
+_Avoid_: Ready bit
+
 **Sketch**:
 The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins. Later the player writes their own in the editor.
 _Avoid_: Firmware, script, program
