@@ -8,11 +8,11 @@ namespace RetroComputer.Game.Tests;
 public sealed class KnownPartsTests
 {
     private static readonly TechData Opening = new(
-        "test.opening", "test.tech.opening", unlockConditions: [], batch: [new(TestParts.Wire.Id, 2), new(TestParts.Board.Id, 1)],
+        "test.opening", "test.tech.opening", unlockConditions: [], successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)], unlockedParts: [new(TestParts.Wire.Id, null, SaleMoment.Unlock), new(TestParts.Board.Id, null, SaleMoment.Unlock)],
         source: "test/techs/opening.json");
 
     private static readonly TechData Later = new(
-        "test.later", "test.tech.later", unlockConditions: [new PartPlaced(TestParts.Wire.Id)], batch: [new(TestParts.Inverter.Id, 1)],
+        "test.later", "test.tech.later", unlockConditions: [new SucceededTech("test.opening")], unlockedParts: [new(TestParts.Inverter.Id, null, SaleMoment.Unlock)],
         source: "test/techs/later.json");
 
     private static readonly KnownParts Known = new(TestParts.Registry(), TestTechs.Tree(Opening, Later));

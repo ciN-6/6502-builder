@@ -18,7 +18,7 @@ namespace RetroComputer.Presentation.Tests;
 public sealed class DatasheetTests : IDisposable
 {
     private const string Cpu = "core.w65c02s", Board = "core.breadboard", Clock = "core.clock-module";
-    private static readonly TechData Opening = new("core.opening", "core.tech.opening", [], batch: [new(Cpu, 1)]);
+    private static readonly TechData Opening = new("core.opening", "core.tech.opening", [], unlockedParts: [new(Cpu, null, SaleMoment.Unlock)]);
 
     private readonly TemporaryFolder _folder = new();
     private readonly Localizer _localizer = Localizer();

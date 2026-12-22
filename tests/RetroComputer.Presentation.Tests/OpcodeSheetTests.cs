@@ -16,7 +16,7 @@ namespace RetroComputer.Presentation.Tests;
 public sealed class OpcodeSheetTests : IDisposable
 {
     private const string Cpu = "core.w65c02s", Board = "core.breadboard", Small = "test.small-cpu";
-    private static readonly TechData Opening = new("core.opening", "core.tech.opening", [], batch: [new(Cpu, 1)]);
+    private static readonly TechData Opening = new("core.opening", "core.tech.opening", [], unlockedParts: [new(Cpu, null, SaleMoment.Unlock)]);
 
     private readonly Localizer _localizer = Localizer();
     private readonly List<OpcodeSheetViewModel> _panels = [];
