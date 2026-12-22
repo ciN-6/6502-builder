@@ -37,3 +37,13 @@ The first analog slice (the LCD's contrast, the potentiometer and the LEDs) has 
 Chip outputs have an internal resistance, declared in the part's data, so that the current through an LED wired straight to one stays plausible. To digital chips a strong output is still a clean 0 or 1, loaded or not.
 
 Decided in [Contraste et potentiomètre : première tranche analogique](https://github.com/ciN-6/6502-builder/issues/244).
+
+## Amendment: excess current burns out one element, with no cooling yet
+
+The first parts to burn out are an LED, a backlight and a resistor left with too much current. The thermal node per part planned for chips would need a heat capacity and a cooling rate for each, before any scenario uses them. So until M3 an element only declares a maximum current. Above it an overload builds up by (current ÷ limit − 1) per simulated second, and the element burns out at 1.
+
+The overload never goes down while the power is on. Letting it recover is truer to physics, but an LED without its resistor could then survive while the program blinks it and burn out once the clock stops, which would look random to the player and teach that the resistor is optional. The cost is that brief pulses above the limit, which a real LED survives, wear it out here too; no scenario needs them. M3's heat model reviews this.
+
+Only the element that passed its limit opens, not the whole part: an LCD whose backlight burnt still shows its text, as the real one does.
+
+Decided in [Première Part qui grille : le rétroéclairage sans résistance](https://github.com/ciN-6/6502-builder/issues/253).
