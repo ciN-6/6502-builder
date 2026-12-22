@@ -240,7 +240,15 @@ public sealed class EffectsLayer : WorkbenchLayer
         }
 
         foreach (var bend in Bends)
-            painter.Ellipse(bend.At, 26, 26, new PaintColor(0xFF, 0xFF, 0xFF), new PaintStroke(Highlight, 10));
+        {
+            // A Corner is a square handle, a soft Bend a round one.
+            var white = new PaintColor(0xFF, 0xFF, 0xFF);
+            var outline = new PaintStroke(Highlight, 10);
+            if (bend.Corner)
+                painter.Rectangle(new PaintRectangle(bend.At.X - 26, bend.At.Y - 26, 52, 52), white, outline);
+            else
+                painter.Ellipse(bend.At, 26, 26, white, outline);
+        }
 
         if (WireInProgress is { } wire)
         {

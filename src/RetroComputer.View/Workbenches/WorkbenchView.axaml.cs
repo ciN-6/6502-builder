@@ -194,6 +194,24 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             Layers.RenderTransform = new MatrixTransform(new Matrix(workbench.Zoom, 0, 0, workbench.Zoom, workbench.PanX, workbench.PanY));
     }
 
+    /// <summary>The longest time between two presses for a double click; the platform's, unless set.</summary>
+    public TimeSpan? DoubleClickTime { get; set; }
+
+    private ulong _lastPressTime;
+    private Point _lastPressAt;
+    private bool _afterPress;
+
+    /// <summary>Whether this press follows the previous one close enough in time and space: counted here, as the platform's click count depends on the speed of the frame.</summary>
+    private bool IsSecondPress(PointerPressedEventArgs e, Point at)
+    {
+        var time = DoubleClickTime ?? Application.Current?.PlatformSettings?.GetDoubleTapTime(PointerType.Mouse) ?? TimeSpan.FromMilliseconds(500);
+        var second = _afterPress && e.Timestamp - _lastPressTime <= time.TotalMilliseconds && Distance(at, _lastPressAt) < DragThreshold;
+        _afterPress = !second;
+        _lastPressTime = e.Timestamp;
+        _lastPressAt = at;
+        return second;
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_workbench is not { } workbench)
@@ -242,6 +260,14 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _firstEndOnPress = inHand.Gesture != PartGesture.Whole && !workbench.IsFirstEndPlanted;
             if (_firstEndOnPress)
                 workbench.PlaceInHand(workbench.ToWorkbench(at.X, at.Y));
+        }
+        else if (point.Properties.IsLeftButtonPressed && IsSecondPress(e, at) && workbench.Inventory.InHand is null
+            && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
+        {
+            // A double click on the wire selected adds a Corner or turns a Bend into one and back: no other gesture starts.
+            e.Handled = true;
+            UpdateNetTrace();
+            return;
         }
         else if (point.Properties.IsLeftButtonPressed && workbench.PressControl(workbench.ToWorkbench(at.X, at.Y)))
         {
@@ -361,6 +387,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             }
         }
 
+        // A drag is no part of a double click.
+        if (_dragged)
+            _afterPress = false;
         e.Pointer.Capture(null);
         EndGesture();
         e.Handled = true;
