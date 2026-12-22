@@ -32,10 +32,14 @@ public sealed partial class ShopViewModel : ObservableObject
         _localizer = localizer;
         _channels = channels;
         _shop = new Shop(parts, techs);
+        Search = new ShopSearch(localizer, Items);
     }
 
     /// <summary>One line per offer, in the order of the parts' ids.</summary>
     public ObservableCollection<ShopItemViewModel> Items { get; } = [];
+
+    /// <summary>The search field above the list, and the lines it lets through.</summary>
+    public ShopSearch Search { get; }
 
     /// <summary>Follows the career summary; does nothing while its version is the one already shown, nor while the offers stay the same.</summary>
     public void Update(CareerSummary summary)

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RetroComputer.View.Screens"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.ShopView"
@@ -19,10 +20,13 @@
 
   <DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.shop}" Classes="panel-title" Margin="0,0,0,8" />
+    <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
+    <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="14" TextWrapping="Wrap"
+               Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
     <TextBlock DockPanel.Dock="Top" x:Name="Empty" Text="{l:T core.ui.shop.empty}" FontSize="14" Foreground="{StaticResource MutedBrush}"
                IsVisible="{Binding !Items.Count}" />
     <ScrollViewer>
-      <ItemsControl x:Name="Items" ItemsSource="{Binding Items}">
+      <ItemsControl x:Name="Items" ItemsSource="{Binding Search.VisibleItems}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:ShopItemViewModel">
             <Border Classes="shop-item">

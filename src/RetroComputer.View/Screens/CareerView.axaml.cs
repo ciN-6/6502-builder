@@ -42,6 +42,9 @@ public sealed partial class CareerView : UserControl
         AddHandler(PointerMovedEvent, OnPointerMoved);
         AddHandler(PointerReleasedEvent, OnPointerReleased);
         AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag());
+        // The active panel follows the pointer and the keyboard, before and whether or not someone handles them.
+        AddHandler(PointerPressedEvent, (_, e) => ActivateAt(e.Source), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(GotFocusEvent, (_, e) => ActivateAt(e.Source), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -64,7 +67,11 @@ public sealed partial class CareerView : UserControl
         // The popup is modal: Enter buys the copy it offers, Escape refuses it, and no other shortcut gets through.
         if (DataContext is CareerViewModel { CopyPopup: { } popup })
         {
-            if (e.Key == Key.Enter && popup.BuyCommand.CanExecute(null))
+            if (IsFindShortcut(e))
+            {
+                // Nothing to find behind a modal window.
+            }
+            else if (e.Key == Key.Enter && popup.BuyCommand.CanExecute(null))
                 popup.BuyCommand.Execute(null);
             else if (e.Key == Key.Escape)
                 popup.RefuseCommand.Execute(null);
@@ -74,8 +81,21 @@ public sealed partial class CareerView : UserControl
                 return;
             e.Handled = true;
         }
+        else if (IsFindShortcut(e))
+        {
+            // Ctrl+F is the active panel's, wherever the keyboard is; with none, nobody's (not even a source editor's).
+            FindInActivePanel();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && CancelHand())
             e.Handled = true;
+        // With the hand empty, Escape in a search field clears what was searched.
+        else if (e.Key == Key.Escape && _topLevel?.FocusManager?.GetFocusedElement() is TextBox { Text.Length: > 0 } search
+                 && search.Classes.Contains("search"))
+        {
+            search.Text = "";
+            e.Handled = true;
+        }
         // R turns the part in hand, moved or selected wherever the keyboard is, but never while the player types.
         else if (e.Key == Key.R && !IsTyping() && DataContext is CareerViewModel career)
         {
@@ -100,6 +120,57 @@ public sealed partial class CareerView : UserControl
             else
                 (redo ? undoing.RedoCommand : undoing.UndoCommand).Execute(null);
             e.Handled = true;
+        }
+    }
+
+    /// <summary>Ctrl+F, or Cmd+F on macOS, with no other modifier.</summary>
+    private static bool IsFindShortcut(KeyEventArgs e) =>
+        e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta;
+
+    /// <summary>Opens the search of the active panel, if it has one.</summary>
+    private void FindInActivePanel()
+    {
+        if (DataContext is not CareerViewModel { Drawers.ActivePanel.Content: { } content })
+            return;
+        var view = DrawerViews.SelectMany(drawer => drawer.GetVisualDescendants().OfType<IPanelSearch>())
+            .FirstOrDefault(candidate => candidate is Control { IsEffectivelyVisible: true } control && ReferenceEquals(control.DataContext, content));
+        view?.OpenSearch();
+    }
+
+    /// <summary>
+    /// Makes active the panel under <paramref name="source"/>: the one a click or the keyboard reached, on its tab, its
+    /// body or its background. The workbench leaves none; anything else (the top bar, a window above) changes nothing.
+    /// </summary>
+    private void ActivateAt(object? source)
+    {
+        if (DataContext is not CareerViewModel career)
+            return;
+        TabGroupViewModel? group = null;
+        for (var element = source as Visual; element is not null; element = element.GetVisualParent())
+        {
+            if (element is Control { Name: "Workbench" })
+            {
+                career.Drawers.Activate(null);
+                return;
+            }
+
+            if (element is not Control control)
+                continue;
+            if (control.Classes.Contains("tab") && control.DataContext is PanelViewModel tab)
+            {
+                career.Drawers.Activate(tab.Id);
+                return;
+            }
+
+            if (control.Name == "Body" && group is not null)
+            {
+                career.Drawers.Activate(group.ActiveTab?.Id);
+                return;
+            }
+
+            // The outermost one before the body is the group's own, the controls inside it inheriting its data context.
+            if (control.DataContext is TabGroupViewModel found)
+                group = found;
         }
     }
 

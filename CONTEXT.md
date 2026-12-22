@@ -137,7 +137,7 @@ The player's computer, where they deal with everything that is not built: the ed
 _Avoid_: Workstation, desk, menu, PC
 
 **Drawer**:
-One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
+One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, the control panel among them, and the enlarged faces of instruments. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
 
 **Section**:
@@ -151,6 +151,10 @@ _Avoid_: Pane, stack, split
 **Zoom**:
 How close the player looks. On the workbench it goes with where the view is moved, and decides whether pins' names are legible. On a panel it is the scale of everything the panel shows, text and drawings alike, except that pixel lettering goes to the nearest size at which it is sharp; it follows the panel from drawer to drawer, never changes the size of its drawer or tab group, and belongs to the player rather than to a career, so every career shows that panel at the same zoom.
 _Avoid_: Scale, magnification, font size
+
+**Palette**:
+The set of colours of everything around the workbench: the main menu, the top bar, the drawers with their panels, the notices. The player picks one among the game's own; it changes colours alone, never shapes, places or how the workbench is drawn. It belongs to the player rather than to a career, so every career shows in the same one.
+_Avoid_: Theme, skin, colour scheme
 
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.
@@ -184,12 +188,16 @@ _Avoid_: Tech sheet, part sheet, spec sheet
 A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by pressing it and dragging, up or to the right for clockwise, through every whole degree between its two stops, and starts where its part says.
 _Avoid_: Setting, knob, input, widget
 
+**Control panel**:
+A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one framed section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. Copies of the same part are told apart by a number, and pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
+_Avoid_: Control window, dashboard, console
+
 **Equipment**:
 A part that serves on the workbench and is never put into a product, such as an instrument, the programmer or the clock module. Like any part, each copy is bought at a grade and keeps it: buying a better grade buys one more copy at that grade and leaves the copies already owned or placed as they were.
 _Avoid_: Tool, device, gear
 
 **Face**:
-The enlarged front of an instrument or of the programmer, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
+The enlarged front of an instrument, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
@@ -229,7 +237,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard into its socket, writes it from the editor or reads it back into the editor, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:
@@ -340,6 +348,14 @@ _Avoid_: Credits, coins, gold
 **Shop**:
 Where the player buys with money, a panel beside the inventory. It sells each part, at its grade, that a tech of the career unlocked: from that unlock when the tech puts it on sale then, so that whatever its explanation has the player place they can buy, and replace when it burns out; otherwise once the tech is completed. It is the only way a copy enters the inventory. Beside the parts to place, the Instruction panel offers to buy in one go what the main build still lacks. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
+
+**Search field**:
+The field under the title of the Shop and of the Inventory that filters their list as the player types. It looks at the name shown in the player's language, never at a part's id nor its Datasheet; case, accents and spaces of the name are ignored, and every word typed must be in the name, in any order, even in the middle of a word. The list keeps its order, and the Shop searches only what is for sale. Each panel keeps its own text until the career is closed; it is not saved, and a part in hand stays in hand when the filter hides its line. It is hidden while the unfiltered list is empty, and never takes the focus by itself.
+_Avoid_: Filter box, find
+
+**Active panel**:
+The panel of the desktop the player last clicked or typed in, even on its background or on its tab: the one the keyboard shortcuts that belong to a panel act on, such as Ctrl+F (Cmd+F on macOS), which puts the cursor in the Shop's or the Inventory's search field with its text selected, or opens the Assembly's search in the Editor. Several panels are on screen at once, so the keyboard focus alone does not tell it: a click on a panel's background gives it no focus. A click on the workbench leaves no panel active, and a panel whose tab is no longer shown is no longer the active one. A panel with nothing to search, such as the Console, the Datasheet or the Editor in hex, does nothing for the shortcut; nor does a modal window, which lets no shortcut through. It is not saved with the career.
+_Avoid_: Focused panel, selected panel, current panel
 
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders.

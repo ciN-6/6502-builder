@@ -24,10 +24,14 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         _parts = parts;
         _localizer = localizer;
+        Search = new InventorySearch(localizer, Items);
     }
 
     /// <summary>One line per part and grade with at least one copy, in the order of the parts' ids, then of the part's grades.</summary>
     public ObservableCollection<InventoryItemViewModel> Items { get; } = [];
+
+    /// <summary>The search field above the list, and the lines it lets through.</summary>
+    public InventorySearch Search { get; }
 
     /// <summary>The line of the part in the player's hand, if any; its copy still counts here.</summary>
     [ObservableProperty]
