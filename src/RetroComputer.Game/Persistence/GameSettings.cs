@@ -5,8 +5,26 @@ namespace RetroComputer.Game.Persistence;
 /// </summary>
 /// <param name="Language">The language of the texts, such as <c>en</c>.</param>
 /// <param name="SaveIntervalMinutes">How often the career is saved, in minutes, from <see cref="MinimumSaveIntervalMinutes"/> to <see cref="MaximumSaveIntervalMinutes"/>.</param>
-public sealed record GameSettings(string Language, int SaveIntervalMinutes)
+/// <param name="PanelZooms">
+/// The zoom of each drawer panel, by panel id, in percent from <see cref="MinimumZoomPercent"/> to
+/// <see cref="MaximumZoomPercent"/>; a panel absent shows at 100%. Ids this game does not know are kept as they are.
+/// </param>
+public sealed record GameSettings(string Language, int SaveIntervalMinutes, IReadOnlyDictionary<string, int>? PanelZooms = null)
 {
+    public const int MinimumZoomPercent = 50;
+
+    public const int MaximumZoomPercent = 200;
+
+    /// <summary>The zoom of each panel, by panel id; empty when none was changed.</summary>
+    public IReadOnlyDictionary<string, int> PanelZooms { get; init; } = PanelZooms ?? new Dictionary<string, int>();
+
+    public bool Equals(GameSettings? other) =>
+        other is not null && Language == other.Language && SaveIntervalMinutes == other.SaveIntervalMinutes
+        && PanelZooms.Count == other.PanelZooms.Count
+        && PanelZooms.All(zoom => other.PanelZooms.TryGetValue(zoom.Key, out var value) && value == zoom.Value);
+
+    public override int GetHashCode() => HashCode.Combine(Language, SaveIntervalMinutes, PanelZooms.Count);
+
     public const int MinimumSaveIntervalMinutes = 1;
 
     public const int MaximumSaveIntervalMinutes = 10;

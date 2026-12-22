@@ -10,6 +10,7 @@ namespace RetroComputer.Presentation.Drawers;
 public sealed class DrawersViewModel
 {
     private readonly Localizer _localizer;
+    private readonly PanelZooms _zooms;
     private readonly IReadOnlyList<PanelDefinition> _panels;
     private readonly Dictionary<string, PanelDefinition> _known = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PanelViewModel> _shown = new(StringComparer.Ordinal);
@@ -22,8 +23,10 @@ public sealed class DrawersViewModel
     /// A panel id the game no longer knows is dropped, and a known panel the layout lacks goes to its default
     /// drawer.
     /// </param>
-    public DrawersViewModel(Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null)
+    /// <param name="zooms">The player's Zoom of every panel; a fresh one, with every panel at 100%, unless given.</param>
+    public DrawersViewModel(Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null, PanelZooms? zooms = null)
     {
+        _zooms = zooms ?? new PanelZooms();
         _localizer = localizer;
         _panels = panels;
         foreach (var panel in panels)
@@ -51,7 +54,7 @@ public sealed class DrawersViewModel
     /// </summary>
     public DrawersViewModel Rearranged(DrawerLayout layout)
     {
-        var rearranged = new DrawersViewModel(_localizer, _panels, layout);
+        var rearranged = new DrawersViewModel(_localizer, _panels, layout, _zooms);
         foreach (var (id, content) in _contents)
             rearranged.SetPanelContent(id, content);
         foreach (var id in _shown.Keys)
@@ -86,7 +89,7 @@ public sealed class DrawersViewModel
         if (_shown.ContainsKey(id))
             return;
 
-        var panel = new PanelViewModel(definition, _localizer) { Content = _contents.GetValueOrDefault(id) };
+        var panel = new PanelViewModel(definition, _localizer, _zooms) { Content = _contents.GetValueOrDefault(id) };
         _shown[id] = panel;
         Holding(id).Show(panel);
     }

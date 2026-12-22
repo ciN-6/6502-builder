@@ -471,7 +471,11 @@ public sealed class DataFolder
         var interval = Math.Clamp(
             file.SaveIntervalMinutes ?? GameSettings.Default.SaveIntervalMinutes,
             GameSettings.MinimumSaveIntervalMinutes, GameSettings.MaximumSaveIntervalMinutes);
-        return new GameSettings(string.IsNullOrWhiteSpace(file.Language) ? GameSettings.Default.Language : file.Language, interval);
+        var zooms = (file.PanelZooms ?? []).ToDictionary(
+            zoom => zoom.Key,
+            zoom => Math.Clamp(zoom.Value, GameSettings.MinimumZoomPercent, GameSettings.MaximumZoomPercent),
+            StringComparer.Ordinal);
+        return new GameSettings(string.IsNullOrWhiteSpace(file.Language) ? GameSettings.Default.Language : file.Language, interval, zooms);
     }
 
     /// <summary>Saves the player's settings, unless the file there is newer than the game.</summary>
@@ -483,7 +487,12 @@ public sealed class DataFolder
         {
             VersionedFile.Write(
                 SettingsFile,
-                new SettingsFile { Language = settings.Language, SaveIntervalMinutes = settings.SaveIntervalMinutes },
+                new SettingsFile
+                {
+                    Language = settings.Language,
+                    SaveIntervalMinutes = settings.SaveIntervalMinutes,
+                    PanelZooms = settings.PanelZooms.Count == 0 ? null : new Dictionary<string, int>(settings.PanelZooms, StringComparer.Ordinal),
+                },
                 Schemas.Settings,
                 SaveFilesContext.Default.SettingsFile);
             return true;

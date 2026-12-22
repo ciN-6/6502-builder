@@ -554,4 +554,40 @@ public sealed class SaveFileTests : IDisposable
         Assert.False(_data.SaveSettings(new GameSettings("en", 3)));
         Assert.Equal("""{ "schemaVersion": 2, "language": "fr", "colour": "green" }""", File.ReadAllText(newer));
     }
+
+    [Fact]
+    public void Panel_zooms_make_the_round_trip_with_the_panels_this_game_does_not_know()
+    {
+        var zooms = new Dictionary<string, int> { ["core.inventory"] = 150, ["mod.missing-panel"] = 70 };
+
+        Assert.True(_data.SaveSettings(new GameSettings("fr", 7, zooms)));
+
+        var loaded = _data.LoadSettings();
+        Assert.Equal(zooms, loaded.PanelZooms);
+        Assert.Equal(new GameSettings("fr", 7, zooms), loaded);
+        Assert.Empty(GameSettings.Default.PanelZooms);
+    }
+
+    [Fact]
+    public void Panel_zooms_out_of_range_are_clamped_and_unknown_ids_kept()
+    {
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "panelZooms": { "a": 5, "b": 900, "c": 120, "mod.gone": 80 } }""");
+
+        var zooms = _data.LoadSettings().PanelZooms;
+
+        Assert.Equal(50, zooms["a"]);
+        Assert.Equal(200, zooms["b"]);
+        Assert.Equal(120, zooms["c"]);
+        Assert.Equal(80, zooms["mod.gone"]);
+    }
+
+    [Fact]
+    public void The_career_file_holds_no_zoom()
+    {
+        _data.SaveSettings(new GameSettings("en", 2, new Dictionary<string, int> { ["core.inventory"] = 150 }));
+        Assert.DoesNotContain("zoom", File.ReadAllText(_data.SettingsFile).Replace("panelZooms", ""), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("panelZooms", File.ReadAllText(_data.SettingsFile));
+        foreach (var career in Directory.EnumerateFiles(_folder.Path, "career.json", SearchOption.AllDirectories))
+            Assert.DoesNotContain("zoom", File.ReadAllText(career), StringComparison.OrdinalIgnoreCase);
+    }
 }

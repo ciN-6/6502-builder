@@ -43,10 +43,12 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="techs">The tech tree, whose techs say which panels they open; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     /// <param name="datasheets">The written parts of the parts' datasheets, from the mods loaded; none unless given.</param>
+    /// <param name="zooms">The player's Zoom of every panel, kept in the settings; every panel at 100% unless given.</param>
     public CareerViewModel(
         Localizer localizer, Action mainMenu, TimeProvider? time = null,
         ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null,
-        TechTree? techs = null, Sketches? sketches = null, PartDatasheets? datasheets = null)
+        TechTree? techs = null, Sketches? sketches = null, PartDatasheets? datasheets = null,
+        PanelZooms? zooms = null)
     {
         _techs = techs ?? Game.TechTree.Empty;
         _localizer = localizer;
@@ -54,7 +56,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
         time ??= TimeProvider.System;
 
-        Drawers = new DrawersViewModel(localizer, CorePanels.All);
+        Drawers = new DrawersViewModel(localizer, CorePanels.All, zooms: zooms);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
         foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
