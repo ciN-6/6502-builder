@@ -63,6 +63,61 @@ public sealed class PinoutTests
         Assert.DoesNotContain("PHI2", names);
     }
 
+    private static RecordingPainter DrawnWith(string arguments, params (int Pin, PinState State)[] states)
+    {
+        var painter = new RecordingPainter();
+        Kind.Read(arguments, Find).Draw(painter, states.ToDictionary(pair => pair.Pin, pair => pair.State));
+        return painter;
+    }
+
+    private static PaintColor? ColourOf(RecordingPainter painter, string name) =>
+        painter.Calls.OfType<TextCall>().Single(call => call.Text.Text == name).Colour;
+
+    [Fact]
+    public void A_pinout_tells_which_part_and_pins_it_tracks()
+    {
+        var figure = Kind.Read("core.w65c02s highlight=40,8", Find);
+
+        Assert.Equal(W65C02S.Data.Id, figure.TrackedPartId);
+        Assert.Equal([8, 40], figure.TrackedPins.Order());
+        Assert.Empty(Kind.Read("core.w65c02s", Find).TrackedPins);
+    }
+
+    [Fact]
+    public void Highlighted_pins_are_yellow_green_or_red_by_state_lead_number_and_name_alike()
+    {
+        var painter = DrawnWith("core.w65c02s highlight=8,40,2", (8, PinState.Right), (40, PinState.Wrong), (2, PinState.Pending));
+
+        Assert.Equal(PinoutFigure.RightColour, ColourOf(painter, "VDD"));
+        Assert.Equal(PinoutFigure.WrongColour, ColourOf(painter, "RESB"));
+        Assert.Equal(PinoutFigure.Highlight, ColourOf(painter, "RDY"));
+        Assert.Equal(PinoutFigure.RightColour, ColourOf(painter, "8"));
+        Assert.Equal(PinoutFigure.WrongColour, ColourOf(painter, "40"));
+        var leads = painter.Calls.OfType<LineCall>().Select(line => line.Stroke.Colour).ToList();
+        Assert.Contains(PinoutFigure.RightColour, leads);
+        Assert.Contains(PinoutFigure.WrongColour, leads);
+    }
+
+    [Fact]
+    public void A_pin_with_no_state_stays_yellow_and_a_pin_not_highlighted_keeps_its_colour_whatever_its_state()
+    {
+        var painter = DrawnWith("core.w65c02s highlight=40", (8, PinState.Wrong));
+
+        Assert.Equal(PinoutFigure.Highlight, ColourOf(painter, "RESB"));
+        Assert.NotEqual(PinoutFigure.WrongColour, ColourOf(painter, "VDD"));
+    }
+
+    [Fact]
+    public void With_no_states_it_draws_exactly_as_it_always_did()
+    {
+        var plain = Drawn("core.w65c02s highlight=8,40");
+        var empty = DrawnWith("core.w65c02s highlight=8,40");
+        var pending = DrawnWith("core.w65c02s highlight=8,40", (8, PinState.Pending), (40, PinState.Pending));
+
+        Assert.Equal(plain.Calls.Select(call => call.ToString()), empty.Calls.Select(call => call.ToString()));
+        Assert.Equal(plain.Calls.Select(call => call.ToString()), pending.Calls.Select(call => call.ToString()));
+    }
+
     [Fact]
     public void The_figure_covers_everything_it_draws()
     {

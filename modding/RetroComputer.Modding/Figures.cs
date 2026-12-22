@@ -29,6 +29,21 @@ public interface IFigure
 
     /// <summary>Draws it, on the UI thread, with no part: <see cref="IPainter.Pins"/> is empty.</summary>
     void Draw(IPainter painter);
+
+    /// <summary>
+    /// The id of the part whose pins it tracks, for the game to tell it how they stand against what the tech expects; none by
+    /// default, for a figure that ignores pin states.
+    /// </summary>
+    string? TrackedPartId => null;
+
+    /// <summary>The numbers of the pins of <see cref="TrackedPartId"/> it highlights, so draws with a <see cref="PinState"/>; none by default.</summary>
+    IReadOnlyCollection<int> TrackedPins => [];
+
+    /// <summary>
+    /// Draws it with the state of the pins it tracks, on the UI thread: a pin missing from <paramref name="pinStates"/>
+    /// is <see cref="PinState.Pending"/>. By default ignores the states and draws as <see cref="Draw(IPainter)"/>.
+    /// </summary>
+    void Draw(IPainter painter, IReadOnlyDictionary<int, PinState> pinStates) => Draw(painter);
 }
 
 /// <summary>

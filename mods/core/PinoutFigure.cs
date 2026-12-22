@@ -52,6 +52,21 @@ public sealed class PinoutFigure : IFigure
     /// <summary>The colour of highlighted pins and their names.</summary>
     public static readonly PaintColor Highlight = new(0xF0, 0xB0, 0x30);
 
+    /// <summary>The colour of a highlighted pin whose expected connections are all there.</summary>
+    public static readonly PaintColor RightColour = new(0x4C, 0xD9, 0x64);
+
+    /// <summary>The colour of a highlighted pin joined to what the tech does not expect.</summary>
+    public static readonly PaintColor WrongColour = new(0xFF, 0x4B, 0x4B);
+
+    private static readonly IReadOnlyDictionary<int, PinState> EmptyStates = new Dictionary<int, PinState>();
+
+    private static PaintColor ColourOf(PinState state) => state switch
+    {
+        PinState.Right => RightColour,
+        PinState.Wrong => WrongColour,
+        _ => Highlight,
+    };
+
     private static readonly PaintColor Body = new(0x26, 0x26, 0x26);
     private static readonly PaintColor Edge = new(0x60, 0x60, 0x60);
     private static readonly PaintColor Lead = new(0xB8, 0xB8, 0xB8);
@@ -80,9 +95,17 @@ public sealed class PinoutFigure : IFigure
 
     public PaintRectangle Bounds => new(0, 0, Width, (RowCount + 1) * Pitch);
 
-    public void Draw(IPainter painter)
+    public string? TrackedPartId => _part.Id;
+
+    public IReadOnlyCollection<int> TrackedPins => _highlighted;
+
+    public void Draw(IPainter painter) => Draw(painter, EmptyStates);
+
+    /// <summary>Draws it, each highlighted pin in the colour of its state: <see cref="Highlight"/> pending, <see cref="RightColour"/> right, <see cref="WrongColour"/> wrong.</summary>
+    public void Draw(IPainter painter, IReadOnlyDictionary<int, PinState> pinStates)
     {
         ArgumentNullException.ThrowIfNull(painter);
+        ArgumentNullException.ThrowIfNull(pinStates);
 
         var body = new PaintRectangle(BodyLeft, 0, BodyWidth, Bounds.Height);
         painter.Rectangle(body, Body, new PaintStroke(Edge, 8), cornerRadius: 16);
@@ -97,14 +120,15 @@ public sealed class PinoutFigure : IFigure
             var row = left ? pin.Number - 1 : _part.Pins.Count - pin.Number;
             var y = (row + 1) * Pitch;
             var lit = _highlighted.Contains(pin.Number);
-            var colour = lit ? Highlight : Lead;
+            var litColour = pinStates.TryGetValue(pin.Number, out var state) ? ColourOf(state) : Highlight;
+            var colour = lit ? litColour : Lead;
 
             var (outer, inner) = left ? (BodyLeft - LeadLength, BodyLeft) : (BodyRight + LeadLength, BodyRight);
             painter.Line(new PaintPoint(outer, y), new PaintPoint(inner, y), new PaintStroke(colour, lit ? 24 : 14));
 
             var number = PaintText.Raw(pin.Number.ToString(CultureInfo.InvariantCulture));
-            painter.Text(number, new PaintPoint(left ? inner + 24 : inner - 24, y), TextSize, lit ? Highlight : Number, left ? TextAlignment.Left : TextAlignment.Right);
-            painter.Text(PaintText.Raw(pin.Name), new PaintPoint(left ? outer - 24 : outer + 24, y), TextSize, lit ? Highlight : Name, left ? TextAlignment.Right : TextAlignment.Left);
+            painter.Text(number, new PaintPoint(left ? inner + 24 : inner - 24, y), TextSize, lit ? litColour : Number, left ? TextAlignment.Left : TextAlignment.Right);
+            painter.Text(PaintText.Raw(pin.Name), new PaintPoint(left ? outer - 24 : outer + 24, y), TextSize, lit ? litColour : Name, left ? TextAlignment.Right : TextAlignment.Left);
         }
     }
 }

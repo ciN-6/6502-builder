@@ -19,6 +19,7 @@ public sealed class TechData
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
     /// <param name="unlockedParts">The parts it unlocks, each at a grade, which go on sale in the Shop when each entry says (see <see cref="SaleMoment"/>); none by default.</param>
     /// <param name="partsToPlace">Its parts to place, and how many the main build should hold in all; none by default.</param>
+    /// <param name="expectedConnections">What its explanation's figures expect their pins to be joined to; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public TechData(
@@ -32,6 +33,7 @@ public sealed class TechData
         IReadOnlyList<string>? hints = null,
         IReadOnlyList<UnlockedPart>? unlockedParts = null,
         IReadOnlyList<PartToPlace>? partsToPlace = null,
+        ExpectedConnections? expectedConnections = null,
         string source = "")
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -63,6 +65,7 @@ public sealed class TechData
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
         UnlockedParts = [.. unlockedParts ?? []];
         PartsToPlace = [.. partsToPlace ?? []];
+        ExpectedConnections = expectedConnections;
         Source = source;
     }
 
@@ -153,6 +156,12 @@ public sealed class TechData
     /// that asks for none.
     /// </summary>
     public IReadOnlyList<PartToPlace> PartsToPlace { get; }
+
+    /// <summary>
+    /// What the pins of the figures of its explanation should be joined to, which colours them; <see langword="null"/> for
+    /// a tech that declares nothing.
+    /// </summary>
+    public ExpectedConnections? ExpectedConnections { get; }
 
     /// <summary>The file it was read from, which errors name.</summary>
     public string Source { get; }

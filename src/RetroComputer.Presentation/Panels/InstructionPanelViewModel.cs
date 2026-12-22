@@ -47,6 +47,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     /// <summary>The trial of every validation as last told, so a tech just chosen shows its own at once.</summary>
     private readonly Dictionary<string, int> _trials = new(StringComparer.Ordinal);
     private ImmutableArray<TopologyPart> _placed = [];
+    private Topology? _topology;
+
+    private static readonly IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>> NoPinStates =
+        new Dictionary<IFigure, IReadOnlyDictionary<int, PinState>>(ReferenceEqualityComparer.Instance);
 
     /// <param name="explanations">The explanations of the mods loaded; with none, the panel shows none.</param>
     /// <param name="highlight">Highlights what a hovered reference points at, or nothing; nothing unless given.</param>
@@ -74,6 +78,13 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 
     /// <summary>Its explanation in the player's language, notified again when it is read again.</summary>
     public ExplanationDocument? Document => _explanation?.Document;
+
+    /// <summary>
+    /// How the pins each figure of the explanation shown tracks stand on the main build against the expected connections of
+    /// the tech shown, by figure. A figure that tracks no pin, a tech that declares nothing, a build not seen yet: no entry,
+    /// which the view draws as <see cref="PinState.Pending"/>. Replaced, and notified, only when a state changes: never per frame.
+    /// </summary>
+    public IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>> PinStates { get; private set; } = NoPinStates;
 
     /// <summary>How many Sections the explanation shown has: its level-2 headings; 0 while none is shown.</summary>
     public int SectionCount => Document?.Blocks.Count(block => block is Heading { Level: 2 }) ?? 0;
@@ -305,6 +316,81 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         BuyMissingPartsCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>
+    /// The main build's Topology, told with each snapshot: the pin states of the figures are decided again only when it is a new
+    /// one (a Topology is shared by reference until the build changes).
+    /// </summary>
+    public void OnTopology(Topology topology)
+    {
+        ArgumentNullException.ThrowIfNull(topology);
+        if (ReferenceEquals(_topology, topology))
+            return;
+        _topology = topology;
+        if (RefreshPinStates())
+            OnPropertyChanged(nameof(PinStates));
+    }
+
+    /// <summary>
+    /// Decides the pin states of the figures of the explanation shown again, from the last Topology and the expected
+    /// connections of the tech shown; whether they changed.
+    /// </summary>
+    private bool RefreshPinStates()
+    {
+        var states = NoPinStates;
+        if (_topology is { } topology && _techs is not null && TechId is { } techId && _techs.TryGet(techId, out var tech)
+            && tech.ExpectedConnections is { } expected && Document is { } document)
+        {
+            var computed = new Dictionary<IFigure, IReadOnlyDictionary<int, PinState>>(ReferenceEqualityComparer.Instance);
+            foreach (var figure in FiguresOf(document.Blocks))
+            {
+                if (figure.TrackedPartId is { } partId && figure.TrackedPins.Count > 0)
+                    computed[figure] = ExpectedConnectionsEvaluator.Evaluate(expected, topology, partId, figure.TrackedPins);
+            }
+            if (computed.Count > 0)
+                states = computed;
+        }
+
+        if (SamePinStates(states, PinStates))
+            return false;
+        PinStates = states;
+        return true;
+    }
+
+    private static IEnumerable<IFigure> FiguresOf(IEnumerable<ExplanationBlock> blocks)
+    {
+        foreach (var block in blocks)
+        {
+            if (block is Figure figure)
+                yield return figure.Drawing;
+            else if (block is ExplanationList list)
+            {
+                foreach (var item in list.Items)
+                {
+                    foreach (var nested in FiguresOf(item.Blocks))
+                        yield return nested;
+                }
+            }
+        }
+    }
+
+    private static bool SamePinStates(
+        IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>> a, IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>> b)
+    {
+        if (a.Count != b.Count)
+            return false;
+        foreach (var (figure, states) in a)
+        {
+            if (!b.TryGetValue(figure, out var other) || states.Count != other.Count)
+                return false;
+            foreach (var (pin, state) in states)
+            {
+                if (!other.TryGetValue(pin, out var otherState) || otherState != state)
+                    return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary>How many copies of a part the main build holds, wherever they sit, ghost parts and pending parts aside.</summary>
     private int CountPlaced(string partId) =>
         _placed.Count(part => part.Standing == PartStanding.Installed && part.Part.PartId == partId);
@@ -421,7 +507,10 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         Release();
         _explanation = new TechExplanation(_explanations, techId);
         _explanation.PropertyChanged += OnExplanationChanged;
+        var pinsChanged = RefreshPinStates();
         OnPropertyChanged(nameof(TechId));
+        if (pinsChanged)
+            OnPropertyChanged(nameof(PinStates));
         OnPropertyChanged(nameof(Document));
         OnPropertyChanged(nameof(SectionCount));
         OnPropertyChanged(nameof(OpenSections));
@@ -588,6 +677,8 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 
     private void OnExplanationChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (RefreshPinStates())
+            OnPropertyChanged(nameof(PinStates));
         OnPropertyChanged(nameof(Document));
         OnPropertyChanged(nameof(SectionCount));
         OnPropertyChanged(nameof(OpenSections));

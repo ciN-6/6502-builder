@@ -4,6 +4,8 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AvaloniaEdit;
+using IFigure = RetroComputer.Modding.IFigure;
+using PinState = RetroComputer.Modding.PinState;
 using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Localization;
 using Table = RetroComputer.Presentation.Explanations.Table;
@@ -30,12 +32,17 @@ public sealed class ExplanationView : UserControl
     public static readonly StyledProperty<IReadOnlyCollection<int>> OpenSectionsProperty =
         AvaloniaProperty.Register<ExplanationView, IReadOnlyCollection<int>>(nameof(OpenSections), []);
 
+    /// <summary>How the pins each figure tracks stand, by figure; a figure with no entry draws every pin as pending.</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?> PinStatesProperty =
+        AvaloniaProperty.Register<ExplanationView, IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?>(nameof(PinStates));
+
     private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
     private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1B));
     private static readonly IBrush RuleBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x40));
 
     private readonly StackPanel _blocks = new() { Spacing = 10 };
     private readonly List<SectionParts> _sections = [];
+    private readonly List<FigureControl> _figures = [];
 
     /// <summary>The body and the mark of a Section's header, kept to show it open or closed without building again.</summary>
     private sealed record SectionParts(StackPanel Body, TextBlock Mark)
@@ -73,6 +80,16 @@ public sealed class ExplanationView : UserControl
     /// <summary>The player toggled a Section with its header: its rank and whether it is now open.</summary>
     public event EventHandler<SectionToggledEventArgs>? SectionToggled;
 
+    /// <summary>
+    /// The state of the pins of each figure, by figure: the figures are drawn again when it changes, and only then. Left
+    /// <see langword="null"/> (a Datasheet, hints), the figures draw as they always did.
+    /// </summary>
+    public IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>? PinStates
+    {
+        get => GetValue(PinStatesProperty);
+        set => SetValue(PinStatesProperty, value);
+    }
+
     /// <summary>The controls of the document's blocks, in order.</summary>
     public Controls Blocks => _blocks.Children;
 
@@ -89,6 +106,11 @@ public sealed class ExplanationView : UserControl
             Build();
         else if (change.Property == OpenSectionsProperty)
             ApplyOpenSections();
+        else if (change.Property == PinStatesProperty)
+        {
+            foreach (var figure in _figures)
+                figure.PinStates = StatesOf(figure.Figure);
+        }
     }
 
     /// <summary>Shows the open Sections open and the others closed, in place: the controls built stay, with their scroll, selection and editors.</summary>
@@ -102,6 +124,7 @@ public sealed class ExplanationView : UserControl
     {
         _blocks.Children.Clear();
         _sections.Clear();
+        _figures.Clear();
         var rank = -1;
         StackPanel? body = null;
         foreach (var block in Document?.Blocks ?? [])
@@ -151,10 +174,20 @@ public sealed class ExplanationView : UserControl
         CodeListing code => Code(code),
         ExplanationList list => List(list),
         Table table => Table(table),
-        Figure figure => new FigureControl(figure.Drawing) { Classes = { "figure" } },
+        Figure figure => FigureOf(figure),
         RawText raw => new SelectableTextBlock { Text = raw.Text, TextWrapping = TextWrapping.Wrap, FontFamily = Monospace, Classes = { "raw" } },
         _ => throw new ArgumentException($"An explanation has no block {block.GetType().Name}.", nameof(block)),
     };
+
+    private FigureControl FigureOf(Figure figure)
+    {
+        var control = new FigureControl(figure.Drawing) { Classes = { "figure" }, PinStates = StatesOf(figure.Drawing) };
+        _figures.Add(control);
+        return control;
+    }
+
+    private IReadOnlyDictionary<int, PinState> StatesOf(IFigure figure) =>
+        PinStates is { } states && states.TryGetValue(figure, out var found) ? found : new Dictionary<int, PinState>();
 
     private ExplanationTextBlock Text(IReadOnlyList<ExplanationInline> inlines, string kind)
     {
