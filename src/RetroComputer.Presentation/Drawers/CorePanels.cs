@@ -20,7 +20,7 @@ public static class CorePanels
     public const string ArduinoMegaFace = "core.face.arduino-mega";
     public const string ProgrammerFace = "core.face.programmer";
 
-    /// <summary>The face a click on a placed part opens, by part id: the instruments' and the programmer's.</summary>
+    /// <summary>The face a placed part makes useful, by part id: the instruments' and the programmer's.</summary>
     public static IReadOnlyDictionary<string, string> Faces { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["core.arduino-mega"] = ArduinoMegaFace,

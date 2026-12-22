@@ -102,7 +102,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
         ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
         Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
-        Workbench.PartClicked += OnPartClicked;
         Workbench.DatasheetRequested += OnDatasheetRequested;
         Workbench.Inventory.DatasheetRequested += OnDatasheetRequested;
         Shop.DatasheetRequested += OnDatasheetRequested;
@@ -386,18 +385,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     private void OnDatasheetRequested(object? sender, string partId) => OpenDatasheet(partId);
-
-    /// <summary>
-    /// A click on a placed instrument or on the programmer, or on the chip in its socket, opens its face in the drawer that
-    /// holds it, the top one by default.
-    /// </summary>
-    private void OnPartClicked(object? sender, TopologyPart part)
-    {
-        if (CorePanels.Faces.TryGetValue(part.Part.PartId, out var face))
-            Drawers.OpenPanel(face);
-        else if (part.Part.IsInSocket)
-            Drawers.OpenPanel(CorePanels.ProgrammerFace);
-    }
 
     /// <summary>
     /// An event the frame loop hands on: a refusal shown briefly, a tech unlocked announced and marked as new, a tech succeeded announced, a hint's answer

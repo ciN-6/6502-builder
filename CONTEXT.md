@@ -177,7 +177,7 @@ A part that serves on the workbench and is never put into a product, such as an 
 _Avoid_: Tool, device, gear
 
 **Face**:
-The enlarged front of an instrument or of the programmer, shown as a panel in a drawer when the player clicks the part on the workbench: the Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
+The enlarged front of an instrument or of the programmer, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:

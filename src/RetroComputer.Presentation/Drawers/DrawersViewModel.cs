@@ -110,8 +110,8 @@ public sealed class DrawersViewModel
     }
 
     /// <summary>
-    /// Brings a panel to the front, as a click on an instrument does for its face: shown if it was not, the tab shown
-    /// in the drawer that holds it, which opens.
+    /// Brings a panel to the front, at the player's explicit request: shown if it was not, the tab shown in the drawer
+    /// that holds it, which opens.
     /// </summary>
     public void OpenPanel(string id)
     {

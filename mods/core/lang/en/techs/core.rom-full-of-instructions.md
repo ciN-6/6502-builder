@@ -37,8 +37,8 @@ The processor's A15 goes nowhere yet: whether it is 0 or 1, the EEPROM sees the 
 
 9. In the Editor, fill the whole image with `$EA`, then write it into the EEPROM with the
    [programmer](part:core.programmer): place the programmer beside the breadboard, drag the EEPROM from the breadboard
-   onto it, click it to open its face, press "Write from Editor", and drag the EEPROM back into its holes. Its
-   bytes go with it. "Read chip → Editor" does the reverse, copying a chip's bytes into the Editor.
+   onto it, open the programmer's face by its tab in the top drawer, press "Write from Editor", and drag the EEPROM
+   back into its holes. Its bytes go with it. "Read chip → Editor" does the reverse, copying a chip's bytes into the Editor.
 
 ## Step through the reset
 
