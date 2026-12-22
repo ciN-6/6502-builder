@@ -39,7 +39,7 @@ public sealed class BlinkValidation : IValidation
 }
 
 /// <summary>
-/// The judge of the Blink validation. It reads which LEDs are lit, each from its two pins (<see cref="Led.IsLit"/>), in
+/// The judge of the Blink validation. It reads which LEDs are lit, each from the current through it (<see cref="Led.IsLit"/>), in
 /// the order they lie along the workbench: the first LED is bit 0 of a pattern. Either way along, <c>$55</c> reads
 /// <c>$AA</c> and back, so the direction does not count.
 /// </summary>
@@ -89,7 +89,7 @@ public sealed class BlinkJudge : IJudge
         var pattern = 0;
         for (var led = 0; led < Leds; led++)
         {
-            if (Led.IsLit(context.ReadCopy(led, Led.Anode), context.ReadCopy(led, Led.Cathode)))
+            if (Led.IsLit(context.CurrentOfCopy(led, Led.Element)))
                 pattern |= 1 << led;
         }
         if (pattern == _last) return;

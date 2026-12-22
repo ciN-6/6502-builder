@@ -291,6 +291,7 @@ public sealed class DataFolder
                 Content = build.Content(part.Id) is { IsEmpty: false } content ? Convert.ToBase64String(content.Span) : null,
                 Source = build.Source(part.Id)?.Text,
                 SourceOutOfDate = build.Source(part.Id) is { IsOutOfDate: true } ? true : null,
+                Burnt = build.IsBurnt(part.Id) ? [.. build.BurntElements(part.Id)] : null,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
             {
@@ -346,6 +347,13 @@ public sealed class DataFolder
                     throw Unreadable(path);
                 build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket,
                     (Orientation)(part.Orientation ?? 0)));
+                foreach (var element in part.Burnt ?? [])
+                {
+                    // One the part's data no longer has is kept: its mod changed it, the part is burnt out all the same.
+                    if (element < 0)
+                        throw Unreadable(path);
+                    build.Burn(part.Id, element);
+                }
                 if (part.Content is not null)
                     build.SetContent(part.Id, ContentOf(part.Content, data, path));
                 if (part.Source is not null)

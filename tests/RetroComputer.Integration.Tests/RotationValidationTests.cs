@@ -24,6 +24,9 @@ public sealed class RotationValidationTests : IDisposable
 
     private static readonly RecordId RotationRecord = new("core.rotation", "work-units-per-second");
 
+    private static readonly TechUnlocked HelloUnlocked =
+        new("core.hello-one-line", "core.tech.hello-one-line", new TechSucceeded("core.assembly", "core.tech.assembly"));
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
     private readonly DataFolder _data;
 
@@ -80,8 +83,9 @@ public sealed class RotationValidationTests : IDisposable
         Assert.Contains(progress, each => each > 9 && each < 18);
         // Eighteen steps of nine cycles each (ror 2, sta 4, jmp 3) at 10 Hz: 16.2 simulated seconds.
         Assert.Equal(18 / 16.2, career.RecordsOf("core.assembly")[RotationRecord], 6);
-        // Its first record makes Assembly succeed, which unlocks nothing: told on its own.
-        Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
+        // Its first record makes Assembly succeed, told with the tech it unlocks.
+        Assert.Equal([HelloUnlocked], events.OfType<TechUnlocked>());
+        Assert.Empty(events.OfType<TechSucceeded>());
     }
 
     [Fact]
@@ -137,7 +141,7 @@ public sealed class RotationValidationTests : IDisposable
     }
 
     [Fact]
-    public void The_500_Hz_grade_is_not_for_sale_after_Assembly_since_no_tech_follows_it()
+    public void The_500_Hz_grade_is_not_for_sale_until_the_tech_that_follows_Assembly_unlocks_then_it_is()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
@@ -147,6 +151,19 @@ public sealed class RotationValidationTests : IDisposable
 
         Assert.Equal(RejectionKeys.GradeNotAvailable, Assert.Single(Events(loop).OfType<Rejected>()).MessageKey);
         Assert.Equal(0, career.Inventory.Count("core.clock-module", "fast"));
+
+        CopyReference(Changed, unlocked =>
+        {
+            unlocked["unlockedTechs"]!.AsArray().Add("core.hello-one-line");
+            return unlocked;
+        }, workbench => workbench);
+        career = _data.LoadCareer(Changed, CoreMod.Loaded.Parts);
+        loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
+        loop.Send(new Buy(1, "core.clock-module", "fast", 1));
+        loop.RunSlice();
+
+        Assert.Empty(Events(loop).OfType<Rejected>());
+        Assert.Equal(1, career.Inventory.Count("core.clock-module", "fast"));
     }
 
     [Fact]
@@ -183,7 +200,8 @@ public sealed class RotationValidationTests : IDisposable
         // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
         Assert.Equal(18 / 0.324, career.RecordsOf("core.assembly")[RotationRecord], 6);
         // Several trials complete; only the first, which made Assembly succeed, is told.
-        Assert.Equal([new TechSucceeded("core.assembly", "core.tech.assembly")], events.OfType<TechSucceeded>());
+        Assert.Equal([HelloUnlocked], events.OfType<TechUnlocked>());
+        Assert.Empty(events.OfType<TechSucceeded>());
     }
 
     /// <summary>The pattern the LEDs show in a snapshot, PB0's as bit 0; −1 while one is neither fully lit nor fully dark.</summary>

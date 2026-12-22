@@ -21,6 +21,31 @@ public sealed class PartPainterTests
         painter.Text(PaintText.Raw("U1"), new PaintPoint(50, -20), 40, new PaintColor(255, 255, 255));
     }
 
+    [Fact]
+    public void A_drawing_sees_the_reading_the_clock_the_scale_and_what_it_kept_of_its_part()
+    {
+        var recorder = new OrientedRecorder();
+        var states = new Dictionary<Type, object>();
+        var first = new PartPainter(recorder, Origin, [], reading: [1.5, 2], seconds: 3.25, pixelsPerMil: 0.2, states: states);
+        var again = new PartPainter(recorder, Origin, [], states: states);
+
+        first.State<Kept>().Count = 7;
+
+        Assert.Equal([1.5, 2], first.Reading);
+        Assert.Equal((3.25, 0.2), (first.Seconds, first.PixelsPerMil));
+        Assert.Equal(7, again.State<Kept>().Count);
+        // A part with nothing kept gets a new object each time, and sees no reading.
+        var bare = new PartPainter(recorder, Origin, []);
+        bare.State<Kept>().Count = 1;
+        Assert.Equal(0, bare.State<Kept>().Count);
+        Assert.Empty(bare.Reading);
+    }
+
+    private sealed class Kept
+    {
+        public int Count;
+    }
+
     [Theory]
     [InlineData(Orientation.None, 100, 0)]
     [InlineData(Orientation.Quarter, 0, 100)]

@@ -7,5 +7,5 @@ public sealed class CoreMod : IModClass
 {
     public IReadOnlyList<IFigureKind> FigureKinds { get; } = [new PinoutFigureKind()];
 
-    public IReadOnlyList<IValidation> Validations { get; } = [new NopValidation(), new BlinkValidation(), new RotationValidation()];
+    public IReadOnlyList<IValidation> Validations { get; } = [new NopValidation(), new BlinkValidation(), new RotationValidation(), new ScrollingMessageValidation(), new WholeMessageValidation()];
 }

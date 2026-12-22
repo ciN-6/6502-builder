@@ -49,6 +49,10 @@ public sealed class BlinkJudgeAllocationTests
         public NetValue ReadCopy(int copy, int pin) =>
             pin == Led.Anode ? ((_pattern >> copy & 1) == 1 ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
 
+        public double Current(int element) => CurrentOfCopy(0, element);
+
+        public double CurrentOfCopy(int copy, int element) => (_pattern >> copy & 1) == 1 ? 0.013 : 0;
+
         public void Drive(int pin, NetValue value) { }
 
         public void Schedule(long delayNanoseconds, int eventId) { }

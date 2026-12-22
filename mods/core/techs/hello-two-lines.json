@@ -1,0 +1,23 @@
+{
+  "id": "core.hello-two-lines",
+  "nameKey": "core.tech.hello-two-lines",
+  "unlockConditions": [ { "succeeded": "core.hello-one-line" } ],
+  "money": 10,
+  "unlockedParts": [
+    { "part": "core.lcd-8x2", "sale": "unlock" },
+    { "part": "core.resistor-15", "sale": "unlock" }
+  ],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.whole-message", "metric": "work-units-per-second", "threshold": 0, "message": "Hello, \nworld!" } ],
+  "hints": [
+    "core.tech.hello-two-lines.hint.1",
+    "core.tech.hello-two-lines.hint.2",
+    "core.tech.hello-two-lines.hint.3",
+    "core.tech.hello-two-lines.hint.4",
+    "core.tech.hello-two-lines.hint.5"
+  ],
+  "partsToPlace": [
+    { "part": "core.lcd-8x2", "count": 1 },
+    { "part": "core.resistor-15", "count": 1 }
+  ]
+}

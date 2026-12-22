@@ -113,11 +113,13 @@ public sealed class BuildLayer : WorkbenchLayer
 }
 
 /// <summary>
-/// The electrical state: what the parts' visual channels show, such as an LED's glow. Drawn again at each snapshot.
+/// The electrical state: what the parts' visual channels and readings show, such as an LED's glow or an LCD's screen. Drawn
+/// again at each snapshot, and at each frame while a part with a reading is shown (its drawing fades and blinks with time).
 /// </summary>
 public sealed class ElectricalStateLayer : WorkbenchLayer
 {
     private long _version = -1;
+    private double _seconds;
     private WorkbenchLayout _layout = WorkbenchLayout.Empty;
     private VisualsPainter _painter = new(new ViewLog());
 
@@ -126,6 +128,29 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     {
         set => _painter = new VisualsPainter(value);
     }
+
+    /// <summary>
+    /// The zoom of the workbench: a part's drawing leaves out what is too small to see, so the layer is drawn again when it
+    /// changes while a part with a reading is shown.
+    /// </summary>
+    public double Zoom
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            if (_painter.IsAnimated)
+                InvalidateVisual();
+        }
+    } = 1;
+
+    /// <summary>Whether the layer is drawn again at each frame: a part with a reading is shown, or a part's smoke is under way.</summary>
+    public bool IsAnimated => _painter.IsAnimated;
+
+    /// <summary>The time of the view's clock, in seconds: what the real time of the frames adds up to.</summary>
+    public double Seconds => _seconds;
 
     public void OnSnapshot(Snapshot snapshot)
     {
@@ -138,7 +163,23 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
         InvalidateVisual();
     }
 
-    protected override void Draw(DrawingContext context) => _painter.Draw(new DrawingContextPainter(context, Localizer));
+    /// <summary>A part burnt out just now: its smoke starts with the next frame.</summary>
+    public void OnBurntOut(int placedId)
+    {
+        _painter.OnBurntOut(placedId);
+        InvalidateVisual();
+    }
+
+    /// <summary>Moves the view's clock on by the real time since the previous frame, whatever the frame rate; draws again if a drawing changes with time.</summary>
+    public void Advance(TimeSpan elapsed)
+    {
+        _seconds += elapsed.TotalSeconds;
+        if (_painter.IsAnimated)
+            InvalidateVisual();
+    }
+
+    protected override void Draw(DrawingContext context) =>
+        _painter.Draw(new DrawingContextPainter(context, Localizer), _seconds, Zoom * WorkbenchViewModel.PixelsPerMil);
 }
 
 /// <summary>The placement preview, if any. Drawn again only when what it shows changes.</summary>

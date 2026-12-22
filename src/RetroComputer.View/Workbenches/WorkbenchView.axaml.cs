@@ -95,13 +95,17 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     {
         base.OnDataContextChanged(e);
         if (_workbench is not null)
+        {
             _workbench.PropertyChanged -= OnWorkbenchChanged;
+            _workbench.BurntOut -= OnPartBurntOut;
+        }
 
         _workbench = DataContext as WorkbenchViewModel;
         if (_workbench is null)
             return;
 
         _workbench.PropertyChanged += OnWorkbenchChanged;
+        _workbench.BurntOut += OnPartBurntOut;
         _workbench.SetViewport(Viewport.Bounds.Width, Viewport.Bounds.Height);
         Build.Log = _workbench.Log;
         Preview.Log = _workbench.Log;
@@ -144,7 +148,13 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     }
 
     /// <summary>Moves the effects on by the real time since the previous frame.</summary>
-    public void Advance(TimeSpan elapsed) => Effects.Advance(elapsed);
+    public void Advance(TimeSpan elapsed)
+    {
+        Effects.Advance(elapsed);
+        ElectricalState.Advance(elapsed);
+    }
+
+    private void OnPartBurntOut(object? sender, PartBurntOut e) => ElectricalState.OnBurntOut(e.PlacedId);
 
     private void OnWorkbenchChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -186,6 +196,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         Build.Zoom = workbench.Zoom;
         Preview.Zoom = workbench.Zoom;
         Effects.Zoom = workbench.Zoom;
+        ElectricalState.Zoom = workbench.Zoom;
     }
 
     private void ApplyTransform()
@@ -342,6 +353,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         }
 
         PointHandAt(at, Viewport);
+        if (_controlHeld)
+        {
+            // A knob taken turns with the pointer, finer with Shift; any other control ignores it.
+            workbench.DragControl(onWorkbench, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            return;
+        }
         if (!_pressed && !_placing)
             return;
         if (!_dragged && Distance(at, _pressedAt) >= DragThreshold)

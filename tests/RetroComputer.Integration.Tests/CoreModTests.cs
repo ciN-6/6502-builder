@@ -25,10 +25,10 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.led", "core.power-module", "core.programmer", "core.push-button", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly"],
+            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
@@ -52,11 +52,15 @@ public sealed class CoreModTests
         Assert.Equal("10.00", Price("core.clock-module"));
         Assert.Equal("10.00", Price("core.clock-module", "slow"));
         Assert.Equal("30.00", Price("core.clock-module", "fast"));
+        Assert.Equal("0.10", Price("core.resistor-15"));
         Assert.Equal("0.10", Price("core.resistor-1k"));
         Assert.Equal("0.10", Price("core.resistor-220"));
         Assert.Equal("0.20", Price("core.led"));
         Assert.Equal("0.50", Price("core.push-button"));
         Assert.Equal("25.00", Price("core.arduino-mega"));
+        Assert.Equal("8.50", Price("core.lcd-8x1"));
+        Assert.Equal("8.00", Price("core.lcd-8x2"));
+        Assert.Equal("2.50", Price("core.potentiometer-10k"));
         Assert.Equal("10.00", Price("core.at28c256"));
         Assert.Equal("30.00", Price("core.programmer"));
         Assert.Equal("0.50", Price("core.74hc00"));
@@ -117,6 +121,19 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void The_8x2_LCD_and_the_15_ohm_resistor_are_on_sale_from_the_tech_that_has_the_player_place_them_and_not_before()
+    {
+        var shop = new Shop(Loaded.Parts, Loaded.Techs);
+        string[] untilOneLine = ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line"];
+
+        foreach (var partId in new[] { "core.lcd-8x2", "core.resistor-15" })
+        {
+            Assert.DoesNotContain(shop.Offers(untilOneLine), offer => offer.PartId == partId);
+            Assert.Contains(shop.Offers([.. untilOneLine, "core.hello-two-lines"]), offer => offer.PartId == partId);
+        }
+    }
+
+    [Fact]
     public void The_fast_clock_module_is_on_sale_once_Assembly_is_completed_and_not_before()
     {
         var shop = new Shop(Loaded.Parts, Loaded.Techs);
@@ -124,14 +141,17 @@ public sealed class CoreModTests
 
         Assert.DoesNotContain(shop.Offers(untilAssembly), offer => offer.PartId == "core.clock-module" && offer.Grade == "fast");
         Assert.Contains(shop.Offers(untilAssembly), offer => offer.PartId == "core.clock-module" && offer.Grade != "fast");
+        Assert.Contains(shop.Offers([.. untilAssembly, "core.hello-one-line"]), offer => offer.PartId == "core.clock-module" && offer.Grade == "fast");
     }
 
     [Fact]
     public void The_techs_unlock_in_a_chain_from_A_hard_wired_NOP()
     {
-        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly" }, Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines" }, Loaded.Techs.Techs.Select(tech => tech.Id));
         Assert.Empty(Loaded.Techs.PrerequisitesOf("core.hard-wired-nop"));
         Assert.Equal(["core.hard-wired-nop"], Loaded.Techs.PrerequisitesOf("core.rom-full-of-instructions"));
+        Assert.Equal(["core.assembly"], Loaded.Techs.PrerequisitesOf("core.hello-one-line"));
+        Assert.Equal(["core.hello-one-line"], Loaded.Techs.PrerequisitesOf("core.hello-two-lines"));
     }
 
     [Fact]
@@ -183,9 +203,13 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.Resistor220")]
+    [InlineData("RetroComputer.Mods.Core.Resistor15")]
     [InlineData("RetroComputer.Mods.Core.Led")]
     [InlineData("RetroComputer.Mods.Core.PushButton")]
     [InlineData("RetroComputer.Mods.Core.ArduinoMega")]
+    [InlineData("RetroComputer.Mods.Core.Lcd8x1")]
+    [InlineData("RetroComputer.Mods.Core.Lcd8x2")]
+    [InlineData("RetroComputer.Mods.Core.Potentiometer")]
     [InlineData("RetroComputer.Mods.Core.At28C256")]
     [InlineData("RetroComputer.Mods.Core.Programmer")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
@@ -208,12 +232,17 @@ public sealed class CoreModTests
             declared.Grades.Select(grade => (grade.Id, grade.NameKey, grade.Price, Describe(grade.Quantities), Describe(grade.SelectorLimits))),
             data.Grades.Select(grade => (grade.Id, grade.NameKey, grade.Price, Describe(grade.Quantities), Describe(grade.SelectorLimits))));
         Assert.Equal(
-            declared.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)),
-            data.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds)));
+            declared.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds, control.ValueCount, control.InitialValue)),
+            data.Controls.Select(control => (control.Id, control.NameKey, control.Kind, Describe(control.PositionKeys), control.Bounds, control.ValueCount, control.InitialValue)));
+        Assert.Equal(
+            declared.AnalogElements.Select(element => (element.GetType(), Describe(element.Pins), (element as VariableResistorData)?.OhmsAtFirstStop, (element as VariableResistorData)?.OhmsAtLastStop, (element as VariableResistorData)?.ControlId)),
+            data.AnalogElements.Select(element => (element.GetType(), Describe(element.Pins), (element as VariableResistorData)?.OhmsAtFirstStop, (element as VariableResistorData)?.OhmsAtLastStop, (element as VariableResistorData)?.ControlId)));
         Assert.Equal(
             declared.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)),
             data.Contacts.Select(contact => (Describe(contact.Pins), contact.ControlId)));
         Assert.Equal(declared.Resistors, data.Resistors);
+        Assert.Equal(
+            declared.AnalogElements.Select(element => (element.NameKey, element.MaxAmperes)), data.AnalogElements.Select(element => (element.NameKey, element.MaxAmperes)));
         Assert.Equal(declared.Reading, data.Reading);
         Assert.Equal(declared.Content, data.Content);
         Assert.Equal(declared.Socket, data.Socket);
@@ -260,6 +289,8 @@ public sealed class CoreModTests
              new("core.resistor-220", 8), new("core.programmer", 1)],
             PartsOf("core.rom-full-of-instructions"));
         Assert.Empty(PartsOf("core.assembly"));
+        Assert.Equal([new("core.lcd-8x1", 1), new("core.potentiometer-10k", 1)], PartsOf("core.hello-one-line"));
+        Assert.Equal([new("core.lcd-8x2", 1), new("core.resistor-15", 1)], PartsOf("core.hello-two-lines"));
     }
 
     [Fact]
@@ -415,7 +446,7 @@ public sealed class CoreModTests
     private static readonly string[] PartsWithoutText =
     [
         "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
-        "core.resistor-1k", "core.resistor-220", "core.wire",
+        "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.wire",
     ];
 
     [Theory]
@@ -440,6 +471,13 @@ public sealed class CoreModTests
         }
     }
 
+    /// <summary>
+    /// The explanations known to be missing: the first three techs are translated once their English text has been
+    /// reviewed (#152).
+    /// </summary>
+    private static readonly string[] KnownMissingExplanations =
+        ["fr: core.assembly", "fr: core.hard-wired-nop", "fr: core.rom-full-of-instructions"];
+
     [Fact]
     public void No_tech_of_core_misses_an_explanation_in_a_language_core_ships()
     {
@@ -448,9 +486,9 @@ public sealed class CoreModTests
 
         var missing = languages
             .SelectMany(language => explanations.Missing(language).Select(tech => $"{language}: {tech}"))
-            .ToList();
+            .Order(StringComparer.Ordinal);
 
-        Assert.True(missing.Count == 0, "Explanations missing: " + string.Join(", ", missing));
+        Assert.Equal(KnownMissingExplanations, missing);
     }
 
     [Fact]
@@ -478,6 +516,40 @@ public sealed class CoreModTests
         Assert.Contains("4C 05 80", hints.Pointer("core.tech.rom-full-of-instructions.hint.5").Inlines.OfType<InlineCode>().Select(code => code.Code));
     }
 
+    /// <summary>What each hint of the techs of the LCD links to, in their order.</summary>
+    private static readonly Dictionary<string, ReferenceTarget[][]> LcdHintTargets = new()
+    {
+        ["core.hello-one-line"] =
+        [
+            [new("core.potentiometer-10k")], [new("core.lcd-8x1", 6), new("core.w65c22", 9)],
+            [new("core.lcd-8x1", 4), new("core.lcd-8x1", 5)], [], [],
+        ],
+        ["core.hello-two-lines"] =
+        [
+            [new("core.lcd-8x2", 3), new("core.potentiometer-10k")], [], [new("core.lcd-8x2", 4)], [],
+            [new("core.resistor-15"), new("core.lcd-8x2", 15), new("core.lcd-8x2", 16)],
+        ],
+    };
+
+    [Theory]
+    [InlineData("core.hello-one-line", "en")]
+    [InlineData("core.hello-one-line", "fr")]
+    [InlineData("core.hello-two-lines", "en")]
+    [InlineData("core.hello-two-lines", "fr")]
+    public void The_name_and_the_hints_of_the_techs_of_the_LCD_are_written_in_each_language_and_read_with_no_error(string techId, string language)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+        var hints = new TechHints(Loaded.Techs, ExplanationContext.Of(Loaded, localizer));
+        var tech = Loaded.Techs.Techs.Single(tech => tech.Id == techId);
+        var texts = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", language + ".json")))!;
+
+        Assert.All(tech.Hints.Prepend(tech.NameKey), key => Assert.True(texts.ContainsKey(key), $"No {language} text for {key}"));
+        Assert.DoesNotContain(hints.Errors(language), error => error.ToString()!.Contains(tech.Id, StringComparison.Ordinal));
+        Assert.Equal(LcdHintTargets[techId], tech.Hints.Select(hint => References([hints.Pointer(hint)]).ToArray()));
+    }
+
     [Theory]
     [InlineData("core.nop.gap.opcode", 0xEA, 0xFF, "What the judge of NOP saw: expected the opcode $EA, a NOP, and saw $FF.")]
     [InlineData("core.nop.gap.address", 0x8001, 0x8005, "What the judge of NOP saw: expected the next fetch at $8001 and saw a cycle at $8005.")]
@@ -500,15 +572,34 @@ public sealed class CoreModTests
         Assert.Equal(text, TextOf([seen]));
     }
 
+    [Theory]
+    [InlineData("en", "core.lcd.gap.unreadable", 1, 0, "the screen is not readable: the display must be on and the contrast, `VDD − V0`, from 4.2 V to 4.6 V.")]
+    [InlineData("fr", "core.lcd.gap.unreadable", 1, 0, "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.")]
+    [InlineData("en", "core.lcd.gap.character", 'w', 'x', "expected the character 'w' on the screen and saw 'x'.")]
+    [InlineData("fr", "core.lcd.gap.character", 'w', 'x', "caractère attendu à l'écran : 'w' ; caractère vu : 'x'.")]
+    [InlineData("en", "core.lcd.gap.character", ' ', 'w', "expected the character (space) on the screen and saw 'w'.")]
+    [InlineData("fr", "core.lcd.gap.character", 'w', ' ', "caractère attendu à l'écran : 'w' ; caractère vu : (espace).")]
+    [InlineData("en", "core.scrolling-message.gap.duration", 250, 249, "expected each window to stay 250 ms before the next and saw 249 ms.")]
+    [InlineData("fr", "core.scrolling-message.gap.duration", 250, 249, "chaque fenêtre devait rester 250 ms avant la suivante ; durée vue : 249 ms.")]
+    public void What_the_Scrolling_message_judge_saw_reads_for_each_of_its_gaps_in_both_languages(string language, string key, int expected, int received, string text)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+
+        Assert.Equal(text, localizer.Format(new Message(key, MessageArgument.Number("expected", expected), MessageArgument.Number("received", received))));
+    }
+
     [Fact]
     public void Every_text_core_uses_exists_in_English()
     {
         var english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(CoreFolder, "lang", "en.json")))!;
         var keys = Loaded.Parts.Parts.Select(part => part.Data.NameKey)
             .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
-            .Concat(Loaded.Techs.Validations.SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
+            .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
+            .Concat(["core.validation.scrolling-message", "core.validation.whole-message", "core.lcd.gap.unreadable", "core.lcd.gap.character", "core.scrolling-message.gap.duration", "core.format.character.space"])
             .Concat(RejectionKeys.All)
             .Concat(TechHints.Keys)
             .Concat(TechTreeViewModel.Keys)

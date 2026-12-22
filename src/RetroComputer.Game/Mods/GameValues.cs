@@ -10,7 +10,7 @@ namespace RetroComputer.Game.Mods;
 /// <item><c>&lt;part&gt;.name</c>, <c>&lt;part&gt;.price</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.name</c>, <c>&lt;part&gt;.grade.&lt;grade&gt;.price</c>
 /// and, for each quantity of a grade, <c>&lt;part&gt;.grade.&lt;grade&gt;.&lt;quantity&gt;</c> (a clock module's frequency);</item>
 /// <item><c>&lt;tech&gt;.name</c>, <c>&lt;tech&gt;.money</c>, <c>&lt;tech&gt;.simulation-speed-ceiling</c>,
-/// <c>&lt;tech&gt;.threshold.&lt;validation&gt;.&lt;metric&gt;</c> (a record threshold it waits for).</item>
+/// <c>&lt;tech&gt;.threshold.&lt;validation&gt;.&lt;metric&gt;</c> (a record threshold it waits for; the validation's id, and a rank from 2 on when the tech has the same metric of the validation under other values).</item>
 /// </list>
 /// </summary>
 public static class GameValues
@@ -41,8 +41,16 @@ public static class GameValues
             values.Set(NamedValue.Key($"{tech.Id}.name", tech.NameKey));
             values.Set(NamedValue.Money($"{tech.Id}.money", tech.Money));
             values.Set(NamedValue.Number($"{tech.Id}.simulation-speed-ceiling", tech.SimulationSpeedCeiling, Decimals(tech.SimulationSpeedCeiling)));
+            var named = new HashSet<string>(StringComparer.Ordinal);
             foreach (var condition in tech.SuccessConditions)
-                values.Set(NamedValue.Number($"{tech.Id}.threshold.{condition.ValidationId}.{condition.Metric}", condition.Threshold, Decimals(condition.Threshold)));
+            {
+                // A name has no brace nor comma, so it holds the validation's id, not its values: a tech with the same
+                // metric of one validation under several values names the later ones with their rank.
+                var name = $"{tech.Id}.threshold.{condition.ValidationId}.{condition.Metric}";
+                for (var rank = 2; !named.Add(name); rank++)
+                    name = $"{tech.Id}.threshold.{condition.ValidationId}.{condition.Metric}.{rank}";
+                values.Set(NamedValue.Number(name, condition.Threshold, Decimals(condition.Threshold)));
+            }
         }
     }
 

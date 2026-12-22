@@ -157,7 +157,7 @@ public sealed class Career
         foreach (var (metric, value) in trial)
         {
             if (double.IsFinite(value))
-                state.Values.TryAdd(new RecordId(condition.ValidationId, metric), value);
+                state.Values.TryAdd(new RecordId(condition.ValidationKey, metric), value);
         }
         return true;
     }
@@ -182,11 +182,11 @@ public sealed class Career
         return tech.HasSucceeded(StateOf(tech.Id));
     }
 
-    /// <summary>Whether the tech has a success condition on the validation that is not met.</summary>
-    public bool HasUnmetConditionOn(TechData tech, string validationId)
+    /// <summary>Whether the tech has a success condition on the validation (its key) that is not met.</summary>
+    public bool HasUnmetConditionOn(TechData tech, string validationKey)
     {
         ArgumentNullException.ThrowIfNull(tech);
-        return tech.HasUnmetConditionOn(validationId, StateOf(tech.Id));
+        return tech.HasUnmetConditionOn(validationKey, StateOf(tech.Id));
     }
 
     /// <summary>Whether the tech is unlocked.</summary>

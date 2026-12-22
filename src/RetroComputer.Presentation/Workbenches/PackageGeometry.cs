@@ -62,6 +62,8 @@ public static class PackageGeometry
                 return ModuleBoard(data, module);
             case HeaderPackage headers:
                 return new PaintRectangle(0, 0, headers.WidthMils, headers.HeightMils);
+            case PinPatternPackage pattern:
+                return pattern.Body;
             case TwoLeadPackage when pins.Count == 2:
                 return PaintRectangle.Between(pins[0], pins[1]).Inflate(60);
         }

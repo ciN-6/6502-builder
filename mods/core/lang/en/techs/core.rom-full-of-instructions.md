@@ -207,8 +207,8 @@ one sentence, and the 65C22's Datasheet lists them all. Its timers, shift regist
 
 ## Light up port B
 
-An [LED](part:core.led) lights when its anode, the longer lead, is at 1 and its cathode, on the flat side of its dome,
-is at 0. A [220 Ω resistor](part:core.resistor-220) in series keeps the current through it low enough.
+An [LED](part:core.led) lights when a current runs through it, from its anode, the longer lead, to its cathode, on the
+flat side of its dome. A [220 Ω resistor](part:core.resistor-220) in series keeps the current through it low enough.
 
 22. Plant eight LEDs on the VIA's breadboard, one for each line of port B, [PB0](pin:core.w65c22/10) to
     [PB7](pin:core.w65c22/17): wire each line to an LED's anode, then plant a 220 Ω resistor from its cathode to a

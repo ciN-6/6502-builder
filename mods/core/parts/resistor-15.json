@@ -1,0 +1,12 @@
+{
+  "id": "core.resistor-15",
+  "nameKey": "core.part.resistor-15",
+  "class": "RetroComputer.Mods.Core.Resistor15Part",
+  "price": 0.10,
+  "package": { "kind": "two-lead", "maxSpan": 6 },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" }
+  ],
+  "resistors": [ { "pins": [1, 2], "ohms": 15, "maxWatts": 0.25 } ]
+}

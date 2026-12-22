@@ -1,0 +1,34 @@
+{
+  "id": "core.potentiometer-10k",
+  "nameKey": "core.part.potentiometer-10k",
+  "class": "RetroComputer.Mods.Core.PotentiometerPart",
+  "price": 2.50,
+  "package": {
+    "kind": "pattern",
+    "offsets": [
+      { "xMils": 0, "yMils": 0 },
+      { "xMils": 100, "yMils": -100 },
+      { "xMils": 200, "yMils": 0 }
+    ],
+    "body": { "x": -87.5, "y": -300, "width": 375, "height": 375 }
+  },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" },
+    { "name": "3", "kind": "passive" }
+  ],
+  "controls": [
+    {
+      "id": "angle",
+      "nameKey": "core.part.potentiometer-10k.angle",
+      "kind": "knob",
+      "knobPositions": 281,
+      "initial": 140,
+      "bounds": { "x": -25, "y": -237.5, "width": 250, "height": 250 }
+    }
+  ],
+  "analogElements": [
+    { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0, "ohmsAtLastStop": 10000 },
+    { "kind": "variable-resistor", "pins": [2, 3], "control": "angle", "ohmsAtFirstStop": 10000, "ohmsAtLastStop": 0 }
+  ]
+}

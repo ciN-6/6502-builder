@@ -56,7 +56,7 @@ public sealed class RotationViewTests : IDisposable
         var knob = workbench.Layout.Part(Clock)!.Origin + ClockModuleDrawing.KnobBounds.Centre;
         Assert.Equal(4, workbench.Layout.ControlAt(knob)!.Values);
 
-        // A 500 Hz copy in the Inventory (no tech follows Assembly, so the Shop does not sell it yet), swapped for the slow
+        // A 500 Hz copy in the Inventory (the Shop sells it once Hello, world! on one line has unlocked), swapped for the slow
         // module on the build, in the same holes: its knob opens its nine positions.
         var fast = new PartAtGrade(ClockModule.Data.Id, ClockModule.Fast);
         Until(() => workbench.Inventory.Items.Any(item => item.Copies == fast));

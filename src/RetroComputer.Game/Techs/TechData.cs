@@ -1,3 +1,4 @@
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Game;
@@ -56,7 +57,7 @@ public sealed class TechData
             if (SuccessConditions.Count(other => other.Id == condition.Id) > 1)
                 throw new ArgumentException($"'{id}' has two success conditions on the metric '{condition.Metric}' of '{condition.ValidationId}'.", nameof(successConditions));
         }
-        Validations = [.. SuccessConditions.Select(condition => condition.ValidationId).Distinct(StringComparer.Ordinal)];
+        Validations = [.. SuccessConditions.Select(condition => condition.ValidationKey).Distinct(StringComparer.Ordinal)];
         Hints = [.. hints ?? []];
         if (Hints.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException($"A hint of '{id}' is the key of its text.", nameof(hints));
@@ -90,8 +91,9 @@ public sealed class TechData
     public IReadOnlyList<SuccessCondition> SuccessConditions { get; }
 
     /// <summary>
-    /// The ids of the validations its success conditions name, each once, in the order they first appear. Read once here
-    /// because hints, the Instruction panel and the tech tree all walk the validations, not the conditions.
+    /// The keys of the validations its success conditions name (<see cref="SuccessCondition.ValidationKey"/>: the id, and
+    /// the values given to its parameters), each once, in the order they first appear. Read once here because hints, the
+    /// Instruction panel and the tech tree all walk the validations, not the conditions.
     /// </summary>
     public IReadOnlyList<string> Validations { get; }
 
@@ -109,25 +111,25 @@ public sealed class TechData
         return true;
     }
 
-    /// <summary>Whether the tech has a success condition on the validation that is not met.</summary>
-    public bool HasUnmetConditionOn(string validationId, IMetConditions met)
+    /// <summary>Whether the tech has a success condition on the validation (its key) that is not met.</summary>
+    public bool HasUnmetConditionOn(string validationKey, IMetConditions met)
     {
         ArgumentNullException.ThrowIfNull(met);
         for (var i = 0; i < SuccessConditions.Count; i++)
         {
-            if (SuccessConditions[i].ValidationId == validationId && !met.IsMet(SuccessConditions[i].Id))
+            if (SuccessConditions[i].ValidationKey == validationKey && !met.IsMet(SuccessConditions[i].Id))
                 return true;
         }
         return false;
     }
 
-    /// <summary>Whether the tech has a success condition on the validation that is met.</summary>
-    public bool HasMetConditionOn(string validationId, IMetConditions met)
+    /// <summary>Whether the tech has a success condition on the validation (its key) that is met.</summary>
+    public bool HasMetConditionOn(string validationKey, IMetConditions met)
     {
         ArgumentNullException.ThrowIfNull(met);
         for (var i = 0; i < SuccessConditions.Count; i++)
         {
-            if (SuccessConditions[i].ValidationId == validationId && met.IsMet(SuccessConditions[i].Id))
+            if (SuccessConditions[i].ValidationKey == validationKey && met.IsMet(SuccessConditions[i].Id))
                 return true;
         }
         return false;
@@ -191,10 +193,20 @@ public sealed record UnlockedPart(string PartId, string? Grade = null, SaleMomen
 /// <param name="ValidationId">The validation's id.</param>
 /// <param name="Metric">The metric's id, such as <c>work-units-per-second</c>.</param>
 /// <param name="Threshold">The value the metric must reach.</param>
-public sealed record SuccessCondition(string ValidationId, string Metric, double Threshold)
+/// <param name="Values">The values it gives the validation's parameters; none for a validation with no parameter, or by default.</param>
+public sealed record SuccessCondition(string ValidationId, string Metric, double Threshold, ValidationValues? Values = null)
 {
+    /// <summary>The values it gives the validation's parameters, by name; none for a validation with no parameter.</summary>
+    public ValidationValues Values { get; } = Values ?? ValidationValues.None;
+
+    /// <summary>
+    /// The key of the validation it is on, the id and the values given: what trials, records and hints go by. Two techs
+    /// that give a validation different values are on two validations.
+    /// </summary>
+    public string ValidationKey { get; } = (Values ?? ValidationValues.None).KeyOf(ValidationId);
+
     /// <summary>Which condition it is among its tech's: the metric of the validation it is on.</summary>
-    public SuccessConditionId Id => new(ValidationId, Metric);
+    public SuccessConditionId Id => new(ValidationKey, Metric);
 
     /// <summary>Whether a metric's value over a complete trial meets it.</summary>
     public bool IsReachedBy(double value) => value >= Threshold;

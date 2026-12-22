@@ -14,7 +14,7 @@ public sealed class ResistorTests
         Assert.Equal(("core.resistor-1k", "core.part.resistor-1k"), (data.Id, data.NameKey));
         Assert.Equal(new TwoLeadPackage(maxSpan: 6), data.Package);
         Assert.All(data.Pins, pin => Assert.Equal(PinKind.Passive, pin.Kind));
-        Assert.Equal(new ResistorData(1, 2, 1000), Assert.Single(data.Resistors));
+        Assert.Equal(new ResistorData(1, 2, 1000) { MaxWatts = 0.25 }, Assert.Single(data.Resistors));
         Assert.Null(((IPartClass)new ResistorPart()).CreateChip());
     }
 
@@ -92,6 +92,22 @@ public sealed class ResistorTests
         Assert.Equal(
             [ResistorDrawing.DigitColours[2], ResistorDrawing.DigitColours[2], ResistorDrawing.DigitColours[1], ResistorDrawing.Gold],
             ResistorDrawing.BandsOf(220));
+    }
+
+    [Fact]
+    public void The_15_ohm_resistor_is_the_1k_s_twin_with_brown_green_black_bands_and_stands_129_mA()
+    {
+        var data = Resistor15.Data;
+
+        Assert.Equal(("core.resistor-15", "core.part.resistor-15", new Money(10)), (data.Id, data.NameKey, data.Price));
+        Assert.Equal(Resistor.Data.Package, data.Package);
+        Assert.Equal(Resistor.Data.Pins, data.Pins);
+        Assert.Equal(new ResistorData(1, 2, 15) { MaxWatts = 0.25 }, Assert.Single(data.Resistors));
+        Assert.Equal(0.1291, data.MaxAmperes(0)!.Value, 4);
+        Assert.Same(data.Drawing, ((IPartClass)new Resistor15Part()).Drawing);
+        Assert.Equal(
+            [ResistorDrawing.DigitColours[1], ResistorDrawing.DigitColours[5], ResistorDrawing.DigitColours[0], ResistorDrawing.Gold],
+            Assert.IsType<ResistorDrawing>(data.Drawing).Bands);
     }
 
     private static (PartTestBench Bench, BenchNet Supply, BenchNet Pin) PullUp()

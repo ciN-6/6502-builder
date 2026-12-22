@@ -20,6 +20,10 @@ _Avoid_: Run, play session
 A continuous check the game runs on the build while it is running, such as a stream of small transactions to handle fast or a large volume of data to process. It supplies its inputs, if it has any, always through a part such as a chip, a drive or an Arduino, which the player buys like any other and the validation fills; some have none and only watch what the build does. It knows a correct answer when it sees one. On the main build it judges silently: a wrong answer simply does not count, nothing lists what went wrong, and the game only speaks up to announce that a tech has succeeded or is unlocked; short of that, the player sees no more than the current trial growing or starting over, in the Instruction panel. On the main build it is a tool the techs use to tell when they succeed: it runs only while an unlocked tech has a **success condition** on it still unmet, and stops for good once none has. An order runs it on its product at delivery.
 _Avoid_: Workload, mission, objective, job, test
 
+**Validation parameter**:
+A value a success condition gives its validation, beside its name, such as the message a display should show: the validation takes from it its trial length and its judge, or refuses it. Two techs that give a validation the same values share its judge, its trial and its records; different values make each tech's own, as if they were two validations. An unknown, a missing or a refused parameter is a load error.
+_Avoid_: Argument, option, setting
+
 **Interface part**:
 A part a validation watches the build through, and drives it through if it has inputs to send, such as the Arduino Mega for the NOP validation: the only thing its judge reads, never nets, wires or the inside of a chip, so it can tell a symptom but never a cause. A validation may read every copy of its interface part at once, in the order they lie along the workbench, as Blink and Rotation read the eight LEDs of port B. A validation a tech still needs runs as soon as its interface part is on the running main build, with nothing to start.
 _Avoid_: Probe, sensor, port
@@ -93,7 +97,7 @@ The number the game draws a validation's inputs and the build's noise from; the 
 _Avoid_: Random seed, graine
 
 **Part**:
-Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out.
+Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out. The player sees it burn out: a cloud of smoke at that moment, then a discreet **burn mark** that stays on the part, wherever it goes and after the career is opened again, and an announcement that names what burnt and why, never how to repair it: a part whose element has a name (the 8×2 LCD's backlight) announces that name alone. A part taken off the build is lost, not put back in the Inventory.
 _Avoid_: Component, item, piece
 
 **Ghost part**:
@@ -173,7 +177,7 @@ A panel of the desktop that shows one part the player knows, which they pick the
 _Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:
-A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by dragging, through every angle between its two stops.
+A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by pressing it and dragging, up or to the right for clockwise, through every whole degree between its two stops, and starts where its part says.
 _Avoid_: Setting, knob, input, widget
 
 **Equipment**:
@@ -196,6 +200,26 @@ _Avoid_: Tool, probe, device
 What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
 _Avoid_: Measurement, sample, log
 
+**LCD**:
+A character display the player wires to the build by its pins, such as the 8×1 and the 8×2: a controller (the ST7066U) behind a window of visible cells onto 80 characters of memory. It takes an instruction or a character on the falling edge of E and is then busy for a while, which the busy flag tells; a write that arrives meanwhile is lost, without a message. It forgets what it shows when its supply is cut. It is an instrument by its Reading, which holds what each visible cell shows.
+_Avoid_: Screen, display module
+
+**Contrast**:
+What sets how dark an LCD's dots are: the voltage VDD − V0, which the controller writes into its Reading. Nothing shows at 3.8 V or less, the dots are pale but legible at 4.2 V, ideal at 4.4 V, the dots that are off start to show at 4.6 V, and at 5.0 V every dot of the lines scanned is a dark rectangle. The player sets it with a potentiometer on V0; an LCD whose V0 is left in the air is blank, because V0 is tied to VDD inside it.
+_Avoid_: Brightness, backlight
+
+**Readable screen**:
+An LCD that is powered, has its display on and a contrast from 4.2 V to 4.6 V: what a validation counts of what it shows. A judge reads it from the LCD's Reading, never from its pins; turning the potentiometer out of that range makes the screen unreadable and breaks a trial that was open, and turning back does not resume it.
+_Avoid_: Visible, legible
+
+**Whole message**:
+What the Whole message validation expects of an 8×2 LCD: each line of the message at the start of its own row, the other cells empty. A work unit is a character showing in its place, in any order; a wrong or erased character breaks the trial, and a screen that is not readable counts for nothing, so a contrast set after the writing completes the trial at once.
+_Avoid_: Full text
+
+**Busy flag**:
+The bit of an LCD's status, read with RS low and R/W high, that is 1 while the controller works on its last instruction; with it the address counter is read.
+_Avoid_: Ready bit
+
 **Sketch**:
 The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins. Later the player writes their own in the editor.
 _Avoid_: Firmware, script, program
@@ -212,8 +236,17 @@ _Avoid_: Node, wire, connection
 A net whose level is a voltage anywhere between 0 V and 5 V, because a part that only makes sense in volts sets or reads it: a potentiometer, an LED, or a chip pin that takes a voltage, such as the LCD's V0. Digital chips still read it as 0 near ground and 1 near 5 V; in between it is undefined to them.
 _Avoid_: Voltage net, analog signal
 
+**Analog element**:
+What inside a part makes the nets of its pins analog: a voltage behind a resistance on one pin, which the part's chip may change; a one-way element between two pins, which lets current through from its anode to its cathode only, above a threshold, as an LED does; or a resistance between two pins that a knob sets, as a potentiometer's two halves. A part may have several.
+_Avoid_: Diode (one kind of it), component, source
+
+**Overload**:
+How far an element of a part, such as an LED or a resistor, has come towards burning out from too much current. It builds up while the current is above what the element stands, the faster the further above, and never goes down while the power is on; cutting the power clears it. When it is full the element burns out: it lets nothing through any more. An element with no limit never has any.
+The element shines too bright while its overload builds up.
+_Avoid_: Heat, wear, damage
+
 **Potentiometer**:
-A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast.
+A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
 _Avoid_: Pot, trimmer, variable resistor
 
 **Simulation speed**:

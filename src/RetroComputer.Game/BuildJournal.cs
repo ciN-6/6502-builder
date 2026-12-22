@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RetroComputer.Game.Logic;
 using RetroComputer.Simulation;
 
@@ -36,20 +37,24 @@ public sealed partial class Build
 
     // ---- Burning out: a change to the build the journal never notes. ----
 
-    private readonly HashSet<int> _burnt = [];
+    /// <summary>The numbers of the elements that burnt out, by part id; a part with none has no entry.</summary>
+    private readonly Dictionary<int, ImmutableSortedSet<int>> _burnt = [];
 
-    /// <summary>Whether a part placed has burnt out.</summary>
-    public bool IsBurnt(int partId) => _burnt.Contains(partId);
+    /// <summary>Whether a part placed has burnt out: one of its elements did, whatever still works in it.</summary>
+    public bool IsBurnt(int partId) => _burnt.ContainsKey(partId);
+
+    /// <summary>The numbers of a part's elements that burnt out (<see cref="RetroComputer.Modding.PartData.ElementCount"/>), in order; empty for an intact part.</summary>
+    public IReadOnlyList<int> BurntElements(int partId) => _burnt.GetValueOrDefault(partId, []);
 
     /// <summary>
-    /// Burns a part out. Outside the journal: it is no undo step, and no undo repairs it, since a step never plays the
+    /// Burns an element of a part out. Outside the journal: it is no undo step, and no undo repairs it, since a step never plays the
     /// burnt state of a part that stays on the build.
     /// </summary>
-    internal void Burn(int partId)
+    internal void Burn(int partId, int element)
     {
         if (!_parts.ContainsKey(partId))
             throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
-        _burnt.Add(partId);
+        _burnt[partId] = _burnt.GetValueOrDefault(partId, []).Add(element);
     }
 
     // ---- Changes as they are played, never noted. ----
@@ -139,7 +144,7 @@ public sealed partial class Build
             if (id == partId)
                 (controls ??= []).Add(new(control, value));
         }
-        return new PartBelongings(controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.Contains(partId));
+        return new PartBelongings(controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.GetValueOrDefault(partId, []));
     }
 
     private void Restore(int partId, PartBelongings belongings)
@@ -151,9 +156,12 @@ public sealed partial class Build
     }
 
     /// <summary>What goes with a part when it leaves the build, kept by reference: bytes are never changed in place.</summary>
-    private sealed record PartBelongings(IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, bool Burnt)
+    private sealed record PartBelongings(IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, ImmutableSortedSet<int> BurntElements)
     {
-        public static PartBelongings None { get; } = new([], null, null, false);
+        public static PartBelongings None { get; } = new([], null, null, []);
+
+        /// <summary>Whether the part was burnt out.</summary>
+        public bool Burnt => !BurntElements.IsEmpty;
     }
 
     // ---- The entries. ----
@@ -215,7 +223,7 @@ public sealed partial class Build
             build.PutPart(part);
             build.Restore(part.Id, _belongings);
             if (!added && _belongings.Burnt)
-                build._burnt.Add(part.Id);
+                build._burnt[part.Id] = _belongings.BurntElements;
         }
 
         private void Take(Build build)

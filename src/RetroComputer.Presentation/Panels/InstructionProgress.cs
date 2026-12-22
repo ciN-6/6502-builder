@@ -9,7 +9,7 @@ namespace RetroComputer.Presentation.Panels;
 /// </summary>
 public sealed partial class TrialProgressViewModel(string validationId, string name, int length, int progress) : ObservableObject
 {
-    /// <summary>The validation's id: <c>core.blink</c>.</summary>
+    /// <summary>The validation's key: <c>core.blink</c>, or its id and the values given to its parameters.</summary>
     public string ValidationId { get; } = validationId;
 
     /// <summary>The validation's name in the player's language.</summary>

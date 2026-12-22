@@ -58,6 +58,9 @@ internal sealed class PartFile
     /// <summary>The resistors between its pins.</summary>
     public List<ResistorFile>? Resistors { get; init; }
 
+    /// <summary>Its analog elements.</summary>
+    public List<AnalogElementFile>? AnalogElements { get; init; }
+
     /// <summary>Its non-volatile memory, for a chip such as an EEPROM.</summary>
     public ContentFile? Content { get; init; }
 
@@ -98,6 +101,42 @@ internal sealed class ResistorFile
     public required List<int> Pins { get; init; }
 
     public required double Ohms { get; init; }
+
+    /// <summary>The most power it stands, in watts; none for one that never burns out.</summary>
+    public double? MaxWatts { get; init; }
+}
+
+/// <summary>An analog element: a <c>source</c> on one pin, a <c>one-way</c> one between two, or a <c>variable-resistor</c> a knob sets.</summary>
+internal sealed class AnalogElementFile
+{
+    public required string Kind { get; init; }
+
+    /// <summary>Its pin for a source; its anode, then its cathode for a one-way element.</summary>
+    public required List<int> Pins { get; init; }
+
+    /// <summary>For a source, its conductance.</summary>
+    public double? Siemens { get; init; }
+
+    /// <summary>For a source, its equivalent voltage; for a one-way element, its threshold.</summary>
+    public double? Volts { get; init; }
+
+    /// <summary>For a variable resistor, the knob that sets it.</summary>
+    public string? Control { get; init; }
+
+    /// <summary>For a variable resistor, its resistance with the knob at its first position.</summary>
+    public double? OhmsAtFirstStop { get; init; }
+
+    /// <summary>For a variable resistor, its resistance with the knob at its last position.</summary>
+    public double? OhmsAtLastStop { get; init; }
+
+    /// <summary>For a one-way element, its internal resistance.</summary>
+    public double? Ohms { get; init; }
+
+    /// <summary>The key of its translated name; none when the part's says enough.</summary>
+    public string? NameKey { get; init; }
+
+    /// <summary>The most current it stands, in amperes; none for one that never burns out.</summary>
+    public double? MaxAmperes { get; init; }
 }
 
 internal sealed class PackageFile
@@ -122,6 +161,19 @@ internal sealed class PackageFile
 
     /// <summary>For an instrument's board, the headers its pins are in.</summary>
     public List<HeaderFile>? Headers { get; init; }
+
+    /// <summary>For a pattern, where each pin stands from pin 1, in thousandths of an inch.</summary>
+    public List<OffsetFile>? Offsets { get; init; }
+
+    /// <summary>For a pattern, the rectangle its body covers, from pin 1.</summary>
+    public BoundsFile? Body { get; init; }
+}
+
+internal sealed class OffsetFile
+{
+    public required int XMils { get; init; }
+
+    public required int YMils { get; init; }
 }
 
 internal sealed class HeaderFile
@@ -140,6 +192,9 @@ internal sealed class PinFile
     public required string Name { get; init; }
 
     public required string Kind { get; init; }
+
+    /// <summary>For an output, its internal resistance; 0, the default, for a perfect one.</summary>
+    public double OutputOhms { get; init; }
 }
 
 internal sealed class GradeFile
@@ -180,6 +235,12 @@ internal sealed class ControlFile
     public required string Kind { get; init; }
 
     public List<string>? Positions { get; init; }
+
+    /// <summary>For a knob, how many positions it turns through.</summary>
+    public int? KnobPositions { get; init; }
+
+    /// <summary>What it is set to when the part is placed; 0 when absent.</summary>
+    public int? Initial { get; init; }
 
     /// <summary>Where it lies on the part, in thousandths of an inch from the part's origin.</summary>
     public BoundsFile? Bounds { get; init; }
@@ -244,7 +305,10 @@ internal sealed class UnlockConditionFile
     public required string Succeeded { get; init; }
 }
 
-/// <summary>A success condition: a metric of a validation reaching a threshold.</summary>
+/// <summary>
+/// A success condition: a metric of a validation reaching a threshold. What else it says are the values of the
+/// validation's parameters, by name.
+/// </summary>
 internal sealed class SuccessConditionFile
 {
     public required string Validation { get; init; }
@@ -252,6 +316,10 @@ internal sealed class SuccessConditionFile
     public required string Metric { get; init; }
 
     public required double Threshold { get; init; }
+
+    /// <summary>Every other member: the parameters of the validation, checked against what it declares.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Parameters { get; set; }
 }
 
 internal sealed class UnlockedPartFile

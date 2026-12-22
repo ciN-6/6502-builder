@@ -38,6 +38,18 @@ public sealed record PoweredOn(ulong Seed, bool Replayed) : GameEvent;
 public sealed record ShortCircuit(long Time, int PlacedId, int Pin) : GameEvent;
 
 /// <summary>
+/// An element of a part burnt out from too much current: an open circuit from then on, saved with the build. The power stays
+/// on, the rest of the part goes on and the trial runs on. Told once, when it happens.
+/// </summary>
+/// <param name="Time">When, in simulated nanoseconds since power-on.</param>
+/// <param name="PlacedId">The id of the part in the build.</param>
+/// <param name="PartId">The id of the part: <c>core.led</c>.</param>
+/// <param name="PartNameKey">The key of the part's translated name.</param>
+/// <param name="Element">The number of the element in the part (<see cref="PartData.ElementCount"/>).</param>
+/// <param name="ElementNameKey">The key of the element's translated name, such as a backlight's; <see langword="null"/> when the part's name says enough.</param>
+public sealed record PartBurntOut(long Time, int PlacedId, string PartId, string PartNameKey, int Element, string? ElementNameKey) : GameEvent;
+
+/// <summary>
 /// The simulation fell behind the simulation speed asked for: the time it could not catch up is dropped.
 /// Told once, when it starts falling behind.
 /// </summary>
@@ -79,7 +91,7 @@ public sealed record TechSucceeded(string TechId, string NameKey) : GameEvent;
 public sealed record HintGiven(long CommandId, string TechId, IReadOnlyList<WhatTheJudgeSaw> Seen) : GameEvent;
 
 /// <summary>What the judge of one validation saw, for a hint.</summary>
-/// <param name="ValidationId">The validation's id: <c>core.nop</c>.</param>
+/// <param name="ValidationId">The validation's key: <c>core.nop</c>, or its id and the values given to its parameters (<see cref="SuccessCondition.ValidationKey"/>).</param>
 /// <param name="InterfacePartNameKey">The key of the name of its interface part, the only part its judge reads.</param>
 /// <param name="IsWatching">Whether its interface part is on the running main build, so that a judge watches it now.</param>
 /// <param name="IsTrialOpen">Whether a judge watching now has a trial open: it saw what a trial starts from, and no gap since.</param>

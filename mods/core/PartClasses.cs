@@ -53,6 +53,9 @@ public sealed class ResistorPart() : ResistorClass(Resistor.Data);
 /// <summary>The class of <c>core.resistor-220</c>: red, red, brown bands.</summary>
 public sealed class Resistor220Part() : ResistorClass(Resistor220.Data);
 
+/// <summary>The class of <c>core.resistor-15</c>: brown, green, black bands.</summary>
+public sealed class Resistor15Part() : ResistorClass(Resistor15.Data);
+
 /// <summary>The class of <c>core.led</c>: its chip, which shows its brightness, and its dome.</summary>
 public sealed class LedPart : IPartClass
 {
@@ -111,4 +114,26 @@ public sealed class W65C22Part : IPartClass
     public IChip? CreateChip() => new W65C22();
 
     public IPartDrawing? Drawing => W65C22.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.lcd-8x1</c>: its chip, the ST7066U controller behind an 8×1 window, and its screen.</summary>
+public sealed class Lcd8x1Part : IPartClass
+{
+    public IChip? CreateChip() => new Lcd8x1();
+
+    public IPartDrawing? Drawing => Lcd8x1.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.lcd-8x2</c>: its chip, the ST7066U controller behind an 8×2 window with a backlight, and its screen.</summary>
+public sealed class Lcd8x2Part : IPartClass
+{
+    public IChip? CreateChip() => new Lcd8x2();
+
+    public IPartDrawing? Drawing => Lcd8x2.Data.Drawing;
+}
+
+/// <summary>The class of <c>core.potentiometer-10k</c>: its drawing; it has no chip, its variable resistors are data.</summary>
+public sealed class PotentiometerPart : IPartClass
+{
+    public IPartDrawing? Drawing => Potentiometer.Data.Drawing;
 }

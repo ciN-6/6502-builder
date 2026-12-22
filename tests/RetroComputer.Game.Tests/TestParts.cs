@@ -80,6 +80,17 @@ internal static class TestParts
         ],
         isEquipment: true);
 
+    /// <summary>A part with a knob of 101 positions that starts at 40, and a switch.</summary>
+    public static readonly PartData Trimmer = new(
+        "test.trimmer", "test.part.trimmer",
+        [new(1, "OUT", PinKind.PushPull)],
+        new ModulePackage(1), new Money(250),
+        controls:
+        [
+            new ControlData("angle", "test.control.angle", ControlKind.Knob, knobPositions: 101, initialValue: 40),
+            new ControlData("on", "test.control.on", ControlKind.Switch),
+        ]);
+
     /// <summary>An instrument with no pins whose reading counts the microseconds since its power-on, after a marker 7.</summary>
     public static readonly PartData Meter = new(
         "test.meter", "test.part.meter", [], new BoardPackage(), new Money(100),
@@ -89,6 +100,15 @@ internal static class TestParts
     public static readonly PartData Resistor = new(
         "test.resistor", "test.part.resistor", [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
         new TwoLeadPackage(maxSpan: 1), new Money(10), resistors: [new ResistorData(1, 2, 1000)]);
+
+    /// <summary>
+    /// Two lights side by side with no chip, between two leads: a dim one that stands anything, and a backlight that takes
+    /// 60 mA from 5 V and stands 40, so burns out after 2 s.
+    /// </summary>
+    public static readonly PartData Lights = new(
+        "test.lights", "test.part.lights", [new(1, "A", PinKind.Passive), new(2, "K", PinKind.Passive)],
+        new TwoLeadPackage(maxSpan: 1), new Money(10),
+        analogElements: [new OneWayElementData(1, 2, 2, 3000), new OneWayElementData(1, 2, 2, 50) { NameKey = "test.element.backlight", MaxAmperes = 0.04 }]);
 
     /// <summary>A memory of four bytes, erased to <c>$FF</c>, in a two-pin DIP, driving OUT from bit 0 of its first byte.</summary>
     public static readonly PartData Memory = new(
@@ -116,6 +136,12 @@ internal static class TestParts
         "test.flag", "test.part.flag", [new(1, "OUT", PinKind.PushPull)], new ModulePackage(1), new Money(10),
         controls: [new ControlData("on", "test.control.on", ControlKind.Switch)]);
 
+    /// <summary>A pin two elements of 1 kΩ pull: one to 0 V, the other to 5 V while the switch is on, so 2.5 V then.</summary>
+    public static readonly PartData Gauge = new(
+        "test.gauge", "test.part.gauge", [new(1, "OUT", PinKind.Analog)], new ModulePackage(1), new Money(10),
+        controls: [new ControlData("on", "test.control.on", ControlKind.Switch)],
+        analogElements: [new SourceElementData(1, 0.001, 0), new SourceElementData(1, 0.001, 0)]);
+
     /// <summary>A processor with no pins and an assembler, <see cref="HexAssembler"/>.</summary>
     public static readonly PartData Processor = new(
         "test.processor", "test.part.processor", [], new BoardPackage(), new Money(100), assembler: new HexAssembler());
@@ -133,13 +159,16 @@ internal static class TestParts
         registry.Register(Thrower, () => new ThrowerChip());
         registry.Register(Knob, () => new Tie(NetValue.Strong0));
         registry.Register(Lever, () => new LeverChip());
+        registry.Register(Trimmer, () => new Tie(NetValue.Strong0));
         registry.Register(Resistor);
+        registry.Register(Lights);
         registry.Register(Meter, () => new MeterChip());
         registry.Register(Memory, () => new MemoryChip());
         registry.Register(WideMemory);
         registry.Register(Programmer);
         registry.Register(Lamp, () => new LampChip());
         registry.Register(Flag, () => new FlagChip());
+        registry.Register(Gauge, () => new GaugeChip());
         registry.Register(Processor);
         return registry;
     }
@@ -157,6 +186,8 @@ internal static class TestParts
         career.Inventory.Add(Thrower.Id, 1);
         career.Inventory.Add(Knob.Id, "good", 1);
         career.Inventory.Add(Resistor.Id, 2);
+        career.Inventory.Add(Trimmer.Id, 3);
+        career.Inventory.Add(Lights.Id, 2);
         return career;
     }
 }
@@ -281,6 +312,16 @@ internal sealed class FlagChip : IChip
     public void OnControlChanged(IChipContext context, int control) => Drive(context);
 
     private static void Drive(IChipContext context) => context.Drive(1, context.Control(0) == 1 ? NetValue.Strong1 : NetValue.Strong0);
+}
+
+/// <summary>Sets its first element to 5 V while its switch is on.</summary>
+internal sealed class GaugeChip : IChip
+{
+    public void OnInputsChanged(IChipContext context) => context.SetElement(0, 0.001, context.Control(0) == 1 ? 5 : 0);
+
+    public void OnScheduledEvent(IChipContext context, int eventId) { }
+
+    public void OnControlChanged(IChipContext context, int control) => OnInputsChanged(context);
 }
 
 /// <summary>

@@ -14,11 +14,13 @@ public sealed class Snapshot
     private float[] _netFractionsAtOne = [];
     private float[] _partVisuals = [];
     private double[] _readings = [];
+    private float[] _overloads = [];
     private TrialState[] _trials = [];
     private int _trialCount;
     private int _netCount;
     private int _visualCount;
     private int _readingSize;
+    private int _elementCount;
 
     internal Snapshot()
     {
@@ -63,10 +65,10 @@ public sealed class Snapshot
     /// <summary>What can be undone and redone on the workbench; the same instance as long as its steps do not change.</summary>
     public UndoSummary Undo { get; internal set; } = UndoSummary.None;
 
-    /// <summary>The current trial of every validation the mods give, in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
+    /// <summary>The current trial of every validation the mods give and the techs use (one for each set of values of a validation's parameters), in the order of <see cref="TechTree.Validations"/>, judged or not.</summary>
     public ReadOnlySpan<TrialState> Trials => _trials.AsSpan(0, _trialCount);
 
-    /// <summary>The current trial of one validation; an empty one for a validation no mod gives.</summary>
+    /// <summary>The current trial of one validation, by its key (<see cref="SuccessCondition.ValidationKey"/>); an empty one for a validation no mod gives.</summary>
     public TrialState TrialOf(string validationId)
     {
         foreach (var trial in Trials)
@@ -102,6 +104,13 @@ public sealed class Snapshot
     public ReadOnlySpan<double> Readings => _readings.AsSpan(0, _readingSize);
 
     /// <summary>
+    /// The overload of each element of each part at the end of the slice, from 0 to 1, at which it burns out, at the offsets
+    /// the <see cref="Topology"/> gives, which also says which burnt out; 0 for those, for one that never burns out and
+    /// while switched off.
+    /// </summary>
+    public ReadOnlySpan<float> Overloads => _overloads.AsSpan(0, _elementCount);
+
+    /// <summary>
     /// Sizes the arrays for a topology, growing them only when they are too small, which happens only
     /// after the build changed.
     /// </summary>
@@ -110,6 +119,7 @@ public sealed class Snapshot
         _netCount = topology.NetCount;
         _visualCount = topology.VisualCount;
         _readingSize = topology.ReadingSize;
+        _elementCount = topology.ElementCount;
         if (_netValues.Length < _netCount)
         {
             _netValues = new NetValue[_netCount];
@@ -119,6 +129,8 @@ public sealed class Snapshot
             _partVisuals = new float[_visualCount];
         if (_readings.Length < _readingSize)
             _readings = new double[_readingSize];
+        if (_overloads.Length < _elementCount)
+            _overloads = new float[_elementCount];
     }
 
     /// <summary>The trials to write, one per validation; the array is made once, as a loop's validations never change.</summary>
@@ -136,11 +148,13 @@ public sealed class Snapshot
 
     internal Span<float> WritablePartVisuals => _partVisuals.AsSpan(0, _visualCount);
 
+    internal Span<float> WritableOverloads => _overloads.AsSpan(0, _elementCount);
+
     internal Span<double> WritableReadings => _readings.AsSpan(0, _readingSize);
 }
 
 /// <summary>The current trial of one validation, as the snapshot gives it.</summary>
-/// <param name="ValidationId">The validation's id.</param>
+/// <param name="ValidationId">The validation's key: its id, and the values given to its parameters (<see cref="SuccessCondition.ValidationKey"/>).</param>
 /// <param name="Progress">
 /// The trial's work units so far: it grows with each work unit, and starts over from 0 when the trial breaks or completes.
 /// 0 while none is open. With a judge per copy of the interface part, the trial is the one furthest along.

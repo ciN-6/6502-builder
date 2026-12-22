@@ -366,4 +366,60 @@ public sealed class PartDataTests
             controls: controls,
             contacts: contacts,
             resistors: resistors);
+
+    [Fact]
+    public void A_part_declares_its_analog_elements_and_the_internal_resistance_of_its_outputs()
+    {
+        var part = Analog(new SourceElementData(1, 0.001, 5), new OneWayElementData(1, 2, 2, 10));
+
+        Assert.Equal([1], part.AnalogElements[0].Pins);
+        Assert.Equal([1, 2], part.AnalogElements[1].Pins);
+        Assert.Equal((50, 0), (part.Pins[0].OutputOhms, part.Pins[1].OutputOhms));
+    }
+
+    [Fact]
+    public void An_analog_element_or_an_output_no_part_can_have_is_refused()
+    {
+        Assert.Throws<ArgumentException>(() => Analog(new SourceElementData(3, 0.001, 5)));
+        Assert.Throws<ArgumentException>(() => Analog(new OneWayElementData(1, 3, 2, 10)));
+        Assert.Throws<ArgumentException>(() => new OneWayElementData(1, 1, 2, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OneWayElementData(1, 2, -1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OneWayElementData(1, 2, 2, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SourceElementData(1, -1, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SourceElementData(1, 1, double.NaN));
+        Assert.Throws<ArgumentException>(() => new PartData(
+            "test.output", "test.part.output", [new(1, "OUT", PinKind.PushPull) { OutputOhms = -1 }], new ModulePackage(1), new Money(1)));
+    }
+
+    [Fact]
+    public void An_element_may_have_a_name_and_a_limit_and_a_resistor_s_power_gives_its_current()
+    {
+        var part = new PartData(
+            "test.limits", "test.part.limits", [new(1, "A", PinKind.Passive), new(2, "K", PinKind.Passive)], new ModulePackage(2), new Money(1),
+            resistors: [new ResistorData(1, 2, 100) { MaxWatts = 0.25 }, new ResistorData(1, 2, 100)],
+            analogElements: [new SourceElementData(1, 0.001, 5), new OneWayElementData(1, 2, 2, 10) { NameKey = "test.backlight", MaxAmperes = 0.09 }]);
+
+        // Analog elements first, then resistors; one with no limit never burns out.
+        Assert.Equal(4, part.ElementCount);
+        Assert.Equal([null, 0.09, 0.05, null], Enumerable.Range(0, 4).Select(part.MaxAmperes));
+        Assert.Equal((null, "test.backlight"), (part.AnalogElements[0].NameKey, part.AnalogElements[1].NameKey));
+        Assert.Throws<ArgumentOutOfRangeException>(() => part.MaxAmperes(4));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void A_limit_is_more_than_0_and_finite(double limit)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OneWayElementData(1, 2, 2, 10) { MaxAmperes = limit });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ResistorData(1, 2, 100) { MaxWatts = limit });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ElementOverload(limit));
+    }
+
+    private static PartData Analog(params AnalogElementData[] elements) => new(
+        "test.analog", "test.part.analog",
+        [new(1, "OUT", PinKind.PushPull) { OutputOhms = 50 }, new(2, "K", PinKind.Passive)],
+        new ModulePackage(2), new Money(1), analogElements: elements);
 }

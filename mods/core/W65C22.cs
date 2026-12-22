@@ -52,19 +52,22 @@ public sealed class W65C22 : IChip
     /// <summary>The pins of RS0 to RS3, RS0 first.</summary>
     public static ReadOnlySpan<byte> RegisterSelectPins => [38, 37, 36, 35];
 
+    /// <summary>The internal resistance of each port and control output, in ohms.</summary>
+    public const double PortOhms = 50;
+
     /// <summary>The data of the part, as its data file <c>parts/w65c22.json</c> declares it.</summary>
     public static PartData Data { get; } = new(
         "core.w65c22",
         "core.part.w65c22",
         [
             new(1, "VSS", PinKind.Ground),
-            new(2, "PA0", PinKind.Bidirectional), new(3, "PA1", PinKind.Bidirectional), new(4, "PA2", PinKind.Bidirectional),
-            new(5, "PA3", PinKind.Bidirectional), new(6, "PA4", PinKind.Bidirectional), new(7, "PA5", PinKind.Bidirectional),
-            new(8, "PA6", PinKind.Bidirectional), new(9, "PA7", PinKind.Bidirectional),
-            new(10, "PB0", PinKind.Bidirectional), new(11, "PB1", PinKind.Bidirectional), new(12, "PB2", PinKind.Bidirectional),
-            new(13, "PB3", PinKind.Bidirectional), new(14, "PB4", PinKind.Bidirectional), new(15, "PB5", PinKind.Bidirectional),
-            new(16, "PB6", PinKind.Bidirectional), new(17, "PB7", PinKind.Bidirectional),
-            new(18, "CB1", PinKind.Bidirectional), new(19, "CB2", PinKind.Bidirectional),
+            new(2, "PA0", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(3, "PA1", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(4, "PA2", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(5, "PA3", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(6, "PA4", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(7, "PA5", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(8, "PA6", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(9, "PA7", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(10, "PB0", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(11, "PB1", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(12, "PB2", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(13, "PB3", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(14, "PB4", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(15, "PB5", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(16, "PB6", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(17, "PB7", PinKind.Bidirectional) { OutputOhms = PortOhms },
+            new(18, "CB1", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(19, "CB2", PinKind.Bidirectional) { OutputOhms = PortOhms },
             new(20, "VDD", PinKind.Power),
             new(21, "IRQB", PinKind.OpenDrain), new(22, "R/WB", PinKind.Input), new(23, "CS2B", PinKind.Input),
             new(24, "CS1", PinKind.Input), new(25, "PHI2", PinKind.Input),
@@ -73,7 +76,7 @@ public sealed class W65C22 : IChip
             new(32, "D1", PinKind.Bidirectional), new(33, "D0", PinKind.Bidirectional),
             new(34, "RESB", PinKind.Input),
             new(35, "RS3", PinKind.Input), new(36, "RS2", PinKind.Input), new(37, "RS1", PinKind.Input), new(38, "RS0", PinKind.Input),
-            new(39, "CA2", PinKind.Bidirectional), new(40, "CA1", PinKind.Input),
+            new(39, "CA2", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(40, "CA1", PinKind.Input),
         ],
         new DipPackage(40, DipWidth.Wide),
         new Money(700),

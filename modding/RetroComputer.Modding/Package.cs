@@ -74,6 +74,54 @@ public sealed record ModulePackage : Package
     public override int PinCount { get; }
 }
 
+/// <summary>
+/// A part whose pins stand at places its data gives, all on the pin pitch, such as a trimmer potentiometer's three pins
+/// with the wiper one row off the other two. It is planted on a breadboard like a DIP, every pin in a hole of its own
+/// piece of metal.
+/// </summary>
+public sealed record PinPatternPackage : Package
+{
+    /// <param name="offsets">
+    /// Where each pin stands from pin 1, in thousandths of an inch, pin <c>n</c> at index <c>n − 1</c>; the first is (0, 0),
+    /// each a multiple of the pin pitch, no two the same.
+    /// </param>
+    /// <param name="body">The rectangle its body covers, in thousandths of an inch from pin 1.</param>
+    /// <exception cref="ArgumentException">There are fewer than one pin, the first is not at the origin, one is off the pitch or two coincide.</exception>
+    public PinPatternPackage(IReadOnlyList<PaintPoint> offsets, PaintRectangle body)
+    {
+        ArgumentNullException.ThrowIfNull(offsets);
+        if (offsets.Count < 1)
+            throw new ArgumentException("A pin pattern has at least one pin.", nameof(offsets));
+        if (offsets[0] != new PaintPoint(0, 0))
+            throw new ArgumentException("The first pin of a pattern is at (0, 0).", nameof(offsets));
+        foreach (var offset in offsets)
+        {
+            if (offset.X % PinPitchMils != 0 || offset.Y % PinPitchMils != 0)
+                throw new ArgumentException($"A pin at {offset} is off the {PinPitchMils}-mil pitch.", nameof(offsets));
+        }
+        if (offsets.Distinct().Count() != offsets.Count)
+            throw new ArgumentException("Two pins of a pattern stand at the same place.", nameof(offsets));
+
+        Offsets = [.. offsets];
+        Body = body;
+    }
+
+    /// <inheritdoc/>
+    public override int PinCount => Offsets.Count;
+
+    /// <summary>Where each pin stands from pin 1, in thousandths of an inch.</summary>
+    public IReadOnlyList<PaintPoint> Offsets { get; }
+
+    /// <summary>The rectangle its body covers, in thousandths of an inch from pin 1.</summary>
+    public PaintRectangle Body { get; }
+
+    /// <inheritdoc/>
+    public bool Equals(PinPatternPackage? other) => other is not null && Offsets.SequenceEqual(other.Offsets) && Body == other.Body;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Offsets.Count, Offsets[^1]);
+}
+
 /// <summary>A part with no pins that holds other parts in its holes, such as a breadboard.</summary>
 public sealed record BoardPackage : Package
 {

@@ -38,6 +38,8 @@ public sealed record ContactData
 /// </summary>
 public sealed record ResistorData
 {
+    private readonly double? _maxWatts;
+
     /// <param name="firstPin">One of its ends.</param>
     /// <param name="secondPin">The other, a different pin.</param>
     /// <param name="ohms">Its resistance, in ohms, more than 0.</param>
@@ -63,4 +65,18 @@ public sealed record ResistorData
 
     /// <summary>Its resistance, in ohms.</summary>
     public double Ohms { get; }
+
+    /// <summary>
+    /// The most power it stands, in watts, such as 0.25 for a quarter-watt one; <see langword="null"/>, the default, for one
+    /// that never burns out.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">It is not more than 0, or not finite.</exception>
+    public double? MaxWatts
+    {
+        get => _maxWatts;
+        init => _maxWatts = value is { } watts ? ElementOverload.CheckLimit(watts, nameof(MaxWatts)) : null;
+    }
+
+    /// <summary>The current that gives <see cref="MaxWatts"/> through it, in amperes; <see langword="null"/> with no limit.</summary>
+    public double? MaxAmperes => MaxWatts is { } watts ? Math.Sqrt(watts / Ohms) : null;
 }

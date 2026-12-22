@@ -60,6 +60,10 @@ public sealed class Circuit
 /// default, for an erased chip. Read when the part first comes into the circuit, and not copied: the build must not change
 /// them in place while the part stays.
 /// </param>
+/// <param name="BurntElements">
+/// The numbers of its elements that burnt out (<see cref="PartData.ElementCount"/>); none by default. A part that stays in
+/// place also keeps those that burnt while the engine ran.
+/// </param>
 public sealed record CircuitPart(
     int Id,
     PartData Data,
@@ -67,7 +71,8 @@ public sealed record CircuitPart(
     IReadOnlyList<PlantedPin>? PlantedPins = null,
     GradeData? Grade = null,
     IReadOnlyList<int>? Controls = null,
-    ReadOnlyMemory<byte> Content = default);
+    ReadOnlyMemory<byte> Content = default,
+    IReadOnlyList<int>? BurntElements = null);
 
 /// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
 /// <param name="Pin">The pin's number, from 1.</param>

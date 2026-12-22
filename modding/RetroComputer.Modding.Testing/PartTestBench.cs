@@ -27,6 +27,16 @@ namespace RetroComputer.Modding.Testing;
 /// chip, such as a resistor or a push-button, is placed with none.
 /// </para>
 /// <para>
+/// Its analog nets are the engine's (<see cref="AnalogNets"/>): analog elements (<see cref="PartData.AnalogElements"/>),
+/// analog pins and the resistors that lead to them give nets a voltage, read with <see cref="Voltage"/>, and
+/// <see cref="Current"/> gives an element's. What the bench drives strongly is perfect, like a supply's rail.
+/// </para>
+/// <para>
+/// An element with a limit (<see cref="PartData.MaxAmperes"/>) builds up its overload as in the engine
+/// (<see cref="ElementOverload"/>, read with <see cref="Overload"/>) and burns out at its exact instant while
+/// <see cref="Advance"/> runs: an open circuit from then on (<see cref="IsBurnt"/>).
+/// </para>
+/// <para>
 /// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
 /// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would. A part with non-volatile memory
 /// (<see cref="PartData.Content"/>) is placed erased, as a new one from the inventory, or with the bytes a test gives.
@@ -59,7 +69,17 @@ public sealed class PartTestBench
     private NetLinks _links = new(0, []);
     private NetDrivers[] _own = [];
 
+    /// <summary>The analog nets, and what they need; <see langword="null"/> while no part has an analog element or an analog pin.</summary>
+    private AnalogNets? _analog;
+    private NetSources[] _outputs = [];
+
     private readonly bool _modelsSupplies;
+
+    /// <summary>A voltage, a link or a source moved: the currents of the elements with a limit are to work out again.</summary>
+    private bool _currentsMoved;
+
+    /// <summary>When the next element burns out, if nothing changes until then.</summary>
+    private long _nextBurn = ElementOverload.Never;
 
     /// <summary>Starts an empty bench at time 0, its random source drawn from the seed.</summary>
     /// <param name="seed">The seed of its random source.</param>
@@ -83,6 +103,7 @@ public sealed class PartTestBench
         _dirtyNets.EnsureCapacity(_nets.Count);
         _changedNets.EnsureCapacity(_nets.Count);
         Array.Resize(ref _own, _nets.Count);
+        Array.Resize(ref _outputs, _nets.Count);
         LinkNets();
         return new BenchNet(_nets.Count - 1);
     }
@@ -155,6 +176,21 @@ public sealed class PartTestBench
             _links.SetClosed(link, value != 0);
             MarkDirty(_links.Links[link].FirstNet);
             MarkDirty(_links.Links[link].SecondNet);
+            if (_analog is null) continue;
+
+            // Nets behind the contact may turn analog, or stop being so.
+            _analog.FindAnalogNets();
+            foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                MarkDirty(net);
+        }
+        foreach (var (control, link, resistor) in placed.VariableLinks)
+        {
+            if (control != index) continue;
+            // A knob changes a resistance: the nets it joins are solved again, nothing is linked anew.
+            _currentsMoved = true;
+            _links.SetOhms(link, resistor.OhmsAt(value, placed.Data.Controls[index].ValueCount));
+            foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                MarkDirty(net);
         }
         if (placed.IsOn)
             placed.Chip?.OnControlChanged(placed, index);
@@ -215,9 +251,10 @@ public sealed class PartTestBench
             throw new InvalidOperationException($"Pin {pin} of '{placed.Data.Id}' is already wired.");
 
         placed.NetOfPin[pin - 1] = net.Index;
+        placed.ReachedNetOfPin[pin - 1] = net.Index;
         state.Pins.Add(new PinRef(placed.Index, pin));
         MarkDirty(net.Index);
-        if (placed.Data.Contacts.Count > 0 || placed.Data.Resistors.Count > 0)
+        if (_analog is not null || placed.Data.Contacts.Count > 0 || placed.Data.Resistors.Count > 0 || placed.HasAnalogPins)
             LinkNets();
         QueueToSettle(placed);
         Settle();
@@ -259,6 +296,30 @@ public sealed class PartTestBench
     /// <summary>The value of a net.</summary>
     public NetValue Read(BenchNet net) => _nets[net.Index].Value;
 
+    /// <summary>The voltage of a net, as a chip reads it (<see cref="IChipContext.Voltage"/>): the nominal one of its value for a net that is not analog.</summary>
+    public double Voltage(BenchNet net) => VoltageOfNet(net.Index);
+
+    /// <summary>
+    /// The current of one of a part's analog elements, in amperes, as its chip reads it (<see cref="IChipContext.Current"/>),
+    /// by its index in <see cref="PartData.AnalogElements"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
+    public double Current(BenchPart part, int element) => _parts[part.Index].Current(element);
+
+    /// <summary>
+    /// The overload of one of a part's elements, by its number (<see cref="PartData.ElementCount"/>), from 0 to 1, at which it
+    /// burns out; 0 for one that never does, and for one that did.
+    /// </summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such element.</exception>
+    public double Overload(BenchPart part, int element) =>
+        _parts[part.Index] is var placed && !placed.Burnt[element] && placed.Overloads[element] is { } overload ? overload.At(Now) : 0;
+
+    /// <summary>Whether one of a part's elements burnt out, by its number (<see cref="PartData.ElementCount"/>).</summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such element.</exception>
+    public bool IsBurnt(BenchPart part, int element) => _parts[part.Index].Burnt[element];
+
+    private double VoltageOfNet(int net) => _analog is null ? AnalogNets.NominalVolts(_nets[net].Value) : _nets[net].Volts;
+
     /// <summary>
     /// Advances simulated time, delivering every event due up to <see cref="Now"/> plus
     /// <paramref name="nanoseconds"/>, in the order <see cref="IChipContext.Schedule"/> documents, and
@@ -270,8 +331,18 @@ public sealed class PartTestBench
         ArgumentOutOfRangeException.ThrowIfNegative(nanoseconds);
 
         var target = Now + nanoseconds;
-        while (_events.TryDequeueDue(target, out var due))
+        while (true)
         {
+            // What burns out at an instant burns before the events due at it, as in the engine.
+            if (_nextBurn <= target && !_events.HasDueBefore(_nextBurn))
+            {
+                Now = _nextBurn;
+                BurnOutDue();
+                Settle();
+                continue;
+            }
+            if (!_events.TryDequeueDue(target, out var due)) break;
+
             Now = due.Time;
             var part = _parts[due.Part];
             if (due.Generation != part.Generation) continue;
@@ -282,6 +353,53 @@ public sealed class PartTestBench
     }
 
     private void Settle()
+    {
+        SettleNets();
+        if (!_currentsMoved) return;
+
+        _currentsMoved = false;
+        foreach (var part in _parts)
+        {
+            for (var e = 0; e < part.Overloads.Length; e++)
+            {
+                if (!part.Burnt[e])
+                    part.Overloads[e]?.Follow(part.Flow(e), Now);
+            }
+        }
+        FindNextBurn();
+    }
+
+    private void FindNextBurn()
+    {
+        _nextBurn = ElementOverload.Never;
+        foreach (var part in _parts)
+        {
+            for (var e = 0; e < part.Overloads.Length; e++)
+            {
+                if (!part.Burnt[e] && part.Overloads[e] is { } overload)
+                    _nextBurn = Math.Min(_nextBurn, overload.BurnsAt);
+            }
+        }
+    }
+
+    /// <summary>Burns out every element whose instant has come: each an open circuit from now on.</summary>
+    private void BurnOutDue()
+    {
+        foreach (var part in _parts)
+        {
+            for (var e = 0; e < part.Overloads.Length; e++)
+            {
+                if (part.Burnt[e] || part.Overloads[e] is not { } overload || overload.BurnsAt > Now) continue;
+                part.Burnt[e] = true;
+                QueueToSettle(part);
+            }
+        }
+        _nextBurn = ElementOverload.Never;
+        _currentsMoved = true;
+        LinkNets();
+    }
+
+    private void SettleNets()
     {
         var rounds = 0;
         while (true)
@@ -335,8 +453,13 @@ public sealed class PartTestBench
     /// <summary>The nets that changed in the last round go X, and settling stops.</summary>
     private void GiveUpOnChangingNets()
     {
+        _currentsMoved = true;
         for (var i = 0; i < _changedNets.Count; i++)
+        {
             _nets[_changedNets[i]].Value = NetValue.X;
+            if (_analog is not null && !_analog.IsAnalog(_changedNets[i]))
+                _nets[_changedNets[i]].Volts = AnalogNets.NominalVolts(NetValue.X);
+        }
 
         while (_partsToSettle.Count > 0)
             _parts[_partsToSettle.Dequeue()].QueuedToSettle = false;
@@ -346,11 +469,16 @@ public sealed class PartTestBench
     {
         _changedNets.Clear();
 
-        // A net's drivers reach the nets linked to it: they are resolved again with it.
+        // A net's drivers reach the nets linked to it: they are resolved again with it. From an analog net, the calculation
+        // of the voltages says how far.
         for (var i = 0; i < _dirtyNets.Count; i++)
         {
+            if (_analog is not null && _analog.IsAnalog(_dirtyNets[i])) continue;
             foreach (var linked in _links.Neighbourhood(_dirtyNets[i]))
-                MarkDirty(linked);
+            {
+                if (_analog is null || !_analog.IsAnalog(linked))
+                    MarkDirty(linked);
+            }
         }
 
         for (var i = 0; i < _dirtyNets.Count; i++)
@@ -365,15 +493,23 @@ public sealed class PartTestBench
             }
             _own[_dirtyNets[i]] = drivers;
         }
+        if (_analog is not null)
+            SolveDirtyAnalogNets(_analog);
 
         for (var i = 0; i < _dirtyNets.Count; i++)
         {
             var state = _nets[_dirtyNets[i]];
             state.Dirty = false;
 
-            var value = _links.Resolve(_dirtyNets[i], _own);
+            var isAnalog = _analog is not null && _analog.IsAnalog(_dirtyNets[i]);
+            var value = isAnalog
+                ? _analog!.Value(_dirtyNets[i], _links.Joined(_dirtyNets[i], _own))
+                : _links.Resolve(_dirtyNets[i], _own);
+            if (_analog is not null)
+                SetVolts(state, isAnalog ? _analog.Volts(_dirtyNets[i]) : AnalogNets.NominalVolts(value));
             if (value == state.Value) continue;
 
+            _currentsMoved = true;
             state.Value = value;
             _changedNets.Add(_dirtyNets[i]);
             for (var p = 0; p < state.Pins.Count; p++)
@@ -383,16 +519,84 @@ public sealed class PartTestBench
     }
 
     /// <summary>
-    /// Links the nets anew from the contacts and resistors of every part whose pins are wired, keeping which contacts
-    /// each control makes, and marks every net to resolve again. Allocates, as wiring does.
+    /// Works out the voltages that follow from the dirty analog nets and marks dirty every net they reach. Each group of
+    /// nets is worked out once.
+    /// </summary>
+    private void SolveDirtyAnalogNets(AnalogNets analog)
+    {
+        var changed = _dirtyNets.Count;
+        for (var i = 0; i < changed; i++)
+        {
+            if (analog.IsAnalog(_dirtyNets[i]))
+                _outputs[_dirtyNets[i]] = OutputsOn(_nets[_dirtyNets[i]]);
+        }
+        for (var i = 0; i < changed; i++)
+        {
+            var net = _dirtyNets[i];
+            if (_nets[net].Solved || !analog.IsAnalog(net)) continue;
+            foreach (var solved in analog.Solve(net, _outputs))
+            {
+                _nets[solved].Solved = true;
+                MarkDirty(solved);
+            }
+        }
+        for (var i = 0; i < _dirtyNets.Count; i++)
+            _nets[_dirtyNets[i]].Solved = false;
+    }
+
+    /// <summary>What the bench and the pins on a net bring to it in volts.</summary>
+    private NetSources OutputsOn(NetState state)
+    {
+        var outputs = new NetSources();
+        outputs.Add(state.BenchDrive, 0);
+        for (var p = 0; p < state.Pins.Count; p++)
+        {
+            var (part, pin) = state.Pins[p];
+            outputs.Add(_parts[part].Drives[pin - 1], _parts[part].OutputOhms[pin - 1]);
+        }
+        return outputs;
+    }
+
+    /// <summary>Sets a net's voltage, unless it moved too little to count, and calls the parts that read it in volts.</summary>
+    private void SetVolts(NetState state, double volts)
+    {
+        if (Math.Abs(volts - state.Volts) <= AnalogNets.VoltsTolerance) return;
+        state.Volts = volts;
+        _currentsMoved = true;
+        for (var p = 0; p < state.Pins.Count; p++)
+        {
+            var part = _parts[state.Pins[p].Part];
+            if (part.ReadsVolts[state.Pins[p].Pin - 1])
+                QueueToSettle(part);
+        }
+    }
+
+    /// <summary>A chip changed a source element of its part: its net follows, and the chip hears of the current it now has.</summary>
+    private void SetSource(PlacedPart part, int element, int net)
+    {
+        if (_analog is null || net == Unwired || part.Burnt[element]) return;
+        _currentsMoved = true;
+        _analog.SetSource(part.SourceOfElement[element], part.ElementSiemens[element], part.ElementVolts[element]);
+        MarkDirty(net);
+        QueueToSettle(part);
+    }
+
+    /// <summary>
+    /// Links the nets anew from the contacts, resistors and analog elements of every part whose pins are wired, keeping
+    /// which contacts each control makes, and marks every net to resolve again. Allocates, as wiring does.
     /// </summary>
     private void LinkNets()
     {
         var links = new List<NetLink>();
         var closed = new List<bool>();
+        var burnt = new List<int>();
+        _currentsMoved = true;
+        var sources = new List<AnalogSource>();
+        var analogPins = new List<int>();
         foreach (var part in _parts)
         {
             part.SwitchedLinks.Clear();
+            part.VariableLinks.Clear();
 
             // Pins its contacts always join are one node, reached by whichever of them is wired.
             var node = new int[part.Data.Pins.Count];
@@ -418,6 +622,8 @@ public sealed class PartTestBench
                     Add(netOfNode[root], net, NetLinkKind.Contact, -1);
             }
             int NetOf(int pin) => netOfNode[Find(pin - 1)];
+            for (var pin = 0; pin < node.Length; pin++)
+                part.ReachedNetOfPin[pin] = NetOf(pin + 1);
 
             foreach (var contact in part.Data.Contacts)
             {
@@ -426,16 +632,52 @@ public sealed class PartTestBench
                 for (var c = 1; c < contact.Pins.Count; c++)
                     Add(NetOf(contact.Pins[0]), NetOf(contact.Pins[c]), NetLinkKind.Contact, control);
             }
-            foreach (var resistor in part.Data.Resistors)
-                Add(NetOf(resistor.FirstPin), NetOf(resistor.SecondPin), NetLinkKind.Resistor, -1);
+            for (var r = 0; r < part.Data.Resistors.Count; r++)
+            {
+                var resistor = part.Data.Resistors[r];
+                AddElement(part.Data.AnalogElements.Count + r, NetOf(resistor.FirstPin), NetOf(resistor.SecondPin), NetLinkKind.Resistor, resistor.Ohms);
+            }
+            for (var e = 0; e < part.Data.AnalogElements.Count; e++)
+            {
+                if (part.Data.AnalogElements[e] is OneWayElementData oneWay)
+                    AddElement(e, NetOf(oneWay.Anode), NetOf(oneWay.Cathode), NetLinkKind.OneWay, oneWay.Ohms, oneWay.ThresholdVolts);
+                if (part.Data.AnalogElements[e] is VariableResistorData variable)
+                {
+                    var knob = part.Data.ControlIndex(variable.ControlId);
+                    var (firstEnd, secondEnd) = (NetOf(variable.FirstPin), NetOf(variable.SecondPin));
+                    if (firstEnd != Unwired && secondEnd != Unwired && firstEnd != secondEnd)
+                    {
+                        part.VariableLinks.Add((knob, links.Count, variable));
+                        analogPins.Add(firstEnd);
+                        analogPins.Add(secondEnd);
+                    }
+                    AddElement(e, firstEnd, secondEnd, NetLinkKind.Resistor, variable.OhmsAt(part.Controls[knob], part.Data.Controls[knob].ValueCount));
+                }
+                if (part.Data.AnalogElements[e] is not SourceElementData source || NetOf(source.Pin) == Unwired) continue;
+                part.SourceOfElement[e] = sources.Count;
+                sources.Add(new AnalogSource(NetOf(source.Pin), part.Burnt[e] ? 0 : part.ElementSiemens[e], part.ElementVolts[e]));
+            }
+            foreach (var pin in part.Data.Pins)
+            {
+                if (pin.Kind == PinKind.Analog && NetOf(pin.Number) != Unwired)
+                    analogPins.Add(NetOf(pin.Number));
+            }
 
-            void Add(int first, int second, NetLinkKind kind, int control)
+            void AddElement(int element, int first, int second, NetLinkKind kind, double ohms, double threshold = 0)
+            {
+                var before = links.Count;
+                Add(first, second, kind, -1, ohms, threshold);
+                if (part.Burnt[element] && links.Count > before)
+                    burnt.Add(before);
+            }
+
+            void Add(int first, int second, NetLinkKind kind, int control, double ohms = 0, double threshold = 0)
             {
                 if (first == Unwired || second == Unwired || first == second) return;
                 if (control >= 0)
                     part.SwitchedLinks.Add((control, links.Count));
-                closed.Add(kind == NetLinkKind.Resistor || control < 0 || part.Controls[control] != 0);
-                links.Add(new NetLink(first, second, kind));
+                closed.Add(control < 0 || part.Controls[control] != 0);
+                links.Add(new NetLink(first, second, kind, ohms, threshold));
             }
         }
 
@@ -444,6 +686,19 @@ public sealed class PartTestBench
         {
             if (links[l].Kind == NetLinkKind.Contact)
                 _links.SetClosed(l, closed[l]);
+        }
+        foreach (var link in burnt)
+            _links.Open(link);
+
+        // A bench that never had an analog net keeps to levels; its nets' voltages are then those of their values.
+        var startsAnalog = _analog is null;
+        _analog = sources.Count > 0 || analogPins.Count > 0 || links.Any(link => link.Kind == NetLinkKind.OneWay)
+            ? new AnalogNets(_links, sources, analogPins)
+            : null;
+        if (_analog is not null && startsAnalog)
+        {
+            foreach (var state in _nets)
+                state.Volts = AnalogNets.NominalVolts(state.Value);
         }
         for (var net = 0; net < _nets.Count; net++)
             MarkDirty(net);
@@ -471,6 +726,8 @@ public sealed class PartTestBench
         public readonly List<PinRef> Pins = [];
         public NetValue BenchDrive;
         public NetValue Value;
+        public double Volts;
+        public bool Solved;
         public bool Dirty;
     }
 
@@ -489,8 +746,18 @@ public sealed class PartTestBench
             Grade = grade;
             Drives = new NetValue[data.Pins.Count];
             NetOfPin = new int[data.Pins.Count];
+            OutputOhms = [.. data.Pins.Select(pin => pin.OutputOhms)];
+            HasAnalogPins = data.AnalogElements.Count > 0 || data.Pins.Any(pin => pin.Kind == PinKind.Analog);
+            ReadsVolts = [.. data.Pins.Select(pin =>
+                pin.Kind is PinKind.Analog or PinKind.Passive || data.AnalogElements.Any(element => element.Pins.Contains(pin.Number)))];
+            ElementSiemens = [.. data.AnalogElements.Select(element => element is SourceElementData source ? source.Siemens : 0)];
+            ElementVolts = [.. data.AnalogElements.Select(element => element is SourceElementData source ? source.Volts : 0)];
+            SourceOfElement = new int[data.AnalogElements.Count];
+            Burnt = new bool[data.ElementCount];
+            Overloads = [.. Enumerable.Range(0, data.ElementCount).Select(element => data.MaxAmperes(element) is { } limit ? new ElementOverload(limit) : null)];
             Array.Fill(NetOfPin, Unwired);
-            Controls = new int[data.Controls.Count];
+            ReachedNetOfPin = [.. NetOfPin];
+            Controls = [.. data.Controls.Select(control => control.InitialValue)];
             _reading = new double[data.Reading?.Size ?? 0];
             _visuals = new double[data.VisualChannels.Count];
             _visualSince = new long[_visuals.Length];
@@ -527,8 +794,45 @@ public sealed class PartTestBench
 
         /// <summary>The links its contacts made by a control are, as (control index, link index).</summary>
         public List<(int Control, int Link)> SwitchedLinks { get; } = [];
+
+        /// <summary>The links its variable resistors are, each with the knob that sets it and the resistor.</summary>
+        public List<(int Control, int Link, VariableResistorData Resistor)> VariableLinks { get; } = [];
         public NetValue[] Drives { get; }
+        public double[] OutputOhms { get; }
+
+        /// <summary>Whether the part is called when the voltage of each pin changes, not only its value.</summary>
+        public bool[] ReadsVolts { get; }
+
+        /// <summary>Whether it makes a net it is wired to analog.</summary>
+        public bool HasAnalogPins { get; }
+
+        /// <summary>The conductance and the equivalent voltage of each of its source elements; 0 for the others.</summary>
+        public double[] ElementSiemens { get; }
+
+        /// <inheritdoc cref="ElementSiemens"/>
+        public double[] ElementVolts { get; }
+
+        /// <summary>The number of each of its source elements among the bench's.</summary>
+        public int[] SourceOfElement { get; }
+
+        /// <summary>Whether each of its elements burnt out, by its number.</summary>
+        public bool[] Burnt { get; }
+
+        /// <summary>The overload of each of its elements, by its number; <see langword="null"/> for one that never burns out.</summary>
+        public ElementOverload?[] Overloads { get; }
+
+        /// <summary>The current through one of its elements, by its number, resistors included; 0 once it burnt out.</summary>
+        public double Flow(int element)
+        {
+            if (element < Data.AnalogElements.Count) return Current(element);
+            var resistor = Data.Resistors[element - Data.AnalogElements.Count];
+            var (first, second) = (ReachedNetOfPin[resistor.FirstPin - 1], ReachedNetOfPin[resistor.SecondPin - 1]);
+            return Burnt[element] || first == Unwired || second == Unwired ? 0 : (_bench.VoltageOfNet(first) - _bench.VoltageOfNet(second)) / resistor.Ohms;
+        }
         public int[] NetOfPin { get; }
+
+        /// <summary>The net each pin is on, by its own wire or by another pin a contact always joins to it.</summary>
+        public int[] ReachedNetOfPin { get; }
         public bool QueuedToSettle { get; set; }
         public int[] Controls { get; }
         public bool IsOn { get; set; }
@@ -562,6 +866,50 @@ public sealed class PartTestBench
         {
             for (var pin = 1; pin <= Drives.Length; pin++)
                 Drive(pin, NetValue.Z);
+            for (var e = 0; e < Data.AnalogElements.Count; e++)
+            {
+                if (Data.AnalogElements[e] is SourceElementData source)
+                    SetElement(e, source.Siemens, source.Volts);
+            }
+        }
+
+        public double Voltage(int pin)
+        {
+            CheckPin(pin);
+            var net = ReachedNetOfPin[pin - 1];
+            return net == Unwired ? 0 : _bench.VoltageOfNet(net);
+        }
+
+        public double Current(int element)
+        {
+            if ((uint)element >= (uint)Data.AnalogElements.Count)
+                ThrowNoSuchElement(element);
+            if (Burnt[element]) return 0;
+            return Data.AnalogElements[element] switch
+            {
+                OneWayElementData oneWay when ReachedNetOfPin[oneWay.Anode - 1] != Unwired && ReachedNetOfPin[oneWay.Cathode - 1] != Unwired =>
+                    oneWay.CurrentAt(Voltage(oneWay.Anode), Voltage(oneWay.Cathode)),
+                SourceElementData source when ReachedNetOfPin[source.Pin - 1] != Unwired =>
+                    ElementSiemens[element] * (ElementVolts[element] - Voltage(source.Pin)),
+                VariableResistorData variable when ReachedNetOfPin[variable.FirstPin - 1] != Unwired && ReachedNetOfPin[variable.SecondPin - 1] != Unwired =>
+                    (Voltage(variable.FirstPin) - Voltage(variable.SecondPin)) / variable.OhmsAt(Controls[Data.ControlIndex(variable.ControlId)], Data.Controls[Data.ControlIndex(variable.ControlId)].ValueCount),
+                _ => 0,
+            };
+        }
+
+        public void SetElement(int element, double siemens, double volts)
+        {
+            if ((uint)element >= (uint)Data.AnalogElements.Count || Data.AnalogElements[element] is not SourceElementData source)
+            {
+                ThrowNoSuchElement(element);
+                return;
+            }
+            SourceElementData.Check(siemens, volts);
+            if (ElementSiemens[element] == siemens && ElementVolts[element] == volts) return;
+
+            ElementSiemens[element] = siemens;
+            ElementVolts[element] = volts;
+            _bench.SetSource(this, element, ReachedNetOfPin[source.Pin - 1]);
         }
 
         public SeededRandom Random => _bench._random;
@@ -598,6 +946,9 @@ public sealed class PartTestBench
 
         private void ThrowNoSuchControl(int index) =>
             throw new ArgumentOutOfRangeException(nameof(index), index, $"'{Data.Id}' has {Controls.Length} controls.");
+
+        private void ThrowNoSuchElement(int element) =>
+            throw new ArgumentOutOfRangeException(nameof(element), element, $"'{Data.Id}' has {Data.AnalogElements.Count} analog elements, and only a source element changes.");
 
         private void ThrowNoSuchVisual(int channel) =>
             throw new ArgumentOutOfRangeException(nameof(channel), channel, $"'{Data.Id}' has {_visuals.Length} visual channels.");

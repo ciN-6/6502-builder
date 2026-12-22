@@ -32,17 +32,82 @@ public interface IValidation
     /// </summary>
     bool ReadsEveryCopy => false;
 
-    /// <summary>How many work units in a row make a complete trial, at least one.</summary>
+    /// <summary>
+    /// The names of the parameters a tech's success condition gives it values for, such as <c>message</c>; none by
+    /// default. All are required, and no other is accepted: the game checks that before it calls
+    /// <see cref="Configure"/>. Tell a validation apart by its id and these values: two techs that give the same
+    /// values share the validation's judges, trials and records; different values make each its own.
+    /// </summary>
+    IReadOnlyList<string> Parameters => [];
+
+    /// <summary>
+    /// The validation for these values, one for each name of <see cref="Parameters"/>: it has its own
+    /// <see cref="TrialLength"/>, and makes the judges (<see cref="CreateJudge"/>) of those values. Called when the
+    /// techs are loaded, never in the simulation loop. A validation with no parameters is its own result.
+    /// </summary>
+    /// <param name="values">What each success condition says for each of the <see cref="Parameters"/>.</param>
+    /// <exception cref="ArgumentException">
+    /// The values are refused: its message says why, and the game shows it as a load error naming the tech's file.
+    /// </exception>
+    IValidation Configure(IReadOnlyDictionary<string, string> values) =>
+        values.Count == 0 ? this : throw new ArgumentException($"The validation '{Id}' takes no parameter.", nameof(values));
+
+    /// <summary>
+    /// How many work units in a row make a complete trial, at least one. For a validation with
+    /// <see cref="Parameters"/>, only what <see cref="Configure"/> gave is read.
+    /// </summary>
     int TrialLength { get; }
 
     /// <summary>The metrics taken over each complete trial, ids unique; a record is kept for each.</summary>
     IReadOnlyList<Metric> Metrics { get; }
 
-    /// <summary>A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation loop.</summary>
+    /// <summary>
+    /// A new judge, which nothing has told anything yet: called when the build is compiled, never in the simulation
+    /// loop. For a validation with <see cref="Parameters"/>, only what <see cref="Configure"/> gave is called.
+    /// </summary>
     IJudge CreateJudge();
 
     /// <summary>A new generator, or <see langword="null"/> for a validation that only watches. None by default.</summary>
     IGenerator? CreateGenerator() => null;
+}
+
+/// <summary>
+/// What a tech's file says of a validation's parameters, checked by the contract's rule: the game and a mod's tests
+/// (<c>ValidationTestBench</c>) both go through it.
+/// </summary>
+public static class ValidationParameters
+{
+    /// <summary>
+    /// The validation for these values: an unknown or a missing parameter, or values the validation refuses, are an error.
+    /// </summary>
+    /// <exception cref="ArgumentException">The values are refused; its message says why.</exception>
+    public static IValidation Configure(IValidation validation, IReadOnlyDictionary<string, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(validation);
+        ArgumentNullException.ThrowIfNull(values);
+
+        var declared = validation.Parameters;
+        foreach (var name in values.Keys)
+        {
+            if (!declared.Contains(name))
+                throw new ArgumentException(declared.Count == 0
+                    ? $"the validation '{validation.Id}' takes no parameter, not '{name}'."
+                    : $"'{name}' is not a parameter of the validation '{validation.Id}': {string.Join(", ", declared)}.", nameof(values));
+        }
+        foreach (var name in declared)
+        {
+            if (!values.ContainsKey(name))
+                throw new ArgumentException($"the validation '{validation.Id}' needs its parameter '{name}'.", nameof(values));
+        }
+        try
+        {
+            return validation.Configure(values);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ArgumentException($"the validation '{validation.Id}' refuses its parameters: {exception.Message}", nameof(values), exception);
+        }
+    }
 }
 
 /// <summary>
@@ -61,6 +126,18 @@ public interface IInterfacePart
     /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
     NetValue Read(int pin);
 
+    /// <summary>
+    /// The voltage of the net the pin is on, as the part's chip reads it (<see cref="IChipContext.Voltage"/>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    double Voltage(int pin) => AnalogNets.NominalVolts(Read(pin));
+
+    /// <summary>
+    /// The current of one of the part's analog elements, as its chip reads it (<see cref="IChipContext.Current"/>).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
+    double Current(int element) => throw new ArgumentOutOfRangeException(nameof(element), element, "This part has no analog elements.");
+
     /// <summary>The part's reading as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with none.</summary>
     ReadOnlySpan<double> Reading { get; }
 
@@ -78,6 +155,16 @@ public interface IInterfacePart
     /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such pin.</exception>
     NetValue ReadCopy(int copy, int pin) =>
         copy == 0 ? Read(pin) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
+
+    /// <summary>The voltage of the net a pin of one copy is on, as <see cref="Voltage"/> gives it; copies are ordered as for <see cref="ReadCopy"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such pin.</exception>
+    double VoltageOfCopy(int copy, int pin) =>
+        copy == 0 ? Voltage(pin) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
+
+    /// <summary>The current of an analog element of one copy, as <see cref="Current"/> gives it; copies are ordered as for <see cref="ReadCopy"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such copy, or the part has no such element.</exception>
+    double CurrentOfCopy(int copy, int element) =>
+        copy == 0 ? Current(element) : throw new ArgumentOutOfRangeException(nameof(copy), copy, "The judge reads one copy.");
 }
 
 /// <summary>

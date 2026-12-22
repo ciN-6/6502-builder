@@ -105,12 +105,69 @@ public sealed class BlinkViewTests : IDisposable
         window.Close();
     }
 
-    private static void CopyReference(DataFolder data)
+    [AvaloniaFact]
+    public void An_LED_behind_1k_is_visibly_less_bright_than_one_behind_220()
+    {
+        var data = new DataFolder(_folder);
+        // The first four lines of port B, PB0 to PB3, go through 1 kΩ in place of 220 Ω: the two resistors are twins.
+        CopyReference(data, swapped: [450, 451, 452, 453]);
+        using var logic = CurrentApp.StartLogicThread(data);
+        var window = CurrentApp.CreateMainWindow(logic, data);
+        window.Width = 1600;
+        window.Height = 1000;
+        window.Show();
+        window.FrameLoop.Add(_received);
+
+        Click(window, Find<Button>(window, "ContinueButton"));
+        Until(() => window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
+        var workbench = career.Workbench;
+        Until(() => workbench.Layout.Parts.Count(part => part.Part.Part.PartId == Led.Data.Id) == 8);
+
+        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Until(() => _received.SimulatedTime > 0);
+        var button = workbench.Layout.Part(Button)!;
+        Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
+        var pressedAt = _received.SimulatedTime;
+        Until(() => _received.SimulatedTime > pressedAt + 300_000_000);
+        workbench.ReleaseControl();
+        // A frame whose window held no change: the lit LEDs of the 220 Ω lines at full brightness.
+        Until(() => _received.Brightness is { } seen && seen.Count(level => level > 0) == 4 && seen.Count(level => level >= 0.999) == 2, seconds: 20);
+
+        var levels = _received.Brightness!;
+        var dim = levels.Where((_, bit) => bit < 4 && levels[bit] > 0).ToList();
+        var bright = levels.Where((_, bit) => bit >= 4 && levels[bit] > 0).ToList();
+        Assert.Equal(2, dim.Count);
+        Assert.Equal(2, bright.Count);
+        Assert.All(dim, level => Assert.InRange(level, 0.2, 0.45));
+        Assert.All(bright, level => Assert.InRange(level, 0.95, 1));
+
+        Click(window, Find<Button>(window, "ZoomToFitButton"));
+        var middle = Hole(workbench, "g46");
+        var (x, y) = workbench.ToViewport(middle);
+        workbench.ZoomAround(2.5, x, y);
+        (x, y) = workbench.ToViewport(middle);
+        workbench.PanBy(343 - x, 360 - y);
+        Until(() => !career.Announcement.IsShown && !career.Refusal.IsShown, seconds: 10);
+        Render();
+        Screenshots.Save(window, "issue-278-led-1k-vs-220.png");
+        window.Close();
+    }
+
+    private static void CopyReference(DataFolder data, int[]? swapped = null)
     {
         var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", CareerId);
         Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(CareerId, "main"))!);
         File.Copy(Path.Combine(source, "career.json"), data.CareerFile(CareerId));
-        File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(CareerId, "main"));
+        var workbench = File.ReadAllText(Path.Combine(source, "workbenches", "main.json"));
+        foreach (var id in swapped ?? [])
+        {
+            var at = workbench.IndexOf($"\"id\": {id},", StringComparison.Ordinal);
+            var part = workbench.IndexOf("core.resistor-220", at, StringComparison.Ordinal);
+            Assert.InRange(part - at, 1, 60);
+            workbench = workbench.Remove(part, "core.resistor-220".Length).Insert(part, "core.resistor-1k");
+        }
+        File.WriteAllText(data.WorkbenchFile(CareerId, "main"), workbench);
     }
 
     private static PaintPoint Hole(Presentation.Workbenches.WorkbenchViewModel workbench, string name) =>
@@ -125,18 +182,26 @@ public sealed class BlinkViewTests : IDisposable
 
         public int Current { get; private set; } = -1;
 
+        /// <summary>The LEDs' brightness at the last frame, PB0's first; null before the build is on.</summary>
+        public double[]? Brightness { get; private set; }
+
         public void OnSnapshot(Snapshot snapshot)
         {
             SimulatedTime = snapshot.SimulatedTime;
             if (!snapshot.IsPowered) return;
             var pattern = 0;
+            var levels = new double[Leds.Length];
             for (var bit = 0; bit < Leds.Length; bit++)
             {
                 var part = snapshot.Topology.Parts.FirstOrDefault(each => each.Part.Id == Leds[bit]);
                 if (part is null || part.VisualOffset >= snapshot.PartVisuals.Length) return;
-                var brightness = snapshot.PartVisuals[part.VisualOffset];
-                if (brightness == 1) pattern |= 1 << bit;
-                else if (brightness != 0) { Current = -1; return; }
+                levels[bit] = snapshot.PartVisuals[part.VisualOffset];
+            }
+            Brightness = levels;
+            for (var bit = 0; bit < levels.Length; bit++)
+            {
+                if (levels[bit] == 1) pattern |= 1 << bit;
+                else if (levels[bit] != 0) { Current = -1; return; }
             }
             Current = pattern;
             Patterns.Add(pattern);

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using RetroComputer.Game.Mods;
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Game;
@@ -14,6 +15,7 @@ public sealed class TechTree
     private readonly Dictionary<string, TechData> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<string>> _prerequisites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IValidation> _validations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ValidationInstance> _instances = new(StringComparer.Ordinal);
 
     /// <summary>A tree with no tech.</summary>
     public static TechTree Empty { get; } = new([], new PartRegistry());
@@ -22,9 +24,13 @@ public sealed class TechTree
     /// <param name="parts">The parts their unlocked parts and conditions may name.</param>
     /// <param name="validations">
     /// The validations the mods give, ids unique; none unless given. A success condition may name a validation no mod gives,
-    /// which never runs; one naming a validation given must name one of its metrics.
+    /// which never runs; one naming a validation given must name one of its metrics, and give a value to each of its
+    /// parameters and to no other, which it accepts.
     /// </param>
-    /// <exception cref="ModLoadException">A tech names an unknown part, tech or metric, or the prerequisites make a cycle.</exception>
+    /// <exception cref="ModLoadException">
+    /// A tech names an unknown part, tech or metric, gives a validation an unknown, missing or refused parameter, or the
+    /// prerequisites make a cycle.
+    /// </exception>
     public TechTree(IEnumerable<TechData> techs, PartRegistry parts, IEnumerable<IValidation>? validations = null)
     {
         ArgumentNullException.ThrowIfNull(techs);
@@ -36,7 +42,6 @@ public sealed class TechTree
             if (!_validations.TryAdd(validation.Id, validation))
                 throw new ArgumentException($"Two validations have the id '{validation.Id}'.", nameof(validations));
         }
-        Validations = given;
 
         List<TechData> loaded = [.. techs];
         foreach (var tech in loaded)
@@ -45,19 +50,68 @@ public sealed class TechTree
                 throw new ModLoadException(tech.Source, $"a second tech has the id '{tech.Id}'.");
         }
 
+        // A validation with no parameter is always an instance; one with parameters is one for each set of values a
+        // success condition gives it, found in load order.
+        var instances = new List<ValidationInstance>();
+        var slots = new Dictionary<string, List<ValidationInstance>>(StringComparer.Ordinal);
+        foreach (var validation in given)
+        {
+            var slot = slots[validation.Id] = [];
+            if (validation.Parameters.Count > 0) continue;
+            var instance = new ValidationInstance(validation.Id, validation);
+            slot.Add(instance);
+            _instances.Add(instance.Key, instance);
+        }
         foreach (var tech in loaded)
-            _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts, _validations);
+        {
+            foreach (var condition in tech.SuccessConditions)
+            {
+                if (!_validations.TryGetValue(condition.ValidationId, out var validation) || _instances.ContainsKey(condition.ValidationKey))
+                    continue;
+                IValidation configured;
+                try
+                {
+                    configured = ValidationParameters.Configure(validation, condition.Values);
+                }
+                catch (ArgumentException exception)
+                {
+                    throw new ModLoadException(tech.Source, $"a success condition of '{tech.Id}': {exception.Message}", exception);
+                }
+                var instance = new ValidationInstance(condition.ValidationKey, configured);
+                slots[validation.Id].Add(instance);
+                _instances.Add(instance.Key, instance);
+            }
+        }
+        foreach (var validation in given)
+            instances.AddRange(slots[validation.Id]);
+        Validations = instances;
+
+        foreach (var tech in loaded)
+            _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts, _instances);
         Techs = InTreeOrder(loaded);
     }
 
     /// <summary>The techs in tree order: each after its prerequisites, otherwise in load order.</summary>
     public IReadOnlyList<TechData> Techs { get; }
 
-    /// <summary>The validations the mods give, in load order.</summary>
-    public IReadOnlyList<IValidation> Validations { get; }
+    /// <summary>
+    /// The validations the mods give, in load order, as the techs use them: one for each validation with no parameter,
+    /// and, for one with parameters, one for each set of values a tech's success condition gives it, in the order the
+    /// techs load.
+    /// </summary>
+    public IReadOnlyList<ValidationInstance> Validations { get; }
 
-    /// <summary>The validation with this id.</summary>
-    public bool TryGetValidation(string id, [NotNullWhen(true)] out IValidation? validation) => _validations.TryGetValue(id, out validation);
+    /// <summary>The validation with this key (<see cref="SuccessCondition.ValidationKey"/>), configured for its values.</summary>
+    public bool TryGetValidation(string key, [NotNullWhen(true)] out IValidation? validation)
+    {
+        if (_instances.TryGetValue(key, out var instance))
+        {
+            validation = instance.Validation;
+            return true;
+        }
+        validation = null;
+        return false;
+    }
 
     /// <summary>The tech with this id.</summary>
     public bool TryGet(string id, [NotNullWhen(true)] out TechData? tech) => _byId.TryGetValue(id, out tech);
@@ -88,7 +142,7 @@ public sealed class TechTree
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];
 
     private static IReadOnlyList<string> Prerequisites(
-        TechData tech, List<TechData> techs, PartRegistry parts, Dictionary<string, IValidation> validations)
+        TechData tech, List<TechData> techs, PartRegistry parts, Dictionary<string, ValidationInstance> validations)
     {
         foreach (var unlocked in tech.UnlockedParts)
         {
@@ -121,8 +175,8 @@ public sealed class TechTree
         }
         foreach (var condition in tech.SuccessConditions)
         {
-            if (validations.TryGetValue(condition.ValidationId, out var validation)
-                && !validation.Metrics.Any(metric => metric.Id == condition.Metric))
+            if (validations.TryGetValue(condition.ValidationKey, out var instance)
+                && !instance.Validation.Metrics.Any(metric => metric.Id == condition.Metric))
                 throw new ModLoadException(tech.Source, $"'{tech.Id}' succeeds on the metric '{condition.Metric}', which the validation '{condition.ValidationId}' does not take.");
         }
         return [.. prerequisites];

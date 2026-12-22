@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using RetroComputer.Game.Validations;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Game.Mods;
@@ -270,7 +271,7 @@ public static class ModLoader
             var data = new PartData(
                 read.Id,
                 read.NameKey,
-                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")))],
+                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms })],
                 Package(file, read.Package),
                 MoneyOf(file, read.Price),
                 read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))
@@ -280,7 +281,8 @@ public static class ModLoader
                 }).ToList(),
                 read.Controls?.Select(control => new ControlData(
                     control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,
-                    control.Bounds is { } bounds ? new PaintRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height) : null)).ToList(),
+                    control.Bounds is { } bounds ? new PaintRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height) : null,
+                    control.KnobPositions ?? 0, control.Initial ?? 0)).ToList(),
                 read.VisualChannels?.Select(channel => new VisualChannelData(channel)).ToList(),
                 read.Reading is null ? null : new ReadingLayout(
                     [.. read.Reading.Select(field => new ReadingField(field.Id, ParseKind<ReadingFieldKind>(file, field.Kind, "reading field kind"), field.Length))]),
@@ -292,7 +294,7 @@ public static class ModLoader
                 partClass?.Assembler,
                 read.Contacts?.Select(contact => new ContactData(contact.Pins, contact.Control)).ToList(),
                 read.Resistors?.Select(resistor => resistor.Pins.Count == 2
-                    ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms)
+                    ? new ResistorData(resistor.Pins[0], resistor.Pins[1], resistor.Ohms) { MaxWatts = resistor.MaxWatts }
                     : throw new ModLoadException(file, $"a resistor joins two pins, not {resistor.Pins.Count}.")).ToList(),
                 read.Content is null ? null : new ContentData(
                     read.Content.Size,
@@ -300,7 +302,8 @@ public static class ModLoader
                         ? (byte)read.Content.Erased
                         : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
                 read.Socket is null ? null : new SocketData(
-                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils));
+                    read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
+                read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList());
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
@@ -336,6 +339,18 @@ public static class ModLoader
         }
     }
 
+    private static AnalogElementData AnalogElement(string file, AnalogElementFile element) => element switch
+    {
+        { Kind: "source", Pins: [var pin], Siemens: { } siemens, Ohms: null, Volts: { } volts } => new SourceElementData(pin, siemens, volts),
+        { Kind: "source" } => throw new ModLoadException(file, "a source element has one pin, its conductance (siemens) and its voltage (volts)."),
+        { Kind: "one-way", Pins: [var anode, var cathode], Ohms: { } ohms, Siemens: null, Volts: { } threshold } => new OneWayElementData(anode, cathode, threshold, ohms),
+        { Kind: "one-way" } => throw new ModLoadException(file, "a one-way element has two pins, anode then cathode, its threshold (volts) and its resistance (ohms)."),
+        { Kind: "variable-resistor", Pins: [var first, var second], Control: { } control, OhmsAtFirstStop: { } atFirst, OhmsAtLastStop: { } atLast } =>
+            new VariableResistorData(first, second, atFirst, atLast, control),
+        { Kind: "variable-resistor" } => throw new ModLoadException(file, "a variable resistor has two pins, its knob (control) and its resistance at the knob's first and last stops (ohmsAtFirstStop, ohmsAtLastStop)."),
+        _ => throw new ModLoadException(file, $"'{element.Kind}' is not an analog element: source, one-way or variable-resistor."),
+    };
+
     private static Package Package(string file, PackageFile package)
     {
         int Pins() => package.Pins ?? throw new ModLoadException(file, $"a {package.Kind} package says how many pins it has.");
@@ -346,6 +361,11 @@ public static class ModLoader
             "module" => new ModulePackage(Pins()),
             "board" => new BoardPackage(),
             "two-lead" => new TwoLeadPackage(package.MaxSpan),
+            "pattern" => new PinPatternPackage(
+                [.. (package.Offsets ?? throw new ModLoadException(file, "a pattern package lists where its pins stand (offsets).")).Select(offset => new PaintPoint(offset.XMils, offset.YMils))],
+                package.Body is { } patternBody
+                    ? new PaintRectangle(patternBody.X, patternBody.Y, patternBody.Width, patternBody.Height)
+                    : throw new ModLoadException(file, "a pattern package says what its body covers (body).")),
             "wire" => package.Conductors is < 1
                 ? throw new ModLoadException(file, "a wire package has at least one conductor (conductors).")
                 : new WirePackage(package.Conductors ?? 1),
@@ -354,7 +374,7 @@ public static class ModLoader
                 package.HeightMils ?? throw new ModLoadException(file, "a headers package says how high its board is (heightMils)."),
                 [.. (package.Headers ?? throw new ModLoadException(file, "a headers package lists its headers.")).Select(header =>
                     new PinHeader(header.XMils, header.YMils, ParseKind<HeaderDirection>(file, header.Direction, "header direction"), header.Pins))]),
-            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead, wire or headers."),
+            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead, pattern, wire or headers."),
         };
     }
 
@@ -374,7 +394,7 @@ public static class ModLoader
                 MoneyOf(file, read.Money),
                 read.Panels,
                 read.SimulationSpeedCeiling ?? 1,
-                read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold)).ToList(),
+                read.SuccessConditions?.Select(condition => new SuccessCondition(condition.Validation, condition.Metric, condition.Threshold, ParameterValues(file, condition))).ToList(),
                 read.Hints,
                 read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade, ParseKind<SaleMoment>(file, unlocked.Sale, "sale moment"))).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
@@ -384,6 +404,21 @@ public static class ModLoader
         {
             throw new ModLoadException(file, exception.Message, exception);
         }
+    }
+
+    /// <summary>The values a success condition gives its validation's parameters: its other members, each a text.</summary>
+    private static ValidationValues ParameterValues(string file, SuccessConditionFile condition)
+    {
+        if (condition.Parameters is not { Count: > 0 } parameters)
+            return ValidationValues.None;
+        var values = new List<KeyValuePair<string, string>>(parameters.Count);
+        foreach (var (name, value) in parameters)
+        {
+            if (value.ValueKind != JsonValueKind.String)
+                throw new ModLoadException(file, $"the parameter '{name}' of a success condition on '{condition.Validation}' is a text.");
+            values.Add(new(name, value.GetString()!));
+        }
+        return new ValidationValues(values);
     }
 
     /// <summary>An amount in the game's currency, such as <c>8.00</c>, exact to the cent.</summary>

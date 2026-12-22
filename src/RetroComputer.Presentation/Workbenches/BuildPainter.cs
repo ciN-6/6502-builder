@@ -4,7 +4,7 @@ namespace RetroComputer.Presentation.Workbenches;
 
 /// <summary>
 /// Draws a build: each part's package, then the part's own drawing over it and its pins' names once legible
-/// (<see cref="PinLabels"/>), then the wires. A part's
+/// (<see cref="PinLabels"/>), the mark of a burnt-out part (<see cref="BurnOutPainter"/>) between them, then the wires. A part's
 /// drawing that throws is written to the view's log, and from then on its part is drawn as its package
 /// alone; nothing else stops.
 /// </summary>
@@ -26,7 +26,8 @@ public sealed class BuildPainter(ViewLog log)
         foreach (var part in layout.Parts)
         {
             var data = part.Part.Data;
-            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade), orientation: part.Orientation);
+            var painter = new PartPainter(workbench, part.Origin, part.Pins, part.Part.ControlValues, data.Grade(part.Part.Part.Grade), orientation: part.Orientation,
+                burntElements: part.Part.BurntElements);
             var id = part.Part.Part.Id;
             var drawsItself = data.Drawing is not null && !_failed.Contains(id);
             PackagePainter.Draw(painter, data, marked: !drawsItself);
@@ -42,6 +43,28 @@ public sealed class BuildPainter(ViewLog log)
                     log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
                     threw = true;
                 }
+            }
+
+            if (part.Part.IsBurnt)
+            {
+                // The mark stays on a burnt-out part, its drawing's own if it has one, else the view's.
+                var replaced = false;
+                if (drawsItself)
+                {
+                    try
+                    {
+                        replaced = data.Drawing!.DrawBurntMark(painter);
+                    }
+                    catch (Exception exception)
+                    {
+                        _failed.Add(id);
+                        log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
+                        threw = true;
+                    }
+                }
+
+                if (!replaced)
+                    BurnOutPainter.DrawMark(workbench, part.Bounds);
             }
 
             if (PinLabels.Has(part.Part))

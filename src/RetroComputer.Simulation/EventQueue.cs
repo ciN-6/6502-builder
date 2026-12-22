@@ -36,6 +36,9 @@ internal sealed class EventQueue
         _heap[index] = item;
     }
 
+    /// <summary>Whether an event is due before <paramref name="time"/>, not at it.</summary>
+    public bool HasDueBefore(long time) => _count > 0 && _heap[0].Time < time;
+
     /// <summary>Takes out the earliest event if it is due at or before <paramref name="time"/>.</summary>
     public bool TryDequeueDue(long time, out ScheduledEvent due)
     {

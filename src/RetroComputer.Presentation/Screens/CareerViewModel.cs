@@ -27,7 +27,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     private bool _layoutChanged;
     private readonly TechTree _techs;
     private long _careerVersion = -1;
-    private readonly Queue<(Message Message, string TechId)> _announcements = new();
+    private readonly Queue<(Message Message, string? TechId)> _announcements = new();
     private string? _announcedTech;
     private bool _announcedThisTake;
     private long _undoVersion = -1;
@@ -401,6 +401,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
             case TechSucceeded succeeded:
                 OnTechSucceeded(succeeded);
                 break;
+            case PartBurntOut burntOut:
+                OnPartBurntOut(burntOut);
+                Workbench.OnEvent(gameEvent);
+                break;
             case HintGiven hint:
                 Instruction.OnHintGiven(hint);
                 break;
@@ -494,6 +498,18 @@ public sealed partial class CareerViewModel : ScreenViewModel
             : new Message("core.ui.career.tech-unlocked", MessageArgument.Key("tech", unlocked.NameKey)));
     }
 
+    /// <summary>
+    /// The event of a part burning out, announced where "tech unlocked" is: what burnt, and why, never how to repair it. Several
+    /// parts burnt at the same moment are announced one after the other. The announcement opens nothing when clicked.
+    /// </summary>
+    public void OnPartBurntOut(PartBurntOut burntOut)
+    {
+        ArgumentNullException.ThrowIfNull(burntOut);
+        Announce(null, burntOut.ElementNameKey is { } element
+            ? new Message("core.ui.career.part-burnt-out-element", MessageArgument.Key("part", burntOut.PartNameKey), MessageArgument.Key("element", element))
+            : new Message("core.ui.career.part-burnt-out", MessageArgument.Key("part", burntOut.PartNameKey)));
+    }
+
     /// <summary>The event of a tech succeeding, announced by its name where "tech unlocked" is.</summary>
     public void OnTechSucceeded(TechSucceeded succeeded)
     {
@@ -507,7 +523,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// </summary>
     public void BeginEvents() => _announcedThisTake = false;
 
-    private void Announce(string techId, Message message)
+    private void Announce(string? techId, Message message)
     {
         if (!_announcedThisTake)
         {

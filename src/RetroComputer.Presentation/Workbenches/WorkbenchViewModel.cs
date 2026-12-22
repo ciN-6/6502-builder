@@ -42,6 +42,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>The push-button held down by the pointer, released when the pointer lets go.</summary>
     private LaidControl? _held;
+    private KnobGesture? _knob;
 
     /// <summary>Where the first lead or end of the part in hand is planted, once it is.</summary>
     private (CircuitPoint Point, PaintPoint At)? _firstEnd;
@@ -157,6 +158,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             OnEvent(gameEvent);
     }
 
+    /// <summary>A part burnt out just now, for the view to show its smoke; a build opened with burnt parts raises nothing.</summary>
+    public event EventHandler<PartBurntOut>? BurntOut;
+
     /// <summary>Takes the latest snapshot, if one arrived, and follows it; it is the caller's until the next call.</summary>
     public bool TryTakeSnapshot([NotNullWhen(true)] out Snapshot? snapshot)
     {
@@ -210,6 +214,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
                 break;
             case TechUnlocked unlocked:
                 _techUnlocked?.Invoke(unlocked);
+                break;
+            case PartBurntOut burntOut:
+                BurntOut?.Invoke(this, burntOut);
                 break;
         }
     }
@@ -598,7 +605,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     {
         var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
         var origin = at - orientation.Rotate(body.Centre);
-        if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin, orientation) is { } placement)
+        if (data.Package is DipPackage or ModulePackage or PinPatternPackage && Layout.SnapPins(data, origin, orientation) is { } placement)
             return (placement.Position, placement.PlantedPins);
         return (new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y)), null);
     }
@@ -934,9 +941,13 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var orientation = part.Orientation.Turned(quarterTurns);
         var offsets = PackageGeometry.PinOffsets(data);
         var planted = placed.PlantedPins.Count > 0;
-        var local = planted
-            ? new PaintPoint(offsets.Average(pin => pin.X), offsets.Average(pin => pin.Y))
-            : PackageGeometry.Body(data, offsets).Centre;
+        // A part planted turns around the middle of its pins; one whose pins are not in a row, around the middle of the box that
+        // holds them, which stays on the pin pitch's half steps.
+        var local = !planted
+            ? PackageGeometry.Body(data, offsets).Centre
+            : data.Package is PinPatternPackage
+                ? new PaintPoint((offsets.Min(pin => pin.X) + offsets.Max(pin => pin.X)) / 2, (offsets.Min(pin => pin.Y) + offsets.Max(pin => pin.Y)) / 2)
+                : new PaintPoint(offsets.Average(pin => pin.X), offsets.Average(pin => pin.Y));
         local = Whole(local);
         var origin = part.Origin + part.Orientation.Rotate(local) - orientation.Rotate(local);
         var at = new WorkbenchPoint((int)Math.Round(origin.X), (int)Math.Round(origin.Y));
@@ -998,7 +1009,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             // The middle of its body follows the pointer, and it turns around it.
             var centre = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data)).Centre;
             var origin = laid.Origin + laid.Orientation.Rotate(centre) + delta - orientation.Rotate(centre);
-            if (data.Package is DipPackage or ModulePackage && Layout.SnapPins(data, origin, orientation) is { } placement)
+            if (data.Package is DipPackage or ModulePackage or PinPatternPackage && Layout.SnapPins(data, origin, orientation) is { } placement)
                 (position, planted) = (placement.Position, placement.PlantedPins);
             else
                 position = new WorkbenchPoint(OnGrid(origin.X), OnGrid(origin.Y));
@@ -1085,16 +1096,29 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             part.Socket is null && part.Position == Position && part.Orientation == Orientation && part.PlantedPins.SequenceEqual(PlantedPins ?? []);
     }
 
+    /// <summary>How many degrees a knob turns for each pixel of the pointer's travel, whatever the Zoom.</summary>
+    public const double KnobDegreesPerPixel = 1;
+
+    /// <summary>How many degrees a knob turns for each pixel while the player holds Shift: a quarter of the usual.</summary>
+    public const double KnobFineDegreesPerPixel = 0.25;
+
     /// <summary>
     /// The pointer pressed on the workbench: if it is on a control of a part, operates it as a hand would. A
     /// selector turns to its next open position, back to the first after the last; a switch flips; a push-button is
-    /// pressed until <see cref="ReleaseControl"/>. Each sends <see cref="SetControl"/>.
+    /// pressed until <see cref="ReleaseControl"/>; a knob is taken, to be turned by <see cref="DragControl"/>, and
+    /// nothing is sent yet. Each other sends <see cref="SetControl"/>.
     /// </summary>
     /// <returns>Whether a control was under the pointer, so the press is no other gesture.</returns>
     public bool PressControl(PaintPoint at)
     {
         if (Layout.ControlAt(at) is not { } laid)
             return false;
+
+        if (laid.Control.Kind == ControlKind.Knob)
+        {
+            _knob = new KnobGesture(laid, at, laid.Value);
+            return true;
+        }
 
         var value = laid.Control.Kind switch
         {
@@ -1108,13 +1132,43 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>The pointer let go: a push-button it held is released.</summary>
+    /// <summary>
+    /// The pointer moved with a knob taken: turns it clockwise for each pixel up or to the right, counterclockwise for
+    /// each pixel down or to the left, <see cref="KnobDegreesPerPixel"/> degrees a pixel of the screen whatever the Zoom,
+    /// finer with Shift, and sends <see cref="SetControl"/> each time its whole degree changes, so the effect shows as it
+    /// turns. The knob stops at its two ends, and comes back as soon as the pointer does. Does nothing with no knob taken.
+    /// </summary>
+    /// <param name="at">Where the pointer is, on the workbench.</param>
+    /// <param name="fine">Whether Shift is held.</param>
+    public void DragControl(PaintPoint at, bool fine = false)
+    {
+        if (_knob is not { } knob)
+            return;
+
+        // Pixels of the screen, up and to the right positive, since the last move.
+        var pixels = (at.X - knob.At.X + knob.At.Y - at.Y) * Zoom * PixelsPerMil;
+        var last = knob.Control.Values - 1;
+        var exact = Math.Clamp(knob.Exact + pixels * (fine ? KnobFineDegreesPerPixel : KnobDegreesPerPixel), 0, last);
+        var value = (int)Math.Round(exact, MidpointRounding.AwayFromZero);
+        _knob = knob with { At = at, Exact = exact, Value = value };
+        if (value != knob.Value)
+            Send(id => new SetControl(id, knob.Control.PlacedId, knob.Control.Control.Id, value));
+    }
+
+    /// <summary>The pointer let go: a push-button it held is released, a knob it turned is let go.</summary>
     public void ReleaseControl()
     {
+        _knob = null;
         if (_held is not { } held)
             return;
         _held = null;
         Send(id => new SetControl(id, held.PlacedId, held.Control.Id, 0));
+    }
+
+    /// <summary>A knob taken: where the pointer was last, the angle it turns to exactly, and the whole degree sent last.</summary>
+    private sealed record KnobGesture(LaidControl Control, PaintPoint At, double Exact, int Value)
+    {
+        public KnobGesture(LaidControl control, PaintPoint at, int value) : this(control, at, value, value) { }
     }
 
     /// <summary>The player asked, in the context menu of a part, to read its Datasheet; carries the part's id.</summary>

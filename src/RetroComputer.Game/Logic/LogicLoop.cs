@@ -284,6 +284,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         {
             if (report.Kind == SimulationReportKind.ShortCircuit)
                 _events.Enqueue(new ShortCircuit(report.Time, report.PartId, report.Pin));
+            else if (report.Kind == SimulationReportKind.BurnOut)
+                BurnOut(report);
             else if (report.Fault is not null)
                 fault = report.Fault;
         }
@@ -530,6 +532,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         Workbench.IdGiven(command.PlacedId);
         var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
+        // A control starts where its part says, a knob at its middle: only operating it moves it, and that is no undo step.
+        foreach (var control in registered.Data.Controls)
+        {
+            if (control.InitialValue != 0)
+                Build.SetControl(command.PlacedId, control.Id, control.InitialValue);
+        }
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
@@ -1026,16 +1034,30 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _buildChanged = _careerChanged = true;
     }
 
-    /// <summary>
-    /// Burns a part out: a change to the build outside the journal. It stacks no undo step and keeps both stacks, and no
-    /// undo repairs it. The simulation's burn-out will call it when a part's energy passes its limit (no caller yet).
-    /// </summary>
-    internal void BurnOut(int placedId)
+    /// <summary>The engine burnt an element out: the build keeps it, and the view is told.</summary>
+    private void BurnOut(in SimulationReport report)
     {
-        if (!Build.TryGetPart(placedId, out _) || Build.IsBurnt(placedId))
+        // A part removed earlier in this batch of commands may still be in the engine.
+        if (!Build.TryGetPart(report.PartId, out var part)) return;
+        BurnOut(report.PartId, report.Element);
+        var data = Data(part.PartId);
+        _events.Enqueue(new PartBurntOut(
+            report.Time, part.Id, part.PartId, data.NameKey, report.Element,
+            report.Element < data.AnalogElements.Count ? data.AnalogElements[report.Element].NameKey : null));
+    }
+
+    /// <summary>
+    /// Keeps in the build that an element of a part burnt out: a change to the build outside the journal. It stacks no undo
+    /// step and keeps both stacks, and no undo repairs it. It is not the player's: the engine has already opened the element,
+    /// so nothing is compiled again and the trial runs on.
+    /// </summary>
+    internal void BurnOut(int placedId, int element = 0)
+    {
+        if (!Build.TryGetPart(placedId, out _) || Build.BurntElements(placedId).Contains(element))
             return;
-        Build.Burn(placedId);
-        _buildChanged = _careerChanged = true;
+        Build.Burn(placedId, element);
+        _unsaved = true;
+        SetTopologyPart(placedId, part => part with { BurntElements = [.. BurntElements(Build, placedId, part.Data)] });
     }
 
     private void Bend(BendWire command)
@@ -1134,13 +1156,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     }
 
     /// <summary>A new topology, the same but for one control value of one part, for the view to draw it.</summary>
-    private void SetTopologyControl(int placedId, int control, int value)
+    private void SetTopologyControl(int placedId, int control, int value) =>
+        SetTopologyPart(placedId, part => part with { ControlValues = part.ControlValues.SetItem(control, value) });
+
+    /// <summary>A new topology, the same but for what changed of one part without recompiling.</summary>
+    private void SetTopologyPart(int placedId, Func<TopologyPart, TopologyPart> change)
     {
         var parts = _topology.Parts.ToBuilder();
         for (var i = 0; i < parts.Count; i++)
         {
             if (parts[i].Part.Id != placedId) continue;
-            parts[i] = parts[i] with { ControlValues = parts[i].ControlValues.SetItem(control, value) };
+            parts[i] = change(parts[i]);
         }
         _topology = new Topology(_topology.Version + 1, parts.ToImmutable(), _topology.Wires, _topology.NetCount, _topology.Nets);
     }
@@ -1406,13 +1432,14 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
         var watching = new Dictionary<int, List<(ValidationRun Run, int Copy)>>();
         var started = new List<ValidationRun>();
-        foreach (var validation in _techs.Validations)
+        foreach (var instance in _techs.Validations)
         {
-            if (!judged.Contains(validation.Id)) continue;
+            if (!judged.Contains(instance.Key)) continue;
+            var validation = instance.Validation;
             var goingOn = false;
             foreach (var run in running)
             {
-                if (run.Validation != validation) continue;
+                if (run.Instance != instance) continue;
                 goingOn = true;
                 _runs.Add(run);
                 for (var c = 0; c < run.PartIds.Length; c++)
@@ -1438,7 +1465,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 var ids = new int[copies.Count];
                 for (var c = 0; c < ids.Length; c++)
                     ids[c] = copies[c].Id;
-                var run = new ValidationRun(validation, ids, this);
+                var run = new ValidationRun(instance, ids, this);
                 _runs.Add(run);
                 started.Add(run);
                 for (var c = 0; c < ids.Length; c++)
@@ -1448,7 +1475,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             {
                 foreach (var part in copies)
                 {
-                    var run = new ValidationRun(validation, [part.Id], this);
+                    var run = new ValidationRun(instance, [part.Id], this);
                     _runs.Add(run);
                     started.Add(run);
                     Watching(part.Id).Add((run, 0));
@@ -1504,7 +1531,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     }
 
     /// <summary>
-    /// The ids of the validations some unlocked tech of the career still has a success condition on, not yet met: the only
+    /// The keys of the validations some unlocked tech of the career still has a success condition on, not yet met: the only
     /// ones a judge runs for. Makes the list of those conditions the trials are checked against, and everything meeting
     /// one will need: the career's room for it and the buffers, so that nothing allocates when a trial meets a condition.
     /// </summary>
@@ -1523,9 +1550,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 foreach (var condition in tech.SuccessConditions)
                 {
                     if (_career.IsConditionMet(tech.Id, condition)) continue;
-                    judged.Add(condition.ValidationId);
+                    judged.Add(condition.ValidationKey);
                     active.Add(new ActiveCondition(tech, condition));
-                    var metrics = _techs.TryGetValidation(condition.ValidationId, out var validation) ? validation.Metrics.Count : 0;
+                    var metrics = _techs.TryGetValidation(condition.ValidationKey, out var validation) ? validation.Metrics.Count : 0;
                     unmet++;
                     records += metrics;
                     widest = Math.Max(widest, metrics);
@@ -1567,8 +1594,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     {
         foreach (var run in _runs)
         {
-            if (run.LastGap is not null && LastGapOf(run.Validation.Id) is { } latest)
-                _lastGaps[run.Validation.Id] = latest;
+            if (run.LastGap is not null && LastGapOf(run.Key) is { } latest)
+                _lastGaps[run.Key] = latest;
         }
         _runs.Clear();
     }
@@ -1579,7 +1606,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         ValidationRun? latest = null;
         foreach (var run in _runs)
         {
-            if (run.Validation.Id == validationId && run.LastGap is not null && (latest is null || run.LastGapTime > latest.LastGapTime))
+            if (run.Key == validationId && run.LastGap is not null && (latest is null || run.LastGapTime > latest.LastGapTime))
                 latest = run;
         }
         return latest?.LastGap;
@@ -1606,7 +1633,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             var trialOpen = false;
             foreach (var run in _runs)
             {
-                if (run.Validation.Id != validationId) continue;
+                if (run.Key != validationId) continue;
                 watching = true;
                 trialOpen |= run.IsTrialOpen;
             }
@@ -1624,7 +1651,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var career = PlayedCareer;
         var active = _active;
         var metrics = run.Validation.Metrics;
-        var validationId = run.Validation.Id;
+        var validationId = run.Key;
         var values = _trialValues;
         var measured = 0;
         var anyMet = false;
@@ -1632,7 +1659,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         for (var a = 0; a < active.Length; a++)
         {
             var candidate = active[a];
-            if (candidate.Condition.ValidationId != validationId || career.IsConditionMet(candidate.Tech.Id, candidate.Condition)) continue;
+            if (candidate.Condition.ValidationKey != validationId || career.IsConditionMet(candidate.Tech.Id, candidate.Condition)) continue;
 
             if (measured == 0)
             {
@@ -1691,6 +1718,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var parts = ImmutableArray.CreateBuilder<TopologyPart>(Build.PartCount);
         var visualOffset = 0;
         var readingOffset = 0;
+        var elementOffset = 0;
         foreach (var part in Build.Parts)
         {
             var data = Data(part.PartId);
@@ -1701,9 +1729,14 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = Build.ControlValue(part.Id, data.Controls[c].Id);
 
-            parts.Add(new TopologyPart(part, data, [.. netOfPin], [.. controls], visualOffset, readingOffset));
+            parts.Add(new TopologyPart(part, data, [.. netOfPin], [.. controls], visualOffset, readingOffset)
+            {
+                ElementOffset = elementOffset,
+                BurntElements = [.. BurntElements(Build, part.Id, data)],
+            });
             visualOffset += data.VisualChannels.Count;
             readingOffset += data.Reading?.Size ?? 0;
+            elementOffset += data.ElementCount;
         }
 
         var wires = ImmutableArray.CreateBuilder<TopologyWire>(Build.WireCount);
@@ -1749,7 +1782,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id)));
+            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
@@ -1757,6 +1790,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends));
         return new Circuit(parts, wires);
     }
+
+    /// <summary>The elements of a part that burnt out, but those its data no longer has.</summary>
+    private static IReadOnlyList<int> BurntElements(Build build, int partId, PartData data) =>
+        [.. build.BurntElements(partId).Where(element => element < data.ElementCount)];
 
     private PartData Data(string partId) =>
         _registry.TryGet(partId, out var registered)
@@ -1859,12 +1896,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             ValidationRun? shown = null;
             foreach (var run in _runs)
             {
-                if (run.Validation != validation) continue;
+                if (run.Instance != validation) continue;
                 if (shown is null || (run.IsTrialOpen && (!shown.IsTrialOpen || run.Progress > shown.Progress)))
                     shown = run;
             }
             trials[v] = new TrialState(
-                validation.Id, shown?.Progress ?? 0, shown?.TrialLength ?? 0, shown is { IsTrialOpen: true } ? shown.TrialStart : 0);
+                validation.Key, shown?.Progress ?? 0, shown?.TrialLength ?? 0, shown is { IsTrialOpen: true } ? shown.TrialStart : 0);
         }
         snapshot.TrialsBrokenAt = _trialsBrokenAt;
     }
@@ -1935,6 +1972,17 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 if (part.Data.Reading is not { } layout)
                     continue;
                 running.ReadingOf(part.Part.Id).CopyTo(readings.Slice(part.ReadingOffset, layout.Size));
+            }
+        }
+
+        var overloads = snapshot.WritableOverloads;
+        overloads.Clear();
+        if (_engine is { } overloaded)
+        {
+            foreach (var part in _topology.Parts)
+            {
+                for (var e = 0; e < part.Data.ElementCount; e++)
+                    overloads[part.ElementOffset + e] = (float)overloaded.Overload(part.Part.Id, e);
             }
         }
 

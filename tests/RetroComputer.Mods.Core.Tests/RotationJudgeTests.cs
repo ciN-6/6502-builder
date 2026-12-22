@@ -138,6 +138,16 @@ public sealed class RotationJudgeTests
         Assert.Equal([$"break {RotationJudge.LedCountGap} 8 {count}"], leds.Said);
     }
 
+    [Fact]
+    public void An_LED_under_1_mA_is_dark_whatever_its_levels()
+    {
+        var leds = new Leds(8) { Dim = true };
+
+        leds.Show(0x50);
+
+        Assert.Empty(leds.Said);
+    }
+
     /// <summary>LEDs the test lights by hand, each read from its anode and cathode as the judge reads them.</summary>
     private sealed class Leds : IJudgeContext
     {
@@ -169,6 +179,16 @@ public sealed class RotationJudgeTests
             var lit = bit < 8 && (_pattern >> bit & 1) == 1;
             return pin == Led.Anode ? (lit ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
         }
+
+        public double CurrentOfCopy(int copy, int element)
+        {
+            var bit = _reversed ? _count - 1 - copy : copy;
+            var lit = bit < 8 && (_pattern >> bit & 1) == 1;
+            return lit ? (Dim ? 0.0005 : 0.013) : 0;
+        }
+
+        /// <summary>Lit LEDs carry only 0.5 mA: too little to count as lit.</summary>
+        public bool Dim { get; set; }
 
         public void StartTrial() => Said.Add("start");
 

@@ -5,8 +5,8 @@ namespace RetroComputer.Simulation;
 /// <summary>
 /// A circuit compiled into nets: union-find over the holes each part's metal joins (a breadboard's strips
 /// and rails), the pins its contacts always join, the holes pins are planted in, and wires. Every pin and hole is
-/// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes and resistors do not
-/// merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
+/// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes, resistors and one-way
+/// elements do not merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
 /// </summary>
 internal sealed class CompiledCircuit
 {
@@ -130,19 +130,37 @@ internal sealed class CompiledCircuit
                         links.Add(new CompiledLink(p, control, new NetLink(first, other, NetLinkKind.Contact)));
                 }
             }
-            foreach (var resistor in data.Resistors)
+            for (var r = 0; r < data.Resistors.Count; r++)
             {
+                var resistor = data.Resistors[r];
                 var (first, second) = (netOfPin[resistor.FirstPin - 1], netOfPin[resistor.SecondPin - 1]);
                 if (first != second)
-                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor)));
+                    links.Add(new CompiledLink(p, -1, new NetLink(first, second, NetLinkKind.Resistor, resistor.Ohms), data.AnalogElements.Count + r));
+            }
+            for (var e = 0; e < data.AnalogElements.Count; e++)
+            {
+                if (data.AnalogElements[e] is VariableResistorData variable)
+                {
+                    // Its resistance is the knob's value at compilation; turning the knob changes it afterwards.
+                    var (firstEnd, secondEnd) = (netOfPin[variable.FirstPin - 1], netOfPin[variable.SecondPin - 1]);
+                    if (firstEnd == secondEnd) continue;
+                    var knob = data.ControlIndex(variable.ControlId);
+                    var value = parts[p].Controls is { } controls ? controls[knob] : data.Controls[knob].InitialValue;
+                    links.Add(new CompiledLink(p, -1, new NetLink(firstEnd, secondEnd, NetLinkKind.Resistor, variable.OhmsAt(value, data.Controls[knob].ValueCount)), e));
+                }
+                if (data.AnalogElements[e] is not OneWayElementData oneWay) continue;
+                var (anode, cathode) = (netOfPin[oneWay.Anode - 1], netOfPin[oneWay.Cathode - 1]);
+                if (anode != cathode)
+                    links.Add(new CompiledLink(p, -1, new NetLink(anode, cathode, NetLinkKind.OneWay, oneWay.Ohms, oneWay.ThresholdVolts), e));
             }
         }
         Links = links;
     }
 
     /// <summary>
-    /// The contacts a control makes and the resistors between nets, in the order of parts: each with the index of
-    /// its part in the circuit and, for a contact, of the control that makes it (−1 for a resistor).
+    /// The contacts a control makes, the resistors and the one-way elements between nets, in the order of parts: each with
+    /// the index of its part in the circuit and, for a contact, of the control that makes it (−1 for the others); for
+    /// the others, the number of its element in the part (<see cref="PartData.ElementCount"/>), −1 for a contact.
     /// </summary>
     public IReadOnlyList<CompiledLink> Links { get; }
 
@@ -183,7 +201,7 @@ internal sealed class CompiledCircuit
     }
 
     /// <summary>A link between two nets and the part, by its index in the circuit, that puts it there.</summary>
-    internal readonly record struct CompiledLink(int Part, int Control, NetLink Link);
+    internal readonly record struct CompiledLink(int Part, int Control, NetLink Link, int Element = -1);
 
     private sealed record PartNodes(CircuitPart Part, int PinBase, int HoleBase, Dictionary<string, int> Holes);
 

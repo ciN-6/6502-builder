@@ -15,6 +15,9 @@ public static class Resistor
     /// <summary>Its resistance, in ohms.</summary>
     public const double Ohms = 1000;
 
+    /// <summary>The most power any resistor of <c>core</c> stands, in watts: a quarter-watt one.</summary>
+    public const double MaxWatts = 0.25;
+
     /// <summary>The data of the part, as its data file <c>parts/resistor-1k.json</c> declares it.</summary>
     public static PartData Data { get; } = new(
         "core.resistor-1k",
@@ -23,7 +26,7 @@ public static class Resistor
         new TwoLeadPackage(MaxSpan),
         new Money(10),
         drawing: new ResistorDrawing(Ohms),
-        resistors: [new ResistorData(1, 2, Ohms)]);
+        resistors: [new ResistorData(1, 2, Ohms) { MaxWatts = Resistor.MaxWatts }]);
 }
 
 /// <summary>
@@ -43,7 +46,27 @@ public static class Resistor220
         new TwoLeadPackage(Resistor.MaxSpan),
         new Money(10),
         drawing: new ResistorDrawing(Ohms),
-        resistors: [new ResistorData(1, 2, Ohms)]);
+        resistors: [new ResistorData(1, 2, Ohms) { MaxWatts = Resistor.MaxWatts }]);
+}
+
+/// <summary>
+/// A 15 Ω resistor, <c>core.resistor-15</c>: the 1 kΩ's twin (<see cref="Resistor"/>) with another value, in series with the
+/// backlight of the 8×2 LCD. The only one 5 V can burn out: between the two rails it takes 333 mA, and stands 129.
+/// </summary>
+public static class Resistor15
+{
+    /// <summary>Its resistance, in ohms.</summary>
+    public const double Ohms = 15;
+
+    /// <summary>The data of the part, as its data file <c>parts/resistor-15.json</c> declares it.</summary>
+    public static PartData Data { get; } = new(
+        "core.resistor-15",
+        "core.part.resistor-15",
+        [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
+        new TwoLeadPackage(Resistor.MaxSpan),
+        new Money(10),
+        drawing: new ResistorDrawing(Ohms),
+        resistors: [new ResistorData(1, 2, Ohms) { MaxWatts = Resistor.MaxWatts }]);
 }
 
 /// <summary>
