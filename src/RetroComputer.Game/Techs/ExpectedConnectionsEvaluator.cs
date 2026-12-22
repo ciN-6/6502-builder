@@ -129,7 +129,12 @@ public static class ExpectedConnectionsEvaluator
                 {
                     if (other == self || IsTarget(declared, other))
                         continue;
-                    if (!_expected.TryGetPin(other, out var otherDeclared) || otherDeclared.Key != declared.Key)
+                    if (!_expected.TryGetPin(other, out var otherDeclared))
+                        return true;
+                    // Two pins of a chip that both accept a rail meet on it: CE tied low shares the minus rail with GND and OE.
+                    var shareRail = (onPlus && directPlus && NamesDirectly(otherDeclared, ConnectionTargetKind.Plus))
+                        || (onMinus && directMinus && NamesDirectly(otherDeclared, ConnectionTargetKind.Minus));
+                    if (otherDeclared.Key != declared.Key && !shareRail)
                         return true;
                     continue;
                 }

@@ -363,6 +363,47 @@ public sealed class ExpectedConnectionsTests
     public void A_pin_reads_as_a_part_id_a_slash_and_a_number(string text, string part, int pin) =>
         Assert.Equal(new PinRef(part, pin), PinRef.Parse(text));
 
+    [Fact]
+    public void Pins_of_one_chip_that_both_accept_the_minus_rail_are_right_together_on_it_whatever_else_each_accepts()
+    {
+        // The EEPROM's CE accepts the minus rail or a gate's output; its GND and OE accept the minus rail only.
+        var expected = new ExpectedConnections(
+            PinRef.Parse("t.power/1"), PinRef.Parse("t.power/2"),
+            [
+                Pin("t.rom/1", Link(null, "-", "t.nand/1")),
+                Pin("t.rom/2", Link(null, "-")),
+                Pin("t.rom/3", Link(null, "+")),
+            ]);
+        var layout = new Layout();
+        var rom = layout.Add(Rom, 3);
+        var power = layout.Add(Power, 2);
+        layout.Join((rom, 1), (power, 2)).Join((rom, 2), (power, 2));
+        var states = layout.Evaluate(Rom, [1, 2, 3], expected);
+
+        Assert.Equal(PinState.Right, states[1]);
+        Assert.Equal(PinState.Right, states[2]);
+
+        // CE joined to the plus rail through the same net as GND: wrong, and GND wrong with it (a net with both rails).
+        layout.Join((rom, 1), (power, 1));
+        states = layout.Evaluate(Rom, [1, 2, 3], expected);
+        Assert.Equal(PinState.Wrong, states[1]);
+        Assert.Equal(PinState.Wrong, states[2]);
+    }
+
+    [Fact]
+    public void A_pin_with_no_connection_declared_still_makes_a_pin_that_shares_a_rail_with_it_wrong()
+    {
+        var expected = new ExpectedConnections(
+            PinRef.Parse("t.power/1"), PinRef.Parse("t.power/2"),
+            [Pin("t.rom/1", Link(null, "-", "t.nand/1")), Pin("t.rom/2", Link(null, "+"))]);
+        var layout = new Layout();
+        var rom = layout.Add(Rom, 3);
+        var power = layout.Add(Power, 2);
+        layout.Join((rom, 1), (power, 2)).Join((rom, 3), (power, 2));
+
+        Assert.Equal(PinState.Wrong, layout.Evaluate(Rom, [1], expected)[1]);
+    }
+
     [Theory]
     [InlineData("core.w65c02s")]
     [InlineData("core.w65c02s/0")]

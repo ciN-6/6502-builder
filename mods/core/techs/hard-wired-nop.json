@@ -34,5 +34,28 @@
     { "part": "core.resistor-1k", "count": 9 },
     { "part": "core.push-button", "count": 1 },
     { "part": "core.arduino-mega", "count": 1 }
-  ]
+  ],
+  "expectedConnections": {
+    "rails": {"plus": "core.power-module/1", "minus": "core.power-module/2"},
+    "pins": [
+      {"pin": "core.w65c02s/2", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/4", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/6", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/8", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/21", "all": [{"to": ["-"]}]},
+      {"pin": "core.w65c02s/26", "all": [{"to": ["core.arduino-mega/39"]}, {"to": ["+"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/27", "all": [{"to": ["core.arduino-mega/41"]}, {"to": ["+"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/28", "all": [{"to": ["core.arduino-mega/43"]}, {"to": ["+"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/29", "all": [{"to": ["core.arduino-mega/45"]}, {"to": ["-"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/30", "all": [{"to": ["core.arduino-mega/47"]}, {"to": ["+"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/31", "all": [{"to": ["core.arduino-mega/49"]}, {"to": ["-"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/32", "all": [{"to": ["core.arduino-mega/51"]}, {"to": ["+"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/33", "all": [{"to": ["core.arduino-mega/53"]}, {"to": ["-"], "through": "core.resistor-1k"}]},
+      {"pin": "core.w65c02s/34", "all": [{"to": ["core.arduino-mega/3"]}]},
+      {"pin": "core.w65c02s/36", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/37", "all": [{"to": ["core.clock-module/3"]}, {"to": ["core.arduino-mega/2"]}]},
+      {"pin": "core.w65c02s/38", "all": [{"to": ["+"]}]},
+      {"pin": "core.w65c02s/40", "all": [{"to": ["+"], "through": "core.resistor-1k"}, {"to": ["-"], "through": "core.push-button"}]}
+    ]
+  }
 }
