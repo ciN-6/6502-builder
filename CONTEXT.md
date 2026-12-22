@@ -33,7 +33,7 @@ One correct answer the build gives to a validation.
 _Avoid_: Point, task
 
 **Trial**:
-A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. Only a complete trial can meet a success condition.
+A run of work units in a row, of a length the validation sets, over which its metrics are taken. A wrong answer, a missing answer or a change to the build breaks it and a new one starts; the simulation itself goes on untouched. Operating a control is not a change to the build and leaves it running. Nor does a part burning out break it by itself: the validation judges what the build does from then on. Only a complete trial can meet a success condition.
 _Avoid_: Window, batch, packet, streak
 
 **Metric**:
@@ -93,7 +93,7 @@ The number the game draws a validation's inputs and the build's noise from; the 
 _Avoid_: Random seed, graine
 
 **Part**:
-Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits, and then stops working until it is replaced.
+Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out.
 _Avoid_: Component, item, piece
 
 **Ghost part**:
@@ -201,7 +201,7 @@ A device beside the breadboard that writes a programmable chip: the player moves
 _Avoid_: Burner, flasher
 
 **Net**:
-A set of points in the build joined by bare metal (breadboard strips, rails, wires, the legs a part joins inside it), which are therefore always at the same level. A switch or a push-button joins its two sides into one net while it is closed or pressed. A resistor or an LED joins two different nets; it does not merge them: a resistor only brings the level of one side, weak, to the other side when nothing drives it strongly, as a pull-up does.
+A set of points in the build joined by bare metal (breadboard strips, rails, wires, the legs a part joins inside it), which are therefore always at the same level. A switch or a push-button joins its two sides into one net while it is closed or pressed. A resistor or an LED joins two different nets; it does not merge them: a resistor only brings the level of one side, weak, to the other side when nothing drives it strongly, as a pull-up does. Burnt out, neither joins anything any more.
 _Avoid_: Node, wire, connection
 
 **Analog net**:
