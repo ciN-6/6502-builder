@@ -5,3 +5,5 @@ Question: which colour does each palette give to refusal, debt, announcement, ne
 Run: `dotnet run --project src/RetroComputer.View -c Release`, then F7 changes the strategy, F8 the palette, F9 shows the symbols, F10 hides the messages. It opens a demonstration career in a temporary folder, never the player's saves; debt, "new", the part in hand and the highlighted part are forced on screen. `-- --shots <folder>` renders the images; each sheet here stacks strategies 1, 2 and 3, with symbols.
 
 Found: a text already laid out keeps the colour it was drawn with, so changing palette live must ask the code editor to redraw.
+
+Verdict: strategy 2, with symbols; the table of values is in the resolution of #320.
