@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
@@ -76,7 +76,7 @@
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                   <Button Classes="tech-name" Content="{Binding Name}" Command="{Binding ChooseCommand}" HorizontalAlignment="Left" />
-                  <TextBlock Grid.Column="1" Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
+                  <p:Icon Grid.Column="1" Kind="check" Margin="6,0" Foreground="{StaticResource SuccessBrush}" IsVisible="{Binding IsSucceeded}" />
                   <TextBlock Grid.Column="2" Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" />
                   <TextBlock Grid.Column="3" Classes="state" Text="{Binding State}" />
                 </Grid>

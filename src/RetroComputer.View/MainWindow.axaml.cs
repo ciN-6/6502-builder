@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => FrameLoop.Stop();
         void Label()
         {
-            FormButton.Content = "Stratégie " + Look.Forms[Look.Form];
+            FormButton.Content = "Icônes " + Look.Forms[Look.Form];
             PaletteButton.Content = "Palette " + Look.Palettes[Look.Palette];
         }
         FormButton.Click += (_, _) => Look.Set(Look.Form + 1, Look.Palette);

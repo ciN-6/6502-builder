@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
@@ -33,7 +33,7 @@
         <DataTemplate x:DataType="panels:InstructionChoice">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="{Binding Name}" />
-            <TextBlock Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
+            <p:Icon Kind="check" Margin="6,0" Foreground="{StaticResource SuccessBrush}" IsVisible="{Binding IsSucceeded}" />
             <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="12" FontWeight="Bold"
                        Foreground="{StaticResource NewBrush}" VerticalAlignment="Center" />
           </StackPanel>
@@ -62,7 +62,7 @@
                           </MultiBinding>
                         </TextBlock.Text>
                       </TextBlock>
-                      <TextBlock DockPanel.Dock="Left" Classes="mark check" IsVisible="{Binding IsMet}" />
+                      <p:Icon Kind="check" DockPanel.Dock="Left" Margin="0,0,6,0" Foreground="{StaticResource SuccessBrush}" IsVisible="{Binding IsMet}" />
                       <TextBlock Classes="name" Text="{Binding Name}" MaxWidth="120" VerticalAlignment="Center" />
                       <screens:TrialCells Length="{Binding Length}" Progress="{Binding Progress}" VerticalAlignment="Center" IsVisible="{Binding IsOpen}" />
                     </DockPanel>
@@ -96,7 +96,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="panels:PartToPlaceViewModel">
                   <DockPanel Classes="part-to-place" Classes.complete="{Binding IsComplete}" HorizontalSpacing="6" Margin="0,1">
-                    <TextBlock DockPanel.Dock="Right" Classes="mark" Text="✓" IsVisible="{Binding IsComplete}" />
+                    <p:Icon Kind="check" DockPanel.Dock="Right" Margin="6,0,0,0" Foreground="{StaticResource SuccessBrush}" IsVisible="{Binding IsComplete}" />
                     <TextBlock DockPanel.Dock="Right" Classes="count">
                       <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0}/{1}">

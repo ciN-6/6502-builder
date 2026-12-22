@@ -18,7 +18,7 @@ namespace RetroComputer.View.Prototype;
 
 public static class Look
 {
-    public static readonly string[] Forms = ["1  Sens fixes", "2  Sens accordés", "3  Presque monochrome"];
+    public static readonly string[] Forms = ["1  Caractères", "2  Pixels fins", "3  Gros pixels"];
 
     private static readonly string[] MeaningKeys =
         ["RefusalBrush", "RefusalEdgeBrush", "DebtBrush", "ErrorBrush", "AnnouncementBrush", "NewsEdgeBrush", "NewBrush", "SelectionBrush", "HighlightBrush",
@@ -92,7 +92,7 @@ public static class Look
     public static void Mark(Control view)
     {
         view.Classes.Set("form-a", true);
-        for (var i = 0; i < Forms.Length; i++) view.Classes.Set("sens-" + (i + 1), i == Form);
+        for (var i = 0; i < Forms.Length; i++) view.Classes.Set("sens-" + (i + 1), i == 1);
         view.Classes.Set("symbols", Symbols);
         if (view is CareerView career) _view = career;
     }
@@ -103,7 +103,7 @@ public static class Look
         var colours = Colours[Palette].Select(Color.Parse).ToArray();
         for (var i = 0; i < Keys.Length; i++) ((SolidColorBrush)app.Resources[Keys[i]]!).Color = colours[i];
         ((SolidColorBrush)app.Resources["TabActiveBrush"]!).Color = colours[7];
-        for (var i = 0; i < MeaningKeys.Length; i++) ((SolidColorBrush)app.Resources[MeaningKeys[i]]!).Color = Color.Parse(Meanings[Form][Palette][i]);
+        for (var i = 0; i < MeaningKeys.Length; i++) ((SolidColorBrush)app.Resources[MeaningKeys[i]]!).Color = Color.Parse(Meanings[1][Palette][i]);
         var theme = app.Styles.OfType<FluentTheme>().First();
         Color Fade(byte a) => new(a, colours[5].R, colours[5].G, colours[5].B);
         var fluent = theme.Palettes[ThemeVariant.Dark];
@@ -148,6 +148,20 @@ public static class Look
         app.Resources["ScrollBarPanningThumbBackground"] = app.Resources["LineBrush"];
     }
 
+    /// <summary>The arrow of each drop-down list, in place of the theme's.</summary>
+    private static void Arrows()
+    {
+        foreach (var arrow in _view?.GetVisualDescendants().OfType<PathIcon>().Where(icon => icon.Name == "DropDownGlyph" && icon.IsVisible).ToList() ?? [])
+        {
+            if (arrow.Parent is not Grid grid) continue;
+            var icon = new Icon { Kind = "down", IsHitTestVisible = false, Margin = new Thickness(0, 0, 10, 0), Foreground = (IBrush)Application.Current!.Resources["AccentBrush"]!,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            Grid.SetColumn(icon, Grid.GetColumn(arrow));
+            grid.Children.Add(icon);
+            arrow.IsVisible = false;
+        }
+    }
+
     /// <summary>A demonstration career in a temporary folder: never the player's own.</summary>
     public static DataFolder Demo(string source)
     {
@@ -167,11 +181,11 @@ public static class Look
             {"panels":["core.tech-tree","core.shop"],"activePanel":"core.tech-tree","share":3}]},
           {"side":"Right","isOpen":true,"size":470,"groups":[
             {"panels":["core.instruction"],"activePanel":"core.instruction","share":1},
-            {"panels":["core.editor","core.calculator","core.datasheet"],"activePanel":"core.editor","share":1}]},
+            {"panels":["core.editor","core.datasheet"],"activePanel":"core.editor","share":1}]},
           {"side":"Top","isOpen":false,"size":220,"groups":[{"panels":["core.face.arduino-mega","core.face.programmer"],"activePanel":"core.face.arduino-mega","share":1}]},
           {"side":"Bottom","isOpen":true,"size":210,"groups":[
-            {"panels":["core.console"],"activePanel":"core.console","share":3},
-            {"panels":["core.opcode-sheet"],"activePanel":"core.opcode-sheet","share":2}]}
+            {"panels":["core.opcode-sheet","core.console"],"activePanel":"core.opcode-sheet","share":3},
+            {"panels":["core.calculator"],"activePanel":"core.calculator","share":2}]}
         ]
         """);
         File.WriteAllText(data.CareerFile("demo"), career.ToJsonString());
@@ -195,6 +209,7 @@ public static class Look
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 void Stage()
                 {
+                    Arrows();
                     // The meanings a player seldom sees together, forced on screen: nothing here is a rule of the game.
                     if (Messages)
                     {
@@ -216,19 +231,21 @@ public static class Look
             await Task.Delay(4000);
             Directory.CreateDirectory(shots);
             window.ShowBar(false);
-            for (var symbols = 0; symbols < 2; symbols++)
+            for (var symbols = 1; symbols < 2; symbols++)
             for (var form = 0; form < Forms.Length; form++)
             if (Environment.GetEnvironmentVariable("LOOK_ONLY") is not { } only || only == $"{form + 1}")
             for (var palette = 0; palette < 3; palette++)
             {
                 Set(form, palette);
                 Toggle(symbols == 1, true);
+                foreach (var box in _view!.GetVisualDescendants().OfType<CheckBox>()) if (box.Name == "SignedBox") box.IsChecked = true;
+                foreach (var scroll in _view!.GetVisualDescendants().OfType<ScrollViewer>()) scroll.Offset = default;
                 await Task.Delay(700);
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 var size = window.ClientSize;
                 using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
                 bitmap.Render(window);
-                bitmap.Save(Path.Combine(shots, $"{form + 1}-{new[] { "c64", "ambre", "atelier" }[palette]}{(symbols == 1 ? "-symboles" : "")}.png"), new PngBitmapEncoderOptions());
+                bitmap.Save(Path.Combine(shots, $"{form + 1}-{new[] { "c64", "ambre", "atelier" }[palette]}{""}.png"), new PngBitmapEncoderOptions());
             }
             quit();
         };

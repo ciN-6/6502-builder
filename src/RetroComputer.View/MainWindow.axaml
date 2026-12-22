@@ -14,7 +14,7 @@
       <TextBlock Text="PROTOTYPE" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" />
       <Button x:Name="FormButton" Background="Black" Foreground="White" />
       <Button x:Name="PaletteButton" Background="Black" Foreground="White" />
-      <TextBlock Text="F7 : stratégie    F8 : palette    F9 : symboles    F10 : messages" Foreground="White" VerticalAlignment="Center" />
+      <TextBlock Text="F7 : icônes    F8 : palette    F10 : messages" Foreground="White" VerticalAlignment="Center" />
     </StackPanel>
   </Border>
   <!-- The current screen, faded in over the previous one. -->

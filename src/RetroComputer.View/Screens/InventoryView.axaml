@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
@@ -44,7 +44,7 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal"><TextBlock Classes="sym hand" Text="► " /><TextBlock Classes="sym ref" Text="◄ " /><TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" /></StackPanel>
+                <StackPanel Orientation="Horizontal"><p:Icon Kind="hand" Classes="sym hand" Margin="0,0,6,0" Foreground="{StaticResource SelectionBrush}" /><p:Icon Kind="ref" Classes="sym ref" Margin="0,0,6,0" Foreground="{StaticResource HighlightBrush}" /><TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" /></StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
               </Grid>

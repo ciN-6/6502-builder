@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:drawers="using:RetroComputer.Presentation.Drawers"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
@@ -30,9 +30,9 @@
                 </Border>
                 <!-- The Zoom of the displayed tab: smaller, back to 100 %, larger. Hidden while the drawer is folded. -->
                 <StackPanel Classes="zoom-strip" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center">
-                  <Button Classes="zoom zoom-out" Content="&#x2212;" Command="{Binding ZoomOutCommand}" IsEnabled="{Binding CanZoomOut}" />
+                  <Button Classes="zoom zoom-out" Command="{Binding ZoomOutCommand}" IsEnabled="{Binding CanZoomOut}"><p:Icon Kind="minus" /></Button>
                   <Button Classes="zoom zoom-reset" Content="{Binding ActiveZoomText}" Command="{Binding ResetZoomCommand}" MinWidth="44" />
-                  <Button Classes="zoom zoom-in" Content="+" Command="{Binding ZoomInCommand}" IsEnabled="{Binding CanZoomIn}" />
+                  <Button Classes="zoom zoom-in" Command="{Binding ZoomInCommand}" IsEnabled="{Binding CanZoomIn}"><p:Icon Kind="plus" /></Button>
                 </StackPanel>
                 </StackPanel>
               </DataTemplate>

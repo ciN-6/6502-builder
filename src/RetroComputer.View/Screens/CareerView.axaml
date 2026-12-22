@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:p="using:RetroComputer.View.Prototype" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
@@ -70,15 +70,15 @@
                        Classes="pixel" Foreground="{StaticResource AccentBrush}" />
             <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-              <Button x:Name="UndoButton" Content="↶" Command="{Binding UndoCommand}"
-                      ToolTip.Tip="{Binding UndoTip.Text}" ToolTip.ShowOnDisabled="True" />
-              <Button x:Name="RedoButton" Content="↷" Command="{Binding RedoCommand}"
-                      ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True" />
+              <Button x:Name="UndoButton" Command="{Binding UndoCommand}"
+                      ToolTip.Tip="{Binding UndoTip.Text}" ToolTip.ShowOnDisabled="True"><p:Icon Kind="undo" /></Button>
+              <Button x:Name="RedoButton" Command="{Binding RedoCommand}"
+                      ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True"><p:Icon Kind="redo" /></Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <ToggleButton Classes="power" IsChecked="{Binding IsPowered}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="lamp" Width="12" Height="12" VerticalAlignment="Center" />
+                  <p:Icon Kind="power" On="{Binding IsPowered}" />
                   <TextBlock Text="{l:T core.ui.career.power}" />
                 </StackPanel>
               </ToggleButton>
@@ -95,19 +95,19 @@
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">
-                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Left" /></Border>
+                <p:Icon Kind="drawer-left" On="{Binding Drawers.Left.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="TopDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Top.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.top}">
-                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Top" /></Border>
+                <p:Icon Kind="drawer-top" On="{Binding Drawers.Top.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="BottomDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Bottom.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.bottom}">
-                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Bottom" /></Border>
+                <p:Icon Kind="drawer-bottom" On="{Binding Drawers.Bottom.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="RightDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Right.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.right}">
-                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Right" /></Border>
+                <p:Icon Kind="drawer-right" On="{Binding Drawers.Right.IsOpen}" />
               </ToggleButton>
             </StackPanel>
           </StackPanel>
@@ -128,7 +128,7 @@
           <Border x:Name="Announcement" Classes="notice" IsHitTestVisible="True" Padding="0" IsVisible="{Binding Announcement.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
                   Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource NewsEdgeBrush}">
-            <StackPanel Orientation="Horizontal"><TextBlock Classes="sym news" Text="★" Margin="12,0,0,0" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal"><p:Icon Kind="news" Foreground="{StaticResource NewsEdgeBrush}" Margin="12,0,0,0" />
             <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
                     Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="Bold" Cursor="Hand" /></StackPanel>
           </Border>
@@ -136,7 +136,7 @@
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
-            <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="sym alert" Text="!" VerticalAlignment="Center" /><TextBlock Text="{Binding Refusal.Text.Text}" VerticalAlignment="Center" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10"><Border Background="{StaticResource RefusalEdgeBrush}" Padding="2"><p:Icon Kind="alert" Foreground="{StaticResource InkBrush}" /></Border><TextBlock Text="{Binding Refusal.Text.Text}" VerticalAlignment="Center" /></StackPanel>
           </Border>
 
           <!-- What an undo or a redo just took back or made again. -->
@@ -148,14 +148,13 @@
 
           <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom">
-            <Button x:Name="ZoomInButton" Content="+" Command="{Binding Workbench.ZoomInCommand}"
-                    ToolTip.Tip="{l:T core.ui.career.zoom-in}" />
-            <Button x:Name="ZoomOutButton" Content="−" Command="{Binding Workbench.ZoomOutCommand}"
-                    ToolTip.Tip="{l:T core.ui.career.zoom-out}" />
+            <Button x:Name="ZoomInButton" Command="{Binding Workbench.ZoomInCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-in}"><p:Icon Kind="plus" /></Button>
+            <Button x:Name="ZoomOutButton" Command="{Binding Workbench.ZoomOutCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-out}"><p:Icon Kind="minus" /></Button>
             <Button x:Name="ZoomToFitButton" Command="{Binding Workbench.ZoomToFitCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-to-fit}">
-              <Path Data="M0,4 L0,0 L4,0 M8,0 L12,0 L12,4 M12,8 L12,12 L8,12 M4,12 L0,12 L0,8"
-                    Stroke="{StaticResource MutedBrush}" StrokeThickness="1.5" />
+              <p:Icon Kind="fit" />
             </Button>
           </StackPanel>
         </Panel>
