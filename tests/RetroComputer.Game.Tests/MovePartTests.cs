@@ -25,7 +25,7 @@ public sealed class MovePartTests : IDisposable
         driver.Send(id => new PlacePart(id, Board, TestParts.Board.Id, null, default));
         driver.Send(id => new PlacePart(id, Knob, TestParts.Knob.Id, "good", new WorkbenchPoint(2000, 0)));
         driver.Send(id => new SetControl(id, Knob, "mode", 2));
-        driver.Send(id => new AddWire(id, WireId, TestParts.Wire.Id, null, CircuitPoint.AtPin(Knob, 1), Hole("a1"), [new WorkbenchPoint(1000, 500)]));
+        driver.Send(id => new AddWire(id, WireId, TestParts.Wire.Id, null, CircuitPoint.AtPin(Knob, 1), Hole("a1"), [new WorkbenchPoint(1000, 500, true)]));
         driver.Send(id => new PlacePart(id, Moved, TestParts.Memory.Id, null, default, [new(1, Board, "a2"), new(2, Board, "b2")]));
         driver.Slice();
         driver.Career.MainWorkbench.Build.SetContent(Moved, [1, 2, 3, 4]);
@@ -42,7 +42,7 @@ public sealed class MovePartTests : IDisposable
         Assert.Equal(2, build.ControlValue(Knob, "mode"));
         Assert.True(build.TryGetWire(WireId, out var wire));
         Assert.Equal((CircuitPoint.AtPin(Knob, 1), Hole("a1")), (wire.From.First, wire.To.First));
-        Assert.Equal([new WorkbenchPoint(1000, 500)], wire.Bends);
+        Assert.Equal([new WorkbenchPoint(1000, 500, true)], wire.Bends);
         Assert.Equal([1, 2, 3, 4], build.Content(Moved).ToArray());
         Assert.Equal(inventory, driver.Career.Inventory.Count(TestParts.Knob.Id));
         Assert.True(build.IsFree(Board, "a2"));

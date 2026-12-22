@@ -833,7 +833,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         return true;
     }
 
-    private static WorkbenchPoint Shifted(WorkbenchPoint point, int dx, int dy) => new(point.XMils + dx, point.YMils + dy);
+    private static WorkbenchPoint Shifted(WorkbenchPoint point, int dx, int dy) => point with { XMils = point.XMils + dx, YMils = point.YMils + dy };
 
     private static (double X, double Y) Shifted((double X, double Y) point, int dx, int dy) => (point.X + dx, point.Y + dy);
 

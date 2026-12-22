@@ -106,8 +106,11 @@ public sealed record CircuitWire(int Id, IReadOnlyList<CircuitPoint> From, IRead
     public int Conductors => From.Count;
 }
 
-/// <summary>A point on the workbench, in thousandths of an inch.</summary>
-public readonly record struct WorkbenchPoint(int XMils, int YMils);
+/// <summary>
+/// A point on the workbench, in thousandths of an inch. As a Bend of a wire, <paramref name="Corner"/> true makes it a Corner:
+/// the wire turns sharply there instead of curving through it. Still a single point per Bend.
+/// </summary>
+public readonly record struct WorkbenchPoint(int XMils, int YMils, bool Corner = false);
 
 /// <summary>A point of the circuit that is on a net: a hole of a part, or a pin of a part.</summary>
 public readonly record struct CircuitPoint
