@@ -105,6 +105,39 @@ public sealed class FoldableExplanationViewTests
         Assert.Equal([false, true], Bodies(view).Select(b => b.IsVisible));
     }
 
+    private static IEnumerable<string?> Marks(ExplanationView view) =>
+        Toggles(view).Select(b => b.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("mark")).Text);
+
+    [AvaloniaFact]
+    public void Changing_OpenSections_keeps_the_same_controls_and_updates_visibility_and_marks()
+    {
+        var (_, view) = Show(true, open: [0]);
+        var bodies = Bodies(view).ToList();
+        var toggles = Toggles(view).ToList();
+        var blocks = view.Blocks.ToList();
+
+        view.OpenSections = ImmutableSortedSet.Create(1);
+        Render();
+
+        Assert.Equal(bodies, Bodies(view).ToList());
+        Assert.Equal(toggles, Toggles(view).ToList());
+        Assert.Equal(blocks, view.Blocks.ToList());
+        Assert.Equal([false, true], bodies.Select(b => b.IsVisible));
+        Assert.Equal(["▸", "▾"], Marks(view));
+    }
+
+    [AvaloniaFact]
+    public void Clicking_a_header_flips_its_mark()
+    {
+        var (window, view) = Show(true, open: [0]);
+
+        Click(window, Toggles(view).ElementAt(0));
+        Assert.Equal(["▸", "▸"], Marks(view));
+
+        Click(window, Toggles(view).ElementAt(1));
+        Assert.Equal(["▸", "▾"], Marks(view));
+    }
+
     [AvaloniaFact]
     public void Lists_inside_a_section_keep_their_numbering()
     {

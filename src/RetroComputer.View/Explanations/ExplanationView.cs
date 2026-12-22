@@ -35,6 +35,17 @@ public sealed class ExplanationView : UserControl
     private static readonly IBrush RuleBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x40));
 
     private readonly StackPanel _blocks = new() { Spacing = 10 };
+    private readonly List<SectionParts> _sections = [];
+
+    /// <summary>The body and the mark of a Section's header, kept to show it open or closed without building again.</summary>
+    private sealed record SectionParts(StackPanel Body, TextBlock Mark)
+    {
+        public void Set(bool open)
+        {
+            Body.IsVisible = open;
+            Mark.Text = open ? "▾" : "▸";
+        }
+    }
 
     public ExplanationView() => Content = _blocks;
 
@@ -74,13 +85,23 @@ public sealed class ExplanationView : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == DocumentProperty || change.Property == AreSectionsFoldableProperty || change.Property == OpenSectionsProperty)
+        if (change.Property == DocumentProperty || change.Property == AreSectionsFoldableProperty)
             Build();
+        else if (change.Property == OpenSectionsProperty)
+            ApplyOpenSections();
+    }
+
+    /// <summary>Shows the open Sections open and the others closed, in place: the controls built stay, with their scroll, selection and editors.</summary>
+    private void ApplyOpenSections()
+    {
+        for (var rank = 0; rank < _sections.Count; rank++)
+            _sections[rank].Set(OpenSections.Contains(rank));
     }
 
     private void Build()
     {
         _blocks.Children.Clear();
+        _sections.Clear();
         var rank = -1;
         StackPanel? body = null;
         foreach (var block in Document?.Blocks ?? [])
@@ -101,6 +122,7 @@ public sealed class ExplanationView : UserControl
     private Button SectionHeader(Heading heading, int rank, StackPanel body)
     {
         var mark = new TextBlock { Text = body.IsVisible ? "▾" : "▸", VerticalAlignment = VerticalAlignment.Center, Classes = { "mark" } };
+        _sections.Add(new SectionParts(body, mark));
         var title = Text(heading.Inlines, "heading2");
         title.IsHitTestVisible = false;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -116,8 +138,7 @@ public sealed class ExplanationView : UserControl
         toggle.Click += (_, _) =>
         {
             var open = !body.IsVisible;
-            body.IsVisible = open;
-            mark.Text = open ? "▾" : "▸";
+            _sections[rank].Set(open);
             SectionToggled?.Invoke(this, new SectionToggledEventArgs(rank, open));
         };
         return toggle;
