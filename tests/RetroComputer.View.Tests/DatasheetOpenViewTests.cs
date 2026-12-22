@@ -36,7 +36,8 @@ public sealed class DatasheetOpenViewTests : IDisposable
         _window.Height = 900;
         _window.Show();
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => Career.Workbench.Inventory.Items.Count == 4);
+        Buy(Career, Cpu);
+        Buy(Career, Breadboard);
         Render();
     }
 
@@ -100,7 +101,7 @@ public sealed class DatasheetOpenViewTests : IDisposable
         var tab = left.GetVisualDescendants().OfType<Border>()
             .Single(border => border.Classes.Contains("tab") && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Shop"));
         Click(_window, tab);
-        Until(() => left.GetVisualDescendants().OfType<ShopView>().Any() && Career.Shop.Items.Count == 4);
+        Until(() => left.GetVisualDescendants().OfType<ShopView>().Any() && Career.Shop.Items.Any(item => item.PartId == Cpu));
         Render();
         FoldDatasheetAway();
         var line = _window.GetVisualDescendants().OfType<Border>()
