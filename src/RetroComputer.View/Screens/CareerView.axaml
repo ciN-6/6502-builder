@@ -43,7 +43,7 @@
     <Style Selector="Border.notice">
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="14,9" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="2" />
       <Setter Property="BoxShadow" Value="0 6 20 0 #88000000" />
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
@@ -127,15 +127,16 @@
           <!-- Unlike a refusal, a click on it counts: it opens the tech it names. -->
           <Border x:Name="Announcement" Classes="notice" IsHitTestVisible="True" Padding="0" IsVisible="{Binding Announcement.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
-                  Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource SelectionBrush}">
+                  Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource NewsEdgeBrush}">
+            <StackPanel Orientation="Horizontal"><TextBlock Classes="sym news" Text="★" Margin="12,0,0,0" VerticalAlignment="Center" />
             <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
-                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="Bold" Cursor="Hand" />
+                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="Bold" Cursor="Hand" /></StackPanel>
           </Border>
 
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
-            <TextBlock Text="{Binding Refusal.Text.Text}" />
+            <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="sym alert" Text="!" VerticalAlignment="Center" /><TextBlock Text="{Binding Refusal.Text.Text}" VerticalAlignment="Center" /></StackPanel>
           </Border>
 
           <!-- What an undo or a redo just took back or made again. -->

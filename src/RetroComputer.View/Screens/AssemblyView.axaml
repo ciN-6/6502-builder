@@ -12,9 +12,9 @@
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
       <Button x:Name="AssembleButton" Content="{l:T core.ui.editor.assemble}" Command="{Binding AssembleCommand}"
               Padding="12,3" VerticalAlignment="Center" />
-      <Border x:Name="OutOfDate" IsVisible="{Binding IsOutOfDate}" Background="#3A3220" BorderBrush="{StaticResource HighlightBrush}"
+      <Border x:Name="OutOfDate" IsVisible="{Binding IsOutOfDate}" Background="{StaticResource WarningBackBrush}" BorderBrush="{StaticResource WarningBrush}"
               BorderThickness="1" CornerRadius="0" Padding="6,2" VerticalAlignment="Center">
-        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="12" Foreground="{StaticResource HighlightBrush}"
+        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="12" Foreground="{StaticResource WarningBrush}"
                    TextWrapping="Wrap" MaxWidth="260" />
       </Border>
       <TextBlock x:Name="Assembled" IsVisible="{Binding IsAssembled}" Text="{l:T core.ui.editor.assembled}" FontSize="12"
@@ -29,7 +29,7 @@
     </ItemsControl>
     <Border Background="{StaticResource WellBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="0" Padding="4">
       <ae:TextEditor x:Name="Source" FontFamily="{StaticResource MonospaceFont}" FontSize="14" ShowLineNumbers="True"
-                     Foreground="#D4D4D4" Background="Transparent" WordWrap="False" MinHeight="200"
+                     Foreground="{StaticResource TextBrush}" Background="Transparent" WordWrap="False" MinHeight="200"
                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
     </Border>
   </DockPanel>

@@ -29,12 +29,12 @@ public sealed class HexView : Control
     /// <summary>Where each part of a row starts, in characters: chip address, CPU address, first byte.</summary>
     private const int CpuColumn = 6, BytesColumn = 13;
 
-    private static readonly IBrush Text = Brushes.Gainsboro;
-    private static readonly IBrush Address = new SolidColorBrush(Color.Parse("#8A8F98"));
-    private static readonly IBrush CpuAddress = new SolidColorBrush(Color.Parse("#6A8FB8"));
-    private static readonly IBrush CursorFill = new SolidColorBrush(Color.Parse("#1E78E0"));
-    private static readonly IBrush CursorBlurred = new SolidColorBrush(Color.Parse("#3A3B40"));
-    private static readonly IBrush Pending = new SolidColorBrush(Color.Parse("#E0C060"));
+    private static readonly IBrush Text = (IBrush)Application.Current!.Resources["TextBrush"]!;
+    private static readonly IBrush Address = (IBrush)Application.Current!.Resources["AddressBrush"]!;
+    private static readonly IBrush CpuAddress = (IBrush)Application.Current!.Resources["CpuAddressBrush"]!;
+    private static readonly IBrush CursorFill = (IBrush)Application.Current!.Resources["LineBrush"]!;
+    private static readonly IBrush CursorBlurred = (IBrush)Application.Current!.Resources["EdgeBrush"]!;
+    private static readonly IBrush Pending = (IBrush)Application.Current!.Resources["WarningBrush"]!;
 
     private readonly Typeface _typeface;
     private double _charWidth, _rowHeight;

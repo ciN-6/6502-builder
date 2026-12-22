@@ -19,7 +19,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Border Background="Black" CornerRadius="0" Padding="8,6">
+  <Border Background="{StaticResource WellBrush}" CornerRadius="0" Padding="8,6">
    <Grid>
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto">
       <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}">

@@ -17,7 +17,7 @@
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     </Style>
     <Style Selector="DockPanel.part-to-place.complete TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -35,7 +35,7 @@
             <TextBlock Text="{Binding Name}" />
             <TextBlock Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
             <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="12" FontWeight="Bold"
-                       Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center" />
+                       Foreground="{StaticResource NewBrush}" VerticalAlignment="Center" />
           </StackPanel>
         </DataTemplate>
       </ComboBox.ItemTemplate>

@@ -1,4 +1,5 @@
-// PROTOTYPE, to throw away (#313): three forms x three palettes on the real career screen, switched live (F7, F8).
+// PROTOTYPE, to throw away (#320): three strategies for the colours that carry a meaning x three palettes, on the real career
+// screen in form A, switched live (F7 strategy, F8 palette, F9 symbols, F10 messages).
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +8,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using RetroComputer.Presentation.Localization;
+using RetroComputer.View.Screens;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Screens;
 
@@ -14,7 +18,44 @@ namespace RetroComputer.View.Prototype;
 
 public static class Look
 {
-    public static readonly string[] Forms = ["A  Cadres", "B  Barres", "C  Fenêtres", "D  Cadres + onglets"];
+    public static readonly string[] Forms = ["1  Sens fixes", "2  Sens accordés", "3  Presque monochrome"];
+
+    private static readonly string[] MeaningKeys =
+        ["RefusalBrush", "RefusalEdgeBrush", "DebtBrush", "ErrorBrush", "AnnouncementBrush", "NewsEdgeBrush", "NewBrush", "SelectionBrush", "HighlightBrush",
+         "LinkBrush", "ConsoleBrush", "SuccessBrush", "WarningBrush", "WarningBackBrush", "DisabledBrush",
+         "MnemonicBrush", "OperandBrush", "LabelBrush", "DirectiveBrush", "NumberBrush", "StringBrush", "CommentBrush", "AddressBrush", "CpuAddressBrush"];
+
+    // refusal back, refusal edge, debt, error, news back, news edge, new, selection, highlight, link, console, success, warning, warning back, disabled,
+    // mnemonic, operand, label, directive, number, string, comment, address, cpu address. By strategy, then palette (C64, Ambre, Atelier).
+    private static readonly string[] Fixed =
+        ["#3A1518", "#E8605A", "#FF7A70", "#FF7A70", "#14283A", "#5AA8E8", "#5AA8E8", "#5AA8E8", "#F0B030", "#6CB4FF", "#33FF66", "#4CD964", "#F0B030", "#3A3220", "#7E7E84",
+         "#6CB6FF", "#D4D4D4", "#E0C060", "#C586C0", "#B5CEA8", "#CE9178", "#8A8F98", "#8A8F98", "#6A8FB8"];
+    private static readonly string[][][] Meanings =
+    [
+        [Fixed, Fixed, Fixed],
+        [
+            ["#3A1630", "#F07080", "#FF8A90", "#FF8A90", "#143048", "#8AE0E6", "#8AE0E6", "#D9D6FF", "#FFA860", "#8AE0E6", "#9AE29B", "#9AE29B", "#FFA860", "#33233A", "#6660A8",
+             "#8AE0E6", "#D9D6FF", "#EDF171", "#E0A0F0", "#9AE29B", "#FFB080", "#8A84C8", "#8A84C8", "#A29CE0"],
+            ["#3A120A", "#FF6A4A", "#FF7A5C", "#FF7A5C", "#16281C", "#8FC8B8", "#8FC8B8", "#F5DDB0", "#FFF0C0", "#8FC8B8", "#FFB000", "#B8D060", "#FFF0C0", "#33270F", "#80632F",
+             "#FFB000", "#F5DDB0", "#FFE9A0", "#E89070", "#B8D060", "#8FC8B8", "#9A7A40", "#9A7A40", "#BE9650"],
+            ["#33191A", "#D9655B", "#F08070", "#F08070", "#18282E", "#6FB3C8", "#6FB3C8", "#E6E4DC", "#F0A040", "#7FC4DA", "#8FD08A", "#8FD08A", "#F0A040", "#33291A", "#6E7076",
+             "#7FC4DA", "#E6E4DC", "#E0C060", "#C79AC8", "#A9CFA0", "#D9A080", "#84878E", "#84878E", "#A8A9AC"],
+        ],
+        [
+            ["#1C1B3A", "#FF7A84", "#FF7A84", "#FF7A84", "#1C1B3A", "#EDF171", "#EDF171", "#D9D6FF", "#EDF171", "#EDF171", "#D9D6FF", "#EDF171", "#EDF171", "#1C1B3A", "#6660A8",
+             "#EDF171", "#D9D6FF", "#A29CE0", "#A29CE0", "#D9D6FF", "#D9D6FF", "#7C70DA", "#7C70DA", "#A29CE0"],
+            ["#19140C", "#FF6A4A", "#FF6A4A", "#FF6A4A", "#19140C", "#FFB000", "#FFB000", "#F5DDB0", "#FFB000", "#FFB000", "#FFB000", "#FFB000", "#FFB000", "#19140C", "#80632F",
+             "#FFB000", "#F5DDB0", "#BE9650", "#BE9650", "#F5DDB0", "#F5DDB0", "#A8741A", "#A8741A", "#BE9650"],
+            ["#212224", "#E8705F", "#E8705F", "#E8705F", "#212224", "#E0C060", "#E0C060", "#E6E4DC", "#E0C060", "#E0C060", "#E6E4DC", "#E0C060", "#E0C060", "#212224", "#6E7076",
+             "#E0C060", "#E6E4DC", "#A8A9AC", "#A8A9AC", "#E6E4DC", "#E6E4DC", "#84878E", "#84878E", "#A8A9AC"],
+        ],
+    ];
+
+    public static bool Symbols { get; private set; }
+    public static bool Messages { get; private set; } = true;
+    private static CareerView? _view;
+
+    public static void Toggle(bool symbols, bool messages) { Symbols = symbols; Messages = messages; Changed?.Invoke(); }
     public static readonly string[] Palettes = ["1  C64", "2  Ambre", "3  Atelier"];
 
     // panel, strip, edge, line, accent, text, muted, tab hover, well, backdrop, light bevel, dark bevel, ink (text on accent or line)
@@ -30,7 +71,7 @@ public static class Look
 
     public static int Form { get; private set; }
     public static int Palette { get; private set; }
-    public static string FormClass => "form-" + "abcd"[Form];
+    
     public static event Action? Changed;
 
     public static void Set(int form, int palette)
@@ -38,13 +79,22 @@ public static class Look
         Form = (form + Forms.Length) % Forms.Length;
         Palette = (palette + Palettes.Length) % Palettes.Length;
         Apply();
+        // Text already laid out keeps the colour it was drawn with: ask for it again.
+        foreach (var visual in _view?.GetVisualDescendants().ToList() ?? [])
+        {
+            if (visual is AvaloniaEdit.Rendering.TextView code) code.Redraw();
+            visual.InvalidateVisual();
+        }
         Changed?.Invoke();
     }
 
     /// <summary>Marks a view with the current form, so its styles pick it.</summary>
     public static void Mark(Control view)
     {
-        foreach (var name in "abcd") view.Classes.Set("form-" + name, "form-" + name == FormClass);
+        view.Classes.Set("form-a", true);
+        for (var i = 0; i < Forms.Length; i++) view.Classes.Set("sens-" + (i + 1), i == Form);
+        view.Classes.Set("symbols", Symbols);
+        if (view is CareerView career) _view = career;
     }
 
     public static void Apply()
@@ -53,8 +103,7 @@ public static class Look
         var colours = Colours[Palette].Select(Color.Parse).ToArray();
         for (var i = 0; i < Keys.Length; i++) ((SolidColorBrush)app.Resources[Keys[i]]!).Color = colours[i];
         ((SolidColorBrush)app.Resources["TabActiveBrush"]!).Color = colours[7];
-        ((SolidColorBrush)app.Resources["SelectionBrush"]!).Color = colours[3];
-        ((SolidColorBrush)app.Resources["HighlightBrush"]!).Color = colours[4];
+        for (var i = 0; i < MeaningKeys.Length; i++) ((SolidColorBrush)app.Resources[MeaningKeys[i]]!).Color = Color.Parse(Meanings[Form][Palette][i]);
         var theme = app.Styles.OfType<FluentTheme>().First();
         Color Fade(byte a) => new(a, colours[5].R, colours[5].G, colours[5].B);
         var fluent = theme.Palettes[ThemeVariant.Dark];
@@ -108,13 +157,16 @@ public static class Look
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile("demo", "main"));
         var career = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "career.json")))!;
         career["inventory"] = JsonNode.Parse("""[{"part":"core.wire","count":20},{"part":"core.led","count":3},{"part":"core.resistor-220","count":8},{"part":"core.74hc00","count":1},{"part":"core.push-button","count":2}]""");
+        career["money"] = -1250;
+        career["editorSource"] = "; Hello, one line\nPORTB = $6000\n        .org $8000\nreset:  LDA #%11111111\n        STA PORTB\n        LDX #0\nloop:   LDA text,X\n        BEQ halt\n        STAA PORTB\n        INX\n        JMP loop\nhalt:   JMP halt\ntext:   .asciiz \"Hello\"\n";
+        career["editorOutOfDate"] = true;
         career["drawers"] = JsonNode.Parse("""
         [
           {"side":"Left","isOpen":true,"size":300,"groups":[
             {"panels":["core.inventory"],"activePanel":"core.inventory","share":2},
-            {"panels":["core.shop"],"activePanel":"core.shop","share":3}]},
+            {"panels":["core.tech-tree","core.shop"],"activePanel":"core.tech-tree","share":3}]},
           {"side":"Right","isOpen":true,"size":470,"groups":[
-            {"panels":["core.instruction","core.tech-tree"],"activePanel":"core.instruction","share":1},
+            {"panels":["core.instruction"],"activePanel":"core.instruction","share":1},
             {"panels":["core.editor","core.calculator","core.datasheet"],"activePanel":"core.editor","share":1}]},
           {"side":"Top","isOpen":false,"size":220,"groups":[{"panels":["core.face.arduino-mega","core.face.programmer"],"activePanel":"core.face.arduino-mega","share":1}]},
           {"side":"Bottom","isOpen":true,"size":210,"groups":[
@@ -138,23 +190,45 @@ public static class Look
             {
                 career.Instruction.Choose("core.hello-one-line");
                 career.IsPowered = true;
+                career.Editor.ShowAssemblyCommand.Execute(null);
+                career.Editor.Assembly!.AssembleCommand.Execute(null);
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                void Stage()
+                {
+                    // The meanings a player seldom sees together, forced on screen: nothing here is a rule of the game.
+                    if (Messages)
+                    {
+                        career.Announcement.Show(new Message("core.ui.career.tech-unlocked", MessageArgument.Raw("tech", career.TechTree.Techs[1].Name)));
+                        career.Refusal.Show(new Message("core.rejected.hole-occupied", MessageArgument.Raw("hole", "a12")));
+                    }
+                    else { career.Announcement.Hide(); career.Refusal.Hide(); }
+                    career.TechTree.Techs[1].GetType().GetProperty("IsNew")!.SetValue(career.TechTree.Techs[1], true);
+                    var items = _view?.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("inventory-item")).ToList() ?? [];
+                    if (items.Count > 2) { items[1].Classes.Set("in-hand", true); items[2].Classes.Set("highlighted", true); }
+                }
+                timer.Tick += (_, _) => Stage();
+                Changed += Stage;
+                Stage();
+                timer.Start();
                 career.Workbench.ZoomToFitCommand.Execute(null);
             }
             if (shots is null) return;
             await Task.Delay(4000);
             Directory.CreateDirectory(shots);
             window.ShowBar(false);
-            var onlyLast = Environment.GetEnvironmentVariable("LOOK_LAST") is not null;
-            for (var form = onlyLast ? 3 : 0; form < Forms.Length; form++)
+            for (var symbols = 0; symbols < 2; symbols++)
+            for (var form = 0; form < Forms.Length; form++)
+            if (Environment.GetEnvironmentVariable("LOOK_ONLY") is not { } only || only == $"{form + 1}")
             for (var palette = 0; palette < 3; palette++)
             {
                 Set(form, palette);
-                await Task.Delay(1500);
+                Toggle(symbols == 1, true);
+                await Task.Delay(700);
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 var size = window.ClientSize;
                 using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
                 bitmap.Render(window);
-                bitmap.Save(Path.Combine(shots, $"{"ABCD"[form]}{palette + 1}.png"), new PngBitmapEncoderOptions());
+                bitmap.Save(Path.Combine(shots, $"{form + 1}-{new[] { "c64", "ambre", "atelier" }[palette]}{(symbols == 1 ? "-symboles" : "")}.png"), new PngBitmapEncoderOptions());
             }
             quit();
         };

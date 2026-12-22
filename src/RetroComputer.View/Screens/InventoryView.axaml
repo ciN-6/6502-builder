@@ -13,7 +13,7 @@
       <Setter Property="Padding" Value="8,6" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="2" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
@@ -44,7 +44,7 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal"><TextBlock Classes="sym hand" Text="► " /><TextBlock Classes="sym ref" Text="◄ " /><TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" /></StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
               </Grid>

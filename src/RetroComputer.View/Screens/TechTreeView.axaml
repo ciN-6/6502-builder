@@ -38,7 +38,7 @@
     <Style Selector="TextBlock.new">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="{StaticResource HighlightBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource NewBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>

@@ -31,6 +31,23 @@
     <SolidColorBrush x:Key="RefusalEdgeBrush" Color="#C0504D" />
     <SolidColorBrush x:Key="DebtBrush" Color="#F06060" />
     <SolidColorBrush x:Key="ConsoleBrush" Color="#33FF66" />
+    <SolidColorBrush x:Key="NewsEdgeBrush" Color="#888888" />
+    <SolidColorBrush x:Key="NewBrush" Color="#888888" />
+    <SolidColorBrush x:Key="LinkBrush" Color="#888888" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#888888" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#888888" />
+    <SolidColorBrush x:Key="WarningBackBrush" Color="#888888" />
+    <SolidColorBrush x:Key="DisabledBrush" Color="#888888" />
+    <SolidColorBrush x:Key="MnemonicBrush" Color="#888888" />
+    <SolidColorBrush x:Key="OperandBrush" Color="#888888" />
+    <SolidColorBrush x:Key="LabelBrush" Color="#888888" />
+    <SolidColorBrush x:Key="DirectiveBrush" Color="#888888" />
+    <SolidColorBrush x:Key="NumberBrush" Color="#888888" />
+    <SolidColorBrush x:Key="StringBrush" Color="#888888" />
+    <SolidColorBrush x:Key="CommentBrush" Color="#888888" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#888888" />
+    <SolidColorBrush x:Key="AddressBrush" Color="#888888" />
+    <SolidColorBrush x:Key="CpuAddressBrush" Color="#888888" />
     <SolidColorBrush x:Key="ArduinoBrush" Color="#00708A" />
     <FontFamily x:Key="MonospaceFont">avares://RetroComputer.View/Prototype/Fonts#JetBrains Mono</FontFamily>
     <FontFamily x:Key="PixelFont">avares://RetroComputer.View/Prototype/Fonts/unscii-16.ttf#unscii</FontFamily>
@@ -57,7 +74,7 @@
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
     <Style Selector="TextBlock.check">
       <Setter Property="Text" Value="✓" />
-      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <!-- The header of a foldable Section of an explanation: a plain row, not a button. -->

@@ -13,14 +13,14 @@ public sealed class SourceColorizer : DocumentColorizingTransformer
 {
     private static readonly IReadOnlyDictionary<SegmentKind, IBrush> Brushes = new Dictionary<SegmentKind, IBrush>
     {
-        [SegmentKind.Mnemonic] = new SolidColorBrush(Color.FromRgb(0x6C, 0xB6, 0xFF)),
-        [SegmentKind.Operand] = new SolidColorBrush(Color.FromRgb(0xD4, 0xD4, 0xD4)),
-        [SegmentKind.Label] = new SolidColorBrush(Color.FromRgb(0xE0, 0xC0, 0x60)),
-        [SegmentKind.Directive] = new SolidColorBrush(Color.FromRgb(0xC5, 0x86, 0xC0)),
-        [SegmentKind.Number] = new SolidColorBrush(Color.FromRgb(0xB5, 0xCE, 0xA8)),
-        [SegmentKind.String] = new SolidColorBrush(Color.FromRgb(0xCE, 0x91, 0x78)),
-        [SegmentKind.Comment] = new SolidColorBrush(Color.FromRgb(0x7F, 0x84, 0x8E)),
-        [SegmentKind.Error] = new SolidColorBrush(Color.FromRgb(0xF0, 0x70, 0x70)),
+        [SegmentKind.Mnemonic] = (IBrush)Avalonia.Application.Current!.Resources["MnemonicBrush"]!,
+        [SegmentKind.Operand] = (IBrush)Avalonia.Application.Current!.Resources["OperandBrush"]!,
+        [SegmentKind.Label] = (IBrush)Avalonia.Application.Current!.Resources["LabelBrush"]!,
+        [SegmentKind.Directive] = (IBrush)Avalonia.Application.Current!.Resources["DirectiveBrush"]!,
+        [SegmentKind.Number] = (IBrush)Avalonia.Application.Current!.Resources["NumberBrush"]!,
+        [SegmentKind.String] = (IBrush)Avalonia.Application.Current!.Resources["StringBrush"]!,
+        [SegmentKind.Comment] = (IBrush)Avalonia.Application.Current!.Resources["CommentBrush"]!,
+        [SegmentKind.Error] = (IBrush)Avalonia.Application.Current!.Resources["ErrorBrush"]!,
     };
 
     private static readonly TextDecorationCollection ErrorUnderline =
@@ -28,7 +28,7 @@ public sealed class SourceColorizer : DocumentColorizingTransformer
         new TextDecoration
         {
             Location = TextDecorationLocation.Underline,
-            Stroke = new SolidColorBrush(Color.FromRgb(0xF0, 0x50, 0x50)),
+            Stroke = (IBrush)Avalonia.Application.Current!.Resources["ErrorBrush"]!,
             StrokeThickness = 1.5,
         },
     ];

@@ -629,4 +629,13 @@
     <Setter Property="Margin" Value="6,0,6,6" />
     <Setter Property="Padding" Value="12,12,10,8" />
   </Style>
+  <!-- #320: symbols, and what each strategy does to a disabled button, a selection and "new". -->
+  <Style Selector="TextBlock.sym"><Setter Property="IsVisible" Value="False" /><Setter Property="FontFamily" Value="{StaticResource PixelFont}" /><Setter Property="FontSize" Value="16" /><Setter Property="p:Pixel.Sharp" Value="True" /></Style>
+  <Style Selector="views|CareerView.symbols TextBlock.sym.alert"><Setter Property="IsVisible" Value="True" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="Background" Value="{StaticResource RefusalEdgeBrush}" /><Setter Property="Padding" Value="6,0" /></Style>
+  <Style Selector="views|CareerView.symbols TextBlock.sym.news"><Setter Property="IsVisible" Value="True" /><Setter Property="Foreground" Value="{StaticResource NewsEdgeBrush}" /></Style>
+  <Style Selector="views|CareerView.symbols Border.inventory-item.in-hand TextBlock.sym.hand"><Setter Property="IsVisible" Value="True" /><Setter Property="Foreground" Value="{StaticResource SelectionBrush}" /></Style>
+  <Style Selector="views|CareerView.symbols Border.inventory-item.highlighted TextBlock.sym.ref"><Setter Property="IsVisible" Value="True" /><Setter Property="Foreground" Value="{StaticResource HighlightBrush}" /></Style>
+  <Style Selector="views|CareerView.sens-2 TextBlock.new, views|CareerView.sens-3 TextBlock.new"><Setter Property="Background" Value="{StaticResource NewBrush}" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="Padding" Value="4,0" /></Style>
+  <Style Selector="views|CareerView.sens-2 Button:not(.zoom):not(.section-toggle):not(.tech-name):disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource DisabledBrush}" /><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" /><Setter Property="Opacity" Value="1" /></Style>
+  <Style Selector="views|CareerView.sens-3 Button:not(.zoom):not(.section-toggle):not(.tech-name):disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Foreground" Value="{StaticResource DisabledBrush}" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="Opacity" Value="1" /></Style>
 </Styles>

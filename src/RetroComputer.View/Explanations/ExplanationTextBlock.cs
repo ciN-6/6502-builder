@@ -18,7 +18,7 @@ public sealed class ExplanationTextBlock : SelectableTextBlock
 {
     private static readonly FontFamily Monospace = (FontFamily)Avalonia.Application.Current!.Resources["MonospaceFont"]!;
     private static readonly IBrush CodeBackground = (IBrush)Avalonia.Application.Current!.Resources["WellBrush"]!;
-    private static readonly IBrush ReferenceBrush = new SolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xFF));
+    private static readonly IBrush ReferenceBrush = (IBrush)Avalonia.Application.Current!.Resources["LinkBrush"]!;
 
     private readonly List<(int Start, int End, ReferenceTarget Target)> _references = [];
     private readonly StringBuilder _text = new();
