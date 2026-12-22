@@ -201,7 +201,8 @@
   "core.part.potentiometer-10k.angle": "Bouton",
   "core.format.character.space": "espace",
   "core.validation.scrolling-message": "Message défilant",
-  "core.scrolling-message.gap.unreadable": "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.",
-  "core.scrolling-message.gap.character": "caractère attendu à l'écran : {expected, char} ; caractère vu : {received, char}.",
-  "core.scrolling-message.gap.duration": "chaque fenêtre devait rester {expected} ms avant la suivante ; durée vue : {received} ms."
+  "core.lcd.gap.unreadable": "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.",
+  "core.lcd.gap.character": "caractère attendu à l'écran : {expected, char} ; caractère vu : {received, char}.",
+  "core.scrolling-message.gap.duration": "chaque fenêtre devait rester {expected} ms avant la suivante ; durée vue : {received} ms.",
+  "core.validation.whole-message": "Message entier"
 }

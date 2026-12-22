@@ -64,7 +64,7 @@ public sealed class ScrollingMessageValidation : IValidation
     }
 
     /// <summary>Whether the screen shows this character as itself: the ASCII block of its table but the yen sign at <c>5C</c> and the arrows after <c>7D</c>.</summary>
-    public static bool Shows(char character) => character is >= (char)0x20 and <= (char)0x7D && character != '\\';
+    public static bool Shows(char character) => LcdJudging.Shows(character);
 
     /// <inheritdoc/>
     public int TrialLength => _message.Length - Lcd8x1.Columns;
@@ -100,7 +100,7 @@ public sealed class ScrollingMessageJudge : IJudge
     public const long WindowNanoseconds = 250_000_000;
 
     /// <summary>The gaps it keeps: the screen is not readable (expected 1, received 0), the character expected and seen, the milliseconds expected and seen.</summary>
-    public const string UnreadableGap = "core.scrolling-message.gap.unreadable", CharacterGap = "core.scrolling-message.gap.character",
+    public const string UnreadableGap = LcdJudging.UnreadableGap, CharacterGap = LcdJudging.CharacterGap,
         DurationGap = "core.scrolling-message.gap.duration";
 
     private static readonly int CharsOffset = Lcd8x1.Reading.Offset("chars");
@@ -131,7 +131,7 @@ public sealed class ScrollingMessageJudge : IJudge
         if (reading.Length < Lcd8x1.Reading.Size) return;
 
         var contrast = reading[ContrastOffset];
-        var readable = reading[OnOffset] >= 1 && contrast >= LcdContrast.PaleVolts && contrast <= LcdContrast.GhostVolts;
+        var readable = LcdJudging.IsReadable(reading[OnOffset], contrast);
 
         var changed = !_seen || readable != _lastReadable;
         for (var cell = 0; cell < Lcd8x1.Columns; cell++)

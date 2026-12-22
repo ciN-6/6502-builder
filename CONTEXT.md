@@ -212,6 +212,10 @@ _Avoid_: Brightness, backlight
 An LCD that is powered, has its display on and a contrast from 4.2 V to 4.6 V: what a validation counts of what it shows. A judge reads it from the LCD's Reading, never from its pins; turning the potentiometer out of that range makes the screen unreadable and breaks a trial that was open, and turning back does not resume it.
 _Avoid_: Visible, legible
 
+**Whole message**:
+What the Whole message validation expects of an 8×2 LCD: each line of the message at the start of its own row, the other cells empty. A work unit is a character showing in its place, in any order; a wrong or erased character breaks the trial, and a screen that is not readable counts for nothing, so a contrast set after the writing completes the trial at once.
+_Avoid_: Full text
+
 **Busy flag**:
 The bit of an LCD's status, read with RS low and R/W high, that is 1 while the controller works on its last instruction; with it the address counter is read.
 _Avoid_: Ready bit

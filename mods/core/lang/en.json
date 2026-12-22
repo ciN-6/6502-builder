@@ -407,7 +407,8 @@
   "core.ui.opcode-sheet.mode.stack": "Stack",
   "core.format.character.space": "space",
   "core.validation.scrolling-message": "Scrolling message",
-  "core.scrolling-message.gap.unreadable": "the screen is not readable: the display must be on and the contrast, `VDD − V0`, from 4.2 V to 4.6 V.",
-  "core.scrolling-message.gap.character": "expected the character {expected, char} on the screen and saw {received, char}.",
-  "core.scrolling-message.gap.duration": "expected each window to stay {expected} ms before the next and saw {received} ms."
+  "core.lcd.gap.unreadable": "the screen is not readable: the display must be on and the contrast, `VDD − V0`, from 4.2 V to 4.6 V.",
+  "core.lcd.gap.character": "expected the character {expected, char} on the screen and saw {received, char}.",
+  "core.scrolling-message.gap.duration": "expected each window to stay {expected} ms before the next and saw {received} ms.",
+  "core.validation.whole-message": "Whole message"
 }
