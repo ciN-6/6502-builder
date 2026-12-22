@@ -164,7 +164,6 @@ public sealed class RomViewTests : IDisposable
             ["inventory"] = new JsonObject { [Rom] = 1, [Nand] = 1, [Via] = 1, ["core.wire"] = 80 },
             ["unlockedTechs"] = new JsonArray("core.hard-wired-nop", "core.rom-full-of-instructions"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
-            ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
         };
         var workbench = new JsonObject

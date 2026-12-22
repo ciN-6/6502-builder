@@ -19,10 +19,10 @@ public sealed class ShopTests
         unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro"), new UnlockedPart(TestParts.Wire.Id, Sale: SaleMoment.Unlock), new UnlockedPart(TestParts.Lever.Id, Sale: SaleMoment.Unlock)],
         source: "test/techs/opening.json");
 
-    /// <summary>Unlocked once a wire is drawn: pays 20.00.</summary>
+    /// <summary>Unlocked once <see cref="Opening"/> has succeeded: pays 20.00.</summary>
     private static readonly TechData Paying = new(
         "test.paying", "test.tech.paying",
-        unlockConditions: [new PartPlaced(TestParts.Inverter.Id)],
+        unlockConditions: [new SucceededTech("test.opening")],
         money: new Money(2000),
         source: "test/techs/paying.json");
 
@@ -209,15 +209,16 @@ public sealed class ShopTests
     [Fact]
     public void A_tech_unlocked_in_debt_clears_the_debt_first()
     {
-        var driver = Driver(0, Opening, Paying);
-        driver.Send(id => new Buy(id, TestParts.Wire.Id, null, 100));
-        Assert.Equal(new Money(300 - 1000), driver.Slice().Career.Money);
+        var techs = TestTechs.Tree(Opening, Paying);
+        var career = new Career(new Money(-700));
+        career.RestoreUnlocked(Opening.Id);
+        Assert.Empty(career.UnlockReadyTechs(techs));
 
-        driver.Send(id => new PlacePart(id, 5, TestParts.Inverter.Id, null, default));
-        var snapshot = driver.Slice();
+        career.MeetCondition(Opening, Opening.SuccessConditions[0], [new("work-units-per-second", 1)]);
+        var unlocked = career.UnlockReadyTechs(techs);
 
-        Assert.Contains("test.paying", snapshot.Career.UnlockedTechs);
-        Assert.Equal(new Money(-700 + 2000), snapshot.Career.Money);
+        Assert.Equal([Paying], unlocked);
+        Assert.Equal(new Money(-700 + 2000), career.Money);
     }
 
     [Fact]

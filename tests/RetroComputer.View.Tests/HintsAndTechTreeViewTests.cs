@@ -200,7 +200,6 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
                     ["values"] = new JsonObject { ["core.nop"] = new JsonObject { ["work-units-per-second"] = 2.5 } },
                 },
             },
-            ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
         };
         var workbench = new JsonObject { ["schemaVersion"] = 1, ["parts"] = new JsonArray(), ["wires"] = new JsonArray(), ["controls"] = new JsonArray() };

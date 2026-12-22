@@ -363,14 +363,7 @@ public static class ModLoader
         var read = Read(file, ModFilesContext.Default.TechFile);
         var conditions = new List<UnlockCondition>();
         foreach (var condition in read.UnlockConditions ?? [])
-        {
-            conditions.Add((condition.PartPlaced, condition.Succeeded) switch
-            {
-                ({ } part, null) => new PartPlaced(part),
-                (null, { } tech) => new SucceededTech(tech),
-                _ => throw new ModLoadException(file, "an unlock condition is either a part placed (partPlaced) or a tech succeeded (succeeded)."),
-            });
-        }
+            conditions.Add(new SucceededTech(condition.Succeeded));
 
         try
         {

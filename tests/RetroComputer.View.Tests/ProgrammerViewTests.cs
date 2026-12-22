@@ -120,7 +120,6 @@ public sealed class ProgrammerViewTests : IDisposable
             ["inventory"] = new JsonObject { ["core.wire"] = 80 },
             ["unlockedTechs"] = new JsonArray("core.hard-wired-nop", "core.rom-full-of-instructions"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
-            ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
             ["editor"] = Convert.ToBase64String(image),
         };

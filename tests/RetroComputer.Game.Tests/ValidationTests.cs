@@ -50,39 +50,9 @@ public sealed class ValidationTests : IDisposable
         driver.Slice();
     }
 
-    /// <summary>A tech that carries the count validation and waits for a part to be placed: locked until then.</summary>
+    /// <summary>A tech that carries the count validation and waits for <see cref="Validated"/> to succeed: locked until then.</summary>
     private static readonly TechData Locked = new(
-        "test.locked", "test.tech.locked", [new PartPlaced(TestParts.High.Id)], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0)], source: "locked.json");
-
-    [Fact]
-    public void A_validation_whose_tech_is_locked_judges_nothing_and_records_nothing()
-    {
-        var driver = Driver(techs: Locked);
-        PlaceMeterAndPowerOn(driver);
-
-        var running = driver.Slice(TimeSpan.FromMilliseconds(5));
-
-        Assert.Empty(driver.Loop.Runs);
-        Assert.Equal((0, 0), Trial(running));
-        Assert.Empty(running.Career.Records);
-        Assert.Empty(driver.Career.RecordsOf(Locked.Id));
-    }
-
-    [Fact]
-    public void A_validation_judges_once_its_tech_unlocks_while_the_build_runs()
-    {
-        var driver = Driver(techs: Locked);
-        PlaceMeterAndPowerOn(driver);
-        Assert.Equal((0, 0), Trial(driver.Slice(TimeSpan.FromMilliseconds(2))));
-
-        driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
-        var unlocked = driver.Slice(TimeSpan.FromMilliseconds(1));
-        Assert.Contains(Locked.Id, unlocked.Career.UnlockedTechs);
-        // The judge started with the unlock, 1 ms before this slice ended.
-        Assert.Single(driver.Loop.Runs);
-        Assert.Equal(1000, Trial(unlocked).Progress);
-        Assert.Equal(2000, Trial(driver.Slice(TimeSpan.FromMilliseconds(1))).Progress);
-    }
+        "test.locked", "test.tech.locked", [new SucceededTech(Validated.Id)], successConditions: [new SuccessCondition(Ticks.Id, "work-units-per-second", 0)], source: "locked.json");
 
     [Fact]
     public void A_tech_unlocking_a_second_validation_leaves_the_trial_of_the_first_running()
@@ -296,16 +266,9 @@ public sealed class ValidationTests : IDisposable
         var driver = Driver(techs: [Locked, Validated]);
         PlaceMeterAndPowerOn(driver);
         driver.Slice(TimeSpan.FromMilliseconds(4));
-        // Only the unlocked tech succeeds with the trial; the locked one is not told.
-        Assert.Equal([new TechSucceeded(Validated.Id, Validated.NameKey)], driver.Events().OfType<TechSucceeded>());
-        Assert.Empty(driver.Loop.Runs);
-
-        driver.Send(id => new PlacePart(id, Meter + 1, TestParts.High.Id, null, new WorkbenchPoint(0, 500)));
-        driver.Slice(TimeSpan.FromMilliseconds(1));
-
+        // Only the unlocked tech succeeds with the trial; the locked one is not told, and unlocks with that success.
         var events = driver.Events();
-        Assert.Contains(new TechUnlocked(Locked.Id, Locked.NameKey), events);
-        Assert.Empty(events.OfType<TechSucceeded>());
+        Assert.Equal([new TechUnlocked(Locked.Id, Locked.NameKey, new TechSucceeded(Validated.Id, Validated.NameKey))], events.OfType<TechUnlocked>().Where(each => each.TechId == Locked.Id));
         Assert.Single(driver.Loop.Runs);
 
         driver.Slice(TimeSpan.FromMilliseconds(3));

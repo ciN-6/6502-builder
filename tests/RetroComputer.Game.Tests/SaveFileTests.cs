@@ -35,7 +35,6 @@ public sealed class SaveFileTests : IDisposable
         career.MainWorkbench.LastSeed = 0xDEAD_BEEF_0000_0001;
         career.Inventory.Add(TestParts.Knob.Id, "good", 2);
         career.UnlockReadyTechs(TestTechs.Tree(TestTechs.Start));
-        career.PartPlaced(career.MainWorkbench, TestParts.High.Id, TestTechs.Tree(TestTechs.HighAndLow));
         career.DrawerLayout = new DrawerLayout([
             DrawerState.Single(DrawerSide.Left, ["core.tech", "core.inventory"], "core.tech", false, 333),
             DrawerState.Single(DrawerSide.Bottom, ["core.console"], null, true, 180),
@@ -51,14 +50,13 @@ public sealed class SaveFileTests : IDisposable
         var wires = workbench.Build.Wires.Select(wire =>
             $"{wire.Id} {wire.PartId} {wire.Grade} {wire.From} {wire.To} [{string.Join(", ", wire.Bends)}]");
         var controls = workbench.Build.Controls.OrderBy(control => control.Key.PartId).Select(control => $"{control.Key} = {control.Value}");
-        var placed = career.PartsPlaced.Select(entry => $"{entry.Key}: {string.Join(",", entry.Value)}");
         var layout = career.DrawerLayout?.Drawers.Select(drawer =>
             $"{drawer.Side} {string.Join(",", drawer.Groups[0].Panels)} {drawer.Groups[0].ActivePanel} {drawer.IsOpen} {drawer.Size}");
         return string.Join("\n", [
             $"money {career.Money}", $"seed {workbench.LastSeed}",
             .. career.Inventory.Copies.Select(copies => $"inventory {copies.Key} {copies.Value}"),
             .. career.UnlockedTechs.Select(tech => $"unlocked {tech}"),
-            .. placed, .. parts, .. wires, .. controls, .. layout ?? []]);
+            .. parts, .. wires, .. controls, .. layout ?? []]);
     }
 
     [Fact]
@@ -71,7 +69,6 @@ public sealed class SaveFileTests : IDisposable
 
         Assert.Equal(Describe(career), Describe(loaded));
         Assert.Contains("unlocked test.start", Describe(loaded));
-        Assert.Contains("test.high-and-low: test.high", Describe(loaded));
         Assert.Contains("inventory PartAtGrade { PartId = test.knob, Grade = good } 3", Describe(loaded));
         Assert.Contains("(3, mode) = 2", Describe(loaded));
     }
@@ -91,6 +88,7 @@ public sealed class SaveFileTests : IDisposable
         var knobs = career["inventory"]!.AsArray().Single(copies => (string)copies!["part"]! == "test.knob")!;
         Assert.Equal(("good", 3), ((string)knobs["grade"]!, (int)knobs["count"]!));
         Assert.Null(career["equipmentGrades"]);
+        Assert.False(career.ContainsKey("partsPlaced"));
 
         var workbench = JsonNode.Parse(File.ReadAllText(_data.WorkbenchFile("career-1", "main")))!.AsObject();
         Assert.Equal(1, (int)workbench["schemaVersion"]!);

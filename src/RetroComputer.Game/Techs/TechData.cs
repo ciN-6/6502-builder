@@ -200,7 +200,7 @@ public sealed record SuccessCondition(string ValidationId, string Metric, double
     public bool IsReachedBy(double value) => value >= Threshold;
 }
 
-/// <summary>What a tech waits for before it unlocks: another tech succeeded, or a part placed on the main build.</summary>
+/// <summary>What a tech waits for before it unlocks: another tech succeeded.</summary>
 public abstract record UnlockCondition
 {
     private protected UnlockCondition() { }
@@ -209,11 +209,3 @@ public abstract record UnlockCondition
 /// <summary>An unlock condition met once the tech has succeeded. That tech is a prerequisite.</summary>
 /// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 public sealed record SucceededTech(string TechId) : UnlockCondition;
-
-/// <summary>
-/// An unlock condition met for good when the part is placed on the main build, whatever its grade, even
-/// if it is removed afterwards; for the first steps of a career only. The techs that put the
-/// part on sale as soon as they unlock (<see cref="SaleMoment.Unlock"/>) are prerequisites.
-/// </summary>
-/// <param name="PartId">The part's id: <c>core.w65c02s</c>.</param>
-public sealed record PartPlaced(string PartId) : UnlockCondition;

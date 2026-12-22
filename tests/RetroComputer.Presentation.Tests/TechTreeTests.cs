@@ -34,7 +34,6 @@ public sealed class TechTreeTests : IDisposable
               "core.ui.tech-tree.unlocked": "Unlocked",
               "core.ui.tech-tree.locked": "Locked",
               "core.ui.tech-tree.no-condition": "Unlocked when the career starts",
-              "core.ui.tech-tree.part-placed": "Place on the main build: {part}",
               "core.ui.tech-tree.tech-succeeded": "Succeed at {tech}",
               "core.ui.tech-tree.success-condition": "Succeeds when {validation} reaches {threshold}",
               "core.ui.tech-tree.record": "Record of {validation}: {value}",
@@ -56,16 +55,16 @@ public sealed class TechTreeTests : IDisposable
             }
             """);
         _techs = Tree();
-        _tree = new TechTreeViewModel(_localizer, _techs, Parts(), _chosen.Add);
+        _tree = new TechTreeViewModel(_localizer, _techs, _chosen.Add);
     }
 
     public void Dispose() => _tree.Dispose();
 
     private static TechTree Tree() => new(
         [
-            new TechData(Next, "core.tech.next", [new SucceededTech(Monitor)]),
-            new TechData(Monitor, "core.tech.monitor", [new PartPlaced("core.breadboard")], successConditions: [new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", 2.5)]),
             new TechData(Start, "core.tech.start", [], unlockedParts: [new UnlockedPart("core.breadboard", Sale: SaleMoment.Unlock)]),
+            new TechData(Monitor, "core.tech.monitor", [], successConditions: [new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", 2.5)]),
+            new TechData(Next, "core.tech.next", [new SucceededTech(Monitor)]),
         ],
         Parts(), [new NopValidation()]);
 
@@ -88,7 +87,8 @@ public sealed class TechTreeTests : IDisposable
         Assert.Equal(["Start", "Monitor", "Next"], _tree.Techs.Select(node => node.Name));
         Assert.All(_tree.Techs, node => Assert.Equal(("Locked", false), (node.State, node.IsUnlocked)));
         Assert.Equal(["Unlocked when the career starts"], Node(Start).Conditions);
-        Assert.Equal(["Place on the main build: Breadboard"], Node(Monitor).Conditions);
+        Assert.Equal(["Unlocked when the career starts"], Node(Monitor).Conditions);
+        Assert.DoesNotContain(TechTreeViewModel.Keys, key => key.Contains("part-placed", StringComparison.Ordinal));
         Assert.Equal(["Succeed at Monitor"], Node(Next).Conditions);
         Assert.Empty(Node(Start).SuccessConditions);
         Assert.Equal(["Succeeds when NOP reaches 2.50 work units per second"], Node(Monitor).SuccessConditions);

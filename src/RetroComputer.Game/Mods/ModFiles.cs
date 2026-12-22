@@ -238,12 +238,10 @@ internal sealed class TechFile
     public List<PartCountFile>? PartsToPlace { get; init; }
 }
 
-/// <summary>An unlock condition: exactly one of its members.</summary>
+/// <summary>An unlock condition: the tech that must have succeeded.</summary>
 internal sealed class UnlockConditionFile
 {
-    public string? PartPlaced { get; init; }
-
-    public string? Succeeded { get; init; }
+    public required string Succeeded { get; init; }
 }
 
 /// <summary>A success condition: a metric of a validation reaching a threshold.</summary>
