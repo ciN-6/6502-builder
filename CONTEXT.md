@@ -169,7 +169,7 @@ A panel of the desktop that shows one part the player knows, which they pick the
 _Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:
-A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector.
+A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by dragging, through every angle between its two stops.
 _Avoid_: Setting, knob, input, widget
 
 **Equipment**:
@@ -203,6 +203,14 @@ _Avoid_: Burner, flasher
 **Net**:
 A set of points in the build joined by bare metal (breadboard strips, rails, wires, the legs a part joins inside it), which are therefore always at the same level. A switch or a push-button joins its two sides into one net while it is closed or pressed. A resistor or an LED joins two different nets; it does not merge them: a resistor only brings the level of one side, weak, to the other side when nothing drives it strongly, as a pull-up does.
 _Avoid_: Node, wire, connection
+
+**Analog net**:
+A net whose level is a voltage anywhere between 0 V and 5 V, because a part that only makes sense in volts sets or reads it: a potentiometer, an LED, or a chip pin that takes a voltage, such as the LCD's V0. Digital chips still read it as 0 near ground and 1 near 5 V; in between it is undefined to them.
+_Avoid_: Voltage net, analog signal
+
+**Potentiometer**:
+A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast.
+_Avoid_: Pot, trimmer, variable resistor
 
 **Simulation speed**:
 How much simulated time passes for each real second; it only changes how long the player waits, never the metrics. Distinct from the build's clock frequency, which is a property of the circuit.
