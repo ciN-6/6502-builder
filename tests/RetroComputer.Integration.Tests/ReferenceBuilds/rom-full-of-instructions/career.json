@@ -13,7 +13,6 @@
     "core.hard-wired-nop",
     "core.rom-full-of-instructions"
   ],
-  "partsPlaced": {},
   "workbenches": [
     "main"
   ]

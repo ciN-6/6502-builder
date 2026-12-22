@@ -26,9 +26,6 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     /// <summary>A tech with no unlock condition, unlocked when the career starts.</summary>
     public const string NoConditionKey = "core.ui.tech-tree.no-condition";
 
-    /// <summary>A part placed on the main build: <c>{part}</c> (name key).</summary>
-    public const string PartPlacedKey = "core.ui.tech-tree.part-placed";
-
     /// <summary>Another tech succeeded: <c>{tech}</c> (name key).</summary>
     public const string TechSucceededKey = "core.ui.tech-tree.tech-succeeded";
 
@@ -42,25 +39,21 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
     public const string NoRecordKey = "core.ui.tech-tree.no-record";
 
     /// <summary>Every key of the panel's texts.</summary>
-    public static IReadOnlyList<string> Keys { get; } = [UnlockedKey, LockedKey, NoConditionKey, PartPlacedKey, TechSucceededKey, SuccessConditionKey, RecordKey, NoRecordKey];
+    public static IReadOnlyList<string> Keys { get; } = [UnlockedKey, LockedKey, NoConditionKey, TechSucceededKey, SuccessConditionKey, RecordKey, NoRecordKey];
 
     private readonly Localizer _localizer;
     private readonly TechTree _techs;
-    private readonly PartRegistry _parts;
     private CareerSummary? _summary;
 
     /// <param name="localizer">Translates the texts.</param>
     /// <param name="techs">The tech tree.</param>
-    /// <param name="parts">The parts, whose names the "part placed" conditions show.</param>
     /// <param name="choose">Shows the explanation of a tech the player chose; nothing unless given.</param>
-    public TechTreeViewModel(Localizer localizer, TechTree techs, PartRegistry parts, Action<string>? choose = null)
+    public TechTreeViewModel(Localizer localizer, TechTree techs, Action<string>? choose = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(techs);
-        ArgumentNullException.ThrowIfNull(parts);
         _localizer = localizer;
         _techs = techs;
-        _parts = parts;
         Techs = [.. techs.Techs.Select(tech => new TechNodeViewModel(tech.Id, choose ?? (_ => { })))];
         _localizer.LanguageChanged += OnLanguageChanged;
         Refresh();
@@ -118,8 +111,6 @@ public sealed partial class TechTreeViewModel : ObservableObject, IDisposable
 
     private string Condition(UnlockCondition condition) => condition switch
     {
-        PartPlaced placed => _localizer.Format(new Message(PartPlacedKey,
-            _parts.TryGet(placed.PartId, out var part) ? MessageArgument.Key("part", part.Data.NameKey) : MessageArgument.Raw("part", placed.PartId))),
         SucceededTech succeeded => _localizer.Format(new Message(TechSucceededKey,
             MessageArgument.Key("tech", (_techs.TryGet(succeeded.TechId, out var awaited) ? awaited : throw new InvalidOperationException($"No tech {succeeded.TechId}.")).NameKey))),
         _ => condition.ToString() ?? "",

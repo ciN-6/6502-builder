@@ -69,15 +69,10 @@ public sealed class CareerSavingTests : IDisposable
     [Fact]
     public void Unlocking_a_tech_saves_the_career_at_once()
     {
-        var driver = new LoopDriver(techs: TestTechs.Tree(TestTechs.HighAndLow), data: _data, saveInterval: Interval);
-        driver.Send(id => new PlacePart(id, 1, TestParts.High.Id, null, default));
-        driver.Slice();
-        Assert.False(File.Exists(CareerFile));
-
-        driver.Send(id => new PlacePart(id, 2, TestParts.Low.Id, null, default));
+        var driver = new LoopDriver(techs: TestTechs.Tree(TestTechs.Validated), data: _data, saveInterval: Interval);
         driver.Slice();
 
-        Assert.Equal(["test.high-and-low"], _data.LoadCareer("career-1", TestParts.Registry()).UnlockedTechs);
+        Assert.Equal(["test.validated"], _data.LoadCareer("career-1", TestParts.Registry()).UnlockedTechs);
     }
 
     [Fact]

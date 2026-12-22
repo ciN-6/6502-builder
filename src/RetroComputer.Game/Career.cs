@@ -16,9 +16,6 @@ public sealed class Career
     /// <summary>For each tech, the success conditions met and the records of the trials that met them.</summary>
     private readonly Dictionary<string, TechState> _records = new(StringComparer.Ordinal);
 
-    /// <summary>For each locked tech, the parts of its "part placed" unlock conditions placed so far.</summary>
-    private readonly SortedDictionary<string, SortedSet<string>> _partsPlaced = new(StringComparer.Ordinal);
-
     /// <param name="money">The money it starts with.</param>
     public Career(Money money = default)
     {
@@ -73,19 +70,6 @@ public sealed class Career
     public IReadOnlyCollection<string> UnlockedTechs => _unlockedTechs;
 
     /// <summary>
-    /// For each locked tech, the parts of its "part placed" unlock conditions already placed on the main
-    /// build, which stay met.
-    /// </summary>
-    public IEnumerable<KeyValuePair<string, IReadOnlyCollection<string>>> PartsPlaced
-    {
-        get
-        {
-            foreach (var (tech, parts) in _partsPlaced)
-                yield return new(tech, parts);
-        }
-    }
-
-    /// <summary>
     /// The records of a tech: the value each metric took over the complete trial that met one of its success conditions,
     /// kept once and never changed. A metric with none has none.
     /// </summary>
@@ -110,33 +94,6 @@ public sealed class Career
     public InstructionPanelState? InstructionPanel { get; set; }
 
     /// <summary>
-    /// A part was placed on <paramref name="workbench"/>. On the main build, it fills for good the "part
-    /// placed" unlock condition of each locked tech waiting for that part, whatever its grade; the part
-    /// may be removed afterwards. Anywhere else it counts for nothing.
-    /// </summary>
-    /// <param name="workbench">Where it was placed.</param>
-    /// <param name="partId">The part's id: <c>core.w65c02s</c>.</param>
-    /// <param name="techs">The tech tree.</param>
-    public void PartPlaced(Workbench workbench, string partId, TechTree techs)
-    {
-        ArgumentNullException.ThrowIfNull(workbench);
-        ArgumentNullException.ThrowIfNull(techs);
-        if (workbench != MainWorkbench) return;
-
-        foreach (var tech in techs.Techs)
-        {
-            if (_unlockedTechs.Contains(tech.Id)) continue;
-            foreach (var condition in tech.UnlockConditions)
-            {
-                if (condition is not PartPlaced placed || placed.PartId != partId) continue;
-                if (!_partsPlaced.TryGetValue(tech.Id, out var parts))
-                    _partsPlaced[tech.Id] = parts = new SortedSet<string>(StringComparer.Ordinal);
-                parts.Add(partId);
-            }
-        }
-    }
-
-    /// <summary>
     /// Unlocks every locked tech whose unlock conditions are all met, a tech with none included: its
     /// money is paid, which clears any debt first. It adds no copy to the inventory: parts are bought in the Shop.
     /// </summary>
@@ -152,7 +109,6 @@ public sealed class Career
             if (_unlockedTechs.Contains(tech.Id) || !AreMet(tech, techs)) continue;
 
             _unlockedTechs.Add(tech.Id);
-            _partsPlaced.Remove(tech.Id);
             Money = new Money(Money.Cents + tech.Money.Cents);
             unlocked.Add(tech);
         }
@@ -268,21 +224,12 @@ public sealed class Career
     /// <summary>A tech unlocked earlier, as a saved career brings it back: nothing is handed out again.</summary>
     internal void RestoreUnlocked(string techId) => _unlockedTechs.Add(techId);
 
-    /// <summary>A "part placed" unlock condition met earlier, as a saved career brings it back.</summary>
-    internal void RestorePartPlaced(string techId, string partId)
-    {
-        if (!_partsPlaced.TryGetValue(techId, out var parts))
-            _partsPlaced[techId] = parts = new SortedSet<string>(StringComparer.Ordinal);
-        parts.Add(partId);
-    }
-
     private bool AreMet(TechData tech, TechTree techs)
     {
         foreach (var condition in tech.UnlockConditions)
         {
             var met = condition switch
             {
-                PartPlaced placed => _partsPlaced.TryGetValue(tech.Id, out var parts) && parts.Contains(placed.PartId),
                 SucceededTech succeeded => techs.TryGet(succeeded.TechId, out var awaited) && HasSucceeded(awaited),
                 _ => false,
             };

@@ -99,7 +99,6 @@
   "core.ui.tech-tree.unlocked": "Unlocked",
   "core.ui.tech-tree.locked": "Locked",
   "core.ui.tech-tree.no-condition": "Unlocked when the career starts",
-  "core.ui.tech-tree.part-placed": "Place on the main build: {part}",
   "core.ui.tech-tree.tech-succeeded": "Succeed at {tech}",
   "core.ui.tech-tree.success-condition": "Succeeds when {validation} reaches {threshold}",
   "core.ui.tech-tree.record": "Record of {validation}: {value}",

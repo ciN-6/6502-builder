@@ -156,8 +156,6 @@ public sealed class DataFolder
                 new InventoryCopiesFile { Part = copies.Key.PartId, Grade = copies.Key.Grade, Count = copies.Value })],
             UnlockedTechs = [.. career.UnlockedTechs],
             Records = RecordsFile(career),
-            PartsPlaced = new SortedDictionary<string, List<string>>(
-                career.PartsPlaced.ToDictionary(entry => entry.Key, entry => entry.Value.ToList()), StringComparer.Ordinal),
             Drawers = career.DrawerLayout is { } layout
                 ? [.. layout.Drawers.Select(drawer => new DrawerFile
                 {
@@ -220,11 +218,6 @@ public sealed class DataFolder
             }
             foreach (var tech in file.UnlockedTechs ?? [])
                 career.RestoreUnlocked(tech);
-            foreach (var (tech, parts) in file.PartsPlaced ?? [])
-            {
-                foreach (var part in parts)
-                    career.RestorePartPlaced(tech, part);
-            }
             foreach (var (techId, kept) in file.Records ?? [])
                 kept.RestoreTo(career, techId);
         }

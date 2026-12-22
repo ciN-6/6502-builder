@@ -166,7 +166,6 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
             ["inventory"] = new JsonObject(),
             ["unlockedTechs"] = new JsonArray("core.hard-wired-nop", Tech),
             ["equipmentGrades"] = new JsonObject(),
-            ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
         };
         var workbench = new JsonObject

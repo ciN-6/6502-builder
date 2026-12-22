@@ -5,9 +5,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game;
 
 /// <summary>
-/// The techs and their prerequisites, which follow from their unlock conditions: a part placed needs the
-/// techs that put it on sale as soon as they unlock, a succeeded tech that tech. Computed and
-/// checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
+/// The techs and their prerequisites, which follow from their unlock conditions: a succeeded tech needs
+/// that tech. Computed and checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
 /// It also holds the validations the mods give, which the techs' success conditions name by id. Only read once built.
 /// </summary>
 public sealed class TechTree
@@ -111,16 +110,6 @@ public sealed class TechTree
         {
             switch (condition)
             {
-                case PartPlaced placed:
-                    if (!parts.TryGet(placed.PartId, out _))
-                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown part '{placed.PartId}' to be placed.");
-                    foreach (var other in techs)
-                    {
-                        if (other.UnlockedParts.Any(unlocked => unlocked.Sale == SaleMoment.Unlock && unlocked.PartId == placed.PartId))
-                            prerequisites.Add(other.Id);
-                    }
-                    break;
-
                 case SucceededTech succeeded:
                     var awaited = techs.FirstOrDefault(other => other.Id == succeeded.TechId)
                         ?? throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown tech '{succeeded.TechId}' to succeed.");

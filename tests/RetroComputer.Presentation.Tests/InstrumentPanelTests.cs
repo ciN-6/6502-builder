@@ -21,10 +21,10 @@ public sealed class InstrumentPanelTests
     public InstrumentPanelTests()
     {
         var registry = TestParts.Registry();
-        // Placing the 74HC00 unlocks the tech that puts the Arduino on sale and opens the Console.
+        // The tech that puts the Arduino on sale and opens the Console unlocks with the career.
         var techs = new TechTree(
             [
-                new TechData(BusMonitor, "test.tech.bus-monitor", [new PartPlaced(TestParts.Chip.Id)],
+                new TechData(BusMonitor, "test.tech.bus-monitor", [],
                     unlockedParts: [new UnlockedPart(ArduinoMega.Data.Id, Sale: SaleMoment.Unlock)], panels: [CorePanels.Console, "test.unknown-panel"]),
             ],
             registry);
@@ -66,11 +66,6 @@ public sealed class InstrumentPanelTests
     [Fact]
     public void The_Console_appears_in_the_bottom_drawer_when_the_tech_that_opens_it_unlocks()
     {
-        Assert.Empty(_career.Drawers.Bottom.Tabs);
-
-        Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
-        Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
-
         var console = Assert.Single(_career.Drawers.Bottom.Tabs);
         Assert.Equal(CorePanels.Console, console.Id);
         Assert.Same(_career.Console, console.Content);

@@ -83,19 +83,50 @@ public sealed class ModLoaderTests
         mods.Part("loop", "b.json", "loop.b");
         mods.Write("loop", "techs/a.json", """
             { "id": "loop.a", "nameKey": "loop.tech.a",
-              "unlockConditions": [ { "partPlaced": "loop.b" } ],
-              "unlockedParts": [ { "part": "loop.a", "sale": "unlock" } ] }
+              "unlockConditions": [ { "succeeded": "loop.b" } ],
+              "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0 } ] }
             """);
         var b = mods.Write("loop", "techs/b.json", """
             { "id": "loop.b", "nameKey": "loop.tech.b",
-              "unlockConditions": [ { "partPlaced": "loop.a" } ],
-              "unlockedParts": [ { "part": "loop.b", "sale": "unlock" } ] }
+              "unlockConditions": [ { "succeeded": "loop.a" } ],
+              "successConditions": [ { "validation": "full.nop", "metric": "work-units-per-second", "threshold": 0 } ] }
             """);
 
         var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
 
         Assert.Contains("cycle", error.Message, StringComparison.Ordinal);
         Assert.True(error.File == b || error.File == Path.Combine(mods.Path, "loop", "techs", "a.json"), error.File);
+    }
+
+    [Fact]
+    public void A_tech_file_with_a_part_placed_condition_is_refused_with_an_error_naming_the_file()
+    {
+        using var mods = new TestMods();
+        mods.Mod("old");
+        mods.Part("old", "cpu.json", "old.cpu");
+        var tech = mods.Write("old", "techs/placing.json", """
+            { "id": "old.placing", "nameKey": "old.tech.placing", "unlockConditions": [ { "partPlaced": "old.cpu" } ] }
+            """);
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.Equal(tech, error.File);
+        Assert.StartsWith(tech, error.Message, StringComparison.Ordinal);
+        Assert.Contains("partPlaced", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unlock_condition_without_a_tech_that_succeeded_is_refused_with_an_error_naming_the_file()
+    {
+        using var mods = new TestMods();
+        mods.Mod("old");
+        var tech = mods.Write("old", "techs/empty.json", """
+            { "id": "old.empty", "nameKey": "old.tech.empty", "unlockConditions": [ { } ] }
+            """);
+
+        var error = Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+
+        Assert.Equal(tech, error.File);
     }
 
     [Fact]
@@ -278,7 +309,6 @@ public sealed class ModLoaderTests
               "id": "full.clock",
               "nameKey": "full.tech.clock",
               "unlockConditions": [
-                { "partPlaced": "full.cpu" },
                 { "succeeded": "full.start" }
               ],
               "unlockedParts": [ { "part": "full.clock", "sale": "unlock" } ],
@@ -297,7 +327,7 @@ public sealed class ModLoaderTests
         Assert.Equal(["full.start", "full.clock"], techs.Techs.Select(tech => tech.Id));
         var clock = techs.Techs[1];
         Assert.Equal("full.tech.clock", clock.NameKey);
-        Assert.Equal([new PartPlaced("full.cpu"), new SucceededTech("full.start")], clock.UnlockConditions);
+        Assert.Equal([new SucceededTech("full.start")], clock.UnlockConditions);
         Assert.Equal([new UnlockedPart("full.clock", null, SaleMoment.Unlock)], clock.UnlockedParts);
         Assert.Equal(new Money(2000), clock.Money);
         Assert.Equal(["editor"], clock.Panels);

@@ -13,18 +13,10 @@ internal static class TestTechs
         money: new Money(2000),
         source: "test/techs/start.json");
 
-    /// <summary>Unlocked once a High and a Low part have both been placed: an inverter on sale and 5.00.</summary>
-    public static readonly TechData HighAndLow = new(
-        "test.high-and-low", "test.tech.high-and-low",
-        unlockConditions: [new PartPlaced(TestParts.High.Id), new PartPlaced(TestParts.Low.Id)],
-        unlockedParts: [new(TestParts.Inverter.Id, Sale: SaleMoment.Unlock)],
-        money: new Money(500),
-        source: "test/techs/high-and-low.json");
-
-    /// <summary>Carries a validation, and unlocks on nothing yet.</summary>
+    /// <summary>Carries a validation, with no unlock condition.</summary>
     public static readonly TechData Validated = new(
         "test.validated", "test.tech.validated",
-        unlockConditions: [new PartPlaced(TestParts.Inverter.Id)],
+        unlockConditions: [],
         successConditions: [new SuccessCondition("test.count", "work-units-per-second", 0)],
         source: "test/techs/validated.json");
 
@@ -33,6 +25,14 @@ internal static class TestTechs
         "test.recorded", "test.tech.recorded",
         unlockConditions: [new SucceededTech(Validated.Id)],
         source: "test/techs/recorded.json");
+
+    /// <summary>Unlocked once <see cref="Validated"/> has succeeded: an inverter on sale and 5.00.</summary>
+    public static readonly TechData HighAndLow = new(
+        "test.high-and-low", "test.tech.high-and-low",
+        unlockConditions: [new SucceededTech(Validated.Id)],
+        unlockedParts: [new(TestParts.Inverter.Id, Sale: SaleMoment.Unlock)],
+        money: new Money(500),
+        source: "test/techs/high-and-low.json");
 
     /// <summary>
     /// A tech that follows <paramref name="tech"/> in the tech tree, so that unlocking it completes <paramref name="tech"/>:
