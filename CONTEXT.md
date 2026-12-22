@@ -345,6 +345,10 @@ _Avoid_: Credits, coins, gold
 Where the player buys with money, a panel beside the inventory. It sells each part, at its grade, that a tech of the career unlocked: from that unlock when the tech puts it on sale then, so that whatever its explanation has the player place they can buy, and replace when it burns out; otherwise once the tech is completed. It is the only way a copy enters the inventory. Beside the parts to place, the Instruction panel offers to buy in one go what the main build still lacks. Parts may be bought into debt; a better grade of equipment, a copy like any other, only out of a positive balance.
 _Avoid_: Store, market, catalogue
 
+**Search field**:
+The field under the title of the Shop and of the Inventory that filters their list as the player types. It looks at the name shown in the player's language, never at a part's id nor its Datasheet; case, accents and spaces of the name are ignored, and every word typed must be in the name, in any order, even in the middle of a word. The list keeps its order, and the Shop searches only what is for sale. Each panel keeps its own text until the career is closed; it is not saved, and a part in hand stays in hand when the filter hides its line. It is hidden while the unfiltered list is empty, and never takes the focus by itself.
+_Avoid_: Filter box, find
+
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders.
 _Avoid_: Free mode, creative mode

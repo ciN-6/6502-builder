@@ -72,6 +72,13 @@ public sealed partial class CareerView : UserControl
         }
         else if (e.Key == Key.Escape && CancelHand())
             e.Handled = true;
+        // With the hand empty, Escape in a search field clears what was searched.
+        else if (e.Key == Key.Escape && _topLevel?.FocusManager?.GetFocusedElement() is TextBox { Text.Length: > 0 } search
+                 && search.Classes.Contains("search"))
+        {
+            search.Text = "";
+            e.Handled = true;
+        }
         // R turns the part in hand, moved or selected wherever the keyboard is, but never while the player types.
         else if (e.Key == Key.R && !IsTyping() && DataContext is CareerViewModel career)
         {

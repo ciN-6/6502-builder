@@ -1,4 +1,8 @@
 {
+  "core.ui.shop.no-match": "Rien en vente ne correspond à « {text} ».",
+  "core.ui.inventory.no-match": "Rien dans l'Inventory ne correspond à « {text} ».",
+  "core.ui.search.placeholder": "Rechercher",
+  "core.ui.search.clear": "Effacer la recherche",
   "core.ui.tech.buy-missing": "Acheter ce qui manque",
   "core.tech.hello-one-line": "Hello, world! sur une ligne",
   "core.tech.hello-one-line.hint.1": "L'écran est vide ou montre des rectangles sombres : tournez le [potentiomètre](part:core.potentiometer-10k) jusqu'à voir les rectangles, puis revenez juste assez pour qu'ils s'effacent.",

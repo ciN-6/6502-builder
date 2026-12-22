@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             x:Class="RetroComputer.View.Screens.SearchBox"
+             x:DataType="panels:ISearchField"
+             IsVisible="{Binding IsFieldVisible}">
+
+  <!-- The search field of a panel: its DataContext is the panel's search. It never takes the focus by itself. -->
+  <TextBox x:Name="Field" Classes="search" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{l:T core.ui.search.placeholder}"
+           HorizontalAlignment="Stretch" Margin="0,0,0,8" AcceptsReturn="False">
+    <TextBox.InnerRightContent>
+      <Button x:Name="ClearButton" Classes="clear" Content="×" Padding="6,0" Background="Transparent" Focusable="False"
+              ToolTip.Tip="{l:T core.ui.search.clear}" Click="OnClear"
+              IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </TextBox.InnerRightContent>
+  </TextBox>
+</UserControl>
