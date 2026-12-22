@@ -8,7 +8,9 @@ namespace RetroComputer.Presentation.Localization;
 /// (<c>{freq}</c>) and a small subset of ICU MessageFormat:
 /// <c>{count, plural, =0 {…} one {# part} other {# parts}}</c> and <c>{kind, select, wire {…} other {…}}</c>; and
 /// <c>{address, hex, 4}</c>, a whole number in upper-case hexadecimal with at least so many digits (<c>8002</c>), the
-/// same in every language.
+/// same in every language; and <c>{expected, char}</c>, a character code between quotes (<c>'H'</c>), a space as the
+/// translated text of <c>core.format.character.space</c> in parentheses so that it shows, and any other code as <c>$</c> and
+/// two hexadecimal digits.
 /// A placeholder whose argument is missing, or that cannot be read, is written as is.
 /// </summary>
 internal sealed class MessageFormatter(Localizer localizer, string language, string pattern, Message message)
@@ -65,7 +67,10 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
         var secondComma = pattern.IndexOf(',', afterName, close - afterName);
         if (secondComma < 0)
         {
-            Verbatim(open, close);
+            if (pattern.AsSpan(afterName, close - afterName).Trim() is "char" && Character(argument) is { } character)
+                _output.Append(character);
+            else
+                Verbatim(open, close);
             return;
         }
 
@@ -100,6 +105,17 @@ internal sealed class MessageFormatter(Localizer localizer, string language, str
             || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var width) || width > 16)
             return null;
         return ((long)number.Value).ToString("X" + width.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A character code written so that a space shows; none for anything but a whole number from 0 to 255.</summary>
+    private string? Character(MessageArgument argument)
+    {
+        if (argument is not NumberArgument { Value: >= 0 and <= 255 } number || number.Value != Math.Floor(number.Value))
+            return null;
+        var code = (int)number.Value;
+        if (code == 0x20)
+            return "(" + localizer["core.format.character.space"] + ")";
+        return code is > 0x20 and < 0x7F ? "'" + (char)code + "'" : "$" + code.ToString("X2", CultureInfo.InvariantCulture);
     }
 
     private Branch? PluralBranch(List<Branch> branches, MessageArgument argument)

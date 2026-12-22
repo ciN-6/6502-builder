@@ -151,4 +151,31 @@ public sealed class MessageFormatTests
 
         Assert.Equal("{id, hex, 4} {count, hex, many}", text);
     }
+
+    [Theory]
+    [InlineData("en", 'H', "'H'")]
+    [InlineData("fr", 'H', "'H'")]
+    [InlineData("en", ' ', "(space)")]
+    [InlineData("fr", ' ', "(espace)")]
+    [InlineData("en", '\n', "$0A")]
+    public void A_character_is_written_between_quotes_a_space_by_its_name_and_a_control_code_in_hexadecimal(string language, char code, string expected)
+    {
+        var localizer = LocalizerWith(
+            """{ "core.test.saw": "Saw {code, char}.", "core.format.character.space": "space" }""",
+            """{ "core.format.character.space": "espace" }""");
+        localizer.Language = language;
+
+        Assert.Equal($"Saw {expected}.", localizer.Format(new Message("core.test.saw", MessageArgument.Number("code", code))));
+    }
+
+    [Fact]
+    public void A_character_placeholder_with_no_whole_number_from_0_to_255_is_written_as_is()
+    {
+        var localizer = LocalizerWith("""{ "core.test.saw": "{a, char} {b, char} {c, char}" }""");
+
+        var text = localizer.Format(new Message("core.test.saw",
+            MessageArgument.Raw("a", "x"), MessageArgument.Number("b", 300), MessageArgument.Number("c", 65.5)));
+
+        Assert.Equal("{a, char} {b, char} {c, char}", text);
+    }
 }

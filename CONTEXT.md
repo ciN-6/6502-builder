@@ -208,6 +208,10 @@ _Avoid_: Screen, display module
 What sets how dark an LCD's dots are: the voltage VDD − V0, which the controller writes into its Reading. Nothing shows at 3.8 V or less, the dots are pale but legible at 4.2 V, ideal at 4.4 V, the dots that are off start to show at 4.6 V, and at 5.0 V every dot of the lines scanned is a dark rectangle. The player sets it with a potentiometer on V0; an LCD whose V0 is left in the air is blank, because V0 is tied to VDD inside it.
 _Avoid_: Brightness, backlight
 
+**Readable screen**:
+An LCD that is powered, has its display on and a contrast from 4.2 V to 4.6 V: what a validation counts of what it shows. A judge reads it from the LCD's Reading, never from its pins; turning the potentiometer out of that range makes the screen unreadable and breaks a trial that was open, and turning back does not resume it.
+_Avoid_: Visible, legible
+
 **Busy flag**:
 The bit of an LCD's status, read with RS low and R/W high, that is 1 while the controller works on its last instruction; with it the address counter is read.
 _Avoid_: Ready bit

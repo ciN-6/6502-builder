@@ -196,5 +196,10 @@
   "core.part.lcd-8x1": "Écran LCD 8×1",
   "core.part.resistor-15": "Résistance, 15 Ω",
   "core.part.potentiometer-10k": "Potentiomètre, 10 kΩ",
-  "core.part.potentiometer-10k.angle": "Bouton"
+  "core.part.potentiometer-10k.angle": "Bouton",
+  "core.format.character.space": "espace",
+  "core.validation.scrolling-message": "Message défilant",
+  "core.scrolling-message.gap.unreadable": "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.",
+  "core.scrolling-message.gap.character": "caractère attendu à l'écran : {expected, char} ; caractère vu : {received, char}.",
+  "core.scrolling-message.gap.duration": "chaque fenêtre devait rester {expected} ms avant la suivante ; durée vue : {received} ms."
 }

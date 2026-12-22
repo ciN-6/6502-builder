@@ -517,6 +517,24 @@ public sealed class CoreModTests
         Assert.Equal(text, TextOf([seen]));
     }
 
+    [Theory]
+    [InlineData("en", "core.scrolling-message.gap.unreadable", 1, 0, "the screen is not readable: the display must be on and the contrast, `VDD − V0`, from 4.2 V to 4.6 V.")]
+    [InlineData("fr", "core.scrolling-message.gap.unreadable", 1, 0, "l'écran n'est pas lisible : l'affichage doit être allumé et le contraste, `VDD − V0`, de 4,2 V à 4,6 V.")]
+    [InlineData("en", "core.scrolling-message.gap.character", 'w', 'x', "expected the character 'w' on the screen and saw 'x'.")]
+    [InlineData("fr", "core.scrolling-message.gap.character", 'w', 'x', "caractère attendu à l'écran : 'w' ; caractère vu : 'x'.")]
+    [InlineData("en", "core.scrolling-message.gap.character", ' ', 'w', "expected the character (space) on the screen and saw 'w'.")]
+    [InlineData("fr", "core.scrolling-message.gap.character", 'w', ' ', "caractère attendu à l'écran : 'w' ; caractère vu : (espace).")]
+    [InlineData("en", "core.scrolling-message.gap.duration", 250, 249, "expected each window to stay 250 ms before the next and saw 249 ms.")]
+    [InlineData("fr", "core.scrolling-message.gap.duration", 250, 249, "chaque fenêtre devait rester 250 ms avant la suivante ; durée vue : 249 ms.")]
+    public void What_the_Scrolling_message_judge_saw_reads_for_each_of_its_gaps_in_both_languages(string language, string key, int expected, int received, string text)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+
+        Assert.Equal(text, localizer.Format(new Message(key, MessageArgument.Number("expected", expected), MessageArgument.Number("received", received))));
+    }
+
     [Fact]
     public void Every_text_core_uses_exists_in_English()
     {
@@ -526,6 +544,7 @@ public sealed class CoreModTests
             .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
+            .Concat(["core.validation.scrolling-message", "core.scrolling-message.gap.unreadable", "core.scrolling-message.gap.character", "core.scrolling-message.gap.duration", "core.format.character.space"])
             .Concat(RejectionKeys.All)
             .Concat(TechHints.Keys)
             .Concat(TechTreeViewModel.Keys)
