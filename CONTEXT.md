@@ -97,7 +97,7 @@ The number the game draws a validation's inputs and the build's noise from; the 
 _Avoid_: Random seed, graine
 
 **Part**:
-Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out. The player sees it burn out: a cloud of smoke at that moment, then a discreet **burn mark** that stays on the part, wherever it goes and after the career is opened again, and an announcement that names what burnt and why, never how to repair it. A part taken off the build is lost, not put back in the Inventory.
+Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out. The player sees it burn out: a cloud of smoke at that moment, then a discreet **burn mark** that stays on the part, wherever it goes and after the career is opened again, and an announcement that names what burnt and why, never how to repair it: a part whose element has a name (the 8×2 LCD's backlight) announces that name alone. A part taken off the build is lost, not put back in the Inventory.
 _Avoid_: Component, item, piece
 
 **Ghost part**:

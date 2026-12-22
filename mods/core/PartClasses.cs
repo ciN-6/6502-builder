@@ -116,6 +116,14 @@ public sealed class Lcd8x1Part : IPartClass
     public IPartDrawing? Drawing => Lcd8x1.Data.Drawing;
 }
 
+/// <summary>The class of <c>core.lcd-8x2</c>: its chip, the ST7066U controller behind an 8×2 window with a backlight, and its screen.</summary>
+public sealed class Lcd8x2Part : IPartClass
+{
+    public IChip? CreateChip() => new Lcd8x2();
+
+    public IPartDrawing? Drawing => Lcd8x2.Data.Drawing;
+}
+
 /// <summary>The class of <c>core.potentiometer-10k</c>: its drawing; it has no chip, its variable resistors are data.</summary>
 public sealed class PotentiometerPart : IPartClass
 {

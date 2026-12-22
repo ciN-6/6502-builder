@@ -87,15 +87,15 @@ public sealed class BurnOutViewTests
         localizer.AddTable("en", """
             {
               "core.ui.career.part-burnt-out": "Burnt out: {part}, too much current",
-              "core.ui.career.part-burnt-out-element": "Burnt out: {part}, {element}, too much current",
-              "test.part.lamp": "Lamp", "test.part.plain": "Resistor", "test.element.backlight": "backlight"
+              "core.ui.career.part-burnt-out-element": "{element} burnt out: too much current",
+              "test.part.lamp": "Lamp", "test.part.plain": "Resistor", "test.element.backlight": "The lamp backlight"
             }
             """);
         localizer.AddTable("fr", """
             {
               "core.ui.career.part-burnt-out": "Grillé : {part}, trop de courant",
-              "core.ui.career.part-burnt-out-element": "Grillé : {part}, {element}, trop de courant",
-              "test.part.lamp": "Lampe", "test.part.plain": "Résistance", "test.element.backlight": "rétroéclairage"
+              "core.ui.career.part-burnt-out-element": "{element} grillé : trop de courant",
+              "test.part.lamp": "Lampe", "test.part.plain": "Résistance", "test.element.backlight": "Le rétroéclairage de la lampe"
             }
             """);
         return new CareerViewModel(localizer, mainMenu: () => { }, time: _time);
@@ -117,11 +117,16 @@ public sealed class BurnOutViewTests
     [Fact]
     public void An_element_with_a_name_is_named_too()
     {
-        var career = Career();
+        var localizer = new Localizer();
+        var career = Career(localizer);
 
         career.OnEvent(Burnt(element: "test.element.backlight"));
 
-        Assert.Equal("Burnt out: Lamp, backlight, too much current", career.Announcement.Text?.Text);
+        Assert.Equal("The lamp backlight burnt out: too much current", career.Announcement.Text?.Text);
+
+        // The element's name is whole: it gives the text of the announcement, whatever the part's name.
+        localizer.Language = "fr";
+        Assert.Equal("Le rétroéclairage de la lampe grillé : trop de courant", career.Announcement.Text?.Text);
     }
 
     [Fact]

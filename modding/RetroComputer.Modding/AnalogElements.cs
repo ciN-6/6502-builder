@@ -16,7 +16,11 @@ public abstract record AnalogElementData
     /// <summary>The pins it touches.</summary>
     public abstract IReadOnlyList<int> Pins { get; }
 
-    /// <summary>The key of its translated name, such as a backlight's; <see langword="null"/>, the default, when the part's name says enough.</summary>
+    /// <summary>
+    /// The key of its translated name, such as a backlight's; <see langword="null"/>, the default, when the part's name says
+    /// enough. The name is whole, as it begins the announcement of its burn-out ("<em>8×2 LCD backlight</em> burnt out: too
+    /// much current"): it says which part it belongs to.
+    /// </summary>
     public string? NameKey { get; init; }
 
     /// <summary>

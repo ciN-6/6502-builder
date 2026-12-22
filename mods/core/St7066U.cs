@@ -5,7 +5,7 @@ namespace RetroComputer.Mods.Core;
 /// <summary>
 /// The controller of the character LCDs, a Sitronix ST7066U (compatible with the HD44780): the registers, the 80
 /// characters of display memory (DDRAM), the 8 user characters (CGRAM), the busy flag and the address counter, behind a
-/// 14-pin interface. It is shared by the 8×1 LCD (<see cref="Lcd8x1"/>) and the 8×2 to come; only the visible cells
+/// 14-pin interface. It is shared by the 8×1 LCD (<see cref="Lcd8x1"/>) and the 8×2 LCD (<see cref="Lcd8x2"/>); only the visible cells
 /// differ: the number of columns and rows of the window it shows.
 /// </summary>
 /// <remarks>

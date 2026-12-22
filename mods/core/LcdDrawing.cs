@@ -54,17 +54,56 @@ public static class LcdContrast
 /// <param name="RowPitch">The distance from one row's first dot to the next row's.</param>
 /// <param name="DotWidth">The width of a dot, its gap included.</param>
 /// <param name="DotHeight">The height of a dot, its gap included.</param>
+/// <remarks>
+/// A look may also say how long a pixel takes to come and to go (<see cref="FadeInSeconds"/>, <see cref="FadeOutSeconds"/>),
+/// whether its connector sits in a black header on a strip or is plain holes in the board (<see cref="HeaderBody"/>), and
+/// whether the module has a backlight, with the two pads that feed it (<see cref="Backlit"/>).
+/// </remarks>
 public sealed record LcdLook(
     int Columns, int Rows, double BoardWidth, double BoardHeight, double StripWidth,
     (double X, double Y, double Width, double Height) Bezel, (double X, double Y, double Width, double Height) Window,
     (double X, double Y) FirstCell, double CellPitch, double RowPitch, double DotWidth, double DotHeight)
 {
+    /// <summary>How long a pixel takes to come, in seconds.</summary>
+    public double FadeInSeconds { get; init; } = LcdDrawing.FadeSeconds;
+
+    /// <summary>How long a pixel takes to go, in seconds.</summary>
+    public double FadeOutSeconds { get; init; } = LcdDrawing.FadeSeconds;
+
+    /// <summary>Whether the connector's pins sit in a black header (the 8×1's) rather than in plain holes of the board.</summary>
+    public bool HeaderBody { get; init; } = true;
+
+    /// <summary>How many of its pins are the connector's, the first ones; any others are the backlight's pads.</summary>
+    public int ConnectorPins { get; init; } = 14;
+
+    /// <summary>
+    /// Whether it has a backlight: its glass is olive and dull, lit by its visual channel <see cref="Lcd8x2.BacklightChannel"/>,
+    /// and its element <see cref="BacklightElement"/> burning out leaves a stain; its pins after the connector's are its pads.
+    /// </summary>
+    public bool Backlit { get; init; }
+
+    /// <summary>The index of the analog element that is the backlight, when there is one.</summary>
+    public int BacklightElement { get; init; } = Lcd8x2.Backlight;
+
     /// <summary>A millimetre, in thousandths of an inch.</summary>
     public const double Mil = 39.3701;
 
     /// <summary>The 8×1 module, 61 × 24.2 mm: the Newhaven NHD-0108BZ-RN-GBW and its connector's strip of 8 mm.</summary>
     public static LcdLook Eight1 { get; } = new(
         Lcd8x1.Columns, Lcd8x1.Rows, 61, 24.2, 8, (3, 0.3, 47.1, 23.7), (9, 5.8, 35.1, 12.7), (10.07, 8.5), 4.2, 7.2, 0.7, 0.9);
+
+    /// <summary>
+    /// The 8×2 module, 58 × 32 mm: the Newhaven NHD-0208BZ-FL-YBW, its connector in plain holes on the left of the screen, no
+    /// strip, its backlight's pads at the right edge, a glass of 38 × 16 mm for its dots.
+    /// </summary>
+    public static LcdLook Eight2 { get; } = new(
+        Lcd8x2.Columns, Lcd8x2.Rows, 58, 32, 0, (7, 2, 46, 28), (9.5, 7.5, 40, 17), (11, 8.3), 4.7, 8.2, 0.7, 0.9)
+    {
+        FadeInSeconds = 0.15,
+        FadeOutSeconds = 0.2,
+        HeaderBody = false,
+        Backlit = true,
+    };
 
     /// <summary>How many rows of dots a cell has, and how many dots it has.</summary>
     public const int Rows8 = 8, DotsPerCell = 40;
@@ -106,6 +145,16 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
     private static readonly PaintColor Bezel = new(0x23, 0x23, 0x26);
     private static readonly PaintColor BezelEdge = new(0x3C, 0x3C, 0x40);
     private static readonly PaintColor Glass = new(183, 190, 174);
+    private static readonly PaintColor GlassUnlit = new(0x6A, 0x70, 0x44);
+    private static readonly PaintColor Silkscreen = new(0xE8, 0xE8, 0xDC);
+
+    /// <summary>The colour of a backlight at its brightest within its limit: yellow-green.</summary>
+    public static readonly PaintColor BacklightGlow = new(0xC4, 0xE8, 0x28);
+
+    /// <summary>The colour of a backlight burning out: almost white.</summary>
+    public static readonly PaintColor BacklightHot = new(0xFC, 0xFF, 0xE6);
+
+    private static readonly PaintColor Stain = new(0x0A, 0x08, 0x04);
 
     /// <summary>The colour of a dark pixel.</summary>
     public static readonly PaintColor Ink = new(34, 38, 46);
@@ -130,24 +179,44 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
         var mil = LcdLook.Mil;
         painter.Rectangle(new PaintRectangle(0, 0, look.BoardWidth * mil, look.BoardHeight * mil), Board, new PaintStroke(BoardEdge, 10), cornerRadius: 20);
 
-        // The connector's strip: a black header with a socket for each pin, over the board.
-        for (var i = 0; i + 1 < painter.Pins.Count; i += 2)
+        // The connector: a black header over the board, with a socket for each pin, or plain holes in the board. The pins after
+        // the connector's are pads, named on the board.
+        var connector = Math.Min(painter.Pins.Count, look.ConnectorPins);
+        if (look.HeaderBody)
         {
-            var (a, b) = (painter.Pins[i], painter.Pins[i + 1]);
-            painter.Rectangle(PaintRectangle.Between(a, b).Inflate(48), SocketBody);
+            for (var i = 0; i + 1 < connector; i += 2)
+            {
+                var (a, b) = (painter.Pins[i], painter.Pins[i + 1]);
+                painter.Rectangle(PaintRectangle.Between(a, b).Inflate(48), SocketBody);
+            }
         }
-        foreach (var pin in painter.Pins)
+        for (var i = 0; i < connector; i++)
+        {
+            var pin = painter.Pins[i];
             painter.Rectangle(new PaintRectangle(pin.X - 22, pin.Y - 22, 44, 44), SocketHole, new PaintStroke(Metal, 4));
+        }
+        if (look.Backlit)
+        {
+            for (var i = connector; i < painter.Pins.Count; i++)
+            {
+                var pad = painter.Pins[i];
+                painter.Rectangle(new PaintRectangle(pad.X - 40, pad.Y - 40, 80, 80), SocketHole, new PaintStroke(Metal, 8));
+                painter.Text(PaintText.Raw(i - connector == 0 ? "A" : "K"), new PaintPoint(pad.X, pad.Y - 85), 60, Silkscreen, TextAlignment.Centre);
+            }
+        }
 
         // A thin dotted line where the strip ends and the screen's board begins.
-        var junction = look.StripWidth * mil;
-        for (double y = 20; y < look.BoardHeight * mil - 20; y += 70)
-            painter.Line(new PaintPoint(junction, y), new PaintPoint(junction, Math.Min(y + 40, look.BoardHeight * mil - 20)), new PaintStroke(Junction, 8));
+        if (look.StripWidth > 0)
+        {
+            var junction = look.StripWidth * mil;
+            for (double y = 20; y < look.BoardHeight * mil - 20; y += 70)
+                painter.Line(new PaintPoint(junction, y), new PaintPoint(junction, Math.Min(y + 40, look.BoardHeight * mil - 20)), new PaintStroke(Junction, 8));
+        }
 
         var bezel = look.Bezel;
         painter.Rectangle(Place(bezel.X, bezel.Y, bezel.Width, bezel.Height), Bezel, new PaintStroke(BezelEdge, 10), cornerRadius: 30);
         var window = Place(look.Window.X, look.Window.Y, look.Window.Width, look.Window.Height);
-        painter.Rectangle(window, Glass);
+        painter.Rectangle(window, look.Backlit ? GlassUnlit : Glass);
         // The shade the bezel casts on the top of the glass, fading out.
         for (var band = 0; band < 3; band++)
             painter.Rectangle(window with { Height = window.Height * (0.12 - 0.04 * band) }, new PaintColor(0, 0, 0, 0x16));
@@ -158,6 +227,9 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
         var reading = painter.Reading;
         if (reading.Count < layout.Size)
             return;
+
+        if (look.Backlit)
+            DrawBacklight(painter);
 
         var fade = painter.State<Fade>();
         if (fade.Levels.Length != _cells * LcdLook.DotsPerCell)
@@ -172,7 +244,9 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
         var blinkLit = blink && (long)Math.Floor(painter.Seconds / BlinkSeconds) % 2 == 1;
 
         var seconds = painter.Seconds;
-        var step = double.IsNaN(fade.LastSeconds) || seconds < fade.LastSeconds ? double.PositiveInfinity : (seconds - fade.LastSeconds) / FadeSeconds;
+        var elapsed = double.IsNaN(fade.LastSeconds) || seconds < fade.LastSeconds ? double.PositiveInfinity : seconds - fade.LastSeconds;
+        var stepIn = elapsed / look.FadeInSeconds;
+        var stepOut = elapsed / look.FadeOutSeconds;
         fade.LastSeconds = seconds;
 
         var lit = LcdContrast.Lit(contrast);
@@ -203,10 +277,11 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
 
                     // A dot starts to move on the frame that first shows its new state, so that it takes the same time at any frame rate.
                     var level = fade.Levels[index];
-                    if (step >= 1)
+                    var rising = target > level;
+                    if ((rising ? stepIn : stepOut) >= 1)
                         level = target;
                     else if (target == fade.Targets[index])
-                        level = level < target ? Math.Min(target, level + step) : Math.Max(target, level - step);
+                        level = level < target ? Math.Min(target, level + stepIn) : Math.Max(target, level - stepOut);
                     fade.Targets[index] = target;
                     fade.Levels[index] = level;
 
@@ -223,6 +298,65 @@ public sealed class LcdDrawing(LcdLook look, ReadingLayout layout) : IPartDrawin
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The backlight over the dull olive glass: tinted yellow-green as bright as its current makes it, with a halo from
+    /// 60 mA that is slight within the limit; past it the glass goes toward white and the halo spreads, as the element's
+    /// overload builds up.
+    /// </summary>
+    private void DrawBacklight(IPainter painter)
+    {
+        var brightness = painter.Visuals.Count > Lcd8x2.BacklightChannel ? Math.Clamp(painter.Visuals[Lcd8x2.BacklightChannel], 0, 1) : 0;
+        if (brightness < 0.01)
+            return;
+
+        // Over its limit the glass goes quickly toward white: at a third of the way to burning out it is there.
+        var overload = painter.Overloads.Count > look.BacklightElement ? Math.Clamp(painter.Overloads[look.BacklightElement] * 3, 0, 1) : 0;
+        var colour = new PaintColor(
+            (byte)(BacklightGlow.R + (BacklightHot.R - BacklightGlow.R) * overload),
+            (byte)(BacklightGlow.G + (BacklightHot.G - BacklightGlow.G) * overload),
+            (byte)(BacklightGlow.B + (BacklightHot.B - BacklightGlow.B) * overload));
+        var window = Place(look.Window.X, look.Window.Y, look.Window.Width, look.Window.Height);
+
+        // The halo: nothing at the weak currents, slight at 60 mA, wide and strong in overload.
+        var halo = Math.Max(0, (brightness - 0.3) / 0.7);
+        if (halo > 0)
+        {
+            var reach = 45 * (1 + 3 * overload);
+            var strength = 0x16 * halo * (1 + 0.8 * overload);
+            for (var ring = 3; ring >= 1; ring--)
+                painter.Rectangle(window.Inflate(reach * ring), colour.WithAlpha((byte)Math.Min(255, strength)), cornerRadius: 40 * ring);
+        }
+
+        painter.Rectangle(window, colour.WithAlpha((byte)Math.Round(brightness * (0.82 + 0.16 * overload) * 255)));
+    }
+
+    /// <summary>
+    /// A backlight that burnt out leaves a dark stain at the right edge of the screen, on the side of its pads A and K, beyond
+    /// the last cell so that the text stays readable. Any other burn-out has the default mark.
+    /// </summary>
+    public bool DrawBurntMark(IPainter painter)
+    {
+        if (!look.Backlit || !IsBurnt(painter, look.BacklightElement))
+            return false;
+
+        var window = Place(look.Window.X, look.Window.Y, look.Window.Width, look.Window.Height);
+        var centre = new PaintPoint(window.Right, window.Y + window.Height / 2);
+        painter.Ellipse(centre, 1.7 * LcdLook.Mil, window.Height * 0.42, Stain.WithAlpha(0x58));
+        painter.Ellipse(new PaintPoint(centre.X - 0.1 * LcdLook.Mil, centre.Y + 0.05 * window.Height), 1.1 * LcdLook.Mil, window.Height * 0.3, Stain.WithAlpha(0x78));
+        return true;
+    }
+
+    private static bool IsBurnt(IPainter painter, int element)
+    {
+        var burnt = painter.BurntElements;
+        for (var i = 0; i < burnt.Count; i++)
+        {
+            if (burnt[i] == element)
+                return true;
+        }
+        return false;
     }
 
     private Fade ResetFade(IPainter painter)
