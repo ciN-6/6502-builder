@@ -297,6 +297,40 @@ internal sealed class TechFile
     public List<UnlockedPartFile>? UnlockedParts { get; init; }
 
     public List<PartCountFile>? PartsToPlace { get; init; }
+
+    public ExpectedConnectionsFile? ExpectedConnections { get; init; }
+}
+
+/// <summary>The <c>expectedConnections</c> of a tech: its two rails, and the pins it declares.</summary>
+internal sealed class ExpectedConnectionsFile
+{
+    public required RailsFile Rails { get; init; }
+
+    public required List<ExpectedPinFile> Pins { get; init; }
+}
+
+/// <summary>The pins whose Nets are the rails: <c>part-id/pin</c>.</summary>
+internal sealed class RailsFile
+{
+    public required string Plus { get; init; }
+
+    public required string Minus { get; init; }
+}
+
+/// <summary>A pin and the links it needs, all together.</summary>
+internal sealed class ExpectedPinFile
+{
+    public required string Pin { get; init; }
+
+    public required List<ExpectedLinkFile> All { get; init; }
+}
+
+/// <summary>A link: any one of <c>to</c> (<c>"+"</c>, <c>"-"</c> or <c>part-id/pin</c>), perhaps through a part.</summary>
+internal sealed class ExpectedLinkFile
+{
+    public required List<string> To { get; init; }
+
+    public string? Through { get; init; }
 }
 
 /// <summary>An unlock condition: the tech that must have succeeded.</summary>

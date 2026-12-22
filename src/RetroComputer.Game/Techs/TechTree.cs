@@ -141,6 +141,34 @@ public sealed class TechTree
     /// <summary>The ids of the techs <paramref name="techId"/> needs before it, in id order.</summary>
     public IReadOnlyList<string> PrerequisitesOf(string techId) => _prerequisites[techId];
 
+    private static void CheckExpectedConnections(TechData tech, ExpectedConnections expected, PartRegistry parts)
+    {
+        void CheckPin(PinRef pin)
+        {
+            if (!parts.TryGet(pin.PartId, out var part))
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' expects connections for the unknown part '{pin.PartId}'.");
+            if (pin.Pin < 1 || pin.Pin > part.Data.Pins.Count)
+                throw new ModLoadException(tech.Source, $"'{tech.Id}' expects connections for the unknown pin {pin.Pin} of '{pin.PartId}', which has {part.Data.Pins.Count}.");
+        }
+
+        CheckPin(expected.Plus);
+        CheckPin(expected.Minus);
+        foreach (var pin in expected.Pins)
+        {
+            CheckPin(pin.Pin);
+            foreach (var link in pin.All)
+            {
+                if (link.Through is not null && !parts.TryGet(link.Through, out _))
+                    throw new ModLoadException(tech.Source, $"'{tech.Id}' expects '{pin.Pin}' through the unknown part '{link.Through}'.");
+                foreach (var target in link.To)
+                {
+                    if (target.Kind == ConnectionTargetKind.Pin)
+                        CheckPin(target.Pin);
+                }
+            }
+        }
+    }
+
     private static IReadOnlyList<string> Prerequisites(
         TechData tech, List<TechData> techs, PartRegistry parts, Dictionary<string, ValidationInstance> validations)
     {
@@ -158,6 +186,9 @@ public sealed class TechTree
             if (part.Data.Package is WirePackage)
                 throw new ModLoadException(tech.Source, $"'{tech.Id}' lists the wire '{toPlace.PartId}' in its parts to place, which leave wires out.");
         }
+
+        if (tech.ExpectedConnections is { } expected)
+            CheckExpectedConnections(tech, expected, parts);
 
         var prerequisites = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var condition in tech.UnlockConditions)

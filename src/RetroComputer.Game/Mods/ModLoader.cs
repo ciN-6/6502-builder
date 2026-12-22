@@ -398,6 +398,7 @@ public static class ModLoader
                 read.Hints,
                 read.UnlockedParts?.Select(unlocked => new UnlockedPart(unlocked.Part, unlocked.Grade, ParseKind<SaleMoment>(file, unlocked.Sale, "sale moment"))).ToList(),
                 read.PartsToPlace?.Select(part => new PartToPlace(part.Part, part.Count)).ToList(),
+                read.ExpectedConnections is null ? null : ExpectedConnectionsOf(read.ExpectedConnections),
                 file);
         }
         catch (ArgumentException exception)
@@ -405,6 +406,13 @@ public static class ModLoader
             throw new ModLoadException(file, exception.Message, exception);
         }
     }
+
+    private static ExpectedConnections ExpectedConnectionsOf(ExpectedConnectionsFile read) => new(
+        PinRef.Parse(read.Rails.Plus),
+        PinRef.Parse(read.Rails.Minus),
+        [.. read.Pins.Select(pin => new ExpectedPin(
+            PinRef.Parse(pin.Pin),
+            [.. pin.All.Select(link => new ExpectedLink([.. link.To.Select(ConnectionTarget.Parse)], link.Through))]))]);
 
     /// <summary>The values a success condition gives its validation's parameters: its other members, each a text.</summary>
     private static ValidationValues ParameterValues(string file, SuccessConditionFile condition)
