@@ -17,7 +17,7 @@
   "panels": ["core.editor"],
   "simulationSpeedCeiling": 1,
   "successConditions": [ { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } ],
-  "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3" ],
+  "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3", "core.tech.rom-full-of-instructions.hint.4", "core.tech.rom-full-of-instructions.hint.5" ],
   "partsToPlace": [
     { "part": "core.breadboard", "count": 2 },
     { "part": "core.at28c256", "count": 1 },
