@@ -17,3 +17,5 @@ Found:
 - The popup's title names the part a third time.
 - In French the price is formatted as "$10,00".
 - The French table of the core mod is still missing many keys; only those seen on these screens were added.
+
+Verdict: accepted as it is, but for the popup's title: a short one ("Copie manquante") in the frame's top line, the full sentence under it in reading text. The rules are in the resolution of #324.
