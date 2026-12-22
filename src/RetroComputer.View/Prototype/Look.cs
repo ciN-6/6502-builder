@@ -14,7 +14,7 @@ namespace RetroComputer.View.Prototype;
 
 public static class Look
 {
-    public static readonly string[] Forms = ["A  Cadres", "B  Barres", "C  Fenêtres"];
+    public static readonly string[] Forms = ["A  Cadres", "B  Barres", "C  Fenêtres", "D  Cadres + onglets"];
     public static readonly string[] Palettes = ["1  C64", "2  Ambre", "3  Atelier"];
 
     // panel, strip, edge, line, accent, text, muted, tab hover, well, backdrop, light bevel, dark bevel, ink (text on accent or line)
@@ -30,7 +30,7 @@ public static class Look
 
     public static int Form { get; private set; }
     public static int Palette { get; private set; }
-    public static string FormClass => "form-" + "abc"[Form];
+    public static string FormClass => "form-" + "abcd"[Form];
     public static event Action? Changed;
 
     public static void Set(int form, int palette)
@@ -44,7 +44,7 @@ public static class Look
     /// <summary>Marks a view with the current form, so its styles pick it.</summary>
     public static void Mark(Control view)
     {
-        foreach (var name in "abc") view.Classes.Set("form-" + name, "form-" + name == FormClass);
+        foreach (var name in "abcd") view.Classes.Set("form-" + name, "form-" + name == FormClass);
     }
 
     public static void Apply()
@@ -144,7 +144,8 @@ public static class Look
             await Task.Delay(4000);
             Directory.CreateDirectory(shots);
             window.ShowBar(false);
-            for (var form = 0; form < 3; form++)
+            var onlyLast = Environment.GetEnvironmentVariable("LOOK_LAST") is not null;
+            for (var form = onlyLast ? 3 : 0; form < Forms.Length; form++)
             for (var palette = 0; palette < 3; palette++)
             {
                 Set(form, palette);
@@ -153,7 +154,7 @@ public static class Look
                 var size = window.ClientSize;
                 using var bitmap = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
                 bitmap.Render(window);
-                bitmap.Save(Path.Combine(shots, $"{"ABC"[form]}{palette + 1}.png"), new PngBitmapEncoderOptions());
+                bitmap.Save(Path.Combine(shots, $"{"ABCD"[form]}{palette + 1}.png"), new PngBitmapEncoderOptions());
             }
             quit();
         };

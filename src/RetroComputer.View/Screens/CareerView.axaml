@@ -28,7 +28,9 @@
       <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     </Style>
     <Style Selector="views|CareerView.form-a ToggleButton.drawer-toggle:checked Border.frame"><Setter Property="BorderBrush" Value="{StaticResource InkBrush}" /></Style>
+    <Style Selector="views|CareerView.form-d ToggleButton.drawer-toggle:checked Border.frame"><Setter Property="BorderBrush" Value="{StaticResource InkBrush}" /></Style>
     <Style Selector="views|CareerView.form-a ToggleButton.drawer-toggle:checked Border.edge"><Setter Property="Background" Value="{StaticResource InkBrush}" /></Style>
+    <Style Selector="views|CareerView.form-d ToggleButton.drawer-toggle:checked Border.edge"><Setter Property="Background" Value="{StaticResource InkBrush}" /></Style>
     <Style Selector="views|CareerView.form-b ToggleButton.drawer-toggle:checked Border.frame"><Setter Property="BorderBrush" Value="{StaticResource InkBrush}" /></Style>
     <Style Selector="views|CareerView.form-b ToggleButton.drawer-toggle:checked Border.edge"><Setter Property="Background" Value="{StaticResource InkBrush}" /></Style>
     <!-- The money in the top bar, red below zero. -->

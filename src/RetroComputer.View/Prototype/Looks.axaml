@@ -501,4 +501,132 @@
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
     <Setter Property="BorderThickness" Value="0,3,0,0" />
   </Style>
+  <Style Selector="views|CareerView.form-d Border#TopBar">
+    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame">
+    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Strip">
+    <Setter Property="Background" Value="{StaticResource StripBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.tab">
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.tab TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.tab:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded Border.tab.active">
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded Border.tab.active TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d ContentPresenter:nth-child(n+2) Border.group-separator">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Width" Value="2" />
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+    <Setter Property="Margin" Value="6,4" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.group-frame">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Margin" Value="6,13,6,6" />
+    <Setter Property="Padding" Value="12,16,10,8" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Panel:focus-within &gt; DockPanel Border.group-frame">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.frame-title">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="18,6,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.frame-title TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d Button:not(.zoom):not(.section-toggle):not(.tech-name) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d Button:not(.zoom):not(.section-toggle):not(.tech-name):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d Button:not(.zoom):not(.section-toggle):not(.tech-name):pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d Button:not(.zoom):not(.section-toggle):not(.tech-name):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton.drawer-toggle:checked Border.frame">
+    <Setter Property="BorderBrush" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|CareerView.form-d ToggleButton.drawer-toggle:checked Border.edge">
+    <Setter Property="Background" Value="{StaticResource InkBrush}" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded Border#Strip">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.frame-title">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded ContentControl.group-tabs">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Margin" Value="6,6,6,0" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded ContentControl.group-tabs Border.group-separator">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border#Frame.expanded ContentControl.group-tabs Border.tab">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="2,2,2,0" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+  </Style>
+  <Style Selector="views|DrawerView.form-d Border.group-frame">
+    <Setter Property="Margin" Value="6,0,6,6" />
+    <Setter Property="Padding" Value="12,12,10,8" />
+  </Style>
 </Styles>
