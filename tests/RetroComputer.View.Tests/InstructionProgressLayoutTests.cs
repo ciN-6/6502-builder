@@ -30,7 +30,7 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
         {
           "core.validation.blink": "Clignotement des huit LED",
           "core.part.breadboard": "Plaque d'essai sans soudure", "core.part.at28c256": "EEPROM 28C256 de 32 Kio",
-          "core.part.74hc00": "Quadruple porte NON-ET 74HC00", "core.part.w65c22": "Adaptateur d'interface polyvalent W65C22",
+          "core.part.74hc1g00": "Porte NON-ET simple 74HC1G00", "core.part.w65c22": "Adaptateur d'interface polyvalent W65C22",
           "core.part.led": "LED rouge", "core.part.resistor-220": "Résistance de 220 Ω",
           "core.part.programmer": "Programmateur d'EEPROM"
         }
@@ -124,7 +124,7 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
 
         // The trial, then the seven parts, the programmer's line complete.
         var counts = Counts();
-        Assert.Equal(["0/8", "1/2", "0/1", "0/1", "0/1", "0/8", "0/8", "1/1"], counts.Select(count => count.Text));
+        Assert.Equal(["0/8", "1/2", "0/1", "0/2", "0/1", "0/8", "0/8", "1/1"], counts.Select(count => count.Text));
         var mark = Progress.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("mark") && text.IsVisible);
         Assert.All([.. counts, mark], text =>
         {

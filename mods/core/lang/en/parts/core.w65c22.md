@@ -19,8 +19,7 @@ LEDs, an LCD, a keyboard.
   falling edge.
 - [RESB](pin:core.w65c22/34), low, clears every port register: all the lines become inputs.
 - **Chip selects**: the chip answers only when [CS1](pin:core.w65c22/24) is high and
-  [CS2B](pin:core.w65c22/23) is low. Decode an address block with them: A13 into CS1 and a NAND of the inverted
-  A15 and A14 into CS2B make the VIA answer at `$6000` to `$7FFF`.
+  [CS2B](pin:core.w65c22/23) is low. Decode an address block with them.
 - **Register select**: [RS0](pin:core.w65c22/38) to [RS3](pin:core.w65c22/35) pick the register. Wire them to A0 to A3.
 
 ## The registers

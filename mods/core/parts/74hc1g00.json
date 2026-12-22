@@ -1,0 +1,15 @@
+{
+  "id": "core.74hc1g00",
+  "nameKey": "core.part.74hc1g00",
+  "class": "RetroComputer.Mods.Core.Hc1G00Part",
+  "price": 0.25,
+  "package": { "kind": "dip", "pins": 6, "width": "narrow" },
+  "pins": [
+    { "name": "B", "kind": "input" },
+    { "name": "A", "kind": "input" },
+    { "name": "GND", "kind": "ground" },
+    { "name": "Y", "kind": "push-pull" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "VCC", "kind": "power" }
+  ]
+}

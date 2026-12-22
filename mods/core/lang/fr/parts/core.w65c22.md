@@ -19,8 +19,7 @@ atteint l'extérieur : LED, écran LCD, clavier.
   écriture sur son front descendant.
 - [RESB](pin:core.w65c22/34), à l'état bas, vide tous les registres des ports : toutes les lignes deviennent des entrées.
 - **Sélections de puce** : la puce ne répond que si [CS1](pin:core.w65c22/24) est haut et [CS2B](pin:core.w65c22/23)
-  bas. Décodez un bloc d'adresses avec elles : A13 sur CS1 et une NAND de A15 inversé et de A14 sur CS2B font répondre
-  le VIA de `$6000` à `$7FFF`.
+  bas. Décodez un bloc d'adresses avec elles.
 - **Sélection de registre** : [RS0](pin:core.w65c22/38) à [RS3](pin:core.w65c22/35) choisissent le registre. Reliez-les à A0 à A3.
 
 ## Les registres
