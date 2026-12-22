@@ -4,10 +4,11 @@ namespace RetroComputer.Mods.Core;
 
 /// <summary>
 /// A red LED, <c>core.led</c>: two leads planted from one hole to another, the anode in the first, at most four holes
-/// apart. It joins its two nets without merging them and drives neither. In the first milestone it is lit while its
-/// anode is at 1 and its cathode at 0, whatever their strength; the current through it, its heat and burning it out come
-/// with the analog nets. Its visual channel, <c>brightness</c>, is the fraction of time it is lit. It is an interface
-/// part: a judge reads whether it is lit from its two pins (<see cref="IsLit"/>).
+/// apart. It is an analog element: a one-way element with a threshold of 2 V and 10 Ω inside, so the current it lets
+/// through is what the nets around it leave (<see cref="IChipContext.Current"/>). It is lit from
+/// <see cref="LitAmperes"/> up, on the screen as for a judge (<see cref="IsLit"/>); its visual channel,
+/// <c>brightness</c>, follows the current (<see cref="BrightnessAt"/>) averaged over the snapshot's window. It is an
+/// interface part: a judge reads whether it is lit from its element's current.
 /// </summary>
 public static class Led
 {
@@ -20,6 +21,21 @@ public static class Led
     /// <summary>The index of its one visual channel, its brightness.</summary>
     public const int Brightness = 0;
 
+    /// <summary>The index of its one analog element, in <see cref="PartData.AnalogElements"/>.</summary>
+    public const int Element = 0;
+
+    /// <summary>The voltage from anode to cathode below which nothing goes through.</summary>
+    public const double ThresholdVolts = 2;
+
+    /// <summary>Its internal resistance, in ohms.</summary>
+    public const double InternalOhms = 10;
+
+    /// <summary>It is lit from this current up, in amperes: 1 mA.</summary>
+    public const double LitAmperes = 0.001;
+
+    /// <summary>The current at which it shines fully, in amperes: 10 mA.</summary>
+    public const double FullAmperes = 0.010;
+
     /// <summary>The data of the part, as its data file <c>parts/led.json</c> declares it.</summary>
     public static PartData Data { get; } = new(
         "core.led",
@@ -28,17 +44,24 @@ public static class Led
         new TwoLeadPackage(MaxSpan),
         new Money(20),
         visualChannels: [new VisualChannelData("brightness")],
-        drawing: new LedDrawing());
+        drawing: new LedDrawing(),
+        analogElements: [new OneWayElementData(Anode, Cathode, ThresholdVolts, InternalOhms)]);
 
-    /// <summary>Whether an LED is lit with these levels on its anode and cathode: the anode at 1, the cathode at 0.</summary>
-    public static bool IsLit(NetValue anode, NetValue cathode) => anode.IsHigh() && cathode.IsLow();
+    /// <summary>Whether an LED with this current through it, in amperes, is lit: from 1 mA up.</summary>
+    public static bool IsLit(double amperes) => amperes >= LitAmperes;
+
+    /// <summary>
+    /// How bright an LED is with this current through it, in amperes: 0 under 1 mA, then in proportion up to 1 at
+    /// 10 mA.
+    /// </summary>
+    public static double BrightnessAt(double amperes) => IsLit(amperes) ? Math.Min(1, amperes / FullAmperes) : 0;
 }
 
-/// <summary>The LED's chip: it drives nothing, and shows 1 while it is lit, 0 while it is not.</summary>
+/// <summary>The LED's chip: it drives nothing, and shows a brightness that follows its current.</summary>
 public sealed class LedChip : IChip
 {
     public void OnInputsChanged(IChipContext context) =>
-        context.SetVisual(Led.Brightness, Led.IsLit(context.Read(Led.Anode), context.Read(Led.Cathode)) ? 1 : 0);
+        context.SetVisual(Led.Brightness, Led.BrightnessAt(context.Current(Led.Element)));
 
     public void OnScheduledEvent(IChipContext context, int eventId) { }
 }

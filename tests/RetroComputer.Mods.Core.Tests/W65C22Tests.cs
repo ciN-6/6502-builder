@@ -214,6 +214,36 @@ public sealed class W65C22Tests
         return [.. via.PortA.Concat(via.PortB).Select(via.Bench.Read)];
     }
 
+    [Fact]
+    public void Its_port_and_control_outputs_have_50_ohms_inside_and_the_others_none()
+    {
+        var withOhms = W65C22.Data.Pins.Where(pin => pin.OutputOhms > 0).Select(pin => pin.Name).ToList();
+
+        Assert.Equal(
+            ((string[])[.. Enumerable.Range(0, 8).Select(bit => $"PA{bit}"), .. Enumerable.Range(0, 8).Select(bit => $"PB{bit}"), "CA2", "CB1", "CB2"]).Order(),
+            withOhms.Order());
+        Assert.All(W65C22.Data.Pins.Where(pin => pin.OutputOhms > 0), pin => Assert.Equal(50, pin.OutputOhms));
+    }
+
+    [Fact]
+    public void An_output_at_1_through_220_ohms_and_an_LED_to_ground_pushes_about_11_mA()
+    {
+        var via = new Via();
+        via.Write(2, 0x01); // DDRB: PB0 an output
+        via.Write(0, 0x01); // ORB: PB0 at 1
+        var (anode, cathode) = (via.Bench.AddNet(), via.Bench.AddNet());
+        var led = via.Bench.Place(Led.Data, new LedChip());
+        var resistor = via.Bench.Place(Resistor220.Data, chip: null);
+        via.Bench.Connect(resistor, 1, via.PortB[0]);
+        via.Bench.Connect(resistor, 2, anode);
+        via.Bench.Connect(led, Led.Anode, anode);
+        via.Bench.Connect(led, Led.Cathode, cathode);
+        via.Bench.Drive(cathode, NetValue.Strong0);
+
+        Assert.InRange(via.Bench.Current(led, 0), 0.0105, 0.0115);
+        Assert.Equal(1, via.Bench.Visual(led, "brightness"));
+    }
+
     /// <summary>A 65C22 on the bench, every pin on a net of its own, reset once so that it starts cleared.</summary>
     private sealed class Via
     {

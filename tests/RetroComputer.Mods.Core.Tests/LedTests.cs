@@ -3,7 +3,7 @@ using RetroComputer.Modding.Testing;
 
 namespace RetroComputer.Mods.Core.Tests;
 
-/// <summary>The LED and the 220 Ω resistor on the part test bench: lit only anode at 1 and cathode at 0, its brightness averaged.</summary>
+/// <summary>The LED and the 220 Ω resistor on the part test bench: lit from 1 mA of current, its brightness the current averaged.</summary>
 public sealed class LedTests
 {
     [Fact]
@@ -20,47 +20,126 @@ public sealed class LedTests
         Assert.IsType<LedChip>(((IPartClass)new LedPart()).CreateChip());
     }
 
-    [Theory]
-    [InlineData(NetValue.Strong1, NetValue.Strong0, true)]
-    [InlineData(NetValue.Weak1, NetValue.Weak0, true)]
-    [InlineData(NetValue.Strong1, NetValue.Weak0, true)]
-    [InlineData(NetValue.Strong0, NetValue.Strong1, false)]
-    [InlineData(NetValue.Strong1, NetValue.Strong1, false)]
-    [InlineData(NetValue.Strong0, NetValue.Strong0, false)]
-    [InlineData(NetValue.Strong1, NetValue.Z, false)]
-    [InlineData(NetValue.Z, NetValue.Strong0, false)]
-    [InlineData(NetValue.X, NetValue.Strong0, false)]
-    public void It_is_lit_only_while_its_anode_is_at_1_and_its_cathode_at_0_whatever_their_strength(NetValue anode, NetValue cathode, bool lit)
+    [Fact]
+    public void It_declares_a_one_way_element_with_a_2_V_threshold_and_10_ohms_inside()
     {
-        var (bench, led, anodeNet, cathodeNet) = Placed();
+        var element = Assert.IsType<OneWayElementData>(Assert.Single(Led.Data.AnalogElements));
+        Assert.Equal((Led.Anode, Led.Cathode, 2.0, 10.0), (element.Anode, element.Cathode, element.ThresholdVolts, element.Ohms));
+    }
 
-        bench.Drive(anodeNet, anode);
-        bench.Drive(cathodeNet, cathode);
+    [Theory]
+    [InlineData(1, 0.001, true)]
+    [InlineData(1, 0.0009999, false)]
+    [InlineData(1, 0.0, false)]
+    [InlineData(1, 0.013, true)]
+    public void It_is_lit_from_1_mA_up(int _, double amperes, bool lit) => Assert.Equal(lit, Led.IsLit(amperes));
 
-        Assert.Equal(lit, Led.IsLit(anode, cathode));
-        Assert.Equal(lit ? 1 : 0, bench.Visual(led, "brightness"));
-        // It drives neither of its nets.
-        Assert.Equal((anode, cathode), (bench.Read(anodeNet), bench.Read(cathodeNet)));
+    [Fact]
+    public void Its_brightness_follows_the_current_and_tops_out_at_10_mA()
+    {
+        Assert.Equal(0, Led.BrightnessAt(0.0005));
+        Assert.Equal(0.3, Led.BrightnessAt(0.003), 9);
+        Assert.Equal(1, Led.BrightnessAt(0.013));
+        Assert.Equal(1, Led.BrightnessAt(1));
     }
 
     [Fact]
-    public void Through_a_220_resistor_to_ground_its_cathode_is_a_weak_0_and_it_lights_from_a_strong_1()
+    public void Between_the_rails_through_220_ohms_about_13_mA_flow_and_it_is_lit()
     {
         var (bench, led, anode, cathode) = Placed();
-        var ground = bench.AddNet();
+        var (rail, resistor) = (bench.AddNet(), bench.Place(Resistor220.Data, chip: null));
+        bench.Connect(resistor, 1, rail);
+        bench.Connect(resistor, 2, anode);
+        bench.Drive(rail, NetValue.Strong1);
+        bench.Drive(cathode, NetValue.Strong0);
+
+        Assert.InRange(bench.Current(led, 0), 0.0125, 0.0135);
+        Assert.Equal(1, bench.Visual(led, "brightness"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_resistor_on_the_anode_side_or_the_cathode_side_gives_the_same_current(bool onAnode)
+    {
+        var bench = new PartTestBench(seed: 1);
+        var (top, middle, bottom) = (bench.AddNet(), bench.AddNet(), bench.AddNet());
+        var led = bench.Place(Led.Data, new LedChip());
         var resistor = bench.Place(Resistor220.Data, chip: null);
-        bench.Connect(resistor, 1, cathode);
-        bench.Connect(resistor, 2, ground);
-        bench.Drive(ground, NetValue.Strong0);
+        var (ledAnode, ledCathode) = onAnode ? (middle, bottom) : (top, middle);
+        bench.Connect(led, Led.Anode, ledAnode);
+        bench.Connect(led, Led.Cathode, ledCathode);
+        bench.Connect(resistor, 1, onAnode ? top : middle);
+        bench.Connect(resistor, 2, onAnode ? middle : bottom);
+        bench.Drive(top, NetValue.Strong1);
+        bench.Drive(bottom, NetValue.Strong0);
 
-        bench.Drive(anode, NetValue.Strong1);
-
-        Assert.Equal(NetValue.Weak0, bench.Read(cathode));
+        Assert.InRange(bench.Current(led, 0), 0.0125, 0.0135);
         Assert.Equal(1, bench.Visual(led, "brightness"));
     }
 
     [Fact]
-    public void Its_brightness_is_the_fraction_of_time_it_was_lit_over_a_window()
+    public void The_wrong_way_round_it_is_dark()
+    {
+        var (bench, led, anode, cathode) = Placed();
+        bench.Drive(anode, NetValue.Strong0);
+        bench.Drive(cathode, NetValue.Strong1);
+
+        Assert.Equal(0, bench.Current(led, 0));
+        Assert.Equal(0, bench.Visual(led, "brightness"));
+    }
+
+    [Fact]
+    public void Under_1_mA_it_is_dark()
+    {
+        var (bench, led, anode, cathode) = Placed();
+        var (rail, resistor) = (bench.AddNet(), bench.Place(ResistorOf(4700), chip: null));
+        bench.Connect(resistor, 1, rail);
+        bench.Connect(resistor, 2, anode);
+        bench.Drive(rail, NetValue.Strong1);
+        bench.Drive(cathode, NetValue.Strong0);
+
+        // (5 V - 2 V) / 4.71 kΩ: about 0.64 mA.
+        Assert.InRange(bench.Current(led, 0), 0.0005, 0.00099);
+        Assert.Equal(0, bench.Visual(led, "brightness"));
+    }
+
+    [Fact]
+    public void With_1k_it_is_visibly_less_bright_than_with_220()
+    {
+        double Brightness(PartData resistorData)
+        {
+            var bench = new PartTestBench(seed: 1);
+            var (top, middle, bottom) = (bench.AddNet(), bench.AddNet(), bench.AddNet());
+            var led = bench.Place(Led.Data, new LedChip());
+            var resistor = bench.Place(resistorData, chip: null);
+            bench.Connect(resistor, 1, top);
+            bench.Connect(resistor, 2, middle);
+            bench.Connect(led, Led.Anode, middle);
+            bench.Connect(led, Led.Cathode, bottom);
+            bench.Drive(top, NetValue.Strong1);
+            bench.Drive(bottom, NetValue.Strong0);
+            return bench.Visual(led, "brightness");
+        }
+
+        Assert.Equal(1, Brightness(Resistor220.Data));
+        Assert.InRange(Brightness(Resistor.Data), 0.2, 0.4);
+    }
+
+    [Fact]
+    public void A_powered_LED_with_a_floating_cathode_reads_3_V_there_with_no_current_and_stays_dark()
+    {
+        var (bench, led, anode, cathode) = Placed();
+        bench.Drive(anode, NetValue.Strong1);
+
+        Assert.Equal(NetValue.X, bench.Read(cathode));
+        Assert.Equal(3, bench.Voltage(cathode), 6);
+        Assert.Equal(0, bench.Current(led, 0));
+        Assert.Equal(0, bench.Visual(led, "brightness"));
+    }
+
+    [Fact]
+    public void Its_brightness_is_the_current_averaged_over_a_window()
     {
         var (bench, led, anode, cathode) = Placed();
         bench.Drive(cathode, NetValue.Strong0);
@@ -127,6 +206,9 @@ public sealed class LedTests
         Assert.Same(data.Drawing, ((IPartClass)new Resistor220Part()).Drawing);
         Assert.Equal(ResistorDrawing.BandsOf(220), Assert.IsType<ResistorDrawing>(data.Drawing).Bands);
     }
+
+    private static PartData ResistorOf(double ohms) =>
+        new("test.resistor", "test.part.resistor", Resistor.Data.Pins, Resistor.Data.Package, new Money(1), resistors: [new ResistorData(1, 2, ohms)]);
 
     private static (PartTestBench Bench, BenchPart Led, BenchNet Anode, BenchNet Cathode) Placed()
     {

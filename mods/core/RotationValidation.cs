@@ -96,7 +96,7 @@ public sealed class RotationJudge : IJudge
         var pattern = 0;
         for (var led = 0; led < Leds; led++)
         {
-            if (Led.IsLit(context.ReadCopy(led, Led.Anode), context.ReadCopy(led, Led.Cathode)))
+            if (Led.IsLit(context.CurrentOfCopy(led, Led.Element)))
                 pattern |= 1 << led;
         }
         if (pattern == _last) return;

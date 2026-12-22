@@ -78,6 +78,17 @@ public sealed class BlinkJudgeTests
     }
 
     [Fact]
+    public void An_LED_under_1_mA_is_dark_whatever_its_levels()
+    {
+        var leds = new Leds(8) { Dim = true };
+
+        leds.Show(0x55);
+        leds.Show(0xAA);
+
+        Assert.Empty(leds.Said);
+    }
+
+    [Fact]
     public void A_pattern_already_seen_is_ignored_as_the_judge_hears_once_from_each_LED()
     {
         var leds = new Leds(8);
@@ -137,6 +148,16 @@ public sealed class BlinkJudgeTests
             // A lit LED has its anode high; a dark one a low anode over the cathode's weak 0.
             return pin == Led.Anode ? (lit ? NetValue.Strong1 : NetValue.Strong0) : NetValue.Weak0;
         }
+
+        public double CurrentOfCopy(int copy, int element)
+        {
+            var bit = _reversed ? _count - 1 - copy : copy;
+            var lit = bit < 8 && (_pattern >> bit & 1) == 1;
+            return lit ? (Dim ? 0.0005 : 0.013) : 0;
+        }
+
+        /// <summary>Lit LEDs carry only 0.5 mA: too little to count as lit.</summary>
+        public bool Dim { get; set; }
 
         public void StartTrial() => Said.Add("start");
 
