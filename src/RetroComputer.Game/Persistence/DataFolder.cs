@@ -175,6 +175,7 @@ public sealed class DataFolder
             InstructionPanel = career.InstructionPanel is { } panel
                 ? new InstructionPanelFile { ShownTech = panel.ShownTech, NewTechs = panel.NewTechs.Count > 0 ? [.. panel.NewTechs] : null }
                 : null,
+            DatasheetPanel = career.DatasheetPanel is { } datasheet ? new DatasheetPanelFile { ShownPart = datasheet.ShownPart } : null,
             Editor = career.Editor.IsErased ? null : Convert.ToBase64String(career.Editor.Bytes),
             EditorSource = career.EditorSource.Length > 0 ? career.EditorSource : null,
             EditorOutOfDate = career.IsEditorOutOfDate ? true : null,
@@ -245,6 +246,9 @@ public sealed class DataFolder
 
         if (file.InstructionPanel is { } panel)
             career.InstructionPanel = new InstructionPanelState(panel.ShownTech, [.. panel.NewTechs ?? []]);
+
+        if (file.DatasheetPanel is { } datasheetPanel)
+            career.DatasheetPanel = new DatasheetPanelState(datasheetPanel.ShownPart);
 
         if (file.Editor is { } editor)
             career.Editor.Write(0, EditorImageOf(editor, path));

@@ -165,6 +165,26 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void The_Datasheet_s_part_makes_the_round_trip_in_career_json_even_when_no_mod_gives_it_any_more()
+    {
+        var career = new Career { DatasheetPanel = new DatasheetPanelState("some-mod.retired") };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+
+        Assert.Contains("datasheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
+        Assert.Equal("some-mod.retired", _data.LoadCareer("career-1", TestParts.Registry()).DatasheetPanel?.ShownPart);
+    }
+
+    [Fact]
+    public void A_career_whose_Datasheet_was_never_sent_keeps_nothing_of_it()
+    {
+        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
+
+        Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).DatasheetPanel);
+        Assert.DoesNotContain("datasheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
+    }
+
+    [Fact]
     public void A_career_whose_Instruction_panel_was_never_sent_keeps_nothing_of_it()
     {
         _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);

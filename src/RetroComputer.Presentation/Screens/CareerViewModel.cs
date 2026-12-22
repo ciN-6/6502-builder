@@ -42,10 +42,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <param name="explanations">The techs' explanations, which the Instruction panel shows; none unless given.</param>
     /// <param name="techs">The tech tree, whose techs say which panels they open; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
+    /// <param name="datasheets">The written parts of the parts' datasheets, from the mods loaded; none unless given.</param>
     public CareerViewModel(
         Localizer localizer, Action mainMenu, TimeProvider? time = null,
         ILogicChannels? channels = null, PartRegistry? parts = null, ViewLog? log = null, TechExplanations? explanations = null,
-        TechTree? techs = null, Sketches? sketches = null)
+        TechTree? techs = null, Sketches? sketches = null, PartDatasheets? datasheets = null)
     {
         _techs = techs ?? Game.TechTree.Empty;
         _localizer = localizer;
@@ -56,7 +57,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -89,6 +90,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
         Calculator = new CalculatorViewModel();
         Drawers.SetPanelContent(CorePanels.Calculator, Calculator);
+        Datasheet = new DatasheetViewModel(datasheets, new KnownParts(parts, _techs), parts);
+        Drawers.SetPanelContent(CorePanels.Datasheet, Datasheet);
         Console = new ConsoleViewModel(localizer);
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
@@ -106,6 +109,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Calculator: bases, width, operations and flags; nothing it holds is kept.</summary>
     public CalculatorViewModel Calculator { get; }
+
+    /// <summary>The Datasheet: one part the player knows, what the game draws from its data and what its mod wrote of it.</summary>
+    public DatasheetViewModel Datasheet { get; }
 
     /// <summary>The Console: what the Arduino Mega prints.</summary>
     public ConsoleViewModel Console { get; }
@@ -225,6 +231,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.OnTrials(snapshot.Trials);
         Instruction.OnPartsPlaced(snapshot.Topology.Parts);
         SendInstructionPanelIfChanged();
+        Datasheet.Update(snapshot.Career);
+        Datasheet.OnPartsPlaced(snapshot.Topology.Parts);
+        SendDatasheetPanelIfChanged();
         TechTree.Update(snapshot.Career);
         ShowPanelsOf(snapshot.Career);
         Editor.OnSnapshot(snapshot);
@@ -386,6 +395,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 OnCareerOpened(opened.DrawerLayout);
                 if (opened.InstructionPanel is { } panel)
                     Instruction.Restore(panel);
+                if (opened.DatasheetPanel is { } datasheet)
+                    Datasheet.Restore(datasheet);
                 break;
             case Undone undone:
                 UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))));
@@ -434,6 +445,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         if (Instruction.TryTakeState(out var state))
             _channels.Send(id => new SetInstructionPanel(id, state));
+    }
+
+    /// <summary>Sends the part the Datasheet shows to be saved with the career, if it changed since it was last sent.</summary>
+    private void SendDatasheetPanelIfChanged()
+    {
+        if (Datasheet.TryTakeState(out var state))
+            _channels.Send(id => new SetDatasheetPanel(id, state));
     }
 
     private void OnLayoutChanged(object? sender, EventArgs e) => _layoutChanged = true;
@@ -522,8 +540,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         SendLayoutIfChanged();
         SendInstructionPanelIfChanged();
+        SendDatasheetPanelIfChanged();
         IsPowered = false;
         Instruction.Dispose();
+        Datasheet.Dispose();
         TechTree.Dispose();
         Console.Dispose();
         ProgrammerFace.Dispose();

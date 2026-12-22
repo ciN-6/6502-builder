@@ -117,6 +117,10 @@ A tech's long explanation is one Markdown file per tech and per language, `<mod>
 - **Reading**: the logic thread names only the tech. `RetroComputer.Presentation` parses the file into an immutable **explanation document** (blocks and inlines, references resolved, values formatted by the `Localizer`), tested without Avalonia: `ExplanationReader` reads one file, `TechExplanations` finds the files of the mods loaded and applies the fallbacks, `TechExplanation` holds the document a panel shows and reads it again on a change of language or of a named value. `RetroComputer.View` only turns that document into controls (see "The view").
 - **An invalid file** in a mod (refused markup, unknown reference, value or figure kind, or a tech that does not exist) does not stop the mod from loading: every file is read once when mods load, and its errors (`TechExplanations.Errors`) show in the mod list with file and line, and the game shows the English explanation if it is valid, otherwise the file's raw text. For `core`, a test fails the build.
 
+### A part's datasheet
+
+The Datasheet panel shows one part the player knows. The parts known are listed by `KnownParts` in `RetroComputer.Game` (what a tech of the career put on sale, plus the parts of its builds and its inventory; every part in the Sandbox; a part no mod gives any more is never listed), which the Opcode sheet reuses. The panel has a generated part, made from the part's data for every part (name, price, the `pinout` figure, pins with their direction, grades and their quantities), and a written part, when a mod ships `<mod>/lang/<language>/parts/<part-id>.md`: the same format, reader, rules (last mod wins, English fallback, errors kept) and rendering as a tech's explanation (`PartDatasheets`, built on the files code shared with `TechExplanations`). The part shown is saved in `career.json` (`DatasheetPanelState`, `SetDatasheetPanel`, `CareerOpened`); an id no mod gives any more stays in the save and is not offered.
+
 Ticket: [Balisage de l'explication d'une Tech](https://github.com/ciN-6/6502-builder/issues/48).
 
 ## The simulation engine (`RetroComputer.Simulation`)

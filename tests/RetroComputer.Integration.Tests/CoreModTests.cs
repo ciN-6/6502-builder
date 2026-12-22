@@ -388,6 +388,19 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void Every_datasheet_text_of_core_reads_with_no_error_and_the_W65C02S_has_one_in_English()
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        var datasheets = PartDatasheets.Load(Loaded, localizer);
+
+        Assert.True(datasheets.Errors.Count == 0, string.Join(Environment.NewLine, datasheets.Errors.Select(error => error.Error)));
+        var document = datasheets.Document("core.w65c02s");
+        Assert.NotNull(document);
+        Assert.Contains(document.Blocks, block => block is Figure { Kind: "pinout" });
+    }
+
+    [Fact]
     public void No_tech_of_core_misses_an_explanation_in_a_language_core_ships()
     {
         var explanations = Explanations();

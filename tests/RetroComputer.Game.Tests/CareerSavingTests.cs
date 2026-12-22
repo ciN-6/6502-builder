@@ -127,6 +127,7 @@ public sealed class CareerSavingTests : IDisposable
         first.Send(id => new SetPower(id, On: true));
         first.Send(id => new SetDrawerLayout(id, layout));
         first.Send(id => new SetInstructionPanel(id, new InstructionPanelState("core.clock", ["core.reset"])));
+        first.Send(id => new SetDatasheetPanel(id, new DatasheetPanelState("core.w65c02s")));
         var before = first.Slice();
         first.Loop.Quit();
 
@@ -145,6 +146,7 @@ public sealed class CareerSavingTests : IDisposable
         Assert.Equal("core.tech", careerOpened.DrawerLayout?.Drawers[0].Groups[0].ActivePanel);
         Assert.Equal("core.clock", careerOpened.InstructionPanel?.ShownTech);
         Assert.Equal(["core.reset"], careerOpened.InstructionPanel!.NewTechs);
+        Assert.Equal("core.w65c02s", careerOpened.DatasheetPanel?.ShownPart);
 
         driver.Send(id => new SetPower(id, On: true, ReplaySameSeed: true));
         driver.Slice();

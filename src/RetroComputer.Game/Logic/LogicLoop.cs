@@ -382,6 +382,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case SetInstructionPanel panel: SetInstructionPanel(panel); break;
+            case SetDatasheetPanel datasheet: SetDatasheetPanel(datasheet); break;
             case AskHint hint: Answer(hint); break;
             case Buy buy: Buy(buy); break;
             case WriteEditorBytes write: Write(write); break;
@@ -916,7 +917,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
-        Take(career, command.CareerId, new CareerOpened(command.Id, command.CareerId, career.DrawerLayout, career.InstructionPanel));
+        Take(career, command.CareerId, new CareerOpened(command.Id, command.CareerId, career.DrawerLayout, career.InstructionPanel, career.DatasheetPanel));
     }
 
     /// <summary>
@@ -1126,6 +1127,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void SetInstructionPanel(SetInstructionPanel command)
     {
         PlayedCareer.InstructionPanel = command.State;
+        _unsaved = true;
+    }
+
+    private void SetDatasheetPanel(SetDatasheetPanel command)
+    {
+        PlayedCareer.DatasheetPanel = command.State;
         _unsaved = true;
     }
 

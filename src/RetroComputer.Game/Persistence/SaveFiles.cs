@@ -37,6 +37,9 @@ internal sealed class CareerFile
     /// <summary>What its Instruction panel shows; none until the view says.</summary>
     public InstructionPanelFile? InstructionPanel { get; init; }
 
+    /// <summary>What its Datasheet shows; none until the view says.</summary>
+    public DatasheetPanelFile? DatasheetPanel { get; init; }
+
     /// <summary>The Editor's image, its 32 KiB in base 64; none while it is erased.</summary>
     public string? Editor { get; init; }
 
@@ -114,6 +117,12 @@ internal sealed class InstructionPanelFile
 
     /// <summary>The techs still marked as new; none while no tech is.</summary>
     public List<string>? NewTechs { get; init; }
+}
+
+internal sealed class DatasheetPanelFile
+{
+    /// <summary>The part whose datasheet it shows; none while it shows none.</summary>
+    public string? ShownPart { get; init; }
 }
 
 internal sealed class DrawerFile

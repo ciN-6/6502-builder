@@ -22,6 +22,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly PartRegistry _parts;
     private readonly TimeProvider? _time;
     private readonly TechExplanations? _explanations;
+    private readonly PartDatasheets? _datasheets;
     private readonly DataFolder? _data;
     private readonly TechTree? _techs;
     private readonly Sketches? _sketches;
@@ -40,14 +41,16 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="time">The clock notices go by; the system's unless a test passes its own.</param>
     /// <param name="data">Where the careers are saved, which the main menu lists; with none, it lists none.</param>
     /// <param name="explanations">The techs' explanations, from the mods loaded; none unless given.</param>
+    /// <param name="datasheets">The parts' datasheet texts, from the mods loaded; none unless given.</param>
     /// <param name="techs">The tech tree, from the mods loaded, whose techs open panels; none unless given.</param>
     /// <param name="sketches">The sketches of the mods loaded, which instruments' faces show; none unless given.</param>
     /// <param name="openFolder">Shows a folder, by its full path, in the system's file explorer; the view supplies it.</param>
     public ShellViewModel(
         Localizer localizer, Action quit, ILogicChannels? channels = null, PartRegistry? parts = null, TimeProvider? time = null,
         DataFolder? data = null, TechExplanations? explanations = null, TechTree? techs = null, Sketches? sketches = null,
-        Action<string>? openFolder = null)
+        Action<string>? openFolder = null, PartDatasheets? datasheets = null)
     {
+        _datasheets = datasheets;
         _openFolder = openFolder;
         _techs = techs;
         _sketches = sketches;
@@ -157,5 +160,5 @@ public sealed partial class ShellViewModel : ObservableObject
     private void ShowCareer() =>
         CurrentScreen = new CareerViewModel(
             _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations,
-            techs: _techs, sketches: _sketches);
+            techs: _techs, sketches: _sketches, datasheets: _datasheets);
 }
