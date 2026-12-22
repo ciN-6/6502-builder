@@ -104,7 +104,7 @@ public sealed class BusMonitorViewTests : IDisposable
         Assert.Contains(Find<DrawerView>(_window, "BottomDrawer").GetVisualDescendants().OfType<TextBlock>(),
             block => block.Classes.Contains("line"));
 
-        // A click on the Arduino's board opens its face in the top drawer.
+        // A click on the Arduino's board only selects it: the drawer stays folded.
         Assert.False(Career.Drawers.Top.IsOpen);
         var board = Workbench.Layout.Parts.Single(part => part.Part.Part.PartId == Arduino).Bounds;
         var viewport = Find<Panel>(_window, "Viewport");
@@ -113,6 +113,12 @@ public sealed class BusMonitorViewTests : IDisposable
         Render();
         (x, y) = Workbench.ToViewport(new PaintPoint(board.Centre.X, board.Centre.Y + 400));
         Click(_window, viewport.TranslatePoint(new Point(x, y), _window)!.Value);
+        Until(() => Workbench.Selected is { IsWire: false });
+        Render();
+        Assert.False(Career.Drawers.Top.IsOpen);
+
+        // The player opens the face by its tab in the top drawer.
+        Click(_window, Tab(Find<DrawerView>(_window, "TopDrawer"), CorePanels.ArduinoMegaFace)!);
         Until(() => Career.Drawers.Top.IsOpen && Career.Drawers.Top.ActiveTab?.Id == CorePanels.ArduinoMegaFace);
         Render();
         var face = Assert.Single(Find<DrawerView>(_window, "TopDrawer").GetVisualDescendants().OfType<ArduinoFaceView>());

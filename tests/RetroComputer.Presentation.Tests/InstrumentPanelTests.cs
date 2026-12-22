@@ -10,7 +10,8 @@ namespace RetroComputer.Presentation.Tests;
 
 /// <summary>
 /// The Console and the Arduino Mega's face in the career's drawers: the Console appears when the tech that opens it
-/// unlocks, the face once the Arduino is placed, and a click on the Arduino opens its face in the top drawer.
+/// unlocks, the face once the Arduino is placed, and a click on the Arduino only selects it: the player opens the face by
+/// its tab.
 /// </summary>
 public sealed class InstrumentPanelTests
 {
@@ -73,7 +74,7 @@ public sealed class InstrumentPanelTests
     }
 
     [Fact]
-    public void The_face_appears_once_the_Arduino_is_placed_and_a_click_on_it_opens_it_in_the_top_drawer()
+    public void The_face_appears_once_the_Arduino_is_placed_and_a_click_on_it_only_selects_it()
     {
         Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
         Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
@@ -86,28 +87,38 @@ public sealed class InstrumentPanelTests
         Assert.False(_career.Drawers.Top.IsOpen);
         Assert.Equal(ArduinoMega.PinCount, _career.ArduinoFace.Pins.Count);
 
-        // A click on the 74HC00 opens nothing; one on the Arduino's board opens its face.
-        Workbench.Select(Placed(TestParts.Chip.Id).Bounds.Centre);
-        Assert.False(_career.Drawers.Top.IsOpen);
-        Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
+        // A click on the Arduino's board selects it and leaves the drawer folded; the face opens by its tab.
+        var arduino = Placed(ArduinoMega.Data.Id);
+        Workbench.Select(arduino.Bounds.Centre);
 
+        Assert.Equal(arduino.Part.Part.Id, Workbench.Selected?.PlacedId);
+        Assert.False(_career.Drawers.Top.IsOpen);
+
+        _career.Drawers.Top.SelectTabCommand.Execute(face);
         Assert.True(_career.Drawers.Top.IsOpen);
         Assert.Equal(CorePanels.ArduinoMegaFace, _career.Drawers.Top.ActiveTab?.Id);
     }
 
     [Fact]
-    public void A_click_on_the_Arduino_opens_its_face_wherever_the_player_moved_it()
+    public void A_click_on_the_Arduino_leaves_the_active_tab_of_the_drawer_the_player_moved_its_face_to()
     {
         Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
         Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
         _career.Drawers.MovePanel(CorePanels.ArduinoMegaFace, Game.Drawers.DrawerSide.Right);
-        _career.Drawers.Right.SelectTabCommand.Execute(_career.Drawers.Right.Tabs[0]);
+        var other = _career.Drawers.Right.Tabs.First(tab => tab.Id != CorePanels.ArduinoMegaFace);
+        if (_career.Drawers.Right.ActiveTab != other || !_career.Drawers.Right.IsOpen)
+            _career.Drawers.Right.SelectTabCommand.Execute(other);
+        Assert.True(_career.Drawers.Right.IsOpen);
 
         Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
 
-        Assert.Equal(CorePanels.ArduinoMegaFace, _career.Drawers.Right.ActiveTab?.Id);
+        Assert.Same(other, _career.Drawers.Right.ActiveTab);
         Assert.True(_career.Drawers.Right.IsOpen);
+
+        var face = _career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.ArduinoMegaFace);
+        _career.Drawers.Right.SelectTabCommand.Execute(face);
+        Assert.Same(face, _career.Drawers.Right.ActiveTab);
         Assert.Empty(_career.Drawers.Top.Tabs);
     }
 

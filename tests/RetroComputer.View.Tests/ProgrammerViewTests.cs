@@ -38,7 +38,7 @@ public sealed class ProgrammerViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void The_chip_dragged_onto_the_programmer_goes_in_its_socket_its_face_opens_on_a_click_and_writes_from_the_Editor()
+    public void The_chip_dragged_onto_the_programmer_goes_in_its_socket_its_face_opens_by_its_tab_and_writes_from_the_Editor()
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
@@ -69,8 +69,18 @@ public sealed class ProgrammerViewTests : IDisposable
             Assert.Equal(ProgrammerAt + new PaintPoint(Mods.Core.Programmer.Socket.XMils, Mods.Core.Programmer.Socket.YMils), socketed.Origin);
             Assert.True(socketed.IsPlanted(1));
 
-            // A click on the programmer opens its face in the top drawer: the socket holds the EEPROM.
+            // A click on the programmer, or on the chip in its socket, only selects it: the drawer stays folded.
             Click(window, OnScreen(workbench.Layout.Part(Programmer)!.Bounds.Centre + new PaintPoint(0, -600)));
+            Until(() => workbench.Selected?.PlacedId == Programmer);
+            Render();
+            Assert.False(career.Drawers.Top.IsOpen);
+            Click(window, OnScreen(socketed.Bounds.Centre));
+            Until(() => workbench.Selected?.PlacedId == Rom);
+            Render();
+            Assert.False(career.Drawers.Top.IsOpen);
+
+            // The player opens the face by its tab in the top drawer: the socket holds the EEPROM.
+            Click(window, Tab(Find<DrawerView>(window, "TopDrawer"), CorePanels.ProgrammerFace)!);
             Until(() => career.Drawers.Top.IsOpen && career.Drawers.Top.ActiveTab?.Id == CorePanels.ProgrammerFace);
             var face = career.ProgrammerFace;
             Until(() => face.HasChip);

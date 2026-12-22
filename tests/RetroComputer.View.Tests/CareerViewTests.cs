@@ -30,11 +30,6 @@ public sealed class CareerViewTests
         return (window, career);
     }
 
-    /// <summary>The tab of panel <paramref name="id"/> inside <paramref name="drawer"/>, if it is there.</summary>
-    private static Control? Tab(DrawerView drawer, string id) =>
-        drawer.GetVisualDescendants().OfType<Control>()
-            .FirstOrDefault(control => control.Classes.Contains("tab") && control.DataContext is PanelViewModel panel && panel.Id == id);
-
     [AvaloniaFact]
     public void Dragging_the_Tech_tab_from_the_right_drawer_to_the_left_one_moves_it_there()
     {

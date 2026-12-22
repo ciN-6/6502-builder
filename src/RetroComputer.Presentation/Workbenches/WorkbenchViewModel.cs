@@ -1056,9 +1056,6 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Send(id => new SetControl(id, held.PlacedId, held.Control.Id, 0));
     }
 
-    /// <summary>A part clicked on the workbench, such as an instrument whose face opens.</summary>
-    public event EventHandler<TopologyPart>? PartClicked;
-
     /// <summary>The player asked, in the context menu of a part, to read its Datasheet; carries the part's id.</summary>
     public event EventHandler<string>? DatasheetRequested;
 
@@ -1083,8 +1080,6 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void Select(PaintPoint at)
     {
         Selected = Layout.ItemAt(at);
-        if (Selected is { IsWire: false } item && Layout.Part(item.PlacedId) is { } part)
-            PartClicked?.Invoke(this, part.Part);
     }
 
     /// <summary>A right click: removes the part or wire under the pointer, back to the Inventory.</summary>

@@ -4,7 +4,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Screens;
+using RetroComputer.View.Screens;
 
 namespace RetroComputer.View.Tests;
 
@@ -24,6 +26,11 @@ internal static class Ui
     public static T Find<T>(Visual root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
         ?? throw new InvalidOperationException($"No {typeof(T).Name} named {name} on screen.");
+
+    /// <summary>The tab of panel <paramref name="id"/> inside <paramref name="drawer"/>, if it is there.</summary>
+    public static Control? Tab(DrawerView drawer, string id) =>
+        drawer.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.Classes.Contains("tab") && control.DataContext is PanelViewModel panel && panel.Id == id);
 
     /// <summary>The centre of <paramref name="control"/>, in the window's coordinates.</summary>
     public static Point Centre(Window window, Visual control) =>
