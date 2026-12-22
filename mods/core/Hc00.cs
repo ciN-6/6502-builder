@@ -53,7 +53,8 @@ public sealed class Hc00 : IChip
     /// <inheritdoc/>
     public void OnScheduledEvent(IChipContext context, int eventId) { }
 
-    private static NetValue Nand(NetValue a, NetValue b)
+    /// <summary>The NAND rule, shared with the single gate <see cref="Hc1G00"/>.</summary>
+    internal static NetValue Nand(NetValue a, NetValue b)
     {
         if (a.IsLow() || b.IsLow()) return NetValue.Strong1;
         if (a.IsHigh() && b.IsHigh()) return NetValue.Strong0;
