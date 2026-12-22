@@ -35,7 +35,7 @@ public sealed class BlinkViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Three_hints_show_then_the_LEDs_light_and_go_dark_in_turn_on_the_workbench()
+    public void Five_hints_show_then_the_LEDs_light_and_go_dark_in_turn_on_the_workbench()
     {
         var data = new DataFolder(_folder);
         CopyReference(data);
@@ -52,14 +52,14 @@ public sealed class BlinkViewTests : IDisposable
         var workbench = career.Workbench;
         Until(() => workbench.Layout.Parts.Count(part => part.Part.Part.PartId == Led.Data.Id) == 8);
 
-        // Switched off, the judge watches nothing; then the three written pointers.
+        // Switched off, the judge watches nothing; then the five written pointers.
         career.Instruction.Choose(TechId);
         career.Drawers.Right.Resize(560);
         Render();
         var right = Find<DrawerView>(window, "RightDrawer");
         var panel = Assert.Single(right.GetVisualDescendants().OfType<InstructionPanelView>());
         var hint = Find<Button>(panel, "HintButton");
-        for (var asked = 1; asked <= 4; asked++)
+        for (var asked = 1; asked <= 6; asked++)
         {
             hint.BringIntoView();
             Render();
@@ -69,12 +69,14 @@ public sealed class BlinkViewTests : IDisposable
             Render();
         }
         var texts = Find<ExplanationView>(panel, "Hints").Blocks.Select(block => Assert.IsType<ExplanationTextBlock>(block).PlainText).ToList();
-        Assert.Equal(4, texts.Count);
+        Assert.Equal(6, texts.Count);
         Assert.StartsWith("The judge of Blink", texts[0], StringComparison.Ordinal);
-        Assert.StartsWith("The LEDs only change when the processor writes to port B", texts[1], StringComparison.Ordinal);
+        Assert.StartsWith("Look at A15, A14 and A13", texts[1], StringComparison.Ordinal);
         Assert.StartsWith("The 65C22 answers only while CS1 is high and CS2B is low.", texts[2], StringComparison.Ordinal);
-        Assert.StartsWith("The program must start at $8000", texts[3], StringComparison.Ordinal);
-        Assert.Equal("3 / 3", Find<TextBlock>(panel, "PointerCount").Text);
+        Assert.StartsWith("A15 inverted, which you already have", texts[3], StringComparison.Ordinal);
+        Assert.StartsWith("The LEDs only change when the processor writes to port B", texts[4], StringComparison.Ordinal);
+        Assert.StartsWith("The program must start at $8000", texts[5], StringComparison.Ordinal);
+        Assert.Equal("5 / 5", Find<TextBlock>(panel, "PointerCount").Text);
 
         // Switched on and reset, the program runs: the LEDs alternate, every other one lit.
         Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));

@@ -20,14 +20,14 @@ There is no stage 6 transcript.
 ## Stage 2 — A ROM full of instructions
 
 1. Pull out the `$EA` resistors and add a 28C256 EEPROM, with power, ground, WE (pin 27) tied high and OE (pin 22) tied low.
-2. Add a 74HC00 and use one NAND gate as an inverter, A15 into pins 12 and 13, so that pin 11 drives the EEPROM's CE (pin 20) and maps the ROM to `$8000`–`$FFFF`.
+2. Add a 74HC1G00 single NAND gate and use it as an inverter, A15 into both inputs (A, pin 2, and B, pin 1), so that its output Y (pin 4) drives the EEPROM's CE (pin 20) and maps the ROM to `$8000`–`$FFFF`.
 3. Wire A0–A14 and D0–D7 from the processor to the matching EEPROM pins.
 4. Write a Python script that fills a 32,768-byte `rom.bin` with `$EA` and burn it with a TL866II Plus programmer (`minipro`).
 5. Single-step with the Arduino and see the processor read `$EA $EA` as its reset vector and run NOPs from `$EAEA`.
 6. Set ROM bytes `$7FFC`/`$7FFD` to `$00 $80` so that, read little-endian, the reset vector points to `$8000`.
-7. Put a first program at the start of the ROM: `A9 42` (LDA #$42) then `8D 00 60` (STA $6000), and watch R/W go low as `$42` is written to `$6000`.
+7. Put a first program at the start of the ROM: `A9 42` (LDA #$42) then `8D 00 60` (STA $6000), and watch R/W go low as a byte is written to `$6000`. With CE still tied low the EEPROM drives the data bus against the processor, a short circuit, and the Arduino reads a wrong byte; once CE is decoded it reads a clean `$42`.
 8. Add a 65C22 VIA with power on pin 20 and ground on pin 1.
-9. Decode its address with a second NAND gate fed by inverted A15 and A14 into CS2B (pin 23), and A13 straight into CS1 (pin 24), so the VIA answers at `$6000`–`$7FFF`.
+9. Work out the VIA's decoding from the address table, with the inverted A15 and a second 74HC1G00 (only the Hints give the exact wiring), so the VIA answers at `$6000`–`$7FFF`: a NAND of inverted A15 and A14 into CS2B (pin 23), and A13 straight into CS1 (pin 24). Optionally replace the two single gates with one 74HC00, tying the inputs of its unused gates high.
 10. Connect the VIA's R/W (pin 22) to the processor's R/W, PHI2 (pin 25) to the clock, RESB (pin 34) to the reset button, and D0–D7 to the data bus.
 11. Wire A0–A3 to the register selects RS0–RS3 so that `$6000` is port B, `$6001` port A, `$6002` DDRB and `$6003` DDRA.
 12. Put 8 LEDs with 220 Ω resistors on port B (pins 10–17).

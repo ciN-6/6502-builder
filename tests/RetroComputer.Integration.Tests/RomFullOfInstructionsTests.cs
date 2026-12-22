@@ -18,7 +18,7 @@ namespace RetroComputer.Integration.Tests;
 public sealed class RomFullOfInstructionsTests : IDisposable
 {
     private const string TechId = "core.rom-full-of-instructions";
-    private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92, SecondBoard = 93, Via = 94;
+    private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92, SecondBoard = 93, Via = 94, Arduino = 7;
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "hard-wired-nop", RomCareer = "rom";
 
@@ -256,6 +256,66 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Contains(0x6000, addresses);
         // PB0–PB7, read on their Nets: $55, PB0 first at 1.
         Assert.Equal(0x55, PortB(last!));
+    }
+
+    [Fact]
+    public void With_CE_tied_low_the_first_program_writes_to_6000_against_the_EEPROM_s_EA_and_the_Arduino_does_not_read_42()
+    {
+        var writes = RunFirstProgramWatchedByArduino(decoded: false, out var events);
+
+        // The processor writes at $6000, but the EEPROM, always selected, drives $EA against its $42: the workbench says so.
+        Assert.NotEmpty(writes);
+        Assert.All(writes, write => Assert.Equal(0x6000, write.Address));
+        Assert.NotEmpty(events.OfType<ShortCircuit>());
+        // $42 is %01000010 and $EA %11101010: D7, D5 and D3 are disputed and read as chance has it, so the byte is not reliably
+        // $42. The lines on which both agree (D6, D4, D2, D1, D0) stay as they are.
+        Assert.All(writes, write => Assert.Equal(0x42 & ~0xA8, write.Data & ~0xA8));
+        Assert.Contains(writes, write => write.Data != 0x42);
+    }
+
+    [Fact]
+    public void With_A15_inverted_onto_CE_the_Arduino_reads_W_6000_42_and_no_short_circuit_happens()
+    {
+        var writes = RunFirstProgramWatchedByArduino(decoded: true, out var events);
+
+        Assert.NotEmpty(writes);
+        Assert.All(writes, write => Assert.Equal((0x6000, 0x42), write));
+        Assert.Empty(events.OfType<ShortCircuit>());
+    }
+
+    /// <summary>
+    /// The first program of step 12, A9 42 / 8D 00 60, its reset vector at $8000, on the reference build, whose Arduino
+    /// logs the cycles, run for 6 seconds after the reset. Gives the write cycles
+    /// the Arduino logged, and the events.
+    /// </summary>
+    private (int Address, int Data)[] RunFirstProgramWatchedByArduino(bool decoded, out List<GameEvent> events)
+    {
+        var content = Filled(0xEA);
+        content[0x7FFC] = 0x00;
+        content[0x7FFD] = 0x80;
+        byte[] program = [0xA9, 0x42, 0x8D, 0x00, 0x60];
+        program.CopyTo(content, 0);
+        CopyReference(RomCareer, workbench => decoded ? WithDecoder(WithRom(workbench, content)) : WithRom(workbench, content));
+        var career = _data.LoadCareer(RomCareer, CoreMod.Loaded.Parts);
+        var clock = new HandClock();
+        var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, CoreMod.Loaded.Techs);
+        var writes = new List<(int, int)>();
+        var seen = 0;
+
+        events = RunAfterReset(loop, clock, firstCommand: 1, snapshot =>
+        {
+            var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Arduino);
+            var reading = snapshot.Readings.Slice(part.ReadingOffset, part.Data.Reading!.Size);
+            var layout = part.Data.Reading;
+            var count = (int)reading[layout.Offset("count")];
+            for (var k = seen; k < count; k++)
+            {
+                if ((int)reading[layout.Offset("rw") + k] == 0)
+                    writes.Add(((int)reading[layout.Offset("address") + k], (int)reading[layout.Offset("data") + k]));
+            }
+            seen = count;
+        });
+        return [.. writes];
     }
 
     /// <summary>The address the processor drives on A0–A15 in a snapshot, its lines read as they are; −1 while one floats.</summary>

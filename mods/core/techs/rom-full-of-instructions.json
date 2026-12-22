@@ -5,6 +5,7 @@
   "money": 50,
   "unlockedParts": [
     { "part": "core.at28c256", "sale": "unlock" },
+    { "part": "core.74hc1g00", "sale": "unlock" },
     { "part": "core.74hc00", "sale": "unlock" },
     { "part": "core.w65c22", "sale": "unlock" },
     { "part": "core.led", "sale": "unlock" },
@@ -16,11 +17,11 @@
   "panels": ["core.editor"],
   "simulationSpeedCeiling": 1,
   "successConditions": [ { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } ],
-  "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3" ],
+  "hints": [ "core.tech.rom-full-of-instructions.hint.1", "core.tech.rom-full-of-instructions.hint.2", "core.tech.rom-full-of-instructions.hint.3", "core.tech.rom-full-of-instructions.hint.4", "core.tech.rom-full-of-instructions.hint.5" ],
   "partsToPlace": [
     { "part": "core.breadboard", "count": 2 },
     { "part": "core.at28c256", "count": 1 },
-    { "part": "core.74hc00", "count": 1 },
+    { "part": "core.74hc1g00", "count": 2 },
     { "part": "core.w65c22", "count": 1 },
     { "part": "core.led", "count": 8 },
     { "part": "core.resistor-220", "count": 8 },

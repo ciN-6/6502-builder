@@ -20,6 +20,9 @@ public sealed class BlinkValidationTests : IDisposable
     private const long Millisecond = 1_000_000;
     private const string ReferenceCareer = "rom-full-of-instructions", Changed = "changed";
 
+    /// <summary>The same build with two 74HC1G00 in place of the 74HC00 (<c>ReferenceBuilds/rom-full-of-instructions-1g00</c>).</summary>
+    private const string SingleGateCareer = "rom-full-of-instructions-1g00";
+
     /// <summary>The LEDs' ids in the reference build, PB0's first.</summary>
     private static readonly int[] Leds = [400, 401, 402, 403, 404, 405, 406, 407];
 
@@ -40,10 +43,13 @@ public sealed class BlinkValidationTests : IDisposable
             Directory.Delete(_folder, recursive: true);
     }
 
-    [Fact]
-    public void At_10_Hz_after_a_reset_the_reference_build_blinks_its_LEDs_and_completes_a_trial_whose_record_is_kept()
+    [Theory]
+    [InlineData(ReferenceCareer)]
+    [InlineData(SingleGateCareer)]
+    public void At_10_Hz_after_a_reset_the_reference_build_blinks_its_LEDs_and_completes_a_trial_whose_record_is_kept(string reference)
     {
-        var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
+        CopyReference(reference, workbench => workbench, reference);
+        var career = _data.LoadCareer(reference, CoreMod.Loaded.Parts);
         var patterns = new List<int>();
         var progress = new List<int>();
 
@@ -66,6 +72,16 @@ public sealed class BlinkValidationTests : IDisposable
         Assert.Contains(progress, each => each > 1 && each < 8);
         // Eight alternations, 60 cycles at 10 Hz from the first $55: 6 simulated seconds.
         Assert.Equal(8 / 6.0, career.RecordsOf("core.rom-full-of-instructions")[BlinkRecord], 6);
+    }
+
+    [Fact]
+    public void The_single_gate_reference_build_holds_two_74HC1G00_and_no_74HC00()
+    {
+        CopyReference(SingleGateCareer, workbench => workbench, SingleGateCareer);
+        var parts = _data.LoadCareer(SingleGateCareer, CoreMod.Loaded.Parts).MainWorkbench.Build.Parts;
+
+        Assert.Equal(2, parts.Count(part => part.PartId == "core.74hc1g00"));
+        Assert.DoesNotContain(parts, part => part.PartId == "core.74hc00");
     }
 
     [Fact]
@@ -190,9 +206,9 @@ public sealed class BlinkValidationTests : IDisposable
     }
 
     /// <summary>Copies the reference build's career into the data folder under an id, its workbench changed as given.</summary>
-    private void CopyReference(string careerId, Func<JsonObject, JsonObject> change)
+    private void CopyReference(string careerId, Func<JsonObject, JsonObject> change, string reference = ReferenceCareer)
     {
-        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", ReferenceCareer);
+        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", reference);
         Directory.CreateDirectory(Path.GetDirectoryName(_data.WorkbenchFile(careerId, "main"))!);
         File.Copy(Path.Combine(source, "career.json"), _data.CareerFile(careerId), overwrite: true);
         var workbench = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "workbenches", "main.json")))!.AsObject();

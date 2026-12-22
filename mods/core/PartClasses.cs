@@ -100,6 +100,14 @@ public sealed class Hc00Part : IPartClass
     public IPartDrawing? Drawing => Hc00.Data.Drawing;
 }
 
+/// <summary>The class of <c>core.74hc1g00</c>: its chip and its silkscreen.</summary>
+public sealed class Hc1G00Part : IPartClass
+{
+    public IChip? CreateChip() => new Hc1G00();
+
+    public IPartDrawing? Drawing => Hc1G00.Data.Drawing;
+}
+
 /// <summary>The class of <c>core.w65c22</c>: its chip and its silkscreen.</summary>
 public sealed class W65C22Part : IPartClass
 {
