@@ -1,0 +1,61 @@
+// PROTOTYPE, throwaway: renders the reference build for the LCD prototype's backdrop.
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using RetroComputer.Game.Persistence;
+using RetroComputer.Presentation.Screens;
+using RetroComputer.View.Screens;
+using static RetroComputer.View.Tests.Ui;
+namespace RetroComputer.View.Tests;
+public sealed class PrototypeBackdropTests
+{
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Render_backdrop(bool leds)
+    {
+        const string id = "rom-full-of-instructions";
+        var folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
+        var data = new DataFolder(folder);
+        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", id);
+        Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(id, "main"))!);
+        File.Copy(Path.Combine(source, "career.json"), data.CareerFile(id));
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(source, "workbenches", "main.json")))!;
+        if (!leds)
+        {
+            var parts = json["parts"]!.AsArray();
+            foreach (var part in parts.Where(p => (int)p!["id"]! >= 400).ToList()) parts.Remove(part);
+            var anodes = new[] { 35, 38, 41, 44, 47, 50, 53, 56 };
+            var wires = json["wires"]!.AsArray();
+            foreach (var wire in wires.Where(w => new[] { "from", "to" }.SelectMany(e => w![e]!["plugs"]!.AsArray()).Any(p => (int)p!["part"]! == 93 && int.TryParse(((string)p["hole"]!)[1..], out var c) && anodes.Contains(c))).ToList()) wires.Remove(wire);
+        }
+        foreach (var part in json["parts"]!.AsArray().Where(p => (int)p!["id"]! is 3 or 6 or 90 or 92 or 94))
+        {
+            var pin = part!["pins"]![0]!;
+            part["x"] = (int.Parse(((string)pin["hole"]!)[1..]) - 1) * 100;
+            part["y"] = 1000 + ((int)pin["holder"]! == 93 ? 2500 : 0);
+        }
+        File.WriteAllText(data.WorkbenchFile(id, "main"), json.ToJsonString());
+        using var logic = CurrentApp.StartLogicThread(data);
+        var window = CurrentApp.CreateMainWindow(logic, data);
+        window.Width = 3600; window.Height = 2700;
+        window.Show();
+        Click(window, Find<Button>(window, "ContinueButton"));
+        Until(() => window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        var career = (CareerViewModel)((ShellViewModel)window.DataContext!).CurrentScreen!;
+        var wb = career.Workbench;
+        Until(() => wb.Layout.Parts.Count > 8);
+        Click(window, Find<Button>(window, "ZoomToFitButton"));
+        Render();
+        var fit = wb.Zoom;
+        Until(() => !career.Announcement.IsShown, seconds: 10);
+        Render();
+        var viewport = window.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "Viewport");
+        var at = viewport.TranslatePoint(new Point(0, 0), window)!.Value;
+        Screenshots.Save(window, leds ? "backdrop-leds.png" : "backdrop.png");
+        File.WriteAllText(Path.Combine(Screenshots.Folder, "info.txt"), $"viewport {at} {viewport.Bounds} pan {wb.PanX},{wb.PanY} zoom {wb.Zoom} fit {fit}\n" + string.Join("\n", wb.Layout.Parts.Select(p => $"{p.Part.Part.PartId} {p.Bounds}")));
+        window.Close();
+    }
+}
