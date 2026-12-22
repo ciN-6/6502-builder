@@ -14,3 +14,8 @@ sheet([op(f'petit-{m}') for m in(1,2,3)],'planche-petit.png',3)
 box=(400,240,1200,780)
 sheet([op('menu-2-atelier'+x).crop(box) for x in('','-balayage')],'planche-balayage.png',2)
 sheet([op('carriere-'+p).crop((800,0,1600,44)) for p in P],'planche-barre-du-haut.png',1)
+
+# Second round: variant 1 without its border, and its pages.
+N=('1a','1b','carrieres','options')
+sheet([op('tour2-petit-'+n) for n in N],'planche-tour2-petit.png',2)
+sheet([op(f'tour2-{n}-{p}').resize((640,400),Image.LANCZOS) for p in P for n in N],'planche-tour2.png',4)

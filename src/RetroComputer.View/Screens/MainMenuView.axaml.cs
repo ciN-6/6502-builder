@@ -1,5 +1,6 @@
-// PROTOTYPE, to throw away (#322): three main menus on the same screen, F7 switches.
+// PROTOTYPE, to throw away (#322): the main menu and its pages; F7 moves the careers to a page of their own.
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using RetroComputer.View.Prototype;
 
@@ -12,22 +13,27 @@ public sealed partial class MainMenuView : UserControl
         InitializeComponent();
         void Show()
         {
-            Control[] menus = [Boot, Frames, ChipMenu];
-            for (var i = 0; i < menus.Length; i++) menus[i].IsVisible = i == Look.Menu;
-            Button[] picks = [PickC64, PickAmbre, PickAtelier];
-            for (var i = 0; i < picks.Length; i++) picks[i].Classes.Set("on", i == Look.Palette);
+            CareersBelow.IsVisible = FolderLine.IsVisible = Look.Menu == 0;
+            CareersLine.IsVisible = Look.Menu == 1;
         }
         AttachedToVisualTree += (_, _) => { Look.Changed += Show; Show(); };
         DetachedFromVisualTree += (_, _) => Look.Changed -= Show;
-        PickC64.Click += (_, _) => Look.Set(Look.Form, 0);
-        PickAmbre.Click += (_, _) => Look.Set(Look.Form, 1);
-        PickAtelier.Click += (_, _) => Look.Set(Look.Form, 2);
+        AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Escape) Open("main"); }, RoutingStrategies.Tunnel);
     }
 
+    public void Open(string page)
+    {
+        Main.IsVisible = page == "main";
+        Options.IsVisible = page == "options";
+        CareerList.IsVisible = page == "careers";
+    }
+
+    private void OnOptions(object? sender, RoutedEventArgs e) => Open("options");
+    private void OnCareers(object? sender, RoutedEventArgs e) => Open("careers");
+    private void OnBack(object? sender, RoutedEventArgs e) => Open("main");
     private void OnPalette(object? sender, RoutedEventArgs e) => Look.Set(Look.Form, Look.Palette + 1);
 
-    // The display mode belongs to #314: the button only shows its place.
-    private void OnScreenMode(object? sender, RoutedEventArgs e) { }
-
-    private void OnCareers(object? sender, RoutedEventArgs e) => ChipCareers.IsVisible = !ChipCareers.IsVisible;
+    // The display mode itself belongs to #314: only the text changes here.
+    private void OnScreenMode(object? sender, RoutedEventArgs e) =>
+        ScreenMode.Text = ScreenMode.Text == "Affichage : Plein écran" ? "Affichage : Fenêtre" : "Affichage : Plein écran";
 }

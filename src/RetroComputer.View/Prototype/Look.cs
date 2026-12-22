@@ -52,7 +52,7 @@ public static class Look
     ];
 
     // #322: three main menus, and the light scan lines over them.
-    public static readonly string[] Menus = ["1  Écran de démarrage", "2  Cadres", "3  Puce"];
+    public static readonly string[] Menus = ["1a  Carrières dessous", "1b  Carrières à part"];
     public static int Menu { get; private set; }
     public static bool Scan { get; private set; }
     public static string PaletteName => Palettes[Palette][3..];
@@ -224,6 +224,7 @@ public static class Look
             if (shots is not null)
             {
                 await MenuShots(window, shots);
+                if (Environment.GetEnvironmentVariable("MENU_ONLY") is not null) { quit(); return; }
                 ((MainMenuViewModel)shell.CurrentScreen).ContinueCommand.Execute(null);
             }
             else while (shell.CurrentScreen is not CareerViewModel) await Task.Delay(200);
@@ -284,29 +285,31 @@ public static class Look
     {
         Directory.CreateDirectory(folder);
         window.ShowBar(false);
-        for (var menu = 0; menu < Menus.Length; menu++)
+        var view = window.GetVisualDescendants().OfType<MainMenuView>().First();
+        async Task Take(int menu, string page, string name)
         {
             SetMenu(menu);
-            for (var palette = 0; palette < 3; palette++)
-            {
-                Set(2, palette);
-                await Task.Delay(400);
-                Shot(window, folder, $"menu-{menu + 1}-{Files[palette]}");
-            }
-            SetScan(true);
-            await Task.Delay(300);
-            Shot(window, folder, $"menu-{menu + 1}-atelier-balayage");
-            SetScan(false);
+            view.Open(page);
+            await Task.Delay(250);
+            Shot(window, folder, name);
+        }
+        for (var palette = 0; palette < 3; palette++)
+        {
+            Set(2, palette);
+            await Take(0, "main", $"tour2-1a-{Files[palette]}");
+            await Take(1, "main", $"tour2-1b-{Files[palette]}");
+            await Take(1, "careers", $"tour2-carrieres-{Files[palette]}");
+            await Take(1, "options", $"tour2-options-{Files[palette]}");
         }
         var (width, height) = (window.Width, window.Height);
         (window.Width, window.Height) = (800, 500);
-        for (var menu = 0; menu < Menus.Length; menu++)
-        {
-            SetMenu(menu);
-            await Task.Delay(700);
-            Shot(window, folder, $"petit-{menu + 1}");
-        }
+        await Task.Delay(400);
+        await Take(0, "main", "tour2-petit-1a");
+        await Take(1, "main", "tour2-petit-1b");
+        await Take(1, "careers", "tour2-petit-carrieres");
+        await Take(1, "options", "tour2-petit-options");
         (window.Width, window.Height) = (width, height);
-        await Task.Delay(500);
+        view.Open("main");
+        await Task.Delay(400);
     }
 }
