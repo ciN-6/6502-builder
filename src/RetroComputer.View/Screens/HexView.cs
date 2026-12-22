@@ -24,7 +24,7 @@ public sealed class HexView : Control
     public static readonly StyledProperty<string> CpuHeaderProperty =
         AvaloniaProperty.Register<HexView, string>(nameof(CpuHeader), "CPU");
 
-    private const double FontSize = 13, Padding = 4;
+    private const double FontSize = 14, Padding = 4;
 
     /// <summary>Where each part of a row starts, in characters: chip address, CPU address, first byte.</summary>
     private const int CpuColumn = 6, BytesColumn = 13;

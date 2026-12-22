@@ -19,14 +19,18 @@
       <Setter Property="Height" Value="13" />
       <Setter Property="BorderThickness" Value="1.5" />
       <Setter Property="BorderBrush" Value="{StaticResource MutedBrush}" />
-      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="CornerRadius" Value="0" />
     </Style>
     <Style Selector="ToggleButton.drawer-toggle Border.edge">
       <Setter Property="Background" Value="{StaticResource MutedBrush}" />
     </Style>
     <Style Selector="ToggleButton.drawer-toggle:checked Border.edge">
-      <Setter Property="Background" Value="White" />
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     </Style>
+    <Style Selector="views|CareerView.form-a ToggleButton.drawer-toggle:checked Border.frame"><Setter Property="BorderBrush" Value="{StaticResource InkBrush}" /></Style>
+    <Style Selector="views|CareerView.form-a ToggleButton.drawer-toggle:checked Border.edge"><Setter Property="Background" Value="{StaticResource InkBrush}" /></Style>
+    <Style Selector="views|CareerView.form-b ToggleButton.drawer-toggle:checked Border.frame"><Setter Property="BorderBrush" Value="{StaticResource InkBrush}" /></Style>
+    <Style Selector="views|CareerView.form-b ToggleButton.drawer-toggle:checked Border.edge"><Setter Property="Background" Value="{StaticResource InkBrush}" /></Style>
     <!-- The money in the top bar, red below zero. -->
     <Style Selector="TextBlock#Money">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -35,7 +39,7 @@
       <Setter Property="Foreground" Value="{StaticResource DebtBrush}" />
     </Style>
     <Style Selector="Border.notice">
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="14,9" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BoxShadow" Value="0 6 20 0 #88000000" />
@@ -55,14 +59,13 @@
   <!-- The career's one screen (ADR-0011): a fixed top bar, four drawers and the workbench in the centre. -->
   <Panel>
     <DockPanel>
-      <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
-              Background="{StaticResource PanelBrush}"
-              BorderBrush="{StaticResource EdgeBrush}" BorderThickness="0,0,0,1">
+      <Border x:Name="TopBar" DockPanel.Dock="Top" Height="44" Padding="8,0"
+>
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
             <TextBlock x:Name="WorkbenchName" Text="{Binding WorkbenchName.Text}" VerticalAlignment="Center"
-                       FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                       Classes="pixel" Foreground="{StaticResource AccentBrush}" />
             <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
               <Button x:Name="UndoButton" Content="↶" Command="{Binding UndoCommand}"
@@ -71,8 +74,13 @@
                       ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
-              <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent=""
+              <ToggleButton Classes="power" IsChecked="{Binding IsPowered}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Classes="lamp" Width="12" Height="12" VerticalAlignment="Center" />
+                  <TextBlock Text="{l:T core.ui.career.power}" />
+                </StackPanel>
+              </ToggleButton>
+              <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent="" IsVisible="False"
                             MinWidth="0" VerticalAlignment="Center" />
               <!-- Powers the workbench up again with the last run's seed. -->
               <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}"
@@ -81,7 +89,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
-                       FontWeight="SemiBold" Classes.debt="{Binding IsInDebt}" />
+                       Classes="pixel" Classes.debt="{Binding IsInDebt}" />
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">
@@ -119,7 +127,7 @@
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
                   Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource SelectionBrush}">
             <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
-                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="SemiBold" Cursor="Hand" />
+                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="Bold" Cursor="Hand" />
           </Border>
 
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
@@ -155,12 +163,12 @@
     <Border x:Name="CopyPopup" IsVisible="{Binding IsCopyPopupOpen}" Background="#99000000">
       <Border DataContext="{Binding CopyPopup}" x:DataType="screens:CopyNeededViewModel"
               HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320" MaxWidth="480" Padding="20"
-              CornerRadius="8" BorderThickness="1" BoxShadow="0 8 28 0 #AA000000"
+              CornerRadius="0" BorderThickness="1" BoxShadow="0 8 28 0 #AA000000"
               Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
         <StackPanel Spacing="10">
-          <TextBlock x:Name="CopyTitle" Text="{Binding Title.Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="CopyTitle" Text="{Binding Title.Text}" FontWeight="Bold" TextWrapping="Wrap" />
           <TextBlock Text="{Binding Prompt.Text}" TextWrapping="Wrap" />
-          <TextBlock x:Name="CopyPart" Text="{Binding Part.Text}" FontWeight="SemiBold"
+          <TextBlock x:Name="CopyPart" Text="{Binding Part.Text}" FontWeight="Bold"
                      Foreground="{StaticResource AccentBrush}" />
           <TextBlock x:Name="CopyGrade" Text="{Binding Grade.Text}" IsVisible="{Binding Grade, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock x:Name="CopyPrice" Text="{Binding Price.Text}" />
@@ -177,7 +185,7 @@
 
     <!-- A tab being dragged follows the pointer above everything. -->
     <Canvas IsHitTestVisible="False">
-      <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
+      <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="0" Opacity="0.9"
               Background="{StaticResource TabActiveBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
         <TextBlock x:Name="DragGhostText" FontSize="12" />
       </Border>

@@ -6,79 +6,12 @@
              x:Class="RetroComputer.View.Screens.DrawerView"
              x:DataType="drawers:DrawerViewModel">
 
-  <!-- One drawer (ADR-0011): its tabs on the screen's edge, its open body beside them, and its inner edge to
-       resize it. The code-behind turns this into the left, right, top or bottom drawer. -->
-  <UserControl.Styles>
-    <Style Selector="Border.tab">
-      <Setter Property="Padding" Value="12,7" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Border.tab TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-      <Setter Property="FontSize" Value="12" />
-    </Style>
-    <Style Selector="Border.tab:pointerover">
-      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
-    </Style>
-    <Style Selector="Border#Frame.expanded Border.tab.active">
-      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
-    </Style>
-    <Style Selector="Border#Frame.expanded Border.tab.active TextBlock">
-      <Setter Property="Foreground" Value="White" />
-    </Style>
-    <Style Selector="ContentPresenter:nth-child(1) Border.group-separator">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="ContentPresenter:nth-child(1) views|GroupHandle">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="views|GroupHandle:pointerover">
-      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
-    </Style>
-    <Style Selector="Button.zoom">
-      <Setter Property="Padding" Value="6,1" />
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border#Frame:not(.expanded) StackPanel.zoom-strip">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="Border.drop-zone">
-      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
-      <Setter Property="Opacity" Value="0" />
-    </Style>
-    <Style Selector="Border.drop-zone.lit">
-      <Setter Property="Opacity" Value="0.25" />
-    </Style>
-    <Style Selector="Border.drop-zone.lit.hot">
-      <Setter Property="Opacity" Value="0.6" />
-    </Style>
-    <Style Selector="Border#Grip:pointerover">
-      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
-    </Style>
-  </UserControl.Styles>
-
-  <Border x:Name="Frame" Classes.expanded="{Binding IsExpanded}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
-    <DockPanel>
-      <Border x:Name="Strip" Background="{StaticResource StripBrush}" MinWidth="30" MinHeight="30">
-        <LayoutTransformControl x:Name="StripTransform">
-          <ItemsControl ItemsSource="{Binding Groups}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="drawers:TabGroupViewModel">
+  <UserControl.Resources>
+              <DataTemplate x:Key="TabGroupStrip" x:DataType="drawers:TabGroupViewModel">
                 <!-- The tab bar of one group: a tab dropped here joins the group. -->
                 <StackPanel Orientation="Horizontal">
                 <!-- The line between this group and the one before it; the first group has none. -->
-                <Border Classes="group-separator" Width="1" Background="{StaticResource EdgeBrush}" />
+                <Border Classes="group-separator" />
                 <Border Classes="tab-bar" Background="Transparent">
                   <ItemsControl ItemsSource="{Binding Tabs}">
                     <ItemsControl.ItemsPanel>
@@ -88,7 +21,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="drawers:PanelViewModel">
-                        <Border Classes="tab" Classes.active="{Binding IsActive}" BorderThickness="0,0,0,2">
+                        <Border Classes="tab" Classes.active="{Binding IsActive}" >
                           <TextBlock Text="{Binding Title.Text}" />
                         </Border>
                       </DataTemplate>
@@ -103,11 +36,47 @@
                 </StackPanel>
                 </StackPanel>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
+  </UserControl.Resources>
+
+  <!-- One drawer (ADR-0011): its tabs on the screen's edge, its open body beside them, and its inner edge to
+       resize it. The code-behind turns this into the left, right, top or bottom drawer. -->
+  <UserControl.Styles>
+    <Style Selector="Border.tab"><Setter Property="Cursor" Value="Hand" /></Style>
+    <Style Selector="ContentPresenter:nth-child(1) Border.group-separator">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ContentPresenter:nth-child(1) views|GroupHandle">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border#Frame:not(.expanded) StackPanel.zoom-strip">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.drop-zone">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.drop-zone.lit">
+      <Setter Property="Opacity" Value="0.25" />
+    </Style>
+    <Style Selector="Border.drop-zone.lit.hot">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border x:Name="Frame" Classes.expanded="{Binding IsExpanded}" >
+    <DockPanel>
+      <Border x:Name="Strip" MinWidth="30" MinHeight="30">
+        <LayoutTransformControl x:Name="StripTransform">
+          <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource TabGroupStrip}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
           </ItemsControl>
         </LayoutTransformControl>
       </Border>
-      <Border x:Name="Grip" Background="Transparent" IsVisible="{Binding IsExpanded}" />
+      <Border x:Name="Grip" IsVisible="{Binding IsExpanded}" />
       <Border x:Name="Body" IsVisible="{Binding IsExpanded}" ClipToBounds="True">
         <Panel>
           <ItemsControl x:Name="GroupsHost" ItemsSource="{Binding Groups}">
@@ -119,10 +88,14 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="drawers:TabGroupViewModel">
                 <Panel>
-                <Border Padding="12,10" ClipToBounds="True">
+                <DockPanel Classes="group-box">
+                <ContentControl DockPanel.Dock="Top" Classes="group-tabs" Content="{Binding}" ContentTemplate="{StaticResource TabGroupStrip}" />
+                <Border DockPanel.Dock="Top" Classes="group-bar"><TextBlock Text="{Binding ActiveTab.Title.Text}" /></Border>
+                <Panel>
+                <Border Classes="group-frame" ClipToBounds="True">
                   <!-- A panel shows its content; one still empty shows its title until its own issue fills it. -->
                   <Panel>
-                    <TextBlock Text="{Binding ActiveTab.Title.Text}" FontSize="15" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding ActiveTab.Title.Text}" Classes="panel-title"
                                IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                     <views:ZoomHost Scale="{Binding ActiveTab.ZoomScale, FallbackValue=1}">
@@ -167,8 +140,11 @@
                     </ScrollViewer>
                   </Panel>
                 </Border>
+                <Border Classes="frame-title"><TextBlock Text="{Binding ActiveTab.Title.Text}" /></Border>
+                </Panel>
+                </DockPanel>
                 <!-- The handle between this group and the one before it; the first group has none. -->
-                <views:GroupHandle Classes="group-handle" />
+                <views:GroupHandle Classes="group-handle"><Border Classes="knob" IsHitTestVisible="False" /></views:GroupHandle>
                 </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

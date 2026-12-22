@@ -13,11 +13,11 @@
       <Button x:Name="AssembleButton" Content="{l:T core.ui.editor.assemble}" Command="{Binding AssembleCommand}"
               Padding="12,3" VerticalAlignment="Center" />
       <Border x:Name="OutOfDate" IsVisible="{Binding IsOutOfDate}" Background="#3A3220" BorderBrush="{StaticResource HighlightBrush}"
-              BorderThickness="1" CornerRadius="3" Padding="6,2" VerticalAlignment="Center">
-        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="11" Foreground="{StaticResource HighlightBrush}"
+              BorderThickness="1" CornerRadius="0" Padding="6,2" VerticalAlignment="Center">
+        <TextBlock Text="{l:T core.ui.editor.out-of-date}" FontSize="12" Foreground="{StaticResource HighlightBrush}"
                    TextWrapping="Wrap" MaxWidth="260" />
       </Border>
-      <TextBlock x:Name="Assembled" IsVisible="{Binding IsAssembled}" Text="{l:T core.ui.editor.assembled}" FontSize="11"
+      <TextBlock x:Name="Assembled" IsVisible="{Binding IsAssembled}" Text="{l:T core.ui.editor.assembled}" FontSize="12"
                  Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
     </StackPanel>
     <ItemsControl x:Name="ErrorList" DockPanel.Dock="Bottom" ItemsSource="{Binding Errors}" Margin="0,8,0,0" MaxHeight="120">
@@ -27,8 +27,8 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Border Background="#18181A" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4" Padding="4">
-      <ae:TextEditor x:Name="Source" FontFamily="{StaticResource MonospaceFont}" FontSize="13" ShowLineNumbers="True"
+    <Border Background="{StaticResource WellBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="0" Padding="4">
+      <ae:TextEditor x:Name="Source" FontFamily="{StaticResource MonospaceFont}" FontSize="14" ShowLineNumbers="True"
                      Foreground="#D4D4D4" Background="Transparent" WordWrap="False" MinHeight="200"
                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
     </Border>

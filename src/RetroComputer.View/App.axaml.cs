@@ -68,12 +68,16 @@ public sealed partial class App : Application
 
     private void StartGame(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var data = new DataFolder(UserDataFolder);
+        var data = Prototype.Look.Demo(Path.Combine(AppContext.BaseDirectory, "demo"));
         var settings = ApplySettings(data);
         var logic = StartLogicThread(data, settings.SaveInterval);
         // Quitting stops the logic thread, which cuts the power and saves the career played.
         desktop.Exit += (_, _) => logic.Dispose();
-        desktop.MainWindow = CreateMainWindow(logic, data);
+        Prototype.Look.Set(0, 0);
+        var window = CreateMainWindow(logic, data);
+        desktop.MainWindow = window;
+        var shots = desktop.Args is ["--shots", var folder, ..] ? folder : null;
+        Prototype.Look.Start(window, shots, () => desktop.Shutdown());
     }
 
     /// <summary>The CI's smoke test of the published executable: with no data folder, nothing is read or saved.</summary>

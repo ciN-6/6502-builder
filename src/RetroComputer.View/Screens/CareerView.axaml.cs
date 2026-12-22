@@ -34,6 +34,10 @@ public sealed partial class CareerView : UserControl
     public CareerView()
     {
         InitializeComponent();
+        Prototype.Look.Mark(this);
+        AttachedToVisualTree += (_, _) => { Prototype.Look.Changed += Remark; Remark(); };
+        DetachedFromVisualTree += (_, _) => Prototype.Look.Changed -= Remark;
+        void Remark() => Prototype.Look.Mark(this);
         AddHandler(PointerPressedEvent, OnPointerPressed);
         AddHandler(PointerMovedEvent, OnPointerMoved);
         AddHandler(PointerReleasedEvent, OnPointerReleased);

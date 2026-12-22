@@ -25,6 +25,9 @@ public sealed partial class DrawerView : UserControl
     public DrawerView()
     {
         InitializeComponent();
+        AttachedToVisualTree += (_, _) => { Prototype.Look.Changed += Remark; Remark(); };
+        DetachedFromVisualTree += (_, _) => Prototype.Look.Changed -= Remark;
+        void Remark() => Prototype.Look.Mark(this);
         Grip.PointerPressed += OnGripPressed;
         Grip.PointerMoved += OnGripMoved;
         Grip.PointerReleased += (_, e) => e.Pointer.Capture(null);
@@ -92,17 +95,19 @@ public sealed partial class DrawerView : UserControl
         };
         var upright = side is DrawerSide.Left or DrawerSide.Right;
 
+        Classes.Set("upright", upright);
+        Classes.Add(side.ToString().ToLowerInvariant());
         DockPanel.SetDock(Strip, outer);
         DockPanel.SetDock(Grip, inner);
         StripTransform.LayoutTransform = upright ? new RotateTransform(90) : null;
 
         Grip.Cursor = new Cursor(upright ? StandardCursorType.SizeWestEast : StandardCursorType.SizeNorthSouth);
         if (upright)
-            Grip.Width = GripThickness;
+            Grip.MinWidth = GripThickness;
         else
-            Grip.Height = GripThickness;
+            Grip.MinHeight = GripThickness;
 
-        Frame.BorderThickness = inner switch
+        _ = inner switch
         {
             Dock.Right => new Thickness(0, 0, 1, 0),
             Dock.Left => new Thickness(1, 0, 0, 0),

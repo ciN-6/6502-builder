@@ -32,11 +32,27 @@
     <SolidColorBrush x:Key="DebtBrush" Color="#F06060" />
     <SolidColorBrush x:Key="ConsoleBrush" Color="#33FF66" />
     <SolidColorBrush x:Key="ArduinoBrush" Color="#00708A" />
-    <FontFamily x:Key="MonospaceFont">Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace</FontFamily>
+    <FontFamily x:Key="MonospaceFont">avares://RetroComputer.View/Prototype/Fonts#JetBrains Mono</FontFamily>
+    <FontFamily x:Key="PixelFont">avares://RetroComputer.View/Prototype/Fonts/unscii-16.ttf#unscii</FontFamily>
+    <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
+    <SolidColorBrush x:Key="LineBrush" Color="#888888" />
+    <SolidColorBrush x:Key="TextBrush" Color="#888888" />
+    <SolidColorBrush x:Key="WellBrush" Color="#888888" />
+    <SolidColorBrush x:Key="BackdropBrush" Color="#888888" />
+    <SolidColorBrush x:Key="LightBrush" Color="#888888" />
+    <SolidColorBrush x:Key="DarkBrush" Color="#888888" />
+    <SolidColorBrush x:Key="InkBrush" Color="#888888" />
+    <DrawingBrush x:Key="DitherBrush" TileMode="Tile" SourceRect="0,0,4,4" DestinationRect="0,0,4,4" Stretch="None">
+      <DrawingBrush.Drawing><DrawingGroup>
+        <GeometryDrawing Brush="{StaticResource BackdropBrush}" Geometry="M0,0 H4 V4 H0 Z" />
+        <GeometryDrawing Brush="{StaticResource EdgeBrush}" Geometry="M0,0 H2 V2 H0 Z M2,2 H4 V4 H2 Z" />
+      </DrawingGroup></DrawingBrush.Drawing>
+    </DrawingBrush>
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme><FluentTheme.Palettes><ColorPaletteResources x:Key="Dark" /></FluentTheme.Palettes></FluentTheme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
     <Style Selector="TextBlock.check">
@@ -60,5 +76,6 @@
       <Setter Property="Full" Value="{StaticResource AccentBrush}" />
       <Setter Property="Empty" Value="{StaticResource EdgeBrush}" />
     </Style>
+    <StyleInclude Source="avares://RetroComputer.View/Prototype/Looks.axaml" />
   </Application.Styles>
 </Application>

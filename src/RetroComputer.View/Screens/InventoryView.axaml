@@ -11,7 +11,7 @@
   <UserControl.Styles>
     <Style Selector="Border.inventory-item">
       <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
@@ -31,7 +31,7 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" Classes="panel-title" Margin="0,0,0,8" />
     <ScrollViewer>
       <ItemsControl x:Name="Items" ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>
@@ -44,7 +44,7 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Name.Text}" FontSize="13" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
               </Grid>

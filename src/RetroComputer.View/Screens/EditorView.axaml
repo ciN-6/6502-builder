@@ -23,7 +23,6 @@
     </Style>
     <Style Selector="ToggleButton.tab">
       <Setter Property="Padding" Value="12,3" />
-      <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="12" />
@@ -33,7 +32,7 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" Classes="panel-title" Margin="0,0,0,8" />
     <!-- Once Assembly opens it, the Assembly tab beside the hex one, each brought to the front by its button. -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="0,0,0,8" IsVisible="{Binding IsAssemblyOpen}">
       <ToggleButton x:Name="AssemblyTab" Classes="tab" Content="{l:T core.ui.editor.tab.assembly}"
@@ -60,7 +59,7 @@
         <Button x:Name="RedoButton" Content="{l:T core.ui.editor.redo}" Command="{Binding RedoCommand}" />
       </StackPanel>
     </StackPanel>
-    <Border Background="#18181A" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4">
+    <Border Background="{StaticResource WellBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="0">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <views:HexView x:Name="Hex" Editor="{Binding}"
                        ChipHeader="{l:T core.ui.editor.chip}" CpuHeader="{l:T core.ui.editor.cpu}" />

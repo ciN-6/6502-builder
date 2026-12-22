@@ -21,7 +21,6 @@ public sealed class GroupHandle : Border
 
     public GroupHandle()
     {
-        Background = Brushes.Transparent;
     }
 
     private GroupsPanel? Host => this.FindAncestorOfType<GroupsPanel>();
@@ -36,14 +35,16 @@ public sealed class GroupHandle : Border
 
         if (host.IsStacked)
         {
-            Height = Thickness;
+            Classes.Add("across");
+            MinHeight = Thickness;
             HorizontalAlignment = HorizontalAlignment.Stretch;
             VerticalAlignment = VerticalAlignment.Top;
             Cursor = new Cursor(StandardCursorType.SizeNorthSouth);
         }
         else
         {
-            Width = Thickness;
+            Classes.Add("along");
+            MinWidth = Thickness;
             VerticalAlignment = VerticalAlignment.Stretch;
             HorizontalAlignment = HorizontalAlignment.Left;
             Cursor = new Cursor(StandardCursorType.SizeWestEast);

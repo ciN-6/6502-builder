@@ -36,9 +36,9 @@ public sealed class ExplanationView : UserControl
     public static readonly StyledProperty<IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?> PinStatesProperty =
         AvaloniaProperty.Register<ExplanationView, IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?>(nameof(PinStates));
 
-    private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
-    private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1B));
-    private static readonly IBrush RuleBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x40));
+    private static readonly FontFamily Monospace = (FontFamily)Avalonia.Application.Current!.Resources["MonospaceFont"]!;
+    private static readonly IBrush CodeBackground = (IBrush)Avalonia.Application.Current!.Resources["WellBrush"]!;
+    private static readonly IBrush RuleBrush = (IBrush)Avalonia.Application.Current!.Resources["EdgeBrush"]!;
 
     private readonly StackPanel _blocks = new() { Spacing = 10 };
     private readonly List<SectionParts> _sections = [];
@@ -167,6 +167,14 @@ public sealed class ExplanationView : UserControl
         return toggle;
     }
 
+    private static void Pixel(TextBlock text)
+    {
+        text.FontFamily = (FontFamily)Avalonia.Application.Current!.Resources["PixelFont"]!;
+        text.FontSize = 16;
+        text.Foreground = (IBrush)Avalonia.Application.Current!.Resources["AccentBrush"]!;
+        TextOptions.SetTextRenderingMode(text, TextRenderingMode.Alias);
+    }
+
     private Control Block(ExplanationBlock block) => block switch
     {
         Heading heading => Text(heading.Inlines, heading.Level == 1 ? "heading1" : "heading2"),
@@ -195,12 +203,10 @@ public sealed class ExplanationView : UserControl
         switch (kind)
         {
             case "heading1":
-                text.FontSize = 20;
-                text.FontWeight = FontWeight.SemiBold;
+                Pixel(text);
                 break;
             case "heading2":
-                text.FontSize = 16;
-                text.FontWeight = FontWeight.SemiBold;
+                Pixel(text);
                 text.Margin = new Thickness(0, 6, 0, 0);
                 break;
         }
@@ -216,7 +222,7 @@ public sealed class ExplanationView : UserControl
             Text = code.Code,
             IsReadOnly = true,
             FontFamily = Monospace,
-            FontSize = 13,
+            FontSize = 14,
             ShowLineNumbers = false,
             WordWrap = false,
             Background = Brushes.Transparent,
@@ -228,8 +234,7 @@ public sealed class ExplanationView : UserControl
         var copy = new Button
         {
             Content = Localizer["core.ui.tech.copy"],
-            FontSize = 11,
-            Padding = new Thickness(8, 2),
+                        Padding = new Thickness(8, 2),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Classes = { "copy" },
@@ -246,7 +251,7 @@ public sealed class ExplanationView : UserControl
         return new Border
         {
             Background = CodeBackground,
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(0),
             Padding = new Thickness(10, 8),
             Child = panel,
             Classes = { "code" },

@@ -16,8 +16,8 @@ namespace RetroComputer.View.Explanations;
 /// </summary>
 public sealed class ExplanationTextBlock : SelectableTextBlock
 {
-    private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
-    private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x2C, 0x2D, 0x31));
+    private static readonly FontFamily Monospace = (FontFamily)Avalonia.Application.Current!.Resources["MonospaceFont"]!;
+    private static readonly IBrush CodeBackground = (IBrush)Avalonia.Application.Current!.Resources["WellBrush"]!;
     private static readonly IBrush ReferenceBrush = new SolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xFF));
 
     private readonly List<(int Start, int End, ReferenceTarget Target)> _references = [];

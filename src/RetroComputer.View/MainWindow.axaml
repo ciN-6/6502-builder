@@ -5,13 +5,23 @@
         x:Class="RetroComputer.View.MainWindow"
         x:DataType="screens:ShellViewModel"
         Title="{l:T core.ui.title}"
-        Width="1280" Height="720" MinWidth="800" MinHeight="500"
+        Width="1600" Height="1000" MinWidth="800" MinHeight="500"
         Background="{StaticResource PanelBrush}">
 
+  <DockPanel>
+  <Border x:Name="Bar" DockPanel.Dock="Top" Background="Magenta" Padding="8,4">
+    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+      <TextBlock Text="PROTOTYPE" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button x:Name="FormButton" Background="Black" Foreground="White" />
+      <Button x:Name="PaletteButton" Background="Black" Foreground="White" />
+      <TextBlock Text="F7 : forme    F8 : palette" Foreground="White" VerticalAlignment="Center" />
+    </StackPanel>
+  </Border>
   <!-- The current screen, faded in over the previous one. -->
   <TransitioningContentControl x:Name="Screen" Content="{Binding CurrentScreen}">
     <TransitioningContentControl.PageTransition>
       <CrossFade Duration="0:0:0.25" />
     </TransitioningContentControl.PageTransition>
   </TransitioningContentControl>
+  </DockPanel>
 </Window>
