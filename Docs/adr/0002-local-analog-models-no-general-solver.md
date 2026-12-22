@@ -29,3 +29,11 @@ The simulation stays event-driven and logic-first; there is no general circuit s
 - A wire in the build is a path of points placed by the player, because its length and its distance to the nearest ground set its inductance.
 
 Decided in [Modèles analogiques locaux](https://github.com/ciN-6/6502-builder/issues/8).
+
+## Amendment: resistive analog nets settle within one instant
+
+The first analog slice (the LCD's contrast, the potentiometer and the LEDs) has no capacitor, so nothing relaxes over time. Held at their last value, neighbouring analog nets would give a wrong voltage as soon as two of them are joined by a resistor, such as a fixed resistor between a potentiometer's wiper and the LCD's V0. So the single-node computation is repeated over the linked analog nets, at the same simulated instant, until their voltages settle, with a fixed limit on the number of passes. It runs only when a source or a knob changes and allocates nothing. It is still one node at a time, not a matrix solver.
+
+Chip outputs have an internal resistance, declared in the part's data, so that the current through an LED wired straight to one stays plausible. To digital chips a strong output is still a clean 0 or 1, loaded or not.
+
+Decided in [Contraste et potentiomètre : première tranche analogique](https://github.com/ciN-6/6502-builder/issues/244).
