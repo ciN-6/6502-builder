@@ -10,6 +10,71 @@ public sealed class WireCurveTests
     private static readonly PaintPoint From = new(1000, 1000), To = new(2000, 1300);
 
     [Fact]
+    public void A_wire_with_no_corner_keeps_exactly_the_curve_it_always_had()
+    {
+        PaintPoint[] points = [From, new(1300, 600), new(1700, 1500), To];
+
+        var plain = WireCurve.Through(points);
+        var flagged = WireCurve.Through(points, [false, false, false, false]);
+
+        Assert.Equal(plain.Segments, flagged.Segments);
+        Assert.Equal(WireCurve.Through([From, To]).Segments, WireCurve.Through([From, To], [false, false]).Segments);
+    }
+
+    [Fact]
+    public void A_wire_with_only_corners_and_ends_is_a_polyline()
+    {
+        PaintPoint[] points = [From, new(1300, 600), new(1700, 1500), To];
+
+        var curve = WireCurve.Through(points, [false, true, true, false]);
+
+        Assert.Equal(3, curve.Segments.Count);
+        var from = From;
+        foreach (var segment in curve.Segments)
+        {
+            Assert.True(OnLine(from, segment.To, segment.Control1) && OnLine(from, segment.To, segment.Control2));
+            from = segment.To;
+        }
+        Assert.All(curve.Samples.Zip(curve.Samples.Skip(1)), pair => Assert.True(pair.First.At != pair.Second.At));
+    }
+
+    [Fact]
+    public void A_corner_is_sharp_and_the_wire_stays_curved_on_the_side_of_a_soft_bend()
+    {
+        PaintPoint[] points = [From, new(1300, 600), new(1700, 1500), To];
+
+        var curve = WireCurve.Through(points, [false, false, true, false]);
+
+        // Corner to end: straight. Soft Bend to corner: curved, and arriving at the corner without overshooting it.
+        Assert.True(OnLine(new PaintPoint(1700, 1500), To, curve.Segments[2].Control1) && OnLine(new PaintPoint(1700, 1500), To, curve.Segments[2].Control2));
+        Assert.False(OnLine(new PaintPoint(1300, 600), new PaintPoint(1700, 1500), curve.Segments[1].Control1));
+        Assert.All(curve.Samples, sample => Assert.True(sample.At.Y <= 1500 + 1e-6 && !double.IsNaN(sample.At.X)));
+        // The corner is a point the curve passes through, as a sharp angle.
+        Assert.True(curve.DistanceTo(new PaintPoint(1700, 1500)) < 1e-6);
+    }
+
+    [Fact]
+    public void A_cable_with_a_corner_draws_with_no_degenerate_segment()
+    {
+        var curve = WireCurve.Through([From, new(1500, 600), To], [false, true, false]);
+        var painter = new RecordingPainter();
+
+        PackagePainter.Cable(painter, curve, 2, 8, [From], [To]);
+
+        foreach (var call in painter.Calls.OfType<PathCall>())
+        {
+            foreach (var segment in call.Path.Segments)
+            {
+                var points = segment switch { MoveTo m => [m.To], LineTo l => [l.To], CubicTo c => new[] { c.Control1, c.Control2, c.To }, _ => [] };
+                Assert.All(points, point => Assert.False(double.IsNaN(point.X) || double.IsNaN(point.Y)));
+            }
+        }
+    }
+
+    private static bool OnLine(PaintPoint a, PaintPoint b, PaintPoint point) =>
+        Math.Abs((b.X - a.X) * (point.Y - a.Y) - (b.Y - a.Y) * (point.X - a.X)) < 1e-6 * Math.Max(1, Math.Abs(b.X - a.X) + Math.Abs(b.Y - a.Y));
+
+    [Fact]
     public void A_wire_is_a_curve_from_one_end_to_the_other_through_each_bend()
     {
         PaintPoint[] points = [From, new(1300, 600), new(1700, 1500), To];

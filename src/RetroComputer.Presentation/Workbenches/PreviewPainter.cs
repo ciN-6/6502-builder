@@ -32,10 +32,10 @@ public sealed class PreviewPainter(ViewLog log)
         if (preview.Data.Package is WirePackage { Conductors: > 1 } cable)
         {
             if (preview.Pins.Count >= 2)
-                PackagePainter.Cable(workbench, WireCurve.Through(preview.Pins), preview.PlacedId, cable.Conductors, preview.FirstPlugs ?? [], preview.LastPlugs ?? []);
+                PackagePainter.Cable(workbench, WireCurve.Through(preview.Pins, preview.Corners), preview.PlacedId, cable.Conductors, preview.FirstPlugs ?? [], preview.LastPlugs ?? []);
         }
         else if (preview.Data.Package is WirePackage)
-            PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId);
+            PackagePainter.Wire(workbench, preview.Pins, preview.PlacedId, preview.Corners);
         else
             threw = DrawPart(workbench, preview);
 
