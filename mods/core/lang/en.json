@@ -429,5 +429,9 @@
   "core.lcd.gap.unreadable": "the screen is not readable: the display must be on and the contrast, `VDD − V0`, from 4.2 V to 4.6 V.",
   "core.lcd.gap.character": "expected the character {expected, char} on the screen and saw {received, char}.",
   "core.scrolling-message.gap.duration": "expected each window to stay {expected} ms before the next and saw {received} ms.",
-  "core.validation.whole-message": "Whole message"
+  "core.validation.whole-message": "Whole message",
+  "core.validation.stack": "Stack",
+  "core.stack.gap.address": "expected a `jsr` to write its return address at `${expected, hex, 4}` and the address below it, and saw it write at `${received, hex, 4}`.",
+  "core.stack.gap.unreturned": "the return address written at `${expected, hex, 4}` was never read back by an `rts`: the processor started again, or called again, first.",
+  "core.stack.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps."
 }

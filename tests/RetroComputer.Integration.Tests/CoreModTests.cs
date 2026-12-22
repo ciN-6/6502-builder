@@ -376,6 +376,16 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void The_core_mod_s_class_gives_the_Stack_validation_watching_the_Arduino_Mega_over_trials_of_2()
+    {
+        Assert.True(Loaded.Techs.TryGetValidation("core.stack", out var validation));
+
+        Assert.Equal("core.arduino-mega", validation.InterfacePart);
+        Assert.Equal(2, validation.TrialLength);
+        Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
+    }
+
+    [Fact]
     public void The_core_mod_s_class_gives_the_Blink_validation_reading_every_LED_over_trials_of_8()
     {
         Assert.True(Loaded.Techs.TryGetValidation("core.blink", out var validation));
@@ -563,6 +573,32 @@ public sealed class CoreModTests
     }
 
     [Theory]
+    [InlineData("core.stack.gap.address", 0x01FF, 0x01FD, "What the judge of Stack saw: expected a jsr to write its return address at $01FF and the address below it, and saw it write at $01FD.")]
+    [InlineData("core.stack.gap.unreturned", 0x01FF, 0, "What the judge of Stack saw: the return address written at $01FF was never read back by an rts: the processor started again, or called again, first.")]
+    [InlineData("core.stack.gap.missed", 64, 130, "What the judge of Stack saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
+    public void What_the_Stack_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
+    {
+        var seen = Hints().Seen(new WhatTheJudgeSaw("core.stack", "core.part.arduino-mega", true, false, new Gap(key, expected, received)));
+
+        Assert.Equal(text, TextOf([seen]));
+    }
+
+    [Theory]
+    [InlineData("en", "core.validation.stack", 0, 0, "Stack")]
+    [InlineData("fr", "core.validation.stack", 0, 0, "Pile")]
+    [InlineData("fr", "core.stack.gap.address", 0x01FF, 0x01FD, "une sous-routine appelée par `jsr` devait écrire son adresse de retour en `$01FF` et à l'adresse en dessous ; l'écriture vue était en `$01FD`.")]
+    [InlineData("fr", "core.stack.gap.unreturned", 0x01FF, 0, "l'adresse de retour écrite en `$01FF` n'a jamais été relue par un `rts` : le processeur a redémarré, ou rappelé la sous-routine, avant.")]
+    [InlineData("fr", "core.stack.gap.missed", 64, 130, "l'Arduino a noté 130 cycles entre deux lectures, plus que les 64 qu'il garde.")]
+    public void The_Stack_validation_speaks_in_both_languages(string language, string key, int expected, int received, string text)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+
+        Assert.Equal(text, localizer.Format(new Message(key, MessageArgument.Number("expected", expected), MessageArgument.Number("received", received))));
+    }
+
+    [Theory]
     [InlineData("core.blink.gap.leds", 8, 7, "What the judge of Blink saw: expected 8 LEDs on the build and found 7.")]
     [InlineData("core.blink.gap.pattern", 0xAA, 0xAB, "What the judge of Blink saw: expected the LEDs to show $AA and saw $AB, the first LED along the board as bit 0.")]
     public void What_the_Blink_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
@@ -598,6 +634,7 @@ public sealed class CoreModTests
             .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
             .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
+            .Concat(["core.validation.stack", "core.stack.gap.address", "core.stack.gap.unreturned", "core.stack.gap.missed"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
             .Concat(["core.validation.scrolling-message", "core.validation.whole-message", "core.lcd.gap.unreadable", "core.lcd.gap.character", "core.scrolling-message.gap.duration", "core.format.character.space"])
             .Concat(RejectionKeys.All)
