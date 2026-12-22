@@ -8,7 +8,7 @@ namespace RetroComputer.Mods.Core.Cpu;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>game/js/cpu.js</c> ported to a state machine advanced once per bus cycle: each instruction is a
+/// A state machine advanced once per bus cycle: each instruction is a
 /// sequence of micro-steps, and an index moves to the next one on each falling edge of PHI2. Nothing on
 /// this path allocates or yields.
 /// </para>
