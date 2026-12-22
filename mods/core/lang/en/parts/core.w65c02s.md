@@ -65,8 +65,9 @@ last six bytes of the memory are three vectors:
 | `$FFFC`/`$FFFD` | RESET | The [RESB](pin:core.w65c02s/40) input and power-on |
 | `$FFFE`/`$FFFF` | IRQ and BRK | The [IRQB](pin:core.w65c02s/4) input, while the I flag is clear, and the `BRK` instruction |
 
-Memory that answers nothing on the data bus gives the processor whatever the floating lines carry. That is why a
-reset with no memory wired sends it to a random address.
+Memory that answers nothing on the data bus gives the processor whatever the floating lines carry: noise, so a reset
+with no memory wired sends it to a random address. If a [W65C22](part:core.w65c22) is on the bus, the lines are not
+quite floating: the chip holds the last byte the bus carried, and the processor reads that one instead.
 
 ## Status outputs
 

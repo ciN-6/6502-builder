@@ -39,6 +39,43 @@ public sealed class W65C22AllocationTests
         Assert.Equal(NetValue.Strong1, bench.Read(portB0));
     }
 
+    /// <summary>
+    /// The data bus handed over between a strong driver, a conflict (X, which the chip answers by letting go of the line) and
+    /// nothing, over and over: the hold of the last byte allocates nothing.
+    /// </summary>
+    [Fact]
+    public void Holding_the_data_bus_does_not_allocate()
+    {
+        var bench = new PartTestBench(seed: 6);
+        var chip = bench.Place(W65C22.Data, new W65C22());
+        var data = new BenchNet[8];
+        for (var bit = 0; bit < 8; bit++)
+            bench.Connect(chip, W65C22.DataPins[bit], data[bit] = bench.AddNet());
+        var phi2 = bench.AddNet();
+        bench.Connect(chip, W65C22.Phi2, phi2);
+        bench.Drive(phi2, NetValue.Strong0);
+        HandOver(bench, data, phi2, 16);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        HandOver(bench, data, phi2, 4096);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(0, after - before);
+    }
+
+    private static void HandOver(PartTestBench bench, BenchNet[] data, BenchNet phi2, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            for (var bit = 0; bit < 8; bit++)
+                bench.Drive(data[bit], ((i * 37) >> bit & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0);
+            bench.Drive(phi2, NetValue.Strong1);
+            bench.Drive(phi2, NetValue.Strong0);
+            for (var bit = 0; bit < 8; bit++)
+                bench.Drive(data[bit], (i + bit & 3) == 0 ? NetValue.X : NetValue.Z);
+        }
+    }
+
     /// <summary>Writes then reads registers 0 to 3 in turn, each value written odd; ends with port B an output at 1.</summary>
     private static void Cycle(PartTestBench bench, BenchNet[] data, BenchNet[] select, BenchNet rwb, BenchNet phi2, int count)
     {

@@ -103,7 +103,7 @@ public sealed class W65C22Tests
         Assert.Equal(0xC3, via.DataValue());
 
         via.Bench.Drive(via.Phi2, NetValue.Strong0);
-        Assert.All(via.Data, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        Assert.Equal(0xC3, via.HeldValue());
     }
 
     [Theory]
@@ -119,7 +119,9 @@ public sealed class W65C22Tests
         via.Write(W65C22.Orb, 0xFF, cs1, cs2b);
         via.StartRead(W65C22.Ddrb, cs1, cs2b);
 
-        Assert.All(via.Data, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        // It drives nothing strongly: the last byte on the bus is all that stays, held weakly.
+        Assert.All(via.Data, net => Assert.True(via.Bench.Read(net) is NetValue.Weak0 or NetValue.Weak1));
+        Assert.Equal(0xFF, via.HeldValue());
         Assert.Equal(0x00, via.PortValue(via.PortB));
     }
 
@@ -268,6 +270,155 @@ public sealed class W65C22Tests
     }
 
     /// <summary>A 65C22 on the bench, every pin on a net of its own, reset once so that it starts cleared.</summary>
+    [Fact]
+    public void The_last_byte_the_bus_carried_is_held_weakly_once_released_whether_selected_or_not()
+    {
+        var via = new Via();
+
+        via.Write(W65C22.Orb, 0x5A, cs1: false);
+        Assert.Equal(0x5A, via.HeldValue());
+
+        via.Write(W65C22.Orb, 0xC4);
+        Assert.Equal(0xC4, via.HeldValue());
+
+        via.Write(W65C22.Orb, 0x1E, cs2b: true);
+        Assert.Equal(0x1E, via.HeldValue());
+    }
+
+    [Fact]
+    public void The_byte_is_held_without_a_clock_and_for_as_long_as_the_chip_is_powered()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x99, cs1: false);
+
+        via.Bench.Advance(10_000_000_000);
+
+        Assert.Equal(0x99, via.HeldValue());
+        Assert.Equal(NetValue.Strong0, via.Bench.Read(via.Phi2));
+    }
+
+    [Fact]
+    public void A_strong_output_wins_over_the_held_level_and_becomes_the_held_one_once_released()
+    {
+        var via = new Via();
+        via.Write(W65C22.Orb, 0xFF, cs1: false);
+        Assert.Equal(0xFF, via.HeldValue());
+
+        via.Bench.Drive(via.Data[0], NetValue.Strong0);
+        via.Bench.Drive(via.Data[7], NetValue.Strong0);
+        Assert.Equal(NetValue.Strong0, via.Bench.Read(via.Data[0]));
+        Assert.Equal(NetValue.Strong0, via.Bench.Read(via.Data[7]));
+        Assert.Equal(NetValue.Weak1, via.Bench.Read(via.Data[3]));
+
+        via.EndCycle();
+        via.Bench.Drive(via.Data[0], NetValue.Z);
+        via.Bench.Drive(via.Data[7], NetValue.Z);
+        Assert.Equal(0x7E, via.HeldValue());
+    }
+
+    [Fact]
+    public void A_level_another_chip_drives_for_a_moment_inside_a_cycle_is_not_the_one_held()
+    {
+        var via = new Via();
+        via.Write(W65C22.Orb, 0x3C, cs1: false);
+
+        // A memory answering for an instant an address the decoder is about to deselect.
+        via.DriveData(0xC3);
+        via.ReleaseData();
+
+        Assert.Equal(0x3C, via.HeldValue());
+    }
+
+    [Fact]
+    public void Its_own_data_register_read_becomes_the_held_byte_when_PHI2_falls()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddra, 0x3C);
+
+        Assert.Equal(0x3C, via.Read(W65C22.Ddra));
+
+        Assert.Equal(0x3C, via.HeldValue());
+    }
+
+    [Fact]
+    public void Cutting_the_supply_leaves_nothing_held_and_switching_it_back_on_draws_a_new_byte_from_the_seed()
+    {
+        var via = new Via(seed: 3, modelsSupplies: true);
+        via.PowerOn();
+        via.HeldValue();
+        via.Bench.Drive(via.Vdd, NetValue.Z);
+
+        Assert.All(via.Data, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+
+        via.PowerOn();
+        via.HeldValue();
+    }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    [InlineData(4UL)]
+    [InlineData(5UL)]
+    public void At_power_on_a_line_nothing_drives_takes_a_level_from_the_seed_and_keeps_it(ulong seed)
+    {
+        var first = new Via(seed);
+        var second = new Via(seed);
+
+        var held = first.HeldValue();
+        first.Bench.Advance(1_000_000);
+
+        Assert.Equal(held, first.HeldValue());
+        Assert.Equal(held, second.HeldValue());
+    }
+
+    [Fact]
+    public void Different_seeds_do_not_all_give_the_same_byte()
+    {
+        var bytes = new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8 }.Select(seed => new Via(seed).HeldValue()).Distinct();
+
+        Assert.True(bytes.Count() > 1);
+    }
+
+    [Theory]
+    [InlineData(true, NetValue.Weak1)]
+    [InlineData(false, NetValue.Weak0)]
+    public void A_resistor_to_a_rail_sets_the_line_the_chip_lets_go_then_holds_what_settles_without_oscillating(bool toPlus, NetValue expected)
+    {
+        var via = new Via();
+        via.Write(W65C22.Orb, toPlus ? 0x00 : 0xFF, cs1: false);
+        var bench = via.Bench;
+        var resistor = bench.Place(ResistorOf(4700), chip: null);
+        var rail = bench.AddNet();
+        bench.Connect(resistor, 1, rail);
+        bench.Connect(resistor, 2, via.Data[2]);
+
+        bench.Drive(rail, toPlus ? NetValue.Strong1 : NetValue.Strong0);
+        var settled = bench.Read(via.Data[2]);
+        bench.Advance(1_000_000);
+
+        Assert.Equal(expected, settled);
+        Assert.Equal(expected, bench.Read(via.Data[2]));
+        // The other lines keep the byte.
+        Assert.Equal(toPlus ? 0x00 : 0xFB, via.HeldValue(skip: 2));
+    }
+
+    [Fact]
+    public void RESB_CS2B_CS1_and_PHI2_left_in_the_air_are_driven_by_nothing_so_they_still_read_noise()
+    {
+        var bench = new PartTestBench(seed: 9);
+        var part = bench.Place(W65C22.Data, new W65C22());
+        var nets = new[] { W65C22.Resb, W65C22.Cs2b, W65C22.Cs1, W65C22.Phi2 }
+            .Select(pin => { var net = bench.AddNet(); bench.Connect(part, pin, net); return net; })
+            .ToArray();
+
+        Assert.All(nets, net => Assert.Equal(NetValue.Z, bench.Read(net)));
+    }
+
+    private static PartData ResistorOf(double ohms) =>
+        new("test.resistor", "test.part.resistor", Resistor.Data.Pins, Resistor.Data.Package, new Money(1), resistors: [new ResistorData(1, 2, ohms)]);
+
     private sealed class Via
     {
         public Via(ulong seed = 1, bool modelsSupplies = false)
@@ -292,6 +443,13 @@ public sealed class W65C22Tests
             Bench.Drive(Rwb, NetValue.Strong1);
             Bench.Drive(Resb, NetValue.Strong0);
             Bench.Drive(Resb, NetValue.Strong1);
+        }
+
+        /// <summary>Gives the supply pins their levels, as the power module does.</summary>
+        public void PowerOn()
+        {
+            Bench.Drive(Vdd, NetValue.Strong1);
+            Bench.Drive(Vss, NetValue.Strong0);
         }
 
         public PartTestBench Bench { get; }
@@ -372,7 +530,28 @@ public sealed class W65C22Tests
             return value;
         }
 
-        private void ReleaseData()
+        /// <summary>The byte held on D0–D7; each line must be weak.</summary>
+        public int HeldValue(int skip = -1)
+        {
+            var value = 0;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                if (bit == skip) continue;
+                var level = Bench.Read(Data[bit]);
+                Assert.True(level is NetValue.Weak0 or NetValue.Weak1, $"line {bit} is {level}");
+                if (level == NetValue.Weak1) value |= 1 << bit;
+            }
+            return value;
+        }
+
+        /// <summary>The end of a cycle: PHI2 rises, then falls, whatever stands on the bus being the cycle's byte.</summary>
+        public void EndCycle()
+        {
+            Bench.Drive(Phi2, NetValue.Strong1);
+            Bench.Drive(Phi2, NetValue.Strong0);
+        }
+
+        public void ReleaseData()
         {
             foreach (var net in Data)
                 Bench.Drive(net, NetValue.Z);

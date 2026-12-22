@@ -65,8 +65,10 @@ d'abord, et saute à cette adresse. De la même façon, les six derniers octets 
 | `$FFFC`/`$FFFD` | RESET | L'entrée [RESB](pin:core.w65c02s/40) et la mise sous tension |
 | `$FFFE`/`$FFFF` | IRQ et BRK | L'entrée [IRQB](pin:core.w65c02s/4), tant que l'indicateur I est à 0, et l'instruction `BRK` |
 
-Une mémoire qui ne répond rien sur le bus de données donne au processeur ce que portent les lignes flottantes. C'est
-pourquoi un reset sans mémoire l'envoie à une adresse quelconque.
+Une mémoire qui ne répond rien sur le bus de données donne au processeur ce que portent les lignes flottantes : du
+bruit, si bien qu'un reset sans mémoire l'envoie à une adresse quelconque. Si un [W65C22](part:core.w65c22) est sur le
+bus, les lignes ne flottent pas tout à fait : la puce maintient le dernier octet que le bus a porté, et le processeur lit
+celui-là.
 
 ## Sorties d'état
 
@@ -86,7 +88,7 @@ pourquoi un reset sans mémoire l'envoie à une adresse quelconque.
 | P | 8 bits | Indicateurs d'état : `N V - B D I Z C` |
 
 La pile descend : `JSR` et les interruptions y empilent l'adresse de retour, donc la mémoire de `$0100` à `$01FF` doit
-être de la RAM avant qu'un sous-programme puisse revenir. S n'a aucune valeur particulière après un reset : fixez-le
+être de la RAM avant qu'une sous-routine puisse revenir. S n'a aucune valeur particulière après un reset : fixez-le
 d'abord, avec `LDX #$FF` puis `TXS`.
 
 La feuille des opcodes liste les instructions et les cycles de chacune : `NOP`, `$EA`, en prend 2.
