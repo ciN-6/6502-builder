@@ -400,6 +400,35 @@ public sealed class CoreModTests
         Assert.Contains(document.Blocks, block => block is Figure { Kind: "pinout" });
     }
 
+    /// <summary>The parts whose generated datasheet is enough: no written part.</summary>
+    private static readonly string[] PartsWithoutText =
+    [
+        "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
+        "core.resistor-1k", "core.resistor-220", "core.wire",
+    ];
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void Every_part_of_core_that_needs_a_datasheet_text_has_one_that_reads_with_no_error_in_each_language(string language)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+        var datasheets = PartDatasheets.Load(Loaded, localizer);
+
+        Assert.True(datasheets.Errors.Count == 0, string.Join(Environment.NewLine, datasheets.Errors.Select(error => error.Error)));
+        Assert.Equal(PartsWithoutText.Order(StringComparer.Ordinal), datasheets.Missing(language));
+        foreach (var part in Loaded.Parts.Parts.Select(part => part.Data.Id).Except(PartsWithoutText))
+        {
+            var document = datasheets.Document(part);
+            Assert.NotNull(document);
+            Assert.NotEmpty(document.Blocks);
+            Assert.DoesNotContain(document.Blocks, block => block is RawText);
+            Assert.Contains(document.Blocks, block => block is Heading);
+        }
+    }
+
     [Fact]
     public void No_tech_of_core_misses_an_explanation_in_a_language_core_ships()
     {
