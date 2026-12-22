@@ -116,7 +116,7 @@ public sealed record SetControl(long Id, int PlacedId, string ControlId, int Val
 /// The player asks for a hint on a tech: what the judges of its validations saw comes back as a <see cref="HintGiven"/>
 /// event. Free, and it changes nothing; a tech the game does not know is refused.
 /// </summary>
-/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 public sealed record AskHint(long Id, string TechId) : Command(Id);
 
 /// <summary>
@@ -128,6 +128,15 @@ public sealed record AskHint(long Id, string TechId) : Command(Id);
 /// <param name="Grade">The grade's id; <see langword="null"/> for a part without grades.</param>
 /// <param name="Quantity">How many copies, 1 to <see cref="Shop.MaxQuantity"/>; 1 for a grade of equipment.</param>
 public sealed record Buy(long Id, string PartId, string? Grade, int Quantity) : Command(Id);
+
+/// <summary>
+/// Buys in one go what the main build still lacks of a tech's parts to place: for each, its count less the copies on the
+/// main build and those in the inventory at any grade, at the lowest grade on sale, their price taken from the money even
+/// into debt. All or nothing: if the Shop refuses one purchase, nothing is bought and the refusal says why. Wires are
+/// never among the parts to place. A tech the game does not know, or that is still locked, is refused.
+/// </summary>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
+public sealed record BuyMissingParts(long Id, string TechId) : Command(Id);
 
 /// <summary>
 /// Writes bytes into the Editor's image from a chip address, as the player types them in hex or takes an edit back. Bytes

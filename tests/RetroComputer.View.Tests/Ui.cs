@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RetroComputer.Presentation.Screens;
 
 namespace RetroComputer.View.Tests;
 
@@ -62,6 +63,30 @@ internal static class Ui
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(10);
         }
+    }
+
+    /// <summary>
+    /// Buys copies of a part at its lowest grade through the Shop's view model, as the Shop panel's button does, once the
+    /// Shop sells it, and waits for them to reach the Inventory.
+    /// </summary>
+    public static void Buy(CareerViewModel career, string partId, int quantity = 1)
+    {
+        Until(() => career.Shop.Items.Any(item => item.PartId == partId && !item.IsEquipmentGrade));
+        var held = () => career.Workbench.Inventory.Items.Where(item => item.PartId == partId).Sum(item => item.Count);
+        var before = held();
+        var line = career.Shop.Items.First(item => item.PartId == partId && !item.IsEquipmentGrade);
+        line.Quantity = quantity;
+        career.Shop.BuyCommand.Execute(line);
+        Until(() => held() >= before + quantity);
+    }
+
+    /// <summary>What the explanation of A hard-wired NOP has the player place first, bought: the breadboard, the module, the CPU and wires.</summary>
+    public static void BuyMainBuild(CareerViewModel career, int wires = 60)
+    {
+        Buy(career, "core.breadboard");
+        Buy(career, "core.power-module");
+        Buy(career, "core.w65c02s");
+        Buy(career, "core.wire", wires);
     }
 
     /// <summary>Lays out and renders what changed.</summary>

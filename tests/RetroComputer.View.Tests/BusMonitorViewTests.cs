@@ -18,8 +18,8 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// <em>Bus monitor</em> played in the real window, with the core mod and the real logic thread: scenarios, stage 1,
-/// steps 7 and 8. The Arduino Mega is dragged from the Inventory onto the workbench above the breadboard, where it lies
+/// The Arduino bus monitor of <em>A hard-wired NOP</em> played in the real window, with the core mod and the real logic thread:
+/// scenarios, stage 1. The Arduino Mega is dragged from the Inventory onto the workbench above the breadboard, where it lies
 /// loose, and wired from the processor's strips to its header pins by the workbench's gestures.
 /// </summary>
 public sealed class BusMonitorViewTests : IDisposable
@@ -57,20 +57,19 @@ public sealed class BusMonitorViewTests : IDisposable
     public void The_Arduino_lies_loose_beside_the_breadboard_its_header_pins_take_wires_and_it_logs_the_bus_once_powered()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1) && Workbench.Inventory.Items.Count == 4);
+        Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
+        BuyMainBuild(Career);
 
         Drop(Board, new PaintPoint(3100, 850));
         Drop(Power, new PaintPoint(150, 2600));
         Drop(Cpu, Hole("f" + Column) + new PaintPoint(950, -300));
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Clock));
+        Buy(Career, Clock);
         Drop(Clock, Hole("j40") + PackageGeometry.Body(ClockModule.Data, PackageGeometry.PinOffsets(ClockModule.Data)).Centre);
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Button));
+        Buy(Career, Button);
         Drop(Button, Hole("f6") + PackageGeometry.Body(PushButton.Data, PackageGeometry.PinOffsets(PushButton.Data)).Centre);
 
-        // Placing the push-button unlocks Bus monitor: the Arduino Mega.
-        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: Bus monitor");
-        Until(() => Workbench.Inventory.Items.Any(item => item.PartId == Arduino));
-        // It opens the Console in the bottom drawer; the Arduino's face waits for the Arduino.
+        Buy(Career, Arduino);
+        // The tech opens the Console in the bottom drawer from the start; the Arduino's face waits for the Arduino.
         Until(() => Career.Drawers.Bottom.Tabs.Any(tab => tab.Id == CorePanels.Console));
         Render();
         Assert.Single(Find<DrawerView>(_window, "BottomDrawer").GetVisualDescendants().OfType<ConsoleView>());

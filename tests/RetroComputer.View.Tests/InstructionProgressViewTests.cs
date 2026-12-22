@@ -46,9 +46,9 @@ public sealed class InstructionProgressViewTests : IDisposable
     /// <summary>A new career on the test's tech, whose explanation is longer than the panel, the ticker on its workbench.</summary>
     /// <param name="trialLength">How many work units make a trial.</param>
     /// <param name="threshold">What the test tech's success condition asks: a value no trial reaches unless given.</param>
-    private TickChannels Open(int trialLength, double threshold = 1e18)
+    private TickChannels Open(int trialLength, double threshold = 1e18, int copies = 2)
     {
-        var channels = new TickChannels(trialLength, threshold);
+        var channels = new TickChannels(trialLength, threshold, copies);
         var texts = Path.Combine(_folder, "test", "lang", "en", "techs");
         Directory.CreateDirectory(texts);
         File.WriteAllText(Path.Combine(texts, "test.ticks.md"), string.Join("\n\n", Enumerable.Repeat("A paragraph of the explanation.", 80)));
@@ -235,6 +235,40 @@ public sealed class InstructionProgressViewTests : IDisposable
         Screenshots.Save(Window, "tech-tree-succeeded.png");
     }
 
+    [AvaloniaFact]
+    public void The_button_buying_what_is_missing_is_inactive_while_nothing_is_missing()
+    {
+        // The one on the build and the one left in the inventory are the two the tech asks.
+        Open(trialLength: 8);
+
+        var button = Find<Button>(Window, "BuyMissingPartsButton");
+        Assert.True(button.IsEffectivelyVisible);
+        Assert.False(button.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public void The_button_buying_what_is_missing_sends_the_tech_to_the_logic_thread()
+    {
+        var channels = Open(trialLength: 8, copies: 1);
+
+        var button = Find<Button>(Window, "BuyMissingPartsButton");
+        Until(() => button.IsEffectivelyEnabled);
+        Click(Window, button);
+
+        Until(() => channels.Sent.OfType<BuyMissingParts>().Any());
+        Assert.Equal("test.ticks", channels.Sent.OfType<BuyMissingParts>().Single().TechId);
+    }
+
+    [AvaloniaFact]
+    public void The_button_is_absent_for_a_tech_with_no_parts_to_place()
+    {
+        Open(trialLength: 8);
+        Career.Instruction.Choose("test.reading");
+        Render();
+
+        Assert.False(Find<Button>(Window, "BuyMissingPartsButton").IsEffectivelyVisible);
+    }
+
     private Control TrialLine() =>
         Window.GetVisualDescendants().OfType<Control>().Single(control => control.Classes.Contains("trial"));
 
@@ -278,7 +312,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         private readonly LogicLoop _loop;
         private bool _requested;
 
-        public TickChannels(int trialLength, double threshold)
+        public TickChannels(int trialLength, double threshold, int copies = 2)
         {
             Parts = TestParts.Registry();
             Parts.Register(Ticker, () => new TickerChip());
@@ -291,18 +325,21 @@ public sealed class InstructionProgressViewTests : IDisposable
             _loop = new LogicLoop(Parts, career: null, _clock, () => 1, Techs, () =>
             {
                 var career = TestParts.Career();
-                career.Inventory.Add(Ticker.Id, 2);
+                if (copies > 0) career.Inventory.Add(Ticker.Id, copies);
                 return career;
             });
         }
 
         public PartRegistry Parts { get; }
 
+        public List<Command> Sent { get; } = [];
+
         public TechTree Techs { get; }
 
         /// <summary>Passes the command on; a new career comes with the ticker lying on its workbench, under the same number.</summary>
         public void Send(Command command)
         {
+            Sent.Add(command);
             _loop.Send(command);
             if (command is NewCareer)
                 _loop.Send(new PlacePart(command.Id, 1, Ticker.Id, null, new WorkbenchPoint(500, 500)));

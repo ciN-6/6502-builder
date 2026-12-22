@@ -6,6 +6,6 @@
   "panels": ["core.editor.assembly"],
   "simulationSpeedCeiling": 1,
   "successConditions": [ { "validation": "core.rotation", "metric": "work-units-per-second", "threshold": 0 } ],
-  "unlockedParts": [ { "part": "core.clock-module", "grade": "fast" } ],
+  "unlockedParts": [ { "part": "core.clock-module", "grade": "fast", "sale": "completion" } ],
   "hints": [ "core.tech.assembly.hint.1", "core.tech.assembly.hint.2", "core.tech.assembly.hint.3" ]
 }

@@ -19,10 +19,10 @@ using static RetroComputer.View.Tests.Ui;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// The first tech of a career played end to end with the mouse, in the real window, with the core mod as the
-/// application loads it at startup and the real logic thread: scenarios, stage 1, steps 1 to 3.
+/// <em>A hard-wired NOP</em>, the first tech of a career, played end to end with the mouse, in the real window, with the core mod as the
+/// application loads it at startup and the real logic thread: scenarios, stage 1: the CPU on the breadboard, then its power.
 /// </summary>
-public sealed class TheBareProcessorViewTests : IDisposable
+public sealed class HardWiredNopViewTests : IDisposable
 {
     private const string Cpu = "core.w65c02s", Board = "core.breadboard", Module = "core.power-module", Wire = "core.wire";
 
@@ -34,7 +34,7 @@ public sealed class TheBareProcessorViewTests : IDisposable
     private readonly MainWindow _window;
     private readonly SnapshotRecorder _received = new();
 
-    public TheBareProcessorViewTests()
+    public HardWiredNopViewTests()
     {
         _window = CurrentApp.CreateMainWindow(_logic);
         _window.Show();
@@ -63,19 +63,20 @@ public sealed class TheBareProcessorViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_new_career_wires_the_bare_processor_on_the_workbench_and_powers_it_on()
+    public void A_new_career_wires_the_CPU_on_the_workbench_and_powers_it_on()
     {
         Click(_window, Find<Button>(_window, "NewCareerButton"));
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1)
             && !_window.GetVisualDescendants().OfType<MainMenuView>().Any());
 
-        // The Inventory shows what the bare processor hands out, and the announcement says it unlocked.
-        Until(() => Workbench.Inventory.Items.Count == 4);
+        // The Inventory starts empty and the announcement says the tech unlocked; the Shop sells what the explanation has the player place.
+        Until(() => Career.Announcement.Text?.Text == "Tech unlocked: A hard-wired NOP");
+        Assert.Empty(Workbench.Inventory.Items);
+        Assert.Equal("$80.00", Find<TextBlock>(_window, "Money").Text);
+        BuyMainBuild(Career);
         Assert.Equal(
             [(Board, "Breadboard", 1), (Module, "5 V power module", 1), (Cpu, "W65C02S microprocessor", 1), (Wire, "Jumper wire", 60)],
             Workbench.Inventory.Items.Select(item => (item.PartId, item.Name.Text, item.Count)));
-        Assert.Equal("Tech unlocked: The bare processor", Career.Announcement.Text?.Text);
-        Assert.Equal("$20.00", Find<TextBlock>(_window, "Money").Text);
 
         // The breadboard, its holes from the workbench's origin; the module below it.
         DragFromInventory(Board, new PaintPoint(3100, 850));
@@ -125,11 +126,11 @@ public sealed class TheBareProcessorViewTests : IDisposable
         Click(_window, Find<Button>(_window, "ZoomToFitButton"));
         Until(() => !Career.Refusal.IsShown && !Career.Announcement.IsShown, seconds: 10);
         Render();
-        Screenshots.Save(_window, "the-bare-processor.png");
+        Screenshots.Save(_window, "hard-wired-nop.png");
     }
 
     [AvaloniaFact]
-    public void A_new_career_explains_the_bare_processor_in_the_Instruction_panel()
+    public void A_new_career_explains_the_hard_wired_NOP_in_the_Instruction_panel()
     {
         // Tall enough for the author to read the whole explanation in the screenshot.
         _window.Height = 1500;
@@ -139,14 +140,14 @@ public sealed class TheBareProcessorViewTests : IDisposable
             && _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
         var explanation = Find<ExplanationView>(_window, "Explanation");
 
-        Assert.Equal("The bare processor", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
-        Assert.Single(explanation.Blocks.OfType<FigureControl>());
-        Assert.Single(explanation.Blocks, block => block.Classes.Contains("table"));
+        Assert.Equal("A hard-wired NOP", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);
+        Assert.Equal(4, explanation.Blocks.OfType<FigureControl>().Count());
+        Assert.Equal(2, explanation.Blocks.Count(block => block.Classes.Contains("table")));
 
         Career.Drawers.Right.Resize(520);
         Until(() => !Career.Announcement.IsShown, seconds: 10);
         Render();
-        Screenshots.Save(_window, "the-bare-processor-tech-panel.png");
+        Screenshots.Save(_window, "hard-wired-nop-tech-panel.png");
     }
 
     // ---- Gestures. ----

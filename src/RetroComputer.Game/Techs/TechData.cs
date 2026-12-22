@@ -8,16 +8,15 @@ namespace RetroComputer.Game;
 /// </summary>
 public sealed class TechData
 {
-    /// <param name="id">The id, prefixed with the mod's id and a dot: <c>core.the-bare-processor</c>.</param>
+    /// <param name="id">The id, prefixed with the mod's id and a dot: <c>core.hard-wired-nop</c>.</param>
     /// <param name="nameKey">The key of the tech's translated name.</param>
     /// <param name="unlockConditions">Its unlock conditions, all required; none for a tech unlocked when the career starts.</param>
-    /// <param name="batch">The batch of parts it adds to the inventory when it unlocks; none by default.</param>
     /// <param name="money">The money it pays when it unlocks; nothing by default.</param>
     /// <param name="panels">The ids of the desktop's panels it opens; none by default.</param>
     /// <param name="simulationSpeedCeiling">The highest simulation speed it allows; real time by default.</param>
     /// <param name="successConditions">Its success conditions, all required for it to succeed; none by default.</param>
     /// <param name="hints">The keys of its hints' written pointers, each more precise than the last; none by default.</param>
-    /// <param name="unlockedParts">The parts it unlocks, each at a grade, which go on sale in the Shop once it completes; none by default.</param>
+    /// <param name="unlockedParts">The parts it unlocks, each at a grade, which go on sale in the Shop when each entry says (see <see cref="SaleMoment"/>); none by default.</param>
     /// <param name="partsToPlace">Its parts to place, and how many the main build should hold in all; none by default.</param>
     /// <param name="source">The file it was read from, which errors name.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
@@ -25,7 +24,6 @@ public sealed class TechData
         string id,
         string nameKey,
         IReadOnlyList<UnlockCondition> unlockConditions,
-        IReadOnlyList<BatchPart>? batch = null,
         Money money = default,
         IReadOnlyList<string>? panels = null,
         double simulationSpeedCeiling = 1,
@@ -49,7 +47,6 @@ public sealed class TechData
         Id = id;
         NameKey = nameKey;
         UnlockConditions = [.. unlockConditions];
-        Batch = [.. batch ?? []];
         Money = money;
         Panels = [.. panels ?? []];
         SimulationSpeedCeiling = simulationSpeedCeiling;
@@ -68,7 +65,7 @@ public sealed class TechData
         Source = source;
     }
 
-    /// <summary>The id, prefixed with the mod's id: <c>core.the-bare-processor</c>.</summary>
+    /// <summary>The id, prefixed with the mod's id: <c>core.hard-wired-nop</c>.</summary>
     public string Id { get; }
 
     /// <summary>The key of the tech's translated name.</summary>
@@ -76,9 +73,6 @@ public sealed class TechData
 
     /// <summary>What it waits for, all required; empty for a tech unlocked when the career starts.</summary>
     public IReadOnlyList<UnlockCondition> UnlockConditions { get; }
-
-    /// <summary>The parts it adds to the inventory when it unlocks.</summary>
-    public IReadOnlyList<BatchPart> Batch { get; }
 
     /// <summary>The money it pays once, when it unlocks; it may be nothing.</summary>
     public Money Money { get; }
@@ -146,15 +140,15 @@ public sealed class TechData
     public IReadOnlyList<string> Hints { get; }
 
     /// <summary>
-    /// The parts it unlocks, each at a grade, such as a clock module's 500 Hz: they go on sale in the Shop once the tech
-    /// is completed, that is once a tech that follows it in the tech tree has unlocked. A part its batch holds is on
-    /// sale at its lowest grade from the unlock, whether listed here or not.
+    /// The parts it unlocks, each at a grade, such as a clock module's 500 Hz: each goes on sale in the Shop at its
+    /// <see cref="UnlockedPart.Sale"/> moment, as soon as the tech unlocks or once it is completed, that is once a tech
+    /// that follows it in the tech tree has unlocked.
     /// </summary>
     public IReadOnlyList<UnlockedPart> UnlockedParts { get; }
 
     /// <summary>
     /// The parts its explanation has the player place, in the order the Instruction panel counts them; none for a tech
-    /// that asks for none. Not its batch, which may hold spares.
+    /// that asks for none.
     /// </summary>
     public IReadOnlyList<PartToPlace> PartsToPlace { get; }
 
@@ -163,15 +157,6 @@ public sealed class TechData
 
     /// <inheritdoc/>
     public override string ToString() => Id;
-}
-
-/// <summary>Copies of one part in a tech's batch.</summary>
-/// <param name="PartId">The part's id: <c>core.w65c02s</c>.</param>
-/// <param name="Count">How many copies, at least one.</param>
-public sealed record BatchPart(string PartId, int Count)
-{
-    /// <summary>How many copies, at least one.</summary>
-    public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, "A batch holds at least one copy of each of its parts.");
 }
 
 /// <summary>A part a tech has the player place, wires aside.</summary>
@@ -183,10 +168,21 @@ public sealed record PartToPlace(string PartId, int Count)
     public int Count { get; } = Count > 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), Count, $"A tech has the player place at least one '{PartId}'.");
 }
 
-/// <summary>A part a tech unlocks, at a grade, for the Shop to sell once the tech is completed.</summary>
+/// <summary>When a part a tech unlocks goes on sale in the Shop.</summary>
+public enum SaleMoment
+{
+    /// <summary>As soon as the tech is unlocked: what its explanation has the player build or wire.</summary>
+    Unlock,
+
+    /// <summary>Once the tech is completed: better grades and parts for later.</summary>
+    Completion,
+}
+
+/// <summary>A part a tech unlocks, at a grade, for the Shop to sell at a moment.</summary>
 /// <param name="PartId">The part's id: <c>core.clock-module</c>.</param>
 /// <param name="Grade">The grade's id: <c>fast</c>; <see langword="null"/> for the part's lowest.</param>
-public sealed record UnlockedPart(string PartId, string? Grade = null);
+/// <param name="Sale">When it goes on sale.</param>
+public sealed record UnlockedPart(string PartId, string? Grade = null, SaleMoment Sale = SaleMoment.Completion);
 
 /// <summary>
 /// What a tech asks of one of its validations to succeed: a metric reaching a threshold over a complete trial. It is met
@@ -204,20 +200,12 @@ public sealed record SuccessCondition(string ValidationId, string Metric, double
     public bool IsReachedBy(double value) => value >= Threshold;
 }
 
-/// <summary>What a tech waits for before it unlocks: another tech succeeded, or a part placed on the main build.</summary>
+/// <summary>What a tech waits for before it unlocks: another tech succeeded.</summary>
 public abstract record UnlockCondition
 {
     private protected UnlockCondition() { }
 }
 
 /// <summary>An unlock condition met once the tech has succeeded. That tech is a prerequisite.</summary>
-/// <param name="TechId">The tech's id: <c>core.bus-monitor</c>.</param>
+/// <param name="TechId">The tech's id: <c>core.hard-wired-nop</c>.</param>
 public sealed record SucceededTech(string TechId) : UnlockCondition;
-
-/// <summary>
-/// An unlock condition met for good when the part is placed on the main build, whatever its grade, even
-/// if it is removed afterwards; for the first steps of a career only. The techs whose batch holds the
-/// part are prerequisites.
-/// </summary>
-/// <param name="PartId">The part's id: <c>core.w65c02s</c>.</param>
-public sealed record PartPlaced(string PartId) : UnlockCondition;

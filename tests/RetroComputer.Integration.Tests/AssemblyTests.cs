@@ -57,15 +57,14 @@ public sealed class AssemblyTests : IDisposable
     }
 
     [Fact]
-    public void Assembly_unlocks_once_A_ROM_full_of_instructions_succeeded_pays_50_hands_out_no_part_opens_the_Editor_s_assembly_and_carries_Rotation_and_the_500_Hz_grade()
+    public void Assembly_unlocks_once_A_ROM_full_of_instructions_succeeded_pays_50_puts_no_part_on_sale_at_unlock_opens_the_Editor_s_assembly_and_carries_Rotation_and_the_500_Hz_grade()
     {
         Assert.True(CoreMod.Loaded.Techs.TryGet(TechId, out var tech));
         Assert.Equal([new SucceededTech("core.rom-full-of-instructions")], tech.UnlockConditions);
-        Assert.Empty(tech.Batch);
         Assert.Equal(new Money(5000), tech.Money);
         Assert.Equal(["core.editor.assembly"], tech.Panels);
         Assert.Equal([new SuccessCondition("core.rotation", "work-units-per-second", 0)], tech.SuccessConditions);
-        Assert.Equal([new UnlockedPart("core.clock-module", "fast")], tech.UnlockedParts);
+        Assert.Equal([new UnlockedPart("core.clock-module", "fast", SaleMoment.Completion)], tech.UnlockedParts);
     }
 
     [Fact]

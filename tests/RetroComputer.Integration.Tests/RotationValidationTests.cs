@@ -93,7 +93,7 @@ public sealed class RotationValidationTests : IDisposable
         Run(career, 3_000 * Millisecond, snapshot =>
             lengths.Add((snapshot.TrialOf("core.nop").Length, snapshot.TrialOf("core.blink").Length, snapshot.TrialOf("core.rotation").Length)));
 
-        // Bus monitor and A ROM full of instructions succeeded: their judges are not on the build, only Rotation's is.
+        // A hard-wired NOP and A ROM full of instructions succeeded: their judges are not on the build, only Rotation's is.
         Assert.NotEmpty(lengths);
         Assert.All(lengths, length => Assert.Equal((0, 0, 18), length));
     }

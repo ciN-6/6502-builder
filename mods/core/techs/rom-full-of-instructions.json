@@ -1,18 +1,18 @@
 {
   "id": "core.rom-full-of-instructions",
   "nameKey": "core.tech.rom-full-of-instructions",
-  "unlockConditions": [ { "succeeded": "core.bus-monitor" } ],
-  "batch": [
-    { "part": "core.at28c256", "count": 1 },
-    { "part": "core.74hc00", "count": 1 },
-    { "part": "core.w65c22", "count": 1 },
-    { "part": "core.led", "count": 8 },
-    { "part": "core.resistor-220", "count": 8 },
-    { "part": "core.wire", "count": 60 },
-    { "part": "core.breadboard", "count": 1 },
-    { "part": "core.programmer", "count": 1 }
-  ],
+  "unlockConditions": [ { "succeeded": "core.hard-wired-nop" } ],
   "money": 50,
+  "unlockedParts": [
+    { "part": "core.at28c256", "sale": "unlock" },
+    { "part": "core.74hc00", "sale": "unlock" },
+    { "part": "core.w65c22", "sale": "unlock" },
+    { "part": "core.led", "sale": "unlock" },
+    { "part": "core.resistor-220", "sale": "unlock" },
+    { "part": "core.wire", "sale": "unlock" },
+    { "part": "core.breadboard", "sale": "unlock" },
+    { "part": "core.programmer", "sale": "unlock" }
+  ],
   "panels": ["core.editor"],
   "simulationSpeedCeiling": 1,
   "successConditions": [ { "validation": "core.blink", "metric": "work-units-per-second", "threshold": 0 } ],

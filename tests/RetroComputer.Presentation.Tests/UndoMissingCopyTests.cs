@@ -20,13 +20,13 @@ public sealed class UndoMissingCopyTests
 
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening", [],
-        batch: [new(TestParts.Chip.Id, 1), new(Lever.Id, 1)],
-        unlockedParts: [new UnlockedPart(Lever.Id, "pro")],
+        successConditions: [new SuccessCondition(NopValidation.ValidationId, "work-units-per-second", 0)],
+        unlockedParts: [new UnlockedPart(TestParts.Chip.Id, Sale: SaleMoment.Unlock), new UnlockedPart(Lever.Id, Sale: SaleMoment.Unlock), new UnlockedPart(Lever.Id, "pro", SaleMoment.Completion)],
         source: "test/techs/opening.json");
 
-    /// <summary>Unlocks once a lever is placed, which completes <see cref="Opening"/>: the pro lever goes on sale.</summary>
+    /// <summary>Unlocks once <see cref="Opening"/> has succeeded, which completes it: the pro lever goes on sale.</summary>
     private static readonly TechData Following = new(
-        "test.following", "test.tech.following", [new PartPlaced(Lever.Id)], source: "test/techs/following.json");
+        "test.following", "test.tech.following", [new SucceededTech(Opening.Id)], source: "test/techs/following.json");
 
     private const string English = """
         {
@@ -68,7 +68,10 @@ public sealed class UndoMissingCopyTests
     {
         var registry = TestParts.Registry();
         registry.Register(Lever);
-        var techs = new TechTree([Opening, Following], registry);
+        _careerData.Inventory.Add(TestParts.Chip.Id);
+        _careerData.Inventory.Add(Lever.Id, "basic");
+        _careerData.MeetCondition(Opening, Opening.SuccessConditions[0], [new("work-units-per-second", 1)]);
+        var techs = new TechTree([Opening, Following], registry, [new NopValidation()]);
         _channels = new LoopChannels(registry, _careerData, techs: techs);
         _localizer.AddTable("en", TestParts.Names);
         _localizer.AddTable("en", English);

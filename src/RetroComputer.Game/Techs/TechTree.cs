@@ -5,9 +5,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game;
 
 /// <summary>
-/// The techs and their prerequisites, which follow from their unlock conditions: a part placed needs the
-/// techs whose batch holds it, a succeeded tech that tech. Computed and
-/// checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
+/// The techs and their prerequisites, which follow from their unlock conditions: a succeeded tech needs
+/// that tech. Computed and checked when it is built: an unknown part or validation, or a cycle, is an error naming the file.
 /// It also holds the validations the mods give, which the techs' success conditions name by id. Only read once built.
 /// </summary>
 public sealed class TechTree
@@ -15,13 +14,12 @@ public sealed class TechTree
     private readonly Dictionary<string, TechData> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<string>> _prerequisites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IValidation> _validations = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _batchGrades = new(StringComparer.Ordinal);
 
     /// <summary>A tree with no tech.</summary>
     public static TechTree Empty { get; } = new([], new PartRegistry());
 
     /// <param name="techs">The techs, in load order; ids are unique.</param>
-    /// <param name="parts">The parts their batches and conditions may name.</param>
+    /// <param name="parts">The parts their unlocked parts and conditions may name.</param>
     /// <param name="validations">
     /// The validations the mods give, ids unique; none unless given. A success condition may name a validation no mod gives,
     /// which never runs; one naming a validation given must name one of its metrics.
@@ -50,15 +48,6 @@ public sealed class TechTree
         foreach (var tech in loaded)
             _prerequisites[tech.Id] = Prerequisites(tech, loaded, parts, _validations);
         Techs = InTreeOrder(loaded);
-
-        foreach (var tech in loaded)
-        {
-            foreach (var batch in tech.Batch)
-            {
-                if (parts.TryGet(batch.PartId, out var part))
-                    _batchGrades[batch.PartId] = part.Data.LowestGrade.Id;
-            }
-        }
     }
 
     /// <summary>The techs in tree order: each after its prerequisites, otherwise in load order.</summary>
@@ -72,12 +61,6 @@ public sealed class TechTree
 
     /// <summary>The tech with this id.</summary>
     public bool TryGet(string id, [NotNullWhen(true)] out TechData? tech) => _byId.TryGetValue(id, out tech);
-
-    /// <summary>
-    /// The grade a tech's batch hands out copies of a part at: the part's lowest (<see cref="PartData.LowestGrade"/>).
-    /// </summary>
-    /// <param name="partId">A part some tech's batch holds.</param>
-    public string? BatchGradeOf(string partId) => _batchGrades.GetValueOrDefault(partId);
 
     /// <summary>
     /// The ids of the completed techs: those a tech that follows them in the tree has unlocked, the unlocked tech's
@@ -107,11 +90,6 @@ public sealed class TechTree
     private static IReadOnlyList<string> Prerequisites(
         TechData tech, List<TechData> techs, PartRegistry parts, Dictionary<string, IValidation> validations)
     {
-        foreach (var part in tech.Batch)
-        {
-            if (!parts.TryGet(part.PartId, out _))
-                throw new ModLoadException(tech.Source, $"the batch of '{tech.Id}' holds the unknown part '{part.PartId}'.");
-        }
         foreach (var unlocked in tech.UnlockedParts)
         {
             if (!parts.TryGet(unlocked.PartId, out var part))
@@ -132,16 +110,6 @@ public sealed class TechTree
         {
             switch (condition)
             {
-                case PartPlaced placed:
-                    if (!parts.TryGet(placed.PartId, out _))
-                        throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown part '{placed.PartId}' to be placed.");
-                    foreach (var other in techs)
-                    {
-                        if (other.Batch.Any(part => part.PartId == placed.PartId))
-                            prerequisites.Add(other.Id);
-                    }
-                    break;
-
                 case SucceededTech succeeded:
                     var awaited = techs.FirstOrDefault(other => other.Id == succeeded.TechId)
                         ?? throw new ModLoadException(tech.Source, $"'{tech.Id}' waits for the unknown tech '{succeeded.TechId}' to succeed.");

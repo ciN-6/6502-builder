@@ -34,6 +34,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     private readonly Dictionary<string, HintProgress> _progress = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private ImmutableSortedSet<string>? _summaryUnlocked;
+    private CareerSummary? _summary;
     private string? _leftShown;
     private bool _stateChanged;
     private ImmutableSortedDictionary<string, TechRecords> _records = ImmutableSortedDictionary.Create<string, TechRecords>(StringComparer.Ordinal);
@@ -103,7 +104,30 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     /// <summary>The parts to place of the tech shown, in the order it lists them, counted on the main build.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProgress))]
+    [NotifyPropertyChangedFor(nameof(HasPartsToPlace))]
     public partial IReadOnlyList<PartToPlaceViewModel> PartsToPlace { get; private set; } = [];
+
+    /// <summary>Whether the tech shown has parts to place: the button that buys what the main build lacks is offered.</summary>
+    public bool HasPartsToPlace => PartsToPlace.Count > 0;
+
+    /// <summary>
+    /// Whether the main build and the inventory, at any grade, hold fewer copies of some part to place than the tech asks:
+    /// there is something to buy.
+    /// </summary>
+    public bool CanBuyMissingParts =>
+        _summary is { } summary && PartsToPlace.Any(part => part.Expected - part.Placed - summary.Copies(part.PartId) > 0);
+
+    /// <summary>
+    /// Buys in one go what the main build lacks of the tech's parts to place, at the lowest grade on sale: the logic thread
+    /// decides, all or nothing, and a refusal comes back as a <see cref="Rejected"/> event.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanBuyMissingParts))]
+    private void BuyMissingParts()
+    {
+        if (TechId is not { } tech || _channels is null || !CanBuyMissingParts)
+            return;
+        _channels.Send(id => new BuyMissingParts(id, tech));
+    }
 
     /// <summary>Whether the tech shown has any progress to show: a validation or parts to place.</summary>
     public bool HasProgress => Trials.Count > 0 || PartsToPlace.Count > 0;
@@ -184,6 +208,11 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
     public void Update(CareerSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
+        if (!ReferenceEquals(summary.Inventory, _summary?.Inventory))
+        {
+            _summary = summary;
+            BuyMissingPartsCommand.NotifyCanExecuteChanged();
+        }
         if (!ReferenceEquals(summary.Records, _records))
         {
             _records = summary.Records;
@@ -226,6 +255,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         _placed = parts;
         foreach (var part in PartsToPlace)
             part.Placed = CountPlaced(part.PartId);
+        BuyMissingPartsCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>How many copies of a part the main build holds, wherever they sit, ghost parts and pending parts aside.</summary>
@@ -276,6 +306,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
         {
             Trials = [];
             PartsToPlace = [];
+            BuyMissingPartsCommand.NotifyCanExecuteChanged();
             return;
         }
 
@@ -299,6 +330,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
                 part.PartId, context.Parts.TryGet(part.PartId, out var known) ? context.Localizer[known.Data.NameKey] : part.PartId,
                 part.Count, CountPlaced(part.PartId))),
         ];
+        BuyMissingPartsCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -519,7 +551,7 @@ public sealed partial class InstructionPanelViewModel : ObservableObject, IDispo
 /// <summary>A tech the player may choose to explain in the Instruction panel.</summary>
 public sealed partial class InstructionChoice(string techId, string name) : ObservableObject
 {
-    /// <summary>The tech's id: <c>core.bus-monitor</c>.</summary>
+    /// <summary>The tech's id: <c>core.hard-wired-nop</c>.</summary>
     public string TechId { get; } = techId;
 
     /// <summary>Its name in the player's language.</summary>

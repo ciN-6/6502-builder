@@ -118,9 +118,8 @@ public sealed class ProgrammerViewTests : IDisposable
             ["savedAt"] = "2026-12-15T00:00:00+00:00",
             ["money"] = 13000,
             ["inventory"] = new JsonObject { ["core.wire"] = 80 },
-            ["unlockedTechs"] = new JsonArray("core.bus-monitor", "core.clock", "core.reset", "core.rom-full-of-instructions", "core.the-bare-processor"),
+            ["unlockedTechs"] = new JsonArray("core.hard-wired-nop", "core.rom-full-of-instructions"),
             ["equipmentGrades"] = new JsonObject { ["core.clock-module"] = "slow" },
-            ["partsPlaced"] = new JsonObject(),
             ["workbenches"] = new JsonArray("main"),
             ["editor"] = Convert.ToBase64String(image),
         };

@@ -8,9 +8,9 @@ namespace RetroComputer.Integration.Tests;
 
 /// <summary>
 /// The first part of <em>A ROM full of instructions</em>, with the core mod: the tech unlocks on the first record of NOP,
-/// and a 28C256 filled with <c>$EA</c> takes the place of the resistors of <em>Bus monitor</em> (scenarios, stage 2,
-/// steps 1 to 5). The test puts the EEPROM in the reference build of <em>Bus monitor</em>
-/// (<c>ReferenceBuilds/bus-monitor</c>) as a save would: the eight resistors out, the EEPROM across the groove at
+/// and a 28C256 filled with <c>$EA</c> takes the place of the resistors of <em>A hard-wired NOP</em> (scenarios, stage 2,
+/// steps 1 to 5). The test puts the EEPROM in the reference build of <em>A hard-wired NOP</em>
+/// (<c>ReferenceBuilds/hard-wired-nop</c>) as a save would: the eight resistors out, the EEPROM across the groove at
 /// columns 45 to 58, VCC and WE to the + rail, GND, OE and CE to the − rail, A0–A14 and D0–D7 wired to the processor's,
 /// and its bytes in the file; then a 74HC00 that maps it to <c>$8000</c>–<c>$FFFF</c> (step 2.2), and a 65C22 on a
 /// second breadboard that answers from <c>$6000</c> to <c>$7FFF</c> (steps 2.8 to 2.11).
@@ -20,7 +20,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     private const string TechId = "core.rom-full-of-instructions";
     private const int Button = 6, Rom = 90, Programmer = 91, Nand = 92, SecondBoard = 93, Via = 94;
     private const long Millisecond = 1_000_000;
-    private const string ReferenceCareer = "bus-monitor", RomCareer = "rom";
+    private const string ReferenceCareer = "hard-wired-nop", RomCareer = "rom";
 
     private static readonly RecordId NopRecord = new("core.nop", "work-units-per-second");
 
@@ -83,7 +83,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
     }
 
     [Fact]
-    public void The_success_of_Bus_monitor_unlocks_the_tech_which_pays_50_and_hands_out_a_28C256_60_wires_and_a_breadboard()
+    public void The_success_of_Bus_monitor_unlocks_the_tech_which_pays_50_and_adds_no_copy_to_the_inventory()
     {
         var career = _data.LoadCareer(ReferenceCareer, CoreMod.Loaded.Parts);
         var before = (career.Money, Wires: career.Inventory.Count("core.wire"), Boards: career.Inventory.Count("core.breadboard"));
@@ -91,16 +91,16 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         var events = RunAfterReset(career);
 
-        Assert.True(career.RecordsOf("core.bus-monitor")[NopRecord] > 0);
-        // The same trial makes Bus monitor succeed: one event says both, for one announcement.
+        Assert.True(career.RecordsOf("core.hard-wired-nop")[NopRecord] > 0);
+        // The same trial makes A hard-wired NOP succeed: one event says both, for one announcement.
         Assert.Contains(
-            new TechUnlocked(TechId, "core.tech.rom-full-of-instructions", new TechSucceeded("core.bus-monitor", "core.tech.bus-monitor")), events);
+            new TechUnlocked(TechId, "core.tech.rom-full-of-instructions", new TechSucceeded("core.hard-wired-nop", "core.tech.hard-wired-nop")), events);
         Assert.Empty(events.OfType<TechSucceeded>());
         Assert.Contains(TechId, career.UnlockedTechs);
         Assert.Equal(before.Money.Cents + 5000, career.Money.Cents);
-        Assert.Equal(1, career.Inventory.Count("core.at28c256"));
-        Assert.Equal(before.Wires + 60, career.Inventory.Count("core.wire"));
-        Assert.Equal(before.Boards + 1, career.Inventory.Count("core.breadboard"));
+        Assert.Equal(0, career.Inventory.Count("core.at28c256"));
+        Assert.Equal(before.Wires, career.Inventory.Count("core.wire"));
+        Assert.Equal(before.Boards, career.Inventory.Count("core.breadboard"));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         // The judge saw the reset read the vector at $FFFC and $FFFD, jump to it, and fetch $EA every two cycles: 16 NOPs
         // of two cycles at 10 Hz, 3.2 simulated seconds.
-        Assert.Equal(5, career.RecordsOf("core.bus-monitor")[NopRecord], 6);
+        Assert.Equal(5, career.RecordsOf("core.hard-wired-nop")[NopRecord], 6);
         Assert.Empty(events.OfType<Rejected>());
         Assert.Empty(events.OfType<ShortCircuit>());
     }
@@ -126,7 +126,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
 
         RunAfterReset(career);
 
-        Assert.False(career.RecordsOf("core.bus-monitor").ContainsKey(NopRecord));
+        Assert.False(career.RecordsOf("core.hard-wired-nop").ContainsKey(NopRecord));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class RomFullOfInstructionsTests : IDisposable
         Assert.Contains(0x8000, addresses);
         Assert.Contains(0x8001, addresses);
         Assert.DoesNotContain(0xEAEA, addresses);
-        Assert.True(career.RecordsOf("core.bus-monitor")[NopRecord] > 0);
+        Assert.True(career.RecordsOf("core.hard-wired-nop")[NopRecord] > 0);
     }
 
     [Fact]

@@ -223,8 +223,6 @@ internal sealed class TechFile
 
     public List<UnlockConditionFile>? UnlockConditions { get; init; }
 
-    public List<PartCountFile>? Batch { get; init; }
-
     public decimal Money { get; init; }
 
     public List<string>? Panels { get; init; }
@@ -240,12 +238,10 @@ internal sealed class TechFile
     public List<PartCountFile>? PartsToPlace { get; init; }
 }
 
-/// <summary>An unlock condition: exactly one of its members.</summary>
+/// <summary>An unlock condition: the tech that must have succeeded.</summary>
 internal sealed class UnlockConditionFile
 {
-    public string? PartPlaced { get; init; }
-
-    public string? Succeeded { get; init; }
+    public required string Succeeded { get; init; }
 }
 
 /// <summary>A success condition: a metric of a validation reaching a threshold.</summary>
@@ -263,9 +259,11 @@ internal sealed class UnlockedPartFile
     public required string Part { get; init; }
 
     public string? Grade { get; init; }
+
+    public required string Sale { get; init; }
 }
 
-/// <summary>A part and how many of it, in a tech's batch or among its parts to place.</summary>
+/// <summary>A part and how many of it, among a tech's parts to place.</summary>
 internal sealed class PartCountFile
 {
     public required string Part { get; init; }

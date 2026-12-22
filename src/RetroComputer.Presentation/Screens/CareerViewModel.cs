@@ -77,7 +77,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Shop, Shop);
         Instruction = new InstructionPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
         Drawers.SetPanelContent(CorePanels.Instruction, Instruction);
-        TechTree = new TechTreeViewModel(localizer, _techs, parts, ChooseTech);
+        TechTree = new TechTreeViewModel(localizer, _techs, ChooseTech);
         Drawers.SetPanelContent(CorePanels.TechTree, TechTree);
         Instruction.PropertyChanged += (_, e) =>
         {

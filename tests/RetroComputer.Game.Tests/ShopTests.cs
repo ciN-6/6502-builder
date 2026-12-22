@@ -14,16 +14,15 @@ public sealed class ShopTests
     private static readonly TechData Opening = new(
         "test.opening", "test.tech.opening",
         unlockConditions: [],
-        batch: [new(TestParts.Wire.Id, 2), new(TestParts.Lever.Id, 1)],
-        money: new Money(300),
+                money: new Money(300),
         successConditions: [new SuccessCondition("test.opening.validation", "work-units-per-second", 0)],
-        unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro")],
+        unlockedParts: [new UnlockedPart(TestParts.Lever.Id, "pro"), new UnlockedPart(TestParts.Wire.Id, Sale: SaleMoment.Unlock), new UnlockedPart(TestParts.Lever.Id, Sale: SaleMoment.Unlock)],
         source: "test/techs/opening.json");
 
-    /// <summary>Unlocked once a wire is drawn: pays 20.00.</summary>
+    /// <summary>Unlocked once <see cref="Opening"/> has succeeded: pays 20.00.</summary>
     private static readonly TechData Paying = new(
         "test.paying", "test.tech.paying",
-        unlockConditions: [new PartPlaced(TestParts.Inverter.Id)],
+        unlockConditions: [new SucceededTech("test.opening")],
         money: new Money(2000),
         source: "test/techs/paying.json");
 
@@ -31,6 +30,11 @@ public sealed class ShopTests
     {
         var career = new Career(new Money(cents));
         career.Inventory.Add(TestParts.Inverter.Id);
+        if (techs.Length == 0 || techs.Contains(Opening))
+        {
+            career.Inventory.Add(TestParts.Wire.Id, count: 2);
+            career.Inventory.Add(TestParts.Lever.Id, "basic");
+        }
         TechData[] all = techs.Length > 0 ? techs : [Opening];
         if (all.Contains(Opening))
         {
@@ -178,7 +182,7 @@ public sealed class ShopTests
     public void A_grade_no_completed_tech_unlocks_is_refused()
     {
         var withoutPro = new TechData(
-            "test.opening", "test.tech.opening", [], [new(TestParts.Lever.Id, 1)], source: "test/techs/opening.json");
+            "test.opening", "test.tech.opening", [], unlockedParts: [new UnlockedPart(TestParts.Lever.Id, Sale: SaleMoment.Unlock)], source: "test/techs/opening.json");
         var driver = Driver(1000, withoutPro);
 
         var refused = driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
@@ -205,15 +209,16 @@ public sealed class ShopTests
     [Fact]
     public void A_tech_unlocked_in_debt_clears_the_debt_first()
     {
-        var driver = Driver(0, Opening, Paying);
-        driver.Send(id => new Buy(id, TestParts.Wire.Id, null, 100));
-        Assert.Equal(new Money(300 - 1000), driver.Slice().Career.Money);
+        var techs = TestTechs.Tree(Opening, Paying);
+        var career = new Career(new Money(-700));
+        career.RestoreUnlocked(Opening.Id);
+        Assert.Empty(career.UnlockReadyTechs(techs));
 
-        driver.Send(id => new PlacePart(id, 5, TestParts.Inverter.Id, null, default));
-        var snapshot = driver.Slice();
+        career.MeetCondition(Opening, Opening.SuccessConditions[0], [new("work-units-per-second", 1)]);
+        var unlocked = career.UnlockReadyTechs(techs);
 
-        Assert.Contains("test.paying", snapshot.Career.UnlockedTechs);
-        Assert.Equal(new Money(-700 + 2000), snapshot.Career.Money);
+        Assert.Equal([Paying], unlocked);
+        Assert.Equal(new Money(-700 + 2000), career.Money);
     }
 
     [Fact]
@@ -287,6 +292,58 @@ public sealed class ShopTests
         var partIds = shop.Offers([last.Id]).Select(offer => offer.PartId);
 
         Assert.Equal([TestParts.Inverter.Id, TestParts.Lever.Id, TestParts.Wire.Id], partIds.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Puts the wire on sale as soon as it unlocks, the lever's pro grade once it is completed.</summary>
+    private static readonly TechData Mixed = new(
+        "test.mixed", "test.tech.mixed", [],
+        successConditions: [new SuccessCondition("test.mixed.validation", "work-units-per-second", 0)],
+        unlockedParts:
+        [
+            new UnlockedPart(TestParts.Wire.Id, Sale: SaleMoment.Unlock),
+            new UnlockedPart(TestParts.Lever.Id, Sale: SaleMoment.Unlock),
+            new UnlockedPart(TestParts.Lever.Id, "pro", SaleMoment.Completion),
+        ],
+        source: "test/techs/mixed.json");
+
+    [Fact]
+    public void A_part_on_sale_at_unlock_is_sold_as_soon_as_the_tech_is_unlocked_at_its_lowest_grade_and_one_on_sale_at_completion_is_not()
+    {
+        var shop = ShopOf(Mixed, TestTechs.Follower(Mixed));
+
+        Assert.Equal(
+            [
+                new ShopOffer(TestParts.Lever.Id, "basic", new Money(100), ShopOfferKind.Copies),
+                new ShopOffer(TestParts.Wire.Id, "standard", new Money(10), ShopOfferKind.Copies),
+            ],
+            shop.Offers([Mixed.Id]));
+    }
+
+    [Fact]
+    public void A_part_on_sale_at_completion_is_sold_once_the_tech_is_completed()
+    {
+        var follower = TestTechs.Follower(Mixed);
+        var shop = ShopOf(Mixed, follower);
+
+        Assert.Contains(
+            new ShopOffer(TestParts.Lever.Id, "pro", new Money(900), ShopOfferKind.EquipmentGrade),
+            shop.Offers([Mixed.Id, follower.Id]));
+    }
+
+    [Fact]
+    public void A_part_on_sale_at_unlock_is_bought_in_the_shop_once_the_tech_is_unlocked_and_not_before()
+    {
+        var career = new Career(new Money(1000));
+        var techs = TestTechs.Tree(Mixed);
+        var driver = new LoopDriver(career, techs: techs);
+
+        driver.Send(id => new Buy(id, TestParts.Wire.Id, null, 3));
+        var bought = driver.Slice();
+        var refused = driver.Send(id => new Buy(id, TestParts.Lever.Id, "pro", 1));
+        driver.Slice();
+
+        Assert.Equal(3, bought.Career.Copies(TestParts.Wire.Id));
+        Assert.Equal(RejectionKeys.GradeNotAvailable, Refusal(driver, refused).MessageKey);
     }
 
     [Fact]

@@ -386,6 +386,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetOpcodeSheetPanel opcodeSheet: SetOpcodeSheetPanel(opcodeSheet); break;
             case AskHint hint: Answer(hint); break;
             case Buy buy: Buy(buy); break;
+            case BuyMissingParts missing: BuyMissing(missing); break;
             case WriteEditorBytes write: Write(write); break;
             case FillEditorImage fill: Fill(fill); break;
             case SetEditorSource source: Set(source); break;
@@ -532,7 +533,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;
-        PartPlaced(command.PartId);
     }
 
     private void Buy(Buy command)
@@ -543,6 +543,40 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
         _careerChanged = true;
+    }
+
+    /// <summary>
+    /// Buys what the main build lacks of a tech's parts to place, at the lowest grade on sale, all or nothing: a refusal
+    /// puts back what was bought and the money, and rejects the command with the Shop's reason.
+    /// </summary>
+    private void BuyMissing(BuyMissingParts command)
+    {
+        var career = PlayedCareer;
+        if (!_techs.TryGet(command.TechId, out var tech) || !career.IsUnlocked(tech.Id))
+        {
+            Reject(command, RejectionKeys.NoSuchTech, EventArgument.Raw("tech", command.TechId));
+            return;
+        }
+
+        var money = career.Money;
+        var bought = new List<PartAtGrade>();
+        foreach (var wanted in tech.PartsToPlace)
+        {
+            var missing = wanted.Count - Build.Parts.Count(part => part.PartId == wanted.PartId) - career.Inventory.Count(wanted.PartId);
+            for (; missing > 0; missing--)
+            {
+                if (_shop.BuyAtLowestGrade(career, wanted.PartId, out var grade) is { } refusal)
+                {
+                    foreach (var undone in bought)
+                        career.Inventory.TryTake(undone.PartId, undone.Grade);
+                    career.Money = money;
+                    Reject(command, refusal.Key, refusal.Arguments);
+                    return;
+                }
+                bought.Add(new PartAtGrade(wanted.PartId, grade));
+            }
+        }
+        _careerChanged |= bought.Count > 0;
     }
 
     /// <summary>Writes bytes into the Editor's image; the build is untouched, so the trial runs on.</summary>
@@ -888,7 +922,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         Workbench.IdGiven(command.PlacedId);
         Build.Add(new PlacedWire(command.PlacedId, command.PartId, command.Grade, command.From, command.To, [.. command.Bends ?? []]));
         _buildChanged = _careerChanged = true;
-        PartPlaced(command.PartId);
     }
 
     /// <summary>Opens a saved career in place of the one played, saved first, or refuses and keeps it.</summary>
@@ -953,13 +986,6 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _undoSummary = UndoSummary.Of(Workbench, _undoSummary.Version + 1);
         if (replacing || Build.PartCount > 0 || Build.WireCount > 0)
             Recompile();
-    }
-
-    /// <summary>A part placed on the workbench on screen, the main build's, may meet unlock conditions.</summary>
-    private void PartPlaced(string partId)
-    {
-        PlayedCareer.PartPlaced(PlayedCareer.MainWorkbench, partId, _techs);
-        UnlockReadyTechs();
     }
 
     /// <summary>Unlocks every tech whose unlock conditions are met, and tells the view.</summary>

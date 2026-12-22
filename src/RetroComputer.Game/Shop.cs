@@ -4,8 +4,8 @@ using RetroComputer.Modding;
 namespace RetroComputer.Game;
 
 /// <summary>
-/// What the career can buy, and the rules of buying it. A part is sold at its lowest grade once an unlocked tech's batch
-/// holds it, and at the grade a completed tech unlocks it at (<see cref="TechData.UnlockedParts"/>). Each purchase
+/// What the career can buy, and the rules of buying it. A part a tech unlocks (<see cref="TechData.UnlockedParts"/>) is sold
+/// at the grade its entry names, from the tech's unlock or its completion, as the entry says. Each purchase
 /// buys copies, each at the grade bought, which it keeps. Parts may be bought into debt; a better grade of equipment,
 /// one copy at a time, only out of a positive balance. Amounts are whole cents.
 /// </summary>
@@ -75,6 +75,23 @@ public sealed class Shop
     /// <returns>Why it would be refused; <see langword="null"/> when it would sell.</returns>
     internal Refusal? CanBuy(Career career, string partId, string? grade) => Check(career, partId, grade, 1, out _);
 
+    /// <summary>
+    /// Buys one copy of a part at the lowest grade on sale to the career, as <see cref="Buy"/> does.
+    /// </summary>
+    /// <param name="grade">The grade bought; <see langword="null"/> when refused.</param>
+    /// <returns>Why it is refused, with nothing changed (a part on sale at no grade is not available); <see langword="null"/> once bought.</returns>
+    internal Refusal? BuyAtLowestGrade(Career career, string partId, out string? grade)
+    {
+        grade = null;
+        if (!_parts.TryGet(partId, out var part))
+            return new(RejectionKeys.UnknownPart, EventArgument.Raw("part", partId));
+        var onSale = OnSale(career.UnlockedTechs);
+        grade = part.Data.Grades.Select(each => each.Id).FirstOrDefault(each => onSale.Contains((partId, each)));
+        if (grade is null)
+            return new(RejectionKeys.PartNotAvailable, EventArgument.Key("part", part.Data.NameKey));
+        return Buy(career, partId, grade, 1);
+    }
+
     /// <summary>The Shop's rules, without changing anything: why a purchase is refused, or its unit price.</summary>
     private Refusal? Check(Career career, string partId, string? grade, int quantity, out Money price)
     {
@@ -117,9 +134,9 @@ public sealed class Shop
     }
 
     /// <summary>
-    /// The parts at a grade on sale: those the batches of the unlocked techs hold, at their lowest grade, and those the
-    /// completed techs unlock, at the grade they name. A tech is completed once a tech that follows it in the tech tree
-    /// has unlocked.
+    /// The parts at a grade on sale: those the unlocked techs put on sale at their unlock, and those the completed techs
+    /// put on sale at their completion, each at the grade its entry names (the part's lowest by default). A tech is
+    /// completed once a tech that follows it in the tech tree has unlocked.
     /// </summary>
     private HashSet<(string PartId, string Grade)> OnSale(IReadOnlyCollection<string> unlockedTechs)
     {
@@ -127,10 +144,10 @@ public sealed class Shop
         foreach (var tech in _techs.Techs)
         {
             if (!unlockedTechs.Contains(tech.Id)) continue;
-            foreach (var batch in tech.Batch)
+            foreach (var unlocked in tech.UnlockedParts)
             {
-                if (_parts.TryGet(batch.PartId, out var part))
-                    onSale.Add((batch.PartId, part.Data.LowestGrade.Id));
+                if (unlocked.Sale == SaleMoment.Unlock && _parts.TryGet(unlocked.PartId, out var part))
+                    onSale.Add((unlocked.PartId, unlocked.Grade ?? part.Data.LowestGrade.Id));
             }
         }
 
@@ -140,7 +157,7 @@ public sealed class Shop
             if (!completed.Contains(tech.Id)) continue;
             foreach (var unlocked in tech.UnlockedParts)
             {
-                if (_parts.TryGet(unlocked.PartId, out var part))
+                if (unlocked.Sale == SaleMoment.Completion && _parts.TryGet(unlocked.PartId, out var part))
                     onSale.Add((unlocked.PartId, unlocked.Grade ?? part.Data.LowestGrade.Id));
             }
         }

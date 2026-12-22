@@ -28,9 +28,6 @@ internal sealed class CareerFile
     /// <summary>For each tech with a success condition met, what it kept of its conditions.</summary>
     public SortedDictionary<string, TechRecordsFile>? Records { get; init; }
 
-    /// <summary>For each locked tech, the parts of its "part placed" conditions already placed.</summary>
-    public SortedDictionary<string, List<string>>? PartsPlaced { get; init; }
-
     /// <summary>Where the panels of its drawers sit; none for the default arrangement.</summary>
     public List<DrawerFile>? Drawers { get; init; }
 

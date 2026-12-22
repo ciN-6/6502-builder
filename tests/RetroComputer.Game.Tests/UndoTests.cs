@@ -232,7 +232,7 @@ public sealed class UndoTests : IDisposable
         var career = TestParts.Career();
         var record = new RecordId("test.count", "work-units-per-second");
         career.MeetCondition(TestTechs.Validated, TestTechs.Validated.SuccessConditions[0], [new("work-units-per-second", 12.5)]);
-        var driver = new LoopDriver(career, techs: TestTechs.Tree(TestTechs.HighAndLow));
+        var driver = new LoopDriver(career, techs: TestTechs.Tree(TestTechs.Validated, TestTechs.HighAndLow));
         driver.Send(id => new PlacePart(id, Board, TestParts.Board.Id, null, default));
         driver.Send(PlaceLow(7, "a3"));
         driver.Send(id => new PlacePart(id, 8, TestParts.High.Id, null, default, [new(1, Board, "a4"), new(2, Board, "b4")]));
