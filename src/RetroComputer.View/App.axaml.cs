@@ -140,7 +140,8 @@ public sealed partial class App : Application
 
         Localizer.LanguageChanged += (_, _) =>
         {
-            settings = settings with { Language = Localizer.Language };
+            // Read again, so that the zooms saved since are not written over.
+            settings = data.LoadSettings() with { Language = Localizer.Language };
             data.SaveSettings(settings);
         };
         return settings;

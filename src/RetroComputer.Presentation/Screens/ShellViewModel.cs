@@ -1,3 +1,4 @@
+using RetroComputer.Presentation.Drawers;
 using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game;
@@ -24,6 +25,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly TechExplanations? _explanations;
     private readonly PartDatasheets? _datasheets;
     private readonly DataFolder? _data;
+    private readonly PanelZooms _zooms;
     private readonly TechTree? _techs;
     private readonly Sketches? _sketches;
     private readonly Action<string>? _openFolder;
@@ -61,6 +63,12 @@ public sealed partial class ShellViewModel : ObservableObject
         _time = time;
         _explanations = explanations;
         _data = data;
+        _zooms = new PanelZooms(data?.LoadSettings().PanelZooms);
+        if (data is not null)
+        {
+            // The language is saved elsewhere with the same file: read the settings as they are now, change only the zooms.
+            _zooms.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { PanelZooms = _zooms.ToDictionary() });
+        }
         CurrentScreen = MainMenu();
     }
 
@@ -160,5 +168,5 @@ public sealed partial class ShellViewModel : ObservableObject
     private void ShowCareer() =>
         CurrentScreen = new CareerViewModel(
             _localizer, mainMenu: () => CurrentScreen = MainMenu(), _time, _channels, _parts, explanations: _explanations,
-            techs: _techs, sketches: _sketches, datasheets: _datasheets);
+            techs: _techs, sketches: _sketches, datasheets: _datasheets, zooms: _zooms);
 }

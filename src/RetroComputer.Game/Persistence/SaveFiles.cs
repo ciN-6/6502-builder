@@ -274,6 +274,8 @@ internal sealed class SettingsFile
     public string? Language { get; init; }
 
     public int? SaveIntervalMinutes { get; init; }
+
+    public Dictionary<string, int>? PanelZooms { get; init; }
 }
 
 [JsonSourceGenerationOptions(

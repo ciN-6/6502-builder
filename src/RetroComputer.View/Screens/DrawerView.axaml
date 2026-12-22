@@ -37,6 +37,17 @@
     <Style Selector="views|GroupHandle:pointerover">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
     </Style>
+    <Style Selector="Button.zoom">
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border#Frame:not(.expanded) StackPanel.zoom-strip">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="Border.drop-zone">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
       <Setter Property="Opacity" Value="0" />
@@ -84,6 +95,12 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </Border>
+                <!-- The Zoom of the displayed tab: smaller, back to 100 %, larger. Hidden while the drawer is folded. -->
+                <StackPanel Classes="zoom-strip" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center">
+                  <Button Classes="zoom zoom-out" Content="&#x2212;" Command="{Binding ZoomOutCommand}" IsEnabled="{Binding CanZoomOut}" />
+                  <Button Classes="zoom zoom-reset" Content="{Binding ActiveZoomText}" Command="{Binding ResetZoomCommand}" MinWidth="44" />
+                  <Button Classes="zoom zoom-in" Content="+" Command="{Binding ZoomInCommand}" IsEnabled="{Binding CanZoomIn}" />
+                </StackPanel>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -107,6 +124,8 @@
                   <Panel>
                     <TextBlock Text="{Binding ActiveTab.Title.Text}" FontSize="15" FontWeight="SemiBold"
                                IsVisible="{Binding ActiveTab.Content, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <views:ZoomHost Scale="{Binding ActiveTab.ZoomScale, FallbackValue=1}">
                     <ContentControl Content="{Binding ActiveTab.Content}">
                       <ContentControl.DataTemplates>
                         <DataTemplate DataType="panels:InventoryViewModel">
@@ -144,6 +163,8 @@
                         </DataTemplate>
                       </ContentControl.DataTemplates>
                     </ContentControl>
+                    </views:ZoomHost>
+                    </ScrollViewer>
                   </Panel>
                 </Border>
                 <!-- The handle between this group and the one before it; the first group has none. -->
