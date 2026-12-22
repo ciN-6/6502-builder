@@ -35,6 +35,10 @@ public static class PinLayout
                 for (var pin = 1; pin <= pins.Length; pin++)
                     pins[pin - 1] = headers.PinOffset(pin);
                 break;
+            case PinPatternPackage pattern:
+                for (var pin = 1; pin <= pins.Length; pin++)
+                    pins[pin - 1] = pattern.Offsets[pin - 1];
+                break;
             case TwoLeadPackage:
                 pins[0] = new PaintPoint(0, 0);
                 pins[1] = new PaintPoint(UnplantedLeadSpan, 0);

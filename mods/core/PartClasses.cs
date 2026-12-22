@@ -110,3 +110,9 @@ public sealed class Lcd8x1Part : IPartClass
 {
     public IChip? CreateChip() => new Lcd8x1();
 }
+
+/// <summary>The class of <c>core.potentiometer-10k</c>: its drawing; it has no chip, its variable resistors are data.</summary>
+public sealed class PotentiometerPart : IPartClass
+{
+    public IPartDrawing? Drawing => Potentiometer.Data.Drawing;
+}

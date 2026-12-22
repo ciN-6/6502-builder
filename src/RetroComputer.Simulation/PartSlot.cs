@@ -29,6 +29,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         Chip = part.Chip;
         Grade = part.Grade;
         Controls = new int[part.Data.Controls.Count];
+        for (var i = 0; i < Controls.Length; i++)
+            Controls[i] = part.Data.Controls[i].InitialValue;
         if (part.Controls is { } controls)
         {
             if (controls.Count != Controls.Length)
@@ -89,6 +91,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>The engine's links its contacts are, each with the index of the control that makes it.</summary>
     public (int Control, int Link)[] SwitchedLinks { get; set; } = [];
+
+    /// <summary>The engine's links its variable resistors are, each with the index of the knob that sets it and of the element.</summary>
+    public (int Control, int Link, int Element)[] VariableLinks { get; set; } = [];
 
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
@@ -209,8 +214,16 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         {
             OneWayElementData oneWay => oneWay.CurrentAt(Voltage(oneWay.Anode), Voltage(oneWay.Cathode)),
             SourceElementData source => ElementSiemens[element] * (ElementVolts[element] - Voltage(source.Pin)),
+            VariableResistorData variable => (Voltage(variable.FirstPin) - Voltage(variable.SecondPin)) / OhmsOf(variable),
             _ => 0,
         };
+    }
+
+    /// <summary>The resistance a knob sets at present.</summary>
+    public double OhmsOf(VariableResistorData variable)
+    {
+        var control = Data.ControlIndex(variable.ControlId);
+        return variable.OhmsAt(Controls[control], Data.Controls[control].ValueCount);
     }
 
     public void SetElement(int element, double siemens, double volts)

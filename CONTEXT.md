@@ -177,7 +177,7 @@ A panel of the desktop that shows one part the player knows, which they pick the
 _Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:
-A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by dragging, through every angle between its two stops.
+A knob, switch or button on a part that the player operates by hand while the build runs, such as the clock module's frequency selector, its run/step switch and its step button. Where a control is set is kept and saved with the build, but operating it is not changing the build: the circuit stays as it is and the trial runs on. A grade may open only some positions of a selector. A knob, such as a potentiometer's, turns by pressing it and dragging, up or to the right for clockwise, through every whole degree between its two stops, and starts where its part says.
 _Avoid_: Setting, knob, input, widget
 
 **Equipment**:
@@ -225,11 +225,11 @@ A net whose level is a voltage anywhere between 0 V and 5 V, because a part that
 _Avoid_: Voltage net, analog signal
 
 **Analog element**:
-What inside a part makes the nets of its pins analog: either a voltage behind a resistance on one pin, which the part's chip may change, or a one-way element between two pins, which lets current through from its anode to its cathode only, above a threshold, as an LED does. A part may have several.
+What inside a part makes the nets of its pins analog: a voltage behind a resistance on one pin, which the part's chip may change; a one-way element between two pins, which lets current through from its anode to its cathode only, above a threshold, as an LED does; or a resistance between two pins that a knob sets, as a potentiometer's two halves. A part may have several.
 _Avoid_: Diode (one kind of it), component, source
 
 **Potentiometer**:
-A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast.
+A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
 _Avoid_: Pot, trimmer, variable resistor
 
 **Simulation speed**:

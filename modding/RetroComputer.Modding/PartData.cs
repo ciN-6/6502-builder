@@ -95,7 +95,7 @@ public sealed class PartData
         resistors ??= [];
         RequireLinksOfKnownPins(id, pins.Count, contacts, resistors, controls);
         analogElements ??= [];
-        RequireAnalogDataWithinPins(id, pins, analogElements);
+        RequireAnalogDataWithinPins(id, pins, analogElements, controls);
 
         holes ??= [];
         holeGroups ??= [];
@@ -207,7 +207,8 @@ public sealed class PartData
 
     /// <summary>
     /// Its analog elements, such as an LED's: a voltage behind a conductance on a pin (<see cref="SourceElementData"/>)
-    /// or a one-way element between two (<see cref="OneWayElementData"/>). The nets of their pins are analog.
+    /// a one-way element between two (<see cref="OneWayElementData"/>) or a resistance a knob sets
+    /// (<see cref="VariableResistorData"/>). The nets of their pins are analog.
     /// </summary>
     public IReadOnlyList<AnalogElementData> AnalogElements { get; }
 
@@ -307,7 +308,8 @@ public sealed class PartData
         }
     }
 
-    private static void RequireAnalogDataWithinPins(string partId, IReadOnlyList<PinData> pins, IReadOnlyList<AnalogElementData> elements)
+    private static void RequireAnalogDataWithinPins(
+        string partId, IReadOnlyList<PinData> pins, IReadOnlyList<AnalogElementData> elements, IReadOnlyList<ControlData> controls)
     {
         foreach (var pin in pins)
         {
@@ -321,6 +323,8 @@ public sealed class PartData
                 if (pin < 1 || pin > pins.Count)
                     throw new ArgumentException($"An analog element of '{partId}' names the pin {pin}, which it does not have.", "analogElements");
             }
+            if (element is VariableResistorData variable && controls.FirstOrDefault(control => control.Id == variable.ControlId) is not { Kind: ControlKind.Knob })
+                throw new ArgumentException($"A variable resistor of '{partId}' follows '{variable.ControlId}', which is not a knob of the part.", "analogElements");
         }
     }
 

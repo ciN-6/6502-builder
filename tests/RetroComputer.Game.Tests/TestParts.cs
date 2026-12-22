@@ -80,6 +80,17 @@ internal static class TestParts
         ],
         isEquipment: true);
 
+    /// <summary>A part with a knob of 101 positions that starts at 40, and a switch.</summary>
+    public static readonly PartData Trimmer = new(
+        "test.trimmer", "test.part.trimmer",
+        [new(1, "OUT", PinKind.PushPull)],
+        new ModulePackage(1), new Money(250),
+        controls:
+        [
+            new ControlData("angle", "test.control.angle", ControlKind.Knob, knobPositions: 101, initialValue: 40),
+            new ControlData("on", "test.control.on", ControlKind.Switch),
+        ]);
+
     /// <summary>An instrument with no pins whose reading counts the microseconds since its power-on, after a marker 7.</summary>
     public static readonly PartData Meter = new(
         "test.meter", "test.part.meter", [], new BoardPackage(), new Money(100),
@@ -139,6 +150,7 @@ internal static class TestParts
         registry.Register(Thrower, () => new ThrowerChip());
         registry.Register(Knob, () => new Tie(NetValue.Strong0));
         registry.Register(Lever, () => new LeverChip());
+        registry.Register(Trimmer, () => new Tie(NetValue.Strong0));
         registry.Register(Resistor);
         registry.Register(Meter, () => new MeterChip());
         registry.Register(Memory, () => new MemoryChip());
@@ -164,6 +176,7 @@ internal static class TestParts
         career.Inventory.Add(Thrower.Id, 1);
         career.Inventory.Add(Knob.Id, "good", 1);
         career.Inventory.Add(Resistor.Id, 2);
+        career.Inventory.Add(Trimmer.Id, 3);
         return career;
     }
 }

@@ -21,6 +21,7 @@ public static class ShapeFingerprint
         shape.Append(part.Package switch
         {
             DipPackage dip => string.Create(CultureInfo.InvariantCulture, $"dip {dip.PinCount} {dip.Width}"),
+            PinPatternPackage pattern => string.Create(CultureInfo.InvariantCulture, $"PinPatternPackage {pattern.PinCount} {string.Join(' ', pattern.Offsets.Select(offset => $"{offset.X},{offset.Y}"))} {pattern.Body}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{part.Package.GetType().Name} {part.Package.PinCount}"),
         });
         // Only a cable says its conductors, so that a wire keeps the fingerprint it was saved with.

@@ -210,6 +210,12 @@ public sealed class ModLoaderTests
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [1], "volts": 2 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "source", "pins": [2], "siemens": 0.001, "volts": 2 } ] }""")]
     [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 1 }, "pins": [ { "name": "A", "kind": "analog" } ], "analogElements": [ { "kind": "one-way", "pins": [1], "volts": 2, "ohms": 10 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "analogElements": [ { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "analogElements": [ { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0, "ohmsAtLastStop": 100 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "controls": [ { "id": "angle", "nameKey": "k", "kind": "knob", "knobPositions": 1 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "module", "pins": 2 }, "pins": [ { "name": "A", "kind": "passive" }, { "name": "B", "kind": "passive" } ], "controls": [ { "id": "angle", "nameKey": "k", "kind": "knob", "knobPositions": 10, "initial": 10 } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "pattern", "offsets": [ { "xMils": 0, "yMils": 0 } ] }, "pins": [ { "name": "A", "kind": "passive" } ] }""")]
+    [InlineData("parts/broken.json", """{ "id": "broken.part", "nameKey": "k", "package": { "kind": "pattern", "body": { "x": 0, "y": 0, "width": 1, "height": 1 }, "offsets": [ { "xMils": 50, "yMils": 0 } ] }, "pins": [ { "name": "A", "kind": "passive" } ] }""")]
     [InlineData("techs/broken.json", """{ "id": "broken.tech", "nameKey": "k", "unlockConditions": [ {} ] }""")]
     [InlineData("mod.json", """{ "id": "broken", "version": "one", "contract": "0.0.0" }""")]
     public void An_invalid_file_is_an_error_naming_it(string file, string content)
@@ -296,6 +302,33 @@ public sealed class ModLoaderTests
         Assert.Equal((2, 0.0001, 5), (source.Pin, source.Siemens, source.Volts));
         var oneWay = Assert.IsType<OneWayElementData>(data.AnalogElements[1]);
         Assert.Equal((1, 2, 2, 10), (oneWay.Anode, oneWay.Cathode, oneWay.ThresholdVolts, oneWay.Ohms));
+    }
+
+    [Fact]
+    public void A_part_file_declares_a_knob_a_variable_resistor_and_a_pin_pattern()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/trimmer.json", """
+            {
+              "id": "full.trimmer", "nameKey": "full.part.trimmer",
+              "package": { "kind": "pattern", "offsets": [ { "xMils": 0, "yMils": 0 }, { "xMils": 100, "yMils": -100 }, { "xMils": 200, "yMils": 0 } ],
+                           "body": { "x": -87.5, "y": -300, "width": 375, "height": 375 } },
+              "pins": [ { "name": "1", "kind": "passive" }, { "name": "2", "kind": "passive" }, { "name": "3", "kind": "passive" } ],
+              "controls": [ { "id": "angle", "nameKey": "full.angle", "kind": "knob", "knobPositions": 281, "initial": 140 } ],
+              "analogElements": [ { "kind": "variable-resistor", "pins": [1, 2], "control": "angle", "ohmsAtFirstStop": 0, "ohmsAtLastStop": 10000 } ]
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(
+            new PinPatternPackage([new PaintPoint(0, 0), new PaintPoint(100, -100), new PaintPoint(200, 0)], new PaintRectangle(-87.5, -300, 375, 375)),
+            data.Package);
+        var knob = Assert.Single(data.Controls);
+        Assert.Equal((ControlKind.Knob, 281, 140), (knob.Kind, knob.ValueCount, knob.InitialValue));
+        var resistor = Assert.IsType<VariableResistorData>(Assert.Single(data.AnalogElements));
+        Assert.Equal((1, 2, 0, 10_000, "angle"), (resistor.FirstPin, resistor.SecondPin, resistor.OhmsAtFirstStop, resistor.OhmsAtLastStop, resistor.ControlId));
     }
 
     [Fact]

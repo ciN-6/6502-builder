@@ -350,6 +350,16 @@ public sealed class SimulationEngine
                 MarkDirty(net);
         }
 
+        foreach (var (knob, link, element) in part.VariableLinks)
+        {
+            if (knob != control) continue;
+            // Turning a knob changes a resistance: the nets it joins are worked out again, nothing is compiled.
+            _links!.SetOhms(link, part.OhmsOf((VariableResistorData)part.Data.AnalogElements[element]));
+            foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                MarkDirty(net);
+            contactsChanged = true;
+        }
+
         var tellsChip = part.IsOn && part.Chip is not null;
         if (IsStopped || !(tellsChip || contactsChanged)) return;
         try
@@ -745,7 +755,10 @@ public sealed class SimulationEngine
     private static NetLinks? LinksOf(CompiledCircuit compiled, PartSlot[] slots)
     {
         foreach (var slot in slots)
+        {
             slot.SwitchedLinks = [];
+            slot.VariableLinks = [];
+        }
         if (compiled.Links.Count == 0)
             return null;
 
@@ -754,9 +767,19 @@ public sealed class SimulationEngine
             netLinks[l] = compiled.Links[l].Link;
         var links = new NetLinks(compiled.NetCount, netLinks);
         var switched = new List<(int Control, int Link)>[slots.Length];
+        var variable = new List<(int Control, int Link, int Element)>[slots.Length];
         for (var l = 0; l < compiled.Links.Count; l++)
         {
-            var (part, control, _) = compiled.Links[l];
+            var (part, control, _, element) = compiled.Links[l];
+            if (element >= 0)
+            {
+                // A knob's resistance is where the slot, which keeps the value, has it set.
+                var resistor = (VariableResistorData)slots[part].Data.AnalogElements[element];
+                var knob = slots[part].Data.ControlIndex(resistor.ControlId);
+                links.SetOhms(l, slots[part].OhmsOf(resistor));
+                (variable[part] ??= []).Add((knob, l, element));
+                continue;
+            }
             if (control < 0) continue;
             links.SetClosed(l, slots[part].Controls[control] != 0);
             (switched[part] ??= []).Add((control, l));
@@ -765,6 +788,8 @@ public sealed class SimulationEngine
         {
             if (switched[p] is { } list)
                 slots[p].SwitchedLinks = [.. list];
+            if (variable[p] is { } knobs)
+                slots[p].VariableLinks = [.. knobs];
         }
         return links;
     }
@@ -791,6 +816,13 @@ public sealed class SimulationEngine
             {
                 if (pin.Kind == PinKind.Analog)
                     pins.Add(slot.NetOfPin[pin.Number - 1]);
+            }
+            foreach (var element in slot.Data.AnalogElements)
+            {
+                // A resistance a knob sets gives the nets it joins their voltages.
+                if (element is not VariableResistorData variable) continue;
+                pins.Add(slot.NetOfPin[variable.FirstPin - 1]);
+                pins.Add(slot.NetOfPin[variable.SecondPin - 1]);
             }
         }
         return any || pins.Count > 0 ? new AnalogNets(links ?? new NetLinks(compiled.NetCount, []), sources, pins) : null;

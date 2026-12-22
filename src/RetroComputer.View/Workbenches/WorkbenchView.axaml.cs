@@ -342,6 +342,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         }
 
         PointHandAt(at, Viewport);
+        if (_controlHeld)
+        {
+            // A knob taken turns with the pointer, finer with Shift; any other control ignores it.
+            workbench.DragControl(onWorkbench, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            return;
+        }
         if (!_pressed && !_placing)
             return;
         if (!_dragged && Distance(at, _pressedAt) >= DragThreshold)

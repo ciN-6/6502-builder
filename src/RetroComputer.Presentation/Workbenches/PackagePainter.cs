@@ -47,6 +47,7 @@ public static class PackagePainter
             case DipPackage dip: Dip(painter, data, dip, body, marked); break;
             case ModulePackage: Module(painter, data, body, marked); break;
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
+            case PinPatternPackage: Pattern(painter, body); break;
             case HeaderPackage headers: Headers(painter, headers, body); break;
             default: Holder(painter, data, body); break;
         }
@@ -214,6 +215,14 @@ public static class PackagePainter
             return;
         var size = Math.Min(80, body.Height * 0.42);
         painter.Text(PaintText.Translated(data.NameKey), body.Centre, size, ChipMarking, TextAlignment.Centre);
+    }
+
+    /// <summary>A part with pins at places of its own: a plain body, each pin a leg of metal up to it.</summary>
+    private static void Pattern(IPainter painter, PaintRectangle body)
+    {
+        foreach (var pin in painter.Pins)
+            painter.Rectangle(new PaintRectangle(pin.X - 20, Math.Min(pin.Y, body.Bottom) - 14, 40, Math.Abs(body.Bottom - pin.Y) + 28), Metal);
+        painter.Rectangle(body, ChipBody, new PaintStroke(ChipEdge, 8), cornerRadius: 12);
     }
 
     private static void Module(IPainter painter, PartData data, PaintRectangle body, bool marked)

@@ -172,6 +172,14 @@ public sealed class PartTestBench
             foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
                 MarkDirty(net);
         }
+        foreach (var (control, link, resistor) in placed.VariableLinks)
+        {
+            if (control != index) continue;
+            // A knob changes a resistance: the nets it joins are solved again, nothing is linked anew.
+            _links.SetOhms(link, resistor.OhmsAt(value, placed.Data.Controls[index].ValueCount));
+            foreach (var net in _links.Neighbourhood(_links.Links[link].FirstNet))
+                MarkDirty(net);
+        }
         if (placed.IsOn)
             placed.Chip?.OnControlChanged(placed, index);
         Settle();
@@ -501,6 +509,7 @@ public sealed class PartTestBench
         foreach (var part in _parts)
         {
             part.SwitchedLinks.Clear();
+            part.VariableLinks.Clear();
 
             // Pins its contacts always join are one node, reached by whichever of them is wired.
             var node = new int[part.Data.Pins.Count];
@@ -542,6 +551,18 @@ public sealed class PartTestBench
             {
                 if (part.Data.AnalogElements[e] is OneWayElementData oneWay)
                     Add(NetOf(oneWay.Anode), NetOf(oneWay.Cathode), NetLinkKind.OneWay, -1, oneWay.Ohms, oneWay.ThresholdVolts);
+                if (part.Data.AnalogElements[e] is VariableResistorData variable)
+                {
+                    var knob = part.Data.ControlIndex(variable.ControlId);
+                    var (firstEnd, secondEnd) = (NetOf(variable.FirstPin), NetOf(variable.SecondPin));
+                    if (firstEnd != Unwired && secondEnd != Unwired && firstEnd != secondEnd)
+                    {
+                        part.VariableLinks.Add((knob, links.Count, variable));
+                        analogPins.Add(firstEnd);
+                        analogPins.Add(secondEnd);
+                    }
+                    Add(firstEnd, secondEnd, NetLinkKind.Resistor, -1, variable.OhmsAt(part.Controls[knob], part.Data.Controls[knob].ValueCount));
+                }
                 if (part.Data.AnalogElements[e] is not SourceElementData source || NetOf(source.Pin) == Unwired) continue;
                 part.SourceOfElement[e] = sources.Count;
                 sources.Add(new AnalogSource(NetOf(source.Pin), part.ElementSiemens[e], part.ElementVolts[e]));
@@ -634,7 +655,7 @@ public sealed class PartTestBench
             SourceOfElement = new int[data.AnalogElements.Count];
             Array.Fill(NetOfPin, Unwired);
             ReachedNetOfPin = [.. NetOfPin];
-            Controls = new int[data.Controls.Count];
+            Controls = [.. data.Controls.Select(control => control.InitialValue)];
             _reading = new double[data.Reading?.Size ?? 0];
             _visuals = new double[data.VisualChannels.Count];
             _visualSince = new long[_visuals.Length];
@@ -671,6 +692,9 @@ public sealed class PartTestBench
 
         /// <summary>The links its contacts made by a control are, as (control index, link index).</summary>
         public List<(int Control, int Link)> SwitchedLinks { get; } = [];
+
+        /// <summary>The links its variable resistors are, each with the knob that sets it and the resistor.</summary>
+        public List<(int Control, int Link, VariableResistorData Resistor)> VariableLinks { get; } = [];
         public NetValue[] Drives { get; }
         public double[] OutputOhms { get; }
 
@@ -749,6 +773,8 @@ public sealed class PartTestBench
                     oneWay.CurrentAt(Voltage(oneWay.Anode), Voltage(oneWay.Cathode)),
                 SourceElementData source when ReachedNetOfPin[source.Pin - 1] != Unwired =>
                     ElementSiemens[element] * (ElementVolts[element] - Voltage(source.Pin)),
+                VariableResistorData variable when ReachedNetOfPin[variable.FirstPin - 1] != Unwired && ReachedNetOfPin[variable.SecondPin - 1] != Unwired =>
+                    (Voltage(variable.FirstPin) - Voltage(variable.SecondPin)) / variable.OhmsAt(Controls[Data.ControlIndex(variable.ControlId)], Data.Controls[Data.ControlIndex(variable.ControlId)].ValueCount),
                 _ => 0,
             };
         }

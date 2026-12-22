@@ -281,7 +281,8 @@ public static class ModLoader
                 }).ToList(),
                 read.Controls?.Select(control => new ControlData(
                     control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,
-                    control.Bounds is { } bounds ? new PaintRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height) : null)).ToList(),
+                    control.Bounds is { } bounds ? new PaintRectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height) : null,
+                    control.KnobPositions ?? 0, control.Initial ?? 0)).ToList(),
                 read.VisualChannels?.Select(channel => new VisualChannelData(channel)).ToList(),
                 read.Reading is null ? null : new ReadingLayout(
                     [.. read.Reading.Select(field => new ReadingField(field.Id, ParseKind<ReadingFieldKind>(file, field.Kind, "reading field kind"), field.Length))]),
@@ -340,11 +341,14 @@ public static class ModLoader
 
     private static AnalogElementData AnalogElement(string file, AnalogElementFile element) => element switch
     {
-        { Kind: "source", Pins: [var pin], Siemens: { } siemens, Ohms: null } => new SourceElementData(pin, siemens, element.Volts),
+        { Kind: "source", Pins: [var pin], Siemens: { } siemens, Ohms: null, Volts: { } volts } => new SourceElementData(pin, siemens, volts),
         { Kind: "source" } => throw new ModLoadException(file, "a source element has one pin, its conductance (siemens) and its voltage (volts)."),
-        { Kind: "one-way", Pins: [var anode, var cathode], Ohms: { } ohms, Siemens: null } => new OneWayElementData(anode, cathode, element.Volts, ohms),
+        { Kind: "one-way", Pins: [var anode, var cathode], Ohms: { } ohms, Siemens: null, Volts: { } threshold } => new OneWayElementData(anode, cathode, threshold, ohms),
         { Kind: "one-way" } => throw new ModLoadException(file, "a one-way element has two pins, anode then cathode, its threshold (volts) and its resistance (ohms)."),
-        _ => throw new ModLoadException(file, $"'{element.Kind}' is not an analog element: source or one-way."),
+        { Kind: "variable-resistor", Pins: [var first, var second], Control: { } control, OhmsAtFirstStop: { } atFirst, OhmsAtLastStop: { } atLast } =>
+            new VariableResistorData(first, second, atFirst, atLast, control),
+        { Kind: "variable-resistor" } => throw new ModLoadException(file, "a variable resistor has two pins, its knob (control) and its resistance at the knob's first and last stops (ohmsAtFirstStop, ohmsAtLastStop)."),
+        _ => throw new ModLoadException(file, $"'{element.Kind}' is not an analog element: source, one-way or variable-resistor."),
     };
 
     private static Package Package(string file, PackageFile package)
@@ -357,6 +361,11 @@ public static class ModLoader
             "module" => new ModulePackage(Pins()),
             "board" => new BoardPackage(),
             "two-lead" => new TwoLeadPackage(package.MaxSpan),
+            "pattern" => new PinPatternPackage(
+                [.. (package.Offsets ?? throw new ModLoadException(file, "a pattern package lists where its pins stand (offsets).")).Select(offset => new PaintPoint(offset.XMils, offset.YMils))],
+                package.Body is { } patternBody
+                    ? new PaintRectangle(patternBody.X, patternBody.Y, patternBody.Width, patternBody.Height)
+                    : throw new ModLoadException(file, "a pattern package says what its body covers (body).")),
             "wire" => package.Conductors is < 1
                 ? throw new ModLoadException(file, "a wire package has at least one conductor (conductors).")
                 : new WirePackage(package.Conductors ?? 1),
@@ -365,7 +374,7 @@ public static class ModLoader
                 package.HeightMils ?? throw new ModLoadException(file, "a headers package says how high its board is (heightMils)."),
                 [.. (package.Headers ?? throw new ModLoadException(file, "a headers package lists its headers.")).Select(header =>
                     new PinHeader(header.XMils, header.YMils, ParseKind<HeaderDirection>(file, header.Direction, "header direction"), header.Pins))]),
-            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead, wire or headers."),
+            _ => throw new ModLoadException(file, $"'{package.Kind}' is not a package: dip, module, board, two-lead, pattern, wire or headers."),
         };
     }
 

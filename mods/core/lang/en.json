@@ -146,6 +146,8 @@
   "core.part.led": "LED, red",
   "core.part.push-button": "Push-button",
   "core.part.lcd-8x1": "8×1 LCD",
+  "core.part.potentiometer-10k": "Potentiometer, 10 kΩ",
+  "core.part.potentiometer-10k.angle": "Knob",
   "core.part.arduino-mega": "Arduino Mega",
   "core.part.at28c256": "28C256 EEPROM, 32 KiB",
   "core.part.74hc00": "74HC00 quad NAND gate",

@@ -155,6 +155,19 @@ public sealed class NetLinks
         _closed[link] = closed;
     }
 
+    /// <summary>Changes the resistance of a resistor, as a knob sets it. The voltages of the nets of <see cref="Neighbourhood"/> may change.</summary>
+    /// <exception cref="IndexOutOfRangeException">There is no such link.</exception>
+    /// <exception cref="InvalidOperationException">The link is a contact.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The resistance is not more than 0, or not finite.</exception>
+    public void SetOhms(int link, double ohms)
+    {
+        if (_links[link].Kind == NetLinkKind.Contact)
+            throw new InvalidOperationException($"The link {link} is a contact; it has no resistance.");
+        if (!(ohms > 0) || !double.IsFinite(ohms))
+            throw new ArgumentOutOfRangeException(nameof(ohms), ohms, "A resistance is more than 0 ohms and finite.");
+        _links[link] = _links[link] with { Ohms = ohms };
+    }
+
     /// <summary>Whether a link touches the net; the value of a net none touches is its own drivers'.</summary>
     public bool IsLinked(int net) => _componentOf[net] != NoComponent;
 

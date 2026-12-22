@@ -191,5 +191,7 @@
   "core.ui.opcode-sheet.mode.relative": "Relatif",
   "core.ui.opcode-sheet.mode.zero-page-relative": "Page zéro, relatif",
   "core.ui.opcode-sheet.mode.stack": "Pile",
-  "core.part.lcd-8x1": "Écran LCD 8×1"
+  "core.part.lcd-8x1": "Écran LCD 8×1",
+  "core.part.potentiometer-10k": "Potentiomètre, 10 kΩ",
+  "core.part.potentiometer-10k.angle": "Bouton"
 }

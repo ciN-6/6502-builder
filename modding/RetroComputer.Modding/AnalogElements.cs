@@ -111,3 +111,67 @@ public sealed record OneWayElementData : AnalogElementData
         return amperes > NoCurrent ? amperes : 0;
     }
 }
+
+/// <summary>
+/// A resistance between two pins that a knob sets (<see cref="ControlKind.Knob"/>): it goes in a straight line from
+/// <see cref="OhmsAtFirstStop"/>, with the knob at its first position, to <see cref="OhmsAtLastStop"/> at its last. A
+/// potentiometer is two of them sharing the wiper, one growing as the other shrinks. Turning the knob changes it with no
+/// recompilation.
+/// </summary>
+public sealed record VariableResistorData : AnalogElementData
+{
+    /// <summary>The least a resistance goes down to, in ohms: a wiper at an end is still a conductor, not a short.</summary>
+    public const double MinOhms = 0.001;
+
+    /// <param name="firstPin">One end.</param>
+    /// <param name="secondPin">The other, a different pin.</param>
+    /// <param name="ohmsAtFirstStop">The resistance with the knob at its first position, 0 or more.</param>
+    /// <param name="ohmsAtLastStop">The resistance with the knob at its last position, 0 or more.</param>
+    /// <param name="controlId">The knob of the part that sets it.</param>
+    /// <exception cref="ArgumentException">Both ends are the same pin.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A resistance is negative or not finite.</exception>
+    public VariableResistorData(int firstPin, int secondPin, double ohmsAtFirstStop, double ohmsAtLastStop, string controlId)
+    {
+        if (firstPin == secondPin)
+            throw new ArgumentException($"A resistor joins two different pins, not pin {firstPin} to itself.", nameof(secondPin));
+        if (!(ohmsAtFirstStop >= 0) || !double.IsFinite(ohmsAtFirstStop))
+            throw new ArgumentOutOfRangeException(nameof(ohmsAtFirstStop), ohmsAtFirstStop, "A resistance is 0 ohms or more, and finite.");
+        if (!(ohmsAtLastStop >= 0) || !double.IsFinite(ohmsAtLastStop))
+            throw new ArgumentOutOfRangeException(nameof(ohmsAtLastStop), ohmsAtLastStop, "A resistance is 0 ohms or more, and finite.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(controlId);
+
+        FirstPin = firstPin;
+        SecondPin = secondPin;
+        OhmsAtFirstStop = ohmsAtFirstStop;
+        OhmsAtLastStop = ohmsAtLastStop;
+        ControlId = controlId;
+        Pins = [firstPin, secondPin];
+    }
+
+    /// <summary>One end.</summary>
+    public int FirstPin { get; }
+
+    /// <summary>The other end.</summary>
+    public int SecondPin { get; }
+
+    /// <summary>The resistance with the knob at its first position.</summary>
+    public double OhmsAtFirstStop { get; }
+
+    /// <summary>The resistance with the knob at its last position.</summary>
+    public double OhmsAtLastStop { get; }
+
+    /// <summary>The knob that sets it.</summary>
+    public string ControlId { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<int> Pins { get; }
+
+    /// <summary>The resistance, in ohms, with the knob at a position out of a number of them; never under <see cref="MinOhms"/>.</summary>
+    /// <param name="position">The knob's value, from 0.</param>
+    /// <param name="positions">How many positions the knob has, at least 2.</param>
+    public double OhmsAt(int position, int positions)
+    {
+        var share = (double)position / (positions - 1);
+        return Math.Max(MinOhms, OhmsAtFirstStop + (OhmsAtLastStop - OhmsAtFirstStop) * share);
+    }
+}

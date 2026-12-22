@@ -530,6 +530,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         Workbench.IdGiven(command.PlacedId);
         var orientation = registered.Data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
         Build.Add(new PlacedPart(command.PlacedId, command.PartId, command.Grade, command.Position, [.. pins], Orientation: orientation));
+        // A control starts where its part says, a knob at its middle: only operating it moves it, and that is no undo step.
+        foreach (var control in registered.Data.Controls)
+        {
+            if (control.InitialValue != 0)
+                Build.SetControl(command.PlacedId, control.Id, control.InitialValue);
+        }
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
         _buildChanged = _careerChanged = true;

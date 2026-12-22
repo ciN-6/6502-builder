@@ -1,5 +1,6 @@
 using RetroComputer.Modding;
 using RetroComputer.Modding.Testing;
+using RetroComputer.Mods.Core;
 using RetroComputer.Simulation;
 
 namespace RetroComputer.Allocation.Tests;
@@ -106,6 +107,73 @@ public sealed class AnalogAllocationTests
             bench.SetControl(dial, "on", 0);
             bench.Advance(5_000);
             _ = bench.Voltage(cathode) + bench.Current(led, 0);
+        }
+    }
+
+    /// <summary>A potentiometer between a supply's rails, its knob turned back and forth while the engine runs.</summary>
+    [Fact]
+    public void Turning_a_knob_that_sets_a_resistance_does_not_allocate()
+    {
+        const int high = 1, low = 2, pot = 3, load = 4;
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(new Circuit(
+            [
+                new CircuitPart(high, ClockData, new Clock()),
+                new CircuitPart(low, LowData, new Low()),
+                new CircuitPart(pot, Potentiometer.Data, null),
+                new CircuitPart(load, ResistorData, null),
+            ],
+            [Wire(1, high, 1, pot, 3), Wire(2, low, 1, pot, 1), Wire(3, pot, 2, load, 1), Wire(4, load, 2, low, 1)]));
+        engine.Advance(5_000);
+        Turn();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+            Turn();
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.False(engine.IsStopped);
+        Assert.Equal(0, after - before);
+
+        void Turn()
+        {
+            for (var angle = 0; angle <= Potentiometer.MaxAngle; angle += 35)
+            {
+                engine.SetControl(pot, Potentiometer.Angle, angle);
+                engine.Advance(1_000);
+                _ = engine.Voltage(CircuitPoint.AtPin(pot, 2));
+            }
+        }
+    }
+
+    [Fact]
+    public void Turning_a_knob_on_the_part_test_bench_does_not_allocate()
+    {
+        var bench = new PartTestBench(seed: 5);
+        var (rail, wiper, ground) = (bench.AddNet(), bench.AddNet(), bench.AddNet());
+        var pot = bench.Place(Potentiometer.Data, null);
+        bench.Connect(pot, 1, ground);
+        bench.Connect(pot, 2, wiper);
+        bench.Connect(pot, 3, rail);
+        bench.Drive(rail, NetValue.Strong1);
+        bench.Drive(ground, NetValue.Strong0);
+        Turn();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+            Turn();
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(0, after - before);
+
+        void Turn()
+        {
+            for (var angle = 0; angle <= Potentiometer.MaxAngle; angle += 35)
+            {
+                bench.SetControl(pot, "angle", angle);
+                bench.Advance(1_000);
+                _ = bench.Voltage(wiper) + bench.Current(pot, 0);
+            }
         }
     }
 
