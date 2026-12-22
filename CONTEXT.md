@@ -349,6 +349,10 @@ _Avoid_: Store, market, catalogue
 The field under the title of the Shop and of the Inventory that filters their list as the player types. It looks at the name shown in the player's language, never at a part's id nor its Datasheet; case, accents and spaces of the name are ignored, and every word typed must be in the name, in any order, even in the middle of a word. The list keeps its order, and the Shop searches only what is for sale. Each panel keeps its own text until the career is closed; it is not saved, and a part in hand stays in hand when the filter hides its line. It is hidden while the unfiltered list is empty, and never takes the focus by itself.
 _Avoid_: Filter box, find
 
+**Active panel**:
+The panel of the desktop the player last clicked or typed in, even on its background or on its tab: the one the keyboard shortcuts that belong to a panel act on, such as Ctrl+F (Cmd+F on macOS), which puts the cursor in the Shop's or the Inventory's search field with its text selected, or opens the Assembly's search in the Editor. Several panels are on screen at once, so the keyboard focus alone does not tell it: a click on a panel's background gives it no focus. A click on the workbench leaves no panel active, and a panel whose tab is no longer shown is no longer the active one. A panel with nothing to search, such as the Console, the Datasheet or the Editor in hex, does nothing for the shortcut; nor does a modal window, which lets no shortcut through. It is not saved with the career.
+_Avoid_: Focused panel, selected panel, current panel
+
 **Sandbox**:
 A separate game mode, a career of its own, where parts are free and there are no records and no orders.
 _Avoid_: Free mode, creative mode
