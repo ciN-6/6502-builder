@@ -163,6 +163,22 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void The_open_sections_of_each_tech_make_the_round_trip_and_a_file_without_them_still_loads()
+    {
+        var open = new Dictionary<string, IReadOnlyList<int>> { ["test.start"] = [0, 2], ["test.high-and-low"] = [] };
+        var career = new Career { InstructionPanel = new InstructionPanelState("test.start", [], open) };
+
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).InstructionPanel!;
+
+        Assert.Equal([0, 2], loaded.OpenSections!["test.start"]);
+        Assert.Empty(loaded.OpenSections["test.high-and-low"]);
+
+        _data.SaveCareer("career-2", new Career { InstructionPanel = new InstructionPanelState("test.start", []) }, TestParts.Registry(), Noon);
+        Assert.Empty(_data.LoadCareer("career-2", TestParts.Registry()).InstructionPanel!.OpenSections ?? new Dictionary<string, IReadOnlyList<int>>());
+    }
+
+    [Fact]
     public void The_Datasheet_s_part_makes_the_round_trip_in_career_json_even_when_no_mod_gives_it_any_more()
     {
         var career = new Career { DatasheetPanel = new DatasheetPanelState("some-mod.retired") };

@@ -22,11 +22,30 @@ public sealed class ExplanationView : UserControl
     public static readonly StyledProperty<ExplanationDocument?> DocumentProperty =
         AvaloniaProperty.Register<ExplanationView, ExplanationDocument?>(nameof(Document));
 
+    /// <summary>Whether the level-2 headings fold the blocks under them into Sections; off, the document is shown flat.</summary>
+    public static readonly StyledProperty<bool> AreSectionsFoldableProperty =
+        AvaloniaProperty.Register<ExplanationView, bool>(nameof(AreSectionsFoldable));
+
+    /// <summary>The ranks, among the level-2 headings, of the Sections shown open when they are foldable.</summary>
+    public static readonly StyledProperty<IReadOnlyCollection<int>> OpenSectionsProperty =
+        AvaloniaProperty.Register<ExplanationView, IReadOnlyCollection<int>>(nameof(OpenSections), []);
+
     private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
     private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1B));
     private static readonly IBrush RuleBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x40));
 
     private readonly StackPanel _blocks = new() { Spacing = 10 };
+    private readonly List<SectionParts> _sections = [];
+
+    /// <summary>The body and the mark of a Section's header, kept to show it open or closed without building again.</summary>
+    private sealed record SectionParts(StackPanel Body, TextBlock Mark)
+    {
+        public void Set(bool open)
+        {
+            Body.IsVisible = open;
+            Mark.Text = open ? "▾" : "▸";
+        }
+    }
 
     public ExplanationView() => Content = _blocks;
 
@@ -36,6 +55,23 @@ public sealed class ExplanationView : UserControl
         get => GetValue(DocumentProperty);
         set => SetValue(DocumentProperty, value);
     }
+
+    /// <summary>Whether the level-2 headings fold the blocks under them into Sections; off by default.</summary>
+    public bool AreSectionsFoldable
+    {
+        get => GetValue(AreSectionsFoldableProperty);
+        set => SetValue(AreSectionsFoldableProperty, value);
+    }
+
+    /// <summary>The ranks of the open Sections, when they are foldable.</summary>
+    public IReadOnlyCollection<int> OpenSections
+    {
+        get => GetValue(OpenSectionsProperty);
+        set => SetValue(OpenSectionsProperty, value);
+    }
+
+    /// <summary>The player toggled a Section with its header: its rank and whether it is now open.</summary>
+    public event EventHandler<SectionToggledEventArgs>? SectionToggled;
 
     /// <summary>The controls of the document's blocks, in order.</summary>
     public Controls Blocks => _blocks.Children;
@@ -49,15 +85,63 @@ public sealed class ExplanationView : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == DocumentProperty)
+        if (change.Property == DocumentProperty || change.Property == AreSectionsFoldableProperty)
             Build();
+        else if (change.Property == OpenSectionsProperty)
+            ApplyOpenSections();
+    }
+
+    /// <summary>Shows the open Sections open and the others closed, in place: the controls built stay, with their scroll, selection and editors.</summary>
+    private void ApplyOpenSections()
+    {
+        for (var rank = 0; rank < _sections.Count; rank++)
+            _sections[rank].Set(OpenSections.Contains(rank));
     }
 
     private void Build()
     {
         _blocks.Children.Clear();
+        _sections.Clear();
+        var rank = -1;
+        StackPanel? body = null;
         foreach (var block in Document?.Blocks ?? [])
-            _blocks.Children.Add(Block(block));
+        {
+            if (AreSectionsFoldable && block is Heading { Level: 2 } heading)
+            {
+                rank++;
+                body = new StackPanel { Spacing = 10, Classes = { "section-body" }, IsVisible = OpenSections.Contains(rank) };
+                _blocks.Children.Add(SectionHeader(heading, rank, body));
+                _blocks.Children.Add(body);
+            }
+            else
+                (body?.Children ?? _blocks.Children).Add(Block(block));
+        }
+    }
+
+    /// <summary>The header of a Section: a button, so that the click, Enter and Space toggle it, with a mark and the heading.</summary>
+    private Button SectionHeader(Heading heading, int rank, StackPanel body)
+    {
+        var mark = new TextBlock { Text = body.IsVisible ? "▾" : "▸", VerticalAlignment = VerticalAlignment.Center, Classes = { "mark" } };
+        _sections.Add(new SectionParts(body, mark));
+        var title = Text(heading.Inlines, "heading2");
+        title.IsHitTestVisible = false;
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(mark);
+        content.Children.Add(title);
+        var toggle = new Button
+        {
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Classes = { "section-toggle" },
+        };
+        toggle.Click += (_, _) =>
+        {
+            var open = !body.IsVisible;
+            _sections[rank].Set(open);
+            SectionToggled?.Invoke(this, new SectionToggledEventArgs(rank, open));
+        };
+        return toggle;
     }
 
     private Control Block(ExplanationBlock block) => block switch
@@ -212,4 +296,14 @@ public sealed class ExplanationView : UserControl
 
     private static Localizer Localizer =>
         (Application.Current as App)?.Localizer ?? throw new InvalidOperationException("An explanation needs the running App and its Localizer.");
+}
+
+/// <summary>A Section of an explanation was opened or closed by the player.</summary>
+public sealed class SectionToggledEventArgs(int rank, bool open) : EventArgs
+{
+    /// <summary>The rank of the Section among the level-2 headings, 0-based.</summary>
+    public int Rank { get; } = rank;
+
+    /// <summary>Whether the Section is open now.</summary>
+    public bool Open { get; } = open;
 }

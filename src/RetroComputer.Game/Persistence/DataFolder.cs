@@ -171,7 +171,14 @@ public sealed class DataFolder
                 })]
                 : null,
             InstructionPanel = career.InstructionPanel is { } panel
-                ? new InstructionPanelFile { ShownTech = panel.ShownTech, NewTechs = panel.NewTechs.Count > 0 ? [.. panel.NewTechs] : null }
+                ? new InstructionPanelFile
+                {
+                    ShownTech = panel.ShownTech,
+                    NewTechs = panel.NewTechs.Count > 0 ? [.. panel.NewTechs] : null,
+                    OpenSections = panel.OpenSections is { Count: > 0 } open
+                        ? open.ToDictionary(pair => pair.Key, pair => pair.Value.ToList(), StringComparer.Ordinal)
+                        : null,
+                }
                 : null,
             DatasheetPanel = career.DatasheetPanel is { } datasheet ? new DatasheetPanelFile { ShownPart = datasheet.ShownPart } : null,
             OpcodeSheetPanel = career.OpcodeSheetPanel is { } opcodeSheet
@@ -241,7 +248,9 @@ public sealed class DataFolder
         }
 
         if (file.InstructionPanel is { } panel)
-            career.InstructionPanel = new InstructionPanelState(panel.ShownTech, [.. panel.NewTechs ?? []]);
+            career.InstructionPanel = new InstructionPanelState(
+                panel.ShownTech, [.. panel.NewTechs ?? []],
+                panel.OpenSections?.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value, StringComparer.Ordinal));
 
         if (file.DatasheetPanel is { } datasheetPanel)
             career.DatasheetPanel = new DatasheetPanelState(datasheetPanel.ShownPart);

@@ -132,6 +132,10 @@ _Avoid_: Workstation, desk, menu, PC
 One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, and the enlarged faces of instruments and of the programmer. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
 
+**Section**:
+A part of an explanation under its own heading, which the player opens and closes. Which Sections of each tech are open is part of the career.
+_Avoid_: Drawer
+
 **Tab group**:
 A run of tabs within a drawer that shows one of them at a time, beside the drawer's other tab groups along its edge: across in the top and bottom drawers, stacked in the left and right ones. The player makes one by dropping a tab on an end of a drawer's open body, and a tab group with no tab left is gone. A tab group keeps the place of its panels not shown yet, so each appears where the player left it. A drawer starts with one.
 _Avoid_: Pane, stack, split
