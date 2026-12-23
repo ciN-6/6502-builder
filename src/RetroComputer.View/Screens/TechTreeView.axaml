@@ -10,25 +10,29 @@
        its validations; one succeeded is marked with a check, one unlocked and not opened yet as new. A click on an unlocked tech's name shows its explanation in the Instruction panel. -->
   <UserControl.Styles>
     <Style Selector="Border.tech-node">
-      <Setter Property="Padding" Value="10,8" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,6" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
       <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Opacity" Value="0.6" />
     </Style>
     <Style Selector="Border.tech-node.unlocked">
-      <Setter Property="Background" Value="{StaticResource TabBackgroundBrush}" />
-      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.tech-node:not(.unlocked) TextBlock.condition">
+      <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <Style Selector="Border.tech-node:not(.unlocked) Button.tech-name">
+      <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
     </Style>
     <Style Selector="Border.tech-node.shown">
       <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
     <Style Selector="Button.tech-name">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="TextBlock.state">
@@ -37,9 +41,10 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.new">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{StaticResource HighlightBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="{StaticResource NewFrameBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+      <Setter Property="Padding" Value="4,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
@@ -49,7 +54,7 @@
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
     <Style Selector="TextBlock.condition, TextBlock.record">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.condition">

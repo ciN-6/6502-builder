@@ -12,7 +12,7 @@
   <UserControl.Styles>
     <Style Selector="TextBox.hex">
       <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="MinHeight" Value="26" />
       <Setter Property="Padding" Value="6,3" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -60,7 +60,7 @@
         <Button x:Name="RedoButton" Content="{l:T core.ui.editor.redo}" Command="{Binding RedoCommand}" />
       </StackPanel>
     </StackPanel>
-    <Border Background="{StaticResource InputBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
+    <Border Background="{StaticResource InputBackgroundBrush}">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <views:HexView x:Name="Hex" Editor="{Binding}"
                        ChipHeader="{l:T core.ui.editor.chip}" CpuHeader="{l:T core.ui.editor.cpu}" />

@@ -4,6 +4,7 @@
              xmlns:drawers="using:RetroComputer.Presentation.Drawers"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:views="using:RetroComputer.View.Screens"
+             xmlns:l="using:RetroComputer.View.Localization"
              x:Class="RetroComputer.View.Screens.DrawerView"
              x:DataType="drawers:DrawerViewModel">
 
@@ -122,6 +123,20 @@
                 <!-- The group's frame, titled with its tab's title; in the accent while its panel is the active one. -->
                 <look:TitledFrame Margin="2,1" Padding="8,6,8,0" ClipToBounds="True"
                                   Title="{Binding ActiveTab.Title.Text}" IsAccent="{Binding ActiveTab.IsActivePanel}">
+                  <look:TitledFrame.Corner>
+                    <!-- Only the Console has anything in the top line: its button, shown while it is the panel shown. -->
+                    <ContentControl Content="{Binding ActiveTab.Content}" Background="{StaticResource PanelBackgroundBrush}">
+                      <ContentControl.DataTemplates>
+                        <DataTemplate DataType="panels:ConsoleViewModel">
+                          <Button x:Name="ClearConsoleButton" Content="{l:T core.ui.console.clear}" Command="{Binding ClearCommand}"
+                                  Height="20" MinHeight="0" Padding="8,0" VerticalContentAlignment="Center" />
+                        </DataTemplate>
+                        <DataTemplate DataType="x:Object">
+                          <Panel />
+                        </DataTemplate>
+                      </ContentControl.DataTemplates>
+                    </ContentControl>
+                  </look:TitledFrame.Corner>
                   <Panel>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                     <views:ZoomHost Scale="{Binding ActiveTab.ZoomScale, FallbackValue=1}">

@@ -13,6 +13,8 @@ public sealed class TitledFrame : ContentControl
     public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<TitledFrame, string?>(nameof(Title));
     public static readonly StyledProperty<bool> IsAccentProperty = AvaloniaProperty.Register<TitledFrame, bool>(nameof(IsAccent));
 
+    public static readonly StyledProperty<object?> CornerProperty = AvaloniaProperty.Register<TitledFrame, object?>(nameof(Corner));
+
     static TitledFrame()
     {
         IsAccentProperty.Changed.AddClassHandler<TitledFrame>((frame, args) => frame.PseudoClasses.Set(":accent", args.NewValue is true));
@@ -23,6 +25,13 @@ public sealed class TitledFrame : ContentControl
     {
         get => GetValue(TitleProperty);
         set => SetValue(TitleProperty, value);
+    }
+
+    /// <summary>What sits in the top line, at the right: the Console's button that clears it.</summary>
+    public object? Corner
+    {
+        get => GetValue(CornerProperty);
+        set => SetValue(CornerProperty, value);
     }
 
     /// <summary>Whether the frame and its title are in the accent.</summary>

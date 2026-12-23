@@ -9,19 +9,10 @@
              x:Name="Root">
 
   <!-- The Shop: one line per offer, its price, a quantity for copies and a button that buys. -->
-  <UserControl.Styles>
-    <Style Selector="Border.shop-item">
-      <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="4" />
-    </Style>
-    <Style Selector="Border.shop-item:pointerover">
-      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
-    </Style>
-  </UserControl.Styles>
 
   <DockPanel>
     <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
-    <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="13" TextWrapping="Wrap"
+    <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="14" TextWrapping="Wrap"
                Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
     <TextBlock DockPanel.Dock="Top" x:Name="Empty" Text="{l:T core.ui.shop.empty}" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}"
                IsVisible="{Binding !Items.Count}" />
@@ -29,7 +20,7 @@
       <ItemsControl x:Name="Items" ItemsSource="{Binding Search.VisibleItems}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:ShopItemViewModel">
-            <Border Classes="shop-item">
+            <Border Classes="shop-item list-row">
               <Border.ContextMenu>
                 <ContextMenu>
                   <MenuItem Classes="datasheet" Header="{l:T core.ui.part.datasheet}"
@@ -37,11 +28,11 @@
                 </ContextMenu>
               </Border.ContextMenu>
               <StackPanel Spacing="4">
-                <TextBlock Classes="name" Text="{Binding Name.Text}" FontSize="13" TextWrapping="Wrap" />
+                <TextBlock Classes="name" Text="{Binding Name.Text}" FontSize="14" TextWrapping="Wrap" />
                 <TextBlock Text="{l:T core.ui.shop.better-grade}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"
                            IsVisible="{Binding IsEquipmentGrade}" />
                 <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Classes="price" Text="{Binding Price.Text}" FontSize="13" FontWeight="SemiBold"
+                  <TextBlock Classes="price" Text="{Binding Price.Text}" FontSize="14"
                              Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
                   <NumericUpDown Grid.Column="1" Classes="quantity" Value="{Binding Quantity}" Minimum="1"
                                  Maximum="{Binding MaxQuantity}" Increment="1" FormatString="0" Width="110" Height="28"

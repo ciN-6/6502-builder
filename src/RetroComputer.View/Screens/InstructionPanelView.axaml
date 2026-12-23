@@ -35,18 +35,17 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="{Binding Name}" />
             <look:Icon Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
-            <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="11" FontWeight="SemiBold"
-                       Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center" />
+            <TextBlock Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" FontSize="12" Padding="4,0"
+                       Background="{StaticResource NewFrameBrush}" Foreground="{StaticResource OnAccentBrush}" VerticalAlignment="Center" />
           </StackPanel>
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
     <Grid Grid.Row="1" x:Name="UnderChoice" RowDefinitions="Auto,*">
-      <Border x:Name="Progress" IsVisible="{Binding HasProgress}" Margin="0,0,8,10"
-              Background="{StaticResource TabBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
+      <Border x:Name="Progress" IsVisible="{Binding HasProgress}" Margin="0,0,8,10">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Spacing="4" Margin="10,8">
-            <TextBlock Text="{l:T core.ui.tech.trial}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Trials.Count}" />
+          <StackPanel Spacing="4" Margin="0,0,8,0">
+            <look:SectionTitle Title="{l:T core.ui.tech.trial}" IsVisible="{Binding Trials.Count}" />
             <ItemsControl ItemsSource="{Binding Trials}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="panels:TrialProgressViewModel">
@@ -75,7 +74,7 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="record" Text="{Binding}" FontSize="11" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
+                          <TextBlock Classes="record" Text="{Binding}" FontSize="12" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -84,9 +83,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasPartsToPlace}">
-              <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+              <look:SectionTitle Title="{l:T core.ui.tech.parts-to-place}" />
               <Button Grid.Column="1" x:Name="BuyMissingPartsButton" Content="{l:T core.ui.tech.buy-missing}"
-                      Command="{Binding BuyMissingPartsCommand}" FontSize="11" Padding="8,2" />
+                      Command="{Binding BuyMissingPartsCommand}" Padding="8,0" />
             </Grid>
             <ItemsControl ItemsSource="{Binding PartsToPlace}">
               <ItemsControl.ItemsPanel>
@@ -119,11 +118,10 @@
       <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,8,12" Spacing="12">
           <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" PinStates="{Binding PinStates}" AreSectionsFoldable="True" OpenSections="{Binding OpenSections}" />
-          <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource TabBackgroundBrush}"
-                  BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+          <Border x:Name="HintSection" IsVisible="{Binding HasHints}">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{l:T core.ui.tech.hints}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <look:SectionTitle Title="{l:T core.ui.tech.hints}" Margin="0,0,8,0" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                   <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}">
                     <TextBlock.Text>
@@ -133,7 +131,7 @@
                       </MultiBinding>
                     </TextBlock.Text>
                   </TextBlock>
-                  <Button x:Name="HintButton" Content="{l:T core.ui.tech.hint}" Command="{Binding AskHintCommand}" Padding="12,3" />
+                  <Button x:Name="HintButton" Content="{l:T core.ui.tech.hint}" Command="{Binding AskHintCommand}" Padding="8,0" />
                 </StackPanel>
               </Grid>
               <e:ExplanationView x:Name="Hints" Document="{Binding Hints}" />

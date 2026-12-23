@@ -30,9 +30,15 @@ public sealed class HexView : Control
     /// <summary>Where each part of a row starts, in characters: chip address, CPU address, first byte.</summary>
     private const int CpuColumn = 6, BytesColumn = 13;
 
-    private static IBrush Text => Roles.Of(PaletteRole.Text);
-    private static IBrush Address => Roles.Of(PaletteRole.SecondaryText);
-    private static IBrush CpuAddress => Roles.Of(PaletteRole.Link);
+    /// <summary>The bytes are numbers of the code, and the addresses its labels.</summary>
+    public static IBrush ByteBrush => Roles.Of(PaletteRole.CodeNumber);
+
+    public static IBrush AddressBrush => Roles.Of(PaletteRole.CodeLabel);
+
+    private static IBrush Text => ByteBrush;
+    private static IBrush Address => AddressBrush;
+    private static IBrush Header => Roles.Of(PaletteRole.SecondaryText);
+    private static IBrush CpuAddress => AddressBrush;
     private static IBrush CursorFill => Roles.Of(PaletteRole.Highlight);
     private static IBrush CursorBlurred => Roles.Of(PaletteRole.SubtleBorder);
     private static IBrush Pending => Roles.Of(PaletteRole.Accent);
@@ -141,10 +147,10 @@ public sealed class HexView : Control
         if (_editor is null) return;
 
         var y = Padding;
-        context.DrawText(Formatted(ChipHeader, Address), new Point(Padding, y));
-        context.DrawText(Formatted(CpuHeader, Address), new Point(Padding + CpuColumn * _charWidth, y));
+        context.DrawText(Formatted(ChipHeader, Header), new Point(Padding, y));
+        context.DrawText(Formatted(CpuHeader, Header), new Point(Padding + CpuColumn * _charWidth, y));
         var header = string.Join(' ', Enumerable.Range(0, EditorViewModel.BytesPerRow).Select(column => $"+{column}"));
-        context.DrawText(Formatted(header, Address), new Point(Padding + BytesColumn * _charWidth, y));
+        context.DrawText(Formatted(header, Header), new Point(Padding + BytesColumn * _charWidth, y));
         y += _rowHeight;
 
         foreach (var row in _editor.VisibleRows)

@@ -3,23 +3,24 @@
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:l="using:RetroComputer.View.Localization"
              x:Class="RetroComputer.View.Screens.ConsoleView"
-             x:DataType="panels:ConsoleViewModel">
+             x:DataType="panels:ConsoleViewModel"
+             Margin="0,6,0,0">
 
-  <!-- The Console: what the Arduino prints, green on black in a fixed-width font, kept scrolled to its last line
-       until the player scrolls up; a button at the top right clears it. -->
+  <!-- The Console: what the Arduino prints, in the Palette's Console colours in a fixed-width font, kept scrolled to its last line
+       until the player scrolls up; its clear button sits in the top line of the frame (DrawerView). -->
   <UserControl.Styles>
     <Style Selector="TextBlock.line">
       <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="Foreground" Value="{StaticResource ConsoleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.line.note">
       <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="FontStyle" Value="Normal" />
     </Style>
   </UserControl.Styles>
 
-  <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="4" Padding="8,6">
+  <Border x:Name="ConsoleBackground" Background="{StaticResource InputBackgroundBrush}" CornerRadius="0" Padding="8,6">
    <Grid>
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto">
       <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}">
@@ -35,8 +36,6 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
-    <Button x:Name="ClearButton" Content="{l:T core.ui.console.clear}" Command="{Binding ClearCommand}"
-            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,14,0" Padding="8,1" FontSize="11" />
    </Grid>
   </Border>
 </UserControl>

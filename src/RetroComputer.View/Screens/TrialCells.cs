@@ -73,15 +73,15 @@ public sealed class TrialCells : Control
         if (IsContinuous)
         {
             var bar = new Rect(Bounds.Size);
-            context.FillRectangle(Empty ?? Brushes.Transparent, bar, 2);
+            context.FillRectangle(Empty ?? Brushes.Transparent, bar);
             var done = Math.Clamp((double)Progress / Length, 0, 1);
             if (done > 0)
-                context.FillRectangle(Full ?? Brushes.Transparent, bar.WithWidth(bar.Width * done), 2);
+                context.FillRectangle(Full ?? Brushes.Transparent, bar.WithWidth(bar.Width * done));
             return;
         }
 
         for (var index = 0; index < Length; index++)
-            context.FillRectangle((index < Progress ? Full : Empty) ?? Brushes.Transparent, Cell(index), 2);
+            context.FillRectangle((index < Progress ? Full : Empty) ?? Brushes.Transparent, Cell(index));
     }
 
     protected override Size MeasureOverride(Size availableSize)

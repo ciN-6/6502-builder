@@ -10,27 +10,6 @@
 
   <!-- The Inventory: one line per part owned and not placed. A press on a line takes the
        part in hand; the career screen's code-behind handles the pointer. -->
-  <UserControl.Styles>
-    <Style Selector="Border.inventory-item">
-      <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Border.inventory-item:pointerover">
-      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
-    </Style>
-    <Style Selector="Border.inventory-item.in-hand">
-      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
-    </Style>
-    <!-- A reference hovered in the Instruction panel points at this part or one of its pins. -->
-    <Style Selector="Border.inventory-item.highlighted">
-      <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-    </Style>
-  </UserControl.Styles>
 
   <DockPanel>
     <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
@@ -40,17 +19,19 @@
       <ItemsControl x:Name="Items" ItemsSource="{Binding Search.VisibleItems}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:InventoryItemViewModel">
-            <Border Classes="inventory-item" Classes.in-hand="{Binding IsInHand}" Classes.highlighted="{Binding IsHighlighted}">
+            <Border Classes="inventory-item list-row" Classes.in-hand="{Binding IsInHand}" Classes.highlighted="{Binding IsHighlighted}">
               <Border.ContextMenu>
                 <ContextMenu>
                   <MenuItem Classes="datasheet" Header="{l:T core.ui.part.datasheet}"
                             Command="{Binding #Root.((panels:InventoryViewModel)DataContext).ReadDatasheetCommand}" CommandParameter="{Binding}" />
                 </ContextMenu>
               </Border.ContextMenu>
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Name.Text}" FontSize="13" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
-                           Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                <look:Icon Kind="Hand" IsVisible="{Binding IsInHand}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name.Text}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="2" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
+                           Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                <look:Icon Grid.Column="3" Kind="Ref" IsVisible="{Binding IsHighlighted}" />
               </Grid>
             </Border>
           </DataTemplate>

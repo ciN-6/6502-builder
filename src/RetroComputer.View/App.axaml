@@ -47,6 +47,13 @@
     <SolidColorBrush x:Key="CodeStringBrush" />
     <SolidColorBrush x:Key="CodeCommentBrush" />
     <SolidColorBrush x:Key="WorkbenchBrush" Color="#2A2B2E" />
+    <!-- Fields and lists: one line of 2 pixels under, square, in place of the theme's frame. -->
+    <Thickness x:Key="TextControlBorderThemeThickness">0,0,0,2</Thickness>
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+    <Thickness x:Key="ComboBoxBorderThemeThickness">0,0,0,2</Thickness>
+    <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
+    <x:Double x:Key="ScrollBarSize">8</x:Double>
     <FontFamily x:Key="ReadingFont">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
   </Application.Resources>
 
@@ -60,6 +67,60 @@
     <Style Selector="ScrollBar:horizontal /template/ Thumb">
       <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
     </Style>
+    <!-- A sub-part or Section of a panel: a title, then a line of 2 pixels to the right edge. -->
+    <Style Selector="look|SectionTitle">
+      <Setter Property="Margin" Value="0,6,0,4" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="16"
+                       Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+            <Border x:Name="PART_Line" Grid.Column="1" Height="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                    Background="{StaticResource SubtleBorderBrush}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- Lists: bare rows, lighter under the pointer, the chosen one inverted. -->
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <!-- A table: its headers in the secondary text over a line of 2 pixels, no grid. -->
+    <Style Selector="Border.table-header">
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.table-header TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- A part of a list in hand or highlighted: a frame of 2 pixels and its symbol; bare otherwise. -->
+    <Style Selector="Border.list-row">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.list-row:pointerover">
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
+    </Style>
+    <Style Selector="Border.list-row.in-hand">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.list-row.highlighted">
+      <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
+    </Style>
     <!-- The frame with a title in its top line: a Tab group's, and the popup's. -->
     <Style Selector="look|TitledFrame">
       <Setter Property="Template">
@@ -71,6 +132,8 @@
             </Border>
             <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="16" Padding="4,0"
                        Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <ContentPresenter x:Name="PART_Corner" Content="{TemplateBinding Corner}" Margin="0,0,8,0"
+                              HorizontalAlignment="Right" VerticalAlignment="Top" />
           </Panel>
         </ControlTemplate>
       </Setter>
