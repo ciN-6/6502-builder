@@ -31,6 +31,9 @@ internal sealed class CareerFile
     /// <summary>Where the panels of its drawers sit; none for the default arrangement.</summary>
     public List<DrawerFile>? Drawers { get; init; }
 
+    /// <summary>The panels the player closed; omitted when there are none.</summary>
+    public List<string>? ClosedPanels { get; init; }
+
     /// <summary>What its Instruction panel shows; none until the view says.</summary>
     public InstructionPanelFile? InstructionPanel { get; init; }
 

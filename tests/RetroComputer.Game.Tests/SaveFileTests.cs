@@ -125,6 +125,20 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void The_closed_panels_make_the_round_trip_with_the_layout_and_are_omitted_when_there_are_none()
+    {
+        var layout = new DrawerLayout([DrawerState.Single(DrawerSide.Left, ["core.shop"], null, true, 300)]) { ClosedPanels = ["core.shop", "core.console"] };
+        _data.SaveCareer("career-1", new Career { DrawerLayout = layout }, TestParts.Registry(), Noon);
+
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout!;
+        Assert.Equal(["core.shop", "core.console"], loaded.ClosedPanels);
+
+        _data.SaveCareer("career-2", new Career { DrawerLayout = layout with { ClosedPanels = [] } }, TestParts.Registry(), Noon);
+        Assert.DoesNotContain("closedPanels", File.ReadAllText(_data.CareerFile("career-2")));
+        Assert.Empty(_data.LoadCareer("career-2", TestParts.Registry()).DrawerLayout!.ClosedPanels);
+    }
+
+    [Fact]
     public void A_drawer_with_several_tab_groups_makes_the_round_trip_with_their_order_and_shares()
     {
         var groups = new[]

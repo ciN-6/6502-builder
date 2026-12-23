@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game.Drawers;
 using RetroComputer.Presentation.Localization;
@@ -16,6 +17,8 @@ public sealed class DrawersViewModel : ObservableObject
     private readonly Dictionary<string, PanelDefinition> _known = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PanelViewModel> _shown = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _contents = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _available = new(StringComparer.Ordinal);
+    private readonly List<string> _closed = [];
 
     /// <param name="localizer">Translates the tabs' titles.</param>
     /// <param name="panels">Every panel the game knows.</param>
@@ -32,6 +35,9 @@ public sealed class DrawersViewModel : ObservableObject
         _panels = panels;
         foreach (var panel in panels)
             _known[panel.Id] = panel;
+
+        if (layout is not null)
+            _closed.AddRange(layout.ClosedPanels.Where(id => _known.ContainsKey(id)).Distinct(StringComparer.Ordinal));
 
         var arrangement = Arrange(panels, layout ?? DefaultDrawerLayout.Of(panels));
         Left = new DrawerViewModel(arrangement[DrawerSide.Left]);
@@ -62,8 +68,15 @@ public sealed class DrawersViewModel : ObservableObject
         var rearranged = new DrawersViewModel(_localizer, _panels, layout, _zooms);
         foreach (var (id, content) in _contents)
             rearranged.SetPanelContent(id, content);
+        foreach (var id in _available)
+            rearranged._available.Add(id);
         foreach (var id in _shown.Keys)
-            rearranged.ShowPanel(id);
+        {
+            if (!rearranged._closed.Contains(id))
+                rearranged.ShowPanel(id);
+        }
+
+        rearranged.RefreshMenu();
         return rearranged;
     }
 
@@ -94,9 +107,10 @@ public sealed class DrawersViewModel : ObservableObject
         if (_shown.ContainsKey(id))
             return;
 
-        var panel = new PanelViewModel(definition, _localizer, _zooms) { Content = _contents.GetValueOrDefault(id) };
+        var panel = new PanelViewModel(definition, _localizer, _zooms, ClosePanel) { Content = _contents.GetValueOrDefault(id) };
         _shown[id] = panel;
         Holding(id).Show(panel);
+        RefreshMenu();
     }
 
     /// <summary>
@@ -112,6 +126,7 @@ public sealed class DrawersViewModel : ObservableObject
             return;
 
         Holding(id).Hide(id);
+        RefreshMenu();
     }
 
     /// <summary>
@@ -120,10 +135,108 @@ public sealed class DrawersViewModel : ObservableObject
     /// </summary>
     public void OpenPanel(string id)
     {
+        if (_closed.Remove(id))
+            LayoutChanged?.Invoke(this, EventArgs.Empty);
         ShowPanel(id);
         var drawer = Holding(id);
         drawer.Activate(id);
         drawer.IsOpen = true;
+    }
+
+    /// <summary>
+    /// The ids of the panels the player closed, in the order they were closed. A panel closed stays so, after the career is
+    /// loaded again too, until <see cref="OpenPanel"/> reopens it; saved with the layout.
+    /// </summary>
+    public IReadOnlyList<string> ClosedPanels => _closed;
+
+    /// <summary>
+    /// A panel becomes available: a tech opens it or a part makes it useful. It appears by itself, in the drawer the layout
+    /// places it in, unless the player closed it before: a panel opens on its own the first time only.
+    /// </summary>
+    public void MakeAvailable(string id)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        var added = _available.Add(id);
+        if (!_closed.Contains(id))
+            ShowPanel(id);
+        if (added)
+            RefreshMenu();
+    }
+
+    /// <summary>
+    /// A panel stops being available, as an instrument's face once no copy is placed: its tab goes and the View menu no longer
+    /// lists it. Whether the player closed it is kept.
+    /// </summary>
+    public void MakeUnavailable(string id)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        HidePanel(id);
+        if (_available.Remove(id))
+            RefreshMenu();
+    }
+
+    /// <summary>
+    /// The player closes a panel from its tab: it goes, the drawer keeps its place for it, and it stays closed until
+    /// <see cref="OpenPanel"/> or the View menu reopens it.
+    /// </summary>
+    public void ClosePanel(string id)
+    {
+        if (!_known.ContainsKey(id))
+            throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
+
+        if (!_closed.Contains(id))
+            _closed.Add(id);
+        HidePanel(id);
+        RefreshActivePanel();
+        RefreshMenu();
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Brings an open panel to the player's eye: its drawer opens if folded, its tab comes to the front, it becomes the active
+    /// panel and its tab blinks (<see cref="PanelViewModel.BlinkCount"/>).
+    /// </summary>
+    public void Highlight(string id)
+    {
+        OpenPanel(id);
+        Activate(id);
+        _shown[id].BlinkCount++;
+    }
+
+    /// <summary>The available panels, in the order of the panels the game knows: the lines of the View menu.</summary>
+    public ObservableCollection<ViewMenuItem> ViewMenu { get; } = [];
+
+    private void ChooseFromMenu(string id)
+    {
+        if (_shown.ContainsKey(id))
+        {
+            Highlight(id);
+            return;
+        }
+
+        OpenPanel(id);
+        Activate(id);
+    }
+
+    private void RefreshMenu()
+    {
+        var wanted = _panels.Where(panel => _available.Contains(panel.Id)).ToList();
+        if (wanted.Count == ViewMenu.Count && wanted.Select(panel => panel.Id).SequenceEqual(ViewMenu.Select(item => item.Id)))
+        {
+            foreach (var item in ViewMenu)
+                item.IsOpen = _shown.ContainsKey(item.Id);
+            return;
+        }
+
+        foreach (var item in ViewMenu)
+            item.Dispose();
+        ViewMenu.Clear();
+        foreach (var panel in wanted)
+            ViewMenu.Add(new ViewMenuItem(panel, _localizer, _shown.ContainsKey(panel.Id), ChooseFromMenu));
     }
 
     private string? _activeId;
@@ -242,7 +355,7 @@ public sealed class DrawersViewModel : ObservableObject
     }
 
     /// <summary>The layout as it stands, to save with the career.</summary>
-    public DrawerLayout ToLayout() => new([.. All.Select(drawer => drawer.ToState())]);
+    public DrawerLayout ToLayout() => new([.. All.Select(drawer => drawer.ToState())]) { ClosedPanels = [.. _closed] };
 
     private DrawerViewModel Holding(string id) => All.First(drawer => drawer.Holds(id));
 

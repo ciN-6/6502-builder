@@ -170,6 +170,7 @@ public sealed class DataFolder
                     Size = drawer.Size,
                 })]
                 : null,
+            ClosedPanels = career.DrawerLayout is { ClosedPanels.Count: > 0 } closed ? [.. closed.ClosedPanels] : null,
             InstructionPanel = career.InstructionPanel is { } panel
                 ? new InstructionPanelFile
                 {
@@ -244,7 +245,10 @@ public sealed class DataFolder
                     drawer.Side,
                     [.. (drawer.Groups ?? []).Select(group => new TabGroupState([.. group.Panels ?? []], group.ActivePanel, group.Share))],
                     drawer.IsOpen,
-                    drawer.Size))]);
+                    drawer.Size))])
+            {
+                ClosedPanels = [.. file.ClosedPanels ?? []],
+            };
         }
 
         if (file.InstructionPanel is { } panel)

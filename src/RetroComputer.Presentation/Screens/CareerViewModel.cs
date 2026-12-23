@@ -60,7 +60,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
         foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
-            Drawers.ShowPanel(id);
+            Drawers.MakeAvailable(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
         WorkbenchName = new MessageText(localizer, new Message("core.ui.workbench.main-build"));
@@ -349,7 +349,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 if (panel == CorePanels.EditorAssembly && Editor.Assembly is { } assembly)
                     assembly.IsOpen = true;
                 if (Drawers.Knows(panel))
-                    Drawers.ShowPanel(panel);
+                    Drawers.MakeAvailable(panel);
             }
         }
     }
@@ -367,9 +367,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         foreach (var face in CorePanels.Faces.Values)
         {
             if (placed.Contains(face))
-                Drawers.ShowPanel(face);
+                Drawers.MakeAvailable(face);
             else
-                Drawers.HidePanel(face);
+                Drawers.MakeUnavailable(face);
         }
     }
 

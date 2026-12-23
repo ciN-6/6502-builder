@@ -129,7 +129,7 @@ The copies of parts the player owns but has not placed, each at its grade. Every
 _Avoid_: Stock
 
 **Career**:
-One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, where the panels of its drawers sit, and the explanation its Instruction panel shows. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current trial, is gone.
+One game the player has going, from its start onward: its main build and products in progress, its records and unlocked techs, its money, inventory and orders, the mods it runs with, where the panels of its drawers sit and which panels the player closed, and the explanation its Instruction panel shows. The player can keep several side by side. Quitting cuts the power: a career comes back with every workbench switched off, so what only lived while the build ran, such as the contents of memory and the current trial, is gone.
 _Avoid_: Save, slot, profile, game
 
 **Desktop**:
@@ -139,6 +139,10 @@ _Avoid_: Workstation, desk, menu, PC
 **Drawer**:
 One of the four edges of the screen around the workbench (left, right, top, bottom) that holds panels as tabs, in one or more tab groups side by side along its edge: the desktop's panels, the control panel among them, and the enlarged faces of instruments. It folds away and can be resized as a whole, all its tab groups at once, and the player drags a tab from one drawer to another. Where each panel sits is part of the career.
 _Avoid_: Dock, sidebar, pane, tray
+
+**View menu**:
+The menu of the top bar that lists every panel of the desktop the career has, apart from Datasheets, ticking those open. Choosing a ticked one highlights it; choosing another reopens it where it was. The player closes a panel from its tab, and a closed panel stays closed until they reopen it or an action needs it.
+_Avoid_: Panel list, window menu
 
 **Section**:
 A part of an explanation under its own heading, which the player opens and closes. Which Sections of each tech are open is part of the career.

@@ -36,6 +36,8 @@
   "core.ui.career.zoom-in": "Zoom in",
   "core.ui.career.zoom-out": "Zoom out",
   "core.ui.career.zoom-to-fit": "Show the whole workbench",
+  "core.ui.career.view-menu": "View",
+  "core.ui.panel.close": "Close",
   "core.ui.career.undo": "Undo: {step} ({shortcut})",
   "core.ui.career.redo": "Redo: {step} ({shortcut})",
   "core.ui.career.nothing-to-undo": "Nothing to undo ({shortcut})",
