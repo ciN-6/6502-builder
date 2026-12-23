@@ -1,0 +1,34 @@
+using Avalonia;
+using Avalonia.Controls;
+
+namespace RetroComputer.View.Look;
+
+/// <summary>
+/// A frame of 2 pixels with its title written across the top line, the same in every Palette: the frame of a Tab group,
+/// and of the purchase popup. Its template is in <c>App.axaml</c>. It takes the accent when <see cref="IsAccent"/> is set,
+/// as the frame of the Active panel does.
+/// </summary>
+public sealed class TitledFrame : ContentControl
+{
+    public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<TitledFrame, string?>(nameof(Title));
+    public static readonly StyledProperty<bool> IsAccentProperty = AvaloniaProperty.Register<TitledFrame, bool>(nameof(IsAccent));
+
+    static TitledFrame()
+    {
+        IsAccentProperty.Changed.AddClassHandler<TitledFrame>((frame, args) => frame.PseudoClasses.Set(":accent", args.NewValue is true));
+    }
+
+    /// <summary>The title, in the top line of the frame.</summary>
+    public string? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+
+    /// <summary>Whether the frame and its title are in the accent.</summary>
+    public bool IsAccent
+    {
+        get => GetValue(IsAccentProperty);
+        set => SetValue(IsAccentProperty, value);
+    }
+}

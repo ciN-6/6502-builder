@@ -60,6 +60,61 @@
     <Style Selector="ScrollBar:horizontal /template/ Thumb">
       <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
     </Style>
+    <!-- The frame with a title in its top line: a Tab group's, and the popup's. -->
+    <Style Selector="look|TitledFrame">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border x:Name="PART_Frame" Margin="0,8,0,0" BorderThickness="2" Padding="{TemplateBinding Padding}"
+                    ClipToBounds="{TemplateBinding ClipToBounds}">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Border>
+            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="16" Padding="4,0"
+                       Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="look|TitledFrame /template/ Border#PART_Frame">
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="look|TitledFrame /template/ TextBlock#PART_Title">
+      <Setter Property="Foreground" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
+    </Style>
+    <Style Selector="look|TitledFrame:accent /template/ Border#PART_Frame">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="look|TitledFrame:accent /template/ TextBlock#PART_Title">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <!-- Buttons, in one place: an outline of 2 pixels with no fill, square, in the pixel font. Inverted under the pointer, in the
+         accent when pressed or checked, in the disabled text and the subtle border, with no transparency, when disabled. -->
+    <Style Selector="Button, ToggleButton">
+      <Setter Property="look:PixelFont.BaseSize" Value="16" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Padding" Value="10,2" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
     <Style Selector="look|Icon.check">
       <Setter Property="Kind" Value="Check" />

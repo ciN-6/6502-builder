@@ -61,7 +61,6 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.tech-tree}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="Nodes" ItemsSource="{Binding Techs}">
         <ItemsControl.ItemsPanel>

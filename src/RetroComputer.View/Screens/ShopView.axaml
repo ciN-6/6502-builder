@@ -20,7 +20,6 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.shop}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
     <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="13" TextWrapping="Wrap"
                Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />

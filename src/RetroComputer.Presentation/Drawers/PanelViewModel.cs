@@ -32,6 +32,10 @@ public sealed partial class PanelViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsActive { get; internal set; }
 
+    /// <summary>Whether it is the active panel (<see cref="DrawersViewModel.ActivePanel"/>), which the view frames in the accent.</summary>
+    [ObservableProperty]
+    public partial bool IsActivePanel { get; internal set; }
+
     /// <summary>The panel's Zoom in percent, from 50 to 200; the player's, so every career shows it the same.</summary>
     public int Zoom
     {

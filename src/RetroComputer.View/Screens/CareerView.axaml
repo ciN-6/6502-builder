@@ -45,12 +45,12 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
               Background="{StaticResource PanelBackgroundBrush}"
-              BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
+              BorderBrush="{StaticResource FrameStrokeBrush}" BorderThickness="0,0,0,2">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
             <TextBlock x:Name="WorkbenchName" Text="{Binding WorkbenchName.Text}" VerticalAlignment="Center"
-                       FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                       look:PixelFont.BaseSize="16" Foreground="{StaticResource AccentBrush}" />
             <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
               <Button x:Name="UndoButton" Command="{Binding UndoCommand}"
@@ -59,7 +59,7 @@
                       ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True"><look:Icon Kind="Redo" /></Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
+              <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" look:PixelFont.BaseSize="16" />
               <ToggleButton x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" VerticalAlignment="Center">
                 <look:Icon Kind="Power" />
               </ToggleButton>
@@ -70,7 +70,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
-                       FontWeight="SemiBold" Classes.debt="{Binding IsInDebt}" />
+                       look:PixelFont.BaseSize="16" Classes.debt="{Binding IsInDebt}" />
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">
@@ -165,9 +165,9 @@
 
     <!-- A tab being dragged follows the pointer above everything. -->
     <Canvas IsHitTestVisible="False">
-      <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
-              Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
-        <TextBlock x:Name="DragGhostText" FontSize="12" />
+      <Border x:Name="DragGhost" IsVisible="False" Padding="12,4"
+              Background="{StaticResource FrameStrokeBrush}" BorderBrush="{StaticResource FrameStrokeBrush}" BorderThickness="2">
+        <TextBlock x:Name="DragGhostText" look:PixelFont.BaseSize="16" Foreground="{StaticResource OnAccentBrush}" />
       </Border>
     </Canvas>
   </Panel>

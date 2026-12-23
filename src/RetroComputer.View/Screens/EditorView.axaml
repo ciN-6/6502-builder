@@ -34,7 +34,6 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <!-- Once Assembly opens it, the Assembly tab beside the hex one, each brought to the front by its button. -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="0,0,0,8" IsVisible="{Binding IsAssemblyOpen}">
       <ToggleButton x:Name="AssemblyTab" Classes="tab" Content="{l:T core.ui.editor.tab.assembly}"
