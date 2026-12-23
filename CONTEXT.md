@@ -129,7 +129,7 @@ Which way a part is turned on the workbench, in quarter turns. It is part of the
 _Avoid_: Rotation, direction, angle
 
 **Inventory**:
-The copies of parts the player owns but has not placed, each at its grade. Every copy in it was bought in the Shop: no tech hands parts out. Placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part is lost when it is removed.
+The copies of parts the player owns but has not placed, each at its grade. Every copy in it was bought in the Shop: no tech hands parts out. Placing a part takes one copy out, removing an intact part puts it back, and a burnt-out part or a **Damaged chip** is lost when it is removed.
 _Avoid_: Stock
 
 **Career**:
@@ -273,8 +273,12 @@ The element shines too bright while its overload builds up.
 _Avoid_: Heat, wear, damage
 
 **Heat**:
-How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out: it drives none of its pins and does nothing more. Of chips that would burn out at the same instant for the same contention, only one does, drawn from the **Seed**. What the heat has damaged stays damaged once it has fallen.
+How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out: it drives none of its pins and does nothing more. Of chips that would burn out at the same instant for the same contention, only one does, drawn from the **Seed**. What the heat has damaged stays damaged once it has fallen (**Damaged chip**).
 _Avoid_: Overload, temperature, wear
+
+**Damaged chip**:
+A chip whose **Heat** has reached 25 % and that is not burnt out. Some of the levels its outputs take come out inverted: 1 % of the time once it reached 25 %, 5 % from 50 %, 15 % from 75 %, drawn from the **Seed**. The damage is permanent: the chip keeps the highest step it reached, power off and after the career is opened again, and only a replacement repairs it. It shows a **crack** that grows at each step, with no announcement and no text. It can still go into the **Programmer**, but taken off to the **Inventory** it is lost, as a burnt-out part is; soldered on a **Circuit board**, it is repaired for its price as a burnt one is.
+_Avoid_: Faulty chip, broken chip, worn chip
 
 **Potentiometer**:
 A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
