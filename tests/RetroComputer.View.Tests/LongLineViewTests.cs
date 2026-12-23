@@ -19,7 +19,7 @@ public sealed class LongLineViewTests : IDisposable
     private static readonly string Long = string.Join(' ', Enumerable.Repeat("wordy", 120));
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
-    private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new();
     private readonly MainWindow _window;
 
     public LongLineViewTests()

@@ -142,7 +142,7 @@ public sealed class PanelsInWindowViewTests : IDisposable
 {
     private const string Cpu = "core.w65c02s";
 
-    private readonly Game.Logic.LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new();
     private readonly MainWindow _window;
 
     public PanelsInWindowViewTests()
