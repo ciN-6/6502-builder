@@ -6,8 +6,9 @@ using RetroComputer.Presentation.Localization;
 namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
-/// The Control panel: the power switch first, then one section for each placed part that has a control, in the order the
-/// parts were placed. A part gets its section from what its data declares (<c>PartData.Controls</c>), a mod's part included:
+/// The Control panel: the power switch first, then one section for each placed part that has a control or a socket, in the
+/// order the parts were placed. A part gets its section from what its data declares (<c>PartData.Controls</c>,
+/// <c>PartData.Socket</c>), a mod's part included:
 /// nothing here names a part.
 /// </summary>
 public sealed class ControlPanelViewModel : ObservableObject, IDisposable
@@ -17,6 +18,8 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
     private readonly Func<bool> _isPowered;
     private readonly Action<bool> _setPowered;
     private readonly Action<int?> _highlight;
+    private readonly InventoryViewModel _inventory;
+    private readonly Func<int> _nextPlacedId;
     private long _topologyVersion = -1;
 
     /// <param name="channels">The three channels to the logic thread.</param>
@@ -24,13 +27,19 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
     /// <param name="isPowered">Whether the workbench is powered, as the top bar's switch says.</param>
     /// <param name="setPowered">Switches the workbench, as the top bar's switch does.</param>
     /// <param name="highlight">Highlights a placed part on the workbench while its section is pointed at.</param>
-    public ControlPanelViewModel(ViewChannels channels, Localizer localizer, Func<bool> isPowered, Action<bool> setPowered, Action<int?> highlight)
+    /// <param name="inventory">Whose hand a socket takes its chip from.</param>
+    /// <param name="nextPlacedId">Gives the id of a part a socket places.</param>
+    public ControlPanelViewModel(
+        ViewChannels channels, Localizer localizer, Func<bool> isPowered, Action<bool> setPowered, Action<int?> highlight,
+        InventoryViewModel inventory, Func<int> nextPlacedId)
     {
         _channels = channels;
         _localizer = localizer;
         _isPowered = isPowered;
         _setPowered = setPowered;
         _highlight = highlight;
+        _inventory = inventory;
+        _nextPlacedId = nextPlacedId;
     }
 
     /// <summary>The power switch, the same as the top bar's: both show the state of the workbench.</summary>
@@ -55,12 +64,16 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         _topologyVersion = topology.Version;
 
         var wanted = topology.Parts
-            .Where(part => part.Standing == PartStanding.Installed && part.Data.Controls.Count > 0)
+            .Where(part => part.Standing == PartStanding.Installed && (part.Data.Controls.Count > 0 || part.Data.Socket is not null))
             .OrderBy(part => part.Part.Id)
             .ToList();
 
         if (changed)
+        {
             Synchronize(wanted);
+            foreach (var section in Sections)
+                section.Socket?.OnTopology(topology);
+        }
         foreach (var part in wanted)
         {
             var section = Sections.FirstOrDefault(section => section.PlacedId == part.Part.Id);
@@ -83,7 +96,7 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         {
             var existing = Sections.FirstOrDefault(section => section.PlacedId == wanted[i].Part.Id);
             if (existing is null)
-                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight));
+                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight, _inventory, _nextPlacedId));
             else if (Sections.IndexOf(existing) != i)
                 Sections.Move(Sections.IndexOf(existing), i);
         }

@@ -80,7 +80,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
-        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced);
+        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced, Workbench.Inventory, Workbench.ReservePlacedId);
         Drawers.SetPanelContent(CorePanels.ControlPanel, ControlPanel);
         PropertyChanged += (_, e) =>
         {
@@ -112,8 +112,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
-        ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
-        Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
         Workbench.DatasheetRequested += OnDatasheetRequested;
         Workbench.Inventory.DatasheetRequested += OnDatasheetRequested;
         Shop.DatasheetRequested += OnDatasheetRequested;
@@ -143,9 +141,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Arduino Mega's face, in the top drawer.</summary>
     public ArduinoFaceViewModel ArduinoFace { get; }
-
-    /// <summary>The programmer's face, in the top drawer: its socket and its two buttons.</summary>
-    public ProgrammerFaceViewModel ProgrammerFace { get; }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
@@ -272,7 +267,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
-        ProgrammerFace.OnSnapshot(snapshot);
         ControlPanel.OnSnapshot(snapshot);
     }
 
@@ -609,7 +603,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
         OpcodeSheet.Dispose();
         TechTree.Dispose();
         Console.Dispose();
-        ProgrammerFace.Dispose();
         _mainMenu();
     }
 }

@@ -148,6 +148,76 @@ public sealed class ProgrammerTests : IDisposable
     }
 
     [Fact]
+    public void A_chip_from_the_inventory_goes_straight_into_the_socket_with_erased_bytes_and_leaves_the_inventory()
+    {
+        var driver = Driver();
+        var inventory = driver.Career.Inventory.Count(TestParts.Memory.Id);
+
+        driver.Send(id => new PlaceChipInProgrammer(id, Other, TestParts.Memory.Id, null, Programmer));
+        driver.Send(id => new MovePart(id, Chip, new WorkbenchPoint(5000, 0)));
+        var snapshot = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        Assert.Equal(inventory - 1, driver.Career.Inventory.Count(TestParts.Memory.Id));
+        var chip = snapshot.Topology.Parts.Single(part => part.Part.Id == Other);
+        Assert.Equal(Programmer, chip.Part.Socket);
+        Assert.Empty(chip.Part.PlantedPins);
+        Assert.Equal(new WorkbenchPoint(1000 + 100, 2000 + 300), chip.Part.Position);
+        Assert.All(chip.NetOfPin, net => Assert.Equal(-1, net));
+        Assert.True(driver.Career.MainWorkbench.Build.TryGetSocketed(Programmer, out var held));
+        Assert.Equal(Other, held.Id);
+    }
+
+    [Fact]
+    public void A_chip_from_the_inventory_is_refused_like_a_chip_moved_and_nothing_changes()
+    {
+        var driver = Driver();
+        driver.Career.Inventory.Add(TestParts.WideMemory.Id);
+        driver.Career.Inventory.Add(TestParts.Inverter.Id);
+        driver.Send(id => new PlaceChipInProgrammer(id, Other, TestParts.Memory.Id, null, Programmer));
+        driver.Slice();
+        driver.Events();
+        var inventory = driver.Career.Inventory.Count(TestParts.Memory.Id);
+        var inverters = driver.Career.Inventory.Count(TestParts.Inverter.Id);
+
+        var commands = new[]
+        {
+            driver.Send(id => new PlaceChipInProgrammer(id, 23, TestParts.Inverter.Id, null, Programmer)),
+            driver.Send(id => new PlaceChipInProgrammer(id, 24, TestParts.WideMemory.Id, null, Programmer)),
+            driver.Send(id => new PlaceChipInProgrammer(id, 25, TestParts.Memory.Id, null, Programmer)),
+            driver.Send(id => new PlaceChipInProgrammer(id, 26, TestParts.Memory.Id, null, Board)),
+            driver.Send(id => new PlaceChipInProgrammer(id, 27, TestParts.Memory.Id, null, 99)),
+            driver.Send(id => new PlaceChipInProgrammer(id, 28, TestParts.Programmer.Id, null, Programmer)),
+        };
+        driver.Slice();
+
+        var rejected = driver.Events().OfType<Rejected>().ToList();
+        Assert.Equal(commands, rejected.Select(each => each.CommandId));
+        Assert.Equal(
+            [RejectionKeys.ChipNotProgrammable, RejectionKeys.ChipDoesNotFit, RejectionKeys.SocketOccupied, RejectionKeys.NoSocket, RejectionKeys.NoSuchPart, RejectionKeys.ChipNotProgrammable],
+            rejected.Select(each => each.MessageKey));
+        Assert.Equal(EventArgument.Key("part", TestParts.Memory.NameKey), rejected[2].Argument("part"));
+        Assert.Equal(inventory, driver.Career.Inventory.Count(TestParts.Memory.Id));
+        Assert.Equal(inverters, driver.Career.Inventory.Count(TestParts.Inverter.Id));
+        Assert.True(driver.Career.MainWorkbench.Build.TryGetSocketed(Programmer, out var held));
+        Assert.Equal(Other, held.Id);
+        Assert.False(driver.Career.MainWorkbench.Build.TryGetPart(23, out _));
+    }
+
+    [Fact]
+    public void A_chip_not_in_the_inventory_is_refused()
+    {
+        var driver = Driver();
+        while (driver.Career.Inventory.Count(TestParts.Memory.Id) > 0)
+            driver.Career.Inventory.TryTake(TestParts.Memory.Id, null);
+        var command = driver.Send(id => new PlaceChipInProgrammer(id, 23, TestParts.Memory.Id, null, Programmer));
+        driver.Slice();
+
+        var rejected = Assert.Single(driver.Events().OfType<Rejected>());
+        Assert.Equal((command, RejectionKeys.NotInInventory), (rejected.CommandId, rejected.MessageKey));
+    }
+
+    [Fact]
     public void Taking_the_chip_back_into_occupied_holes_is_refused_and_it_stays_in_the_socket()
     {
         var driver = Driver();

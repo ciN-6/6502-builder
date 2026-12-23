@@ -395,6 +395,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetEditorSource source: Set(source); break;
             case AssembleEditorSource assemble: Assemble(assemble); break;
             case MoveChipToProgrammer move: Move(move); break;
+            case PlaceChipInProgrammer place: Place(place); break;
             case ReadChipToEditor read: Read(read); break;
             case WriteChipFromEditor write: Write(write); break;
             case Undo undo: Play(undo, forward: false, undo.BuyMissing); break;
@@ -414,6 +415,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         BendWire bend => Step(UndoKeys.BendWire, PlacedName(bend.PlacedId)),
         MoveWireEnd end => Step(UndoKeys.MoveWireEnd, PlacedName(end.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
+        PlaceChipInProgrammer place => Step(UndoKeys.MoveChipToProgrammer, PartName(place.PartId)),
         WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, Build.TryGetSocketed(write.ProgrammerId, out var chip) ? PartName(chip.PartId) : PlacedName(write.ProgrammerId)),
         _ => null,
     };
@@ -695,6 +697,45 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
         Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId, Orientation = programmer.Orientation });
         _buildChanged = true;
+    }
+
+    /// <summary>Puts a chip from the inventory into a programmer's socket, out of the circuit, erased: the refusals of the move, then of a placement.</summary>
+    private void Place(PlaceChipInProgrammer command)
+    {
+        if (!TryGetSocket(command, command.ProgrammerId, out var programmer, out var socket)) return;
+        var grade = GradeFor(command.PartId, command.Grade);
+        if (!_registry.TryGet(command.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.UnknownPart, EventArgument.Raw("part", command.PartId));
+            return;
+        }
+
+        var name = EventArgument.Key("part", registered.Data.NameKey);
+        if (registered.Data.Content is null)
+        {
+            Reject(command, RejectionKeys.ChipNotProgrammable, name);
+            return;
+        }
+        if (!socket.Fits(registered.Data))
+        {
+            Reject(command, RejectionKeys.ChipDoesNotFit, name);
+            return;
+        }
+        if (Build.TryGetSocketed(command.ProgrammerId, out var held))
+        {
+            Reject(command, RejectionKeys.SocketOccupied, PartName(held.PartId));
+            return;
+        }
+        if (!CanTakeNewPart(command, command.PlacedId, command.PartId, grade, out _)) return;
+
+        PlayedCareer.Inventory.TryTake(command.PartId, grade);
+        Workbench.IdGiven(command.PlacedId);
+        var offset = programmer.Orientation.Rotate(new WorkbenchPoint(socket.XMils, socket.YMils));
+        var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
+        Build.Add(new PlacedPart(command.PlacedId, command.PartId, grade, position, [], Socket: command.ProgrammerId, Orientation: programmer.Orientation));
+        if (_engine is not null)
+            _chips[command.PlacedId] = registered.CreateChip();
+        _buildChanged = _careerChanged = true;
     }
 
     /// <summary>
