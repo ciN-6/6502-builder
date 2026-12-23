@@ -29,7 +29,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
         var data = new DataFolder(_folder);
 
         // A first session: a new career, a breadboard placed, then the game quits.
-        using (var logic = CurrentApp.StartLogicThread(data))
+        using (var logic = new SteppedLogic(data))
         {
             var window = CurrentApp.CreateMainWindow(logic, data);
             window.Show();
@@ -43,7 +43,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
         }
 
         // The next: the menu offers to continue, and the career comes back, switched off.
-        using (var logic = CurrentApp.StartLogicThread(data))
+        using (var logic = new SteppedLogic(data))
         {
             var window = CurrentApp.CreateMainWindow(logic, data);
             window.Show();

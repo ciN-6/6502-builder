@@ -34,7 +34,7 @@ public sealed class RomViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -77,7 +77,7 @@ public sealed class RomViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -117,7 +117,7 @@ public sealed class RomViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;

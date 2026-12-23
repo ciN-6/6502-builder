@@ -61,7 +61,7 @@ public sealed class InstructionPanelViewTests : IDisposable
         """;
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
-    private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new SteppedLogic();
     private readonly MainWindow _window;
 
     public InstructionPanelViewTests()
