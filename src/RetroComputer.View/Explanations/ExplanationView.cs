@@ -249,7 +249,6 @@ public sealed class ExplanationView : UserControl
         return new Border
         {
             Background = CodeBackground,
-            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(10, 8),
             Child = panel,
             Classes = { "code" },
