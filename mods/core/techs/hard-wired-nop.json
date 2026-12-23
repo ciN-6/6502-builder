@@ -14,7 +14,8 @@
     { "part": "core.arduino-mega", "sale": "unlock" },
     { "part": "core.cable-2", "sale": "completion" },
     { "part": "core.cable-4", "sale": "completion" },
-    { "part": "core.cable-8", "sale": "completion" }
+    { "part": "core.cable-8", "sale": "completion" },
+    { "part": "core.breadboard", "grade": "powered", "sale": "completion" }
   ],
   "panels": ["core.console"],
   "simulationSpeedCeiling": 1,

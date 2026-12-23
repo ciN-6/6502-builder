@@ -77,10 +77,12 @@ public sealed class RegisteredPart
 
     /// <summary>
     /// The grade a command means: the one it names, or, when it names none and the part's only grade is the implicit
-    /// standard one, that grade; <see langword="null"/> when a grade has to be chosen.
+    /// standard one, or it declares a grade called <see cref="PartData.StandardGradeId"/> (the Breadboard does, beside its
+    /// powered one, so what is saved and sent without a grade keeps meaning the standard board), that grade;
+    /// <see langword="null"/> when a grade has to be chosen.
     /// </summary>
     public string? ResolveGrade(string? grade) =>
-        grade ?? (Data.HasImplicitGrade ? Data.LowestGrade.Id : null);
+        grade ?? (Data.HasImplicitGrade || Data.Grade(PartData.StandardGradeId) is not null ? PartData.StandardGradeId : null);
 
     /// <summary>A new instance of its class, or <see langword="null"/> for a part with none.</summary>
     public IChip? CreateChip() => _createChip?.Invoke();

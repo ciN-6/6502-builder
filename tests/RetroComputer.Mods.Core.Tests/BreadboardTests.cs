@@ -72,4 +72,54 @@ public sealed class BreadboardTests
 
     private static IReadOnlyList<string> GroupOf(string hole) =>
         Board.HoleGroups.Single(group => group.Holes.Contains(hole)).Holes;
+
+    private static IReadOnlyList<HoleData> PoweredHoles => Board.HolesAt("powered");
+
+    private static IReadOnlyList<HoleGroupData> PoweredGroups => Board.HoleGroupsAt("powered");
+
+    [Fact]
+    public void The_breadboard_has_a_standard_grade_at_5_and_a_powered_one_at_12()
+    {
+        Assert.Equal(["standard", "powered"], Board.Grades.Select(grade => grade.Id));
+        Assert.Equal(new Money(500), Board.Grade("standard")!.Price);
+        Assert.Equal(new Money(1200), Board.Grade("powered")!.Price);
+        Assert.Equal("core.part.breadboard.grade.powered", Board.Grade("powered")!.NameKey);
+        Assert.Null(Board.Grade("standard")!.Holes);
+        Assert.Same(Board.Holes, Board.HolesAt("standard"));
+    }
+
+    [Fact]
+    public void The_powered_grade_has_six_holes_a_strip_from_a_to_l_and_the_same_four_rails_of_50()
+    {
+        Assert.Equal(63 * 12 + 200, PoweredHoles.Count);
+        Assert.Equal(126 + 4, PoweredGroups.Count);
+        Assert.Equal(["a1", "b1", "c1", "d1", "e1", "f1"], PoweredGroups.Single(group => group.Holes.Contains("c1")).Holes);
+        Assert.Equal(["g63", "h63", "i63", "j63", "k63", "l63"], PoweredGroups.Single(group => group.Holes.Contains("l63")).Holes);
+        Assert.All(new[] { "tp", "tn", "bp", "bn" }, rail =>
+            Assert.Equal(50, PoweredGroups.Single(group => group.Holes.Contains(rail + "1")).Holes.Count));
+    }
+
+    [Fact]
+    public void The_plus_rails_are_held_at_5_V_and_the_minus_rails_at_ground_and_nothing_else_is_held()
+    {
+        HoleLevel? LevelOf(string hole) => PoweredGroups.Single(group => group.Holes.Contains(hole)).Level;
+
+        Assert.Equal(HoleLevel.FiveVolts, LevelOf("tp7"));
+        Assert.Equal(HoleLevel.FiveVolts, LevelOf("bp50"));
+        Assert.Equal(HoleLevel.Ground, LevelOf("tn1"));
+        Assert.Equal(HoleLevel.Ground, LevelOf("bn33"));
+        Assert.Equal(4, PoweredGroups.Count(group => group.Level is not null));
+        Assert.All(Board.HoleGroups, group => Assert.Null(group.Level));
+    }
+
+    [Fact]
+    public void The_powered_board_is_two_rows_taller_and_the_groove_keeps_a_narrow_DIP_s_width()
+    {
+        HoleData Hole(string name) => PoweredHoles.Single(hole => hole.Name == name);
+
+        Assert.Equal(DipWidth.Narrow.RowSpacingMils(), Hole("g10").YMils - Hole("f10").YMils);
+        Assert.Equal(Board.Holes.Single(hole => hole.Name == "bp1").YMils + 2 * Package.PinPitchMils, Hole("bp1").YMils);
+        Assert.Equal(Board.Holes.Single(hole => hole.Name == "a1").YMils, Hole("a1").YMils);
+        Assert.Equal(Board.Holes.Single(hole => hole.Name == "tp1").XMils, Hole("tp1").XMils);
+    }
 }

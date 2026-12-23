@@ -28,4 +28,16 @@ public interface IPartClass
 
     /// <summary>The holes joined by metal, when they are generated rather than listed in the file.</summary>
     IReadOnlyList<HoleGroupData> HoleGroups => [];
+
+    /// <summary>
+    /// The holes of the part at a grade, when they are generated and replace the part's (see <see cref="GradeData.Holes"/>);
+    /// <see langword="null"/>, the default, for a grade that keeps the part's.
+    /// </summary>
+    IReadOnlyList<HoleData>? HolesAt(string gradeId) => null;
+
+    /// <summary>
+    /// The hole groups of the part at a grade, when they are generated and replace the part's
+    /// (see <see cref="GradeData.HoleGroups"/>); <see langword="null"/>, the default, for a grade that keeps the part's.
+    /// </summary>
+    IReadOnlyList<HoleGroupData>? HoleGroupsAt(string gradeId) => null;
 }

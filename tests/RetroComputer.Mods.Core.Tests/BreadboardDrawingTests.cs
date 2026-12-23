@@ -35,4 +35,45 @@ public sealed class BreadboardDrawingTests
         Assert.Contains(texts, text => text.Text == "1");
         Assert.Contains(texts, text => text.Text == "60");
     }
+
+    private static RecordingPainter DrawnPowered()
+    {
+        var painter = new RecordingPainter(grade: Breadboard.Data.Grade(Breadboard.PoweredGradeId));
+        Breadboard.Data.Drawing!.Draw(painter);
+        return painter;
+    }
+
+    [Fact]
+    public void The_powered_grade_is_drawn_like_the_standard_with_two_more_rows_and_names_its_rails_at_their_ends()
+    {
+        var painter = DrawnPowered();
+        var texts = painter.Calls.OfType<TextCall>().ToList();
+
+        Assert.Equal(4, painter.Calls.OfType<LineCall>().Count());
+        foreach (var row in "abcdefghijkl")
+            Assert.Contains(texts, text => text.Text.Text == row.ToString());
+        Assert.Equal(4, texts.Count(text => text.Text.Text == "+5V"));
+        Assert.Equal(4, texts.Count(text => text.Text.Text == "GND"));
+        Assert.All(texts, text => Assert.False(text.Text.IsKey));
+    }
+
+    [Fact]
+    public void The_powered_grade_draws_no_led_and_the_standard_names_no_rail_level()
+    {
+        Assert.DoesNotContain(DrawnPowered().Calls, call => call is EllipseCall);
+        Assert.DoesNotContain(Drawn().Calls.OfType<TextCall>(), text => text.Text.Text is "+5V" or "GND");
+    }
+
+    [Fact]
+    public void The_powered_rows_sit_on_the_holes_of_the_grade()
+    {
+        var texts = DrawnPowered().Calls.OfType<TextCall>().ToList();
+        var holes = Breadboard.Data.HolesAt(Breadboard.PoweredGradeId);
+
+        foreach (var row in "abcdefghijkl")
+        {
+            var hole = holes.Single(hole => hole.Name == $"{row}1");
+            Assert.Contains(texts, text => text.Text.Text == row.ToString() && text.At.Y == hole.YMils);
+        }
+    }
 }

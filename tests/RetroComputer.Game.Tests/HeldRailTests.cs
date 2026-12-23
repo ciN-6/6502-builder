@@ -73,4 +73,25 @@ public sealed class HeldRailTests
         Assert.NotEqual(standard, ShapeFingerprint.Of(TestParts.PoweredBoard, "powered"));
         Assert.Equal(ShapeFingerprint.Of(TestParts.Board), ShapeFingerprint.Of(TestParts.Board, "standard"));
     }
+
+    [Fact]
+    public void A_part_that_names_no_grade_is_placed_at_its_grade_called_standard_when_it_declares_one()
+    {
+        var driver = new LoopDriver();
+        driver.Send(id => new PlacePart(id, 1, TestParts.PoweredBoard.Id, null, new WorkbenchPoint(0, 0)));
+        var snapshot = driver.Slice();
+
+        Assert.Empty(driver.Events());
+        Assert.Equal("standard", Assert.Single(snapshot.Topology.Parts).Part.Grade);
+    }
+
+    [Fact]
+    public void A_part_with_other_grades_and_none_called_standard_still_needs_a_grade()
+    {
+        var driver = new LoopDriver();
+        driver.Send(id => new PlacePart(id, 1, TestParts.Knob.Id, null, new WorkbenchPoint(0, 0)));
+        driver.Slice();
+
+        Assert.Equal(RejectionKeys.GradeNeeded, Assert.IsType<Rejected>(Assert.Single(driver.Events())).MessageKey);
+    }
 }

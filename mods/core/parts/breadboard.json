@@ -3,5 +3,9 @@
   "nameKey": "core.part.breadboard",
   "class": "RetroComputer.Mods.Core.BreadboardPart",
   "price": 5.00,
-  "package": { "kind": "board" }
+  "package": { "kind": "board" },
+  "grades": [
+    { "id": "standard", "nameKey": "core.part.breadboard", "price": 5.00 },
+    { "id": "powered", "nameKey": "core.part.breadboard.grade.powered", "price": 12.00 }
+  ]
 }

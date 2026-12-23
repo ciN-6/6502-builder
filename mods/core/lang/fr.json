@@ -55,6 +55,8 @@
   "core.ui.console.clear": "Effacer",
   "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench.",
   "core.grade.standard": "Standard",
+  "core.part.breadboard": "Plaque d'essai",
+  "core.part.breadboard.grade.powered": "Plaque d'essai alimentée",
   "core.ui.panel.calculator": "Calculatrice",
   "core.ui.calculator.width": "Largeur",
   "core.ui.calculator.signed": "Signé",

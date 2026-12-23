@@ -15,7 +15,7 @@ public sealed class W65C02SPart : IPartClass
     public IAssembler? Assembler => W65C02S.Assembler;
 }
 
-/// <summary>The class of <c>core.breadboard</c>: its generated holes and strips, and its drawing.</summary>
+/// <summary>The class of <c>core.breadboard</c>: its generated holes and strips, at each grade, and its drawing.</summary>
 public sealed class BreadboardPart : IPartClass
 {
     public IPartDrawing? Drawing => Breadboard.Data.Drawing;
@@ -23,6 +23,10 @@ public sealed class BreadboardPart : IPartClass
     public IReadOnlyList<HoleData> Holes => Breadboard.Data.Holes;
 
     public IReadOnlyList<HoleGroupData> HoleGroups => Breadboard.Data.HoleGroups;
+
+    public IReadOnlyList<HoleData>? HolesAt(string gradeId) => Breadboard.Data.Grade(gradeId)?.Holes;
+
+    public IReadOnlyList<HoleGroupData>? HoleGroupsAt(string gradeId) => Breadboard.Data.Grade(gradeId)?.HoleGroups;
 }
 
 /// <summary>The class of <c>core.power-module</c>: its chip and its drawing.</summary>

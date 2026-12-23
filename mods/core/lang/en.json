@@ -125,6 +125,7 @@
   "core.ui.tech-tree.record": "Record of {validation}: {value}",
   "core.ui.tech-tree.no-record": "Record of {validation}: none yet",
   "core.part.breadboard": "Breadboard",
+  "core.part.breadboard.grade.powered": "Powered breadboard",
   "core.part.w65c02s": "W65C02S microprocessor",
   "core.part.power-module": "5 V power module",
   "core.part.wire": "Jumper wire",

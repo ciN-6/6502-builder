@@ -73,6 +73,54 @@ public sealed class LogicLoopAllocationTests
     }
 
     /// <summary>
+    /// The loop with a powered breadboard allocates nothing: a clock through an inverter powered from the board's own rails,
+    /// no supply part, the rails held at 5 V and ground as the engine runs, in the same slices as the standard board's.
+    /// </summary>
+    [Fact]
+    public void The_logic_loop_on_a_powered_breadboard_with_held_rails_does_not_allocate()
+    {
+        var registry = new PartRegistry();
+        registry.Register(Breadboard.Data);
+        registry.Register(WireData);
+        registry.Register(ClockData, () => new Clock());
+        registry.Register(InverterData, () => new Inverter());
+        var career = new Career();
+        career.Inventory.Add(Breadboard.Data.Id, Breadboard.PoweredGradeId);
+        career.Inventory.Add(ClockData.Id);
+        career.Inventory.Add(InverterData.Id);
+        career.Inventory.Add(WireData.Id, 10);
+        var clock = new SliceClock();
+        var loop = new LogicLoop(registry, career, clock, () => 5, null,
+            data: new DataFolder(Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"))));
+        const int board = 1, source = 2, inverter = 3;
+        var id = 0L;
+        loop.Send(new PlacePart(++id, board, Breadboard.Data.Id, Breadboard.PoweredGradeId, default));
+        loop.Send(new PlacePart(++id, source, ClockData.Id, null, default));
+        // Pins 1 and 2 on row g, pins 3 and 4 back on row f: the DIP straddles the powered board's groove.
+        loop.Send(new PlacePart(++id, inverter, InverterData.Id, null, default,
+            [new(1, board, "g40"), new(2, board, "g41"), new(3, board, "f41"), new(4, board, "f40")]));
+        loop.Send(Wire(++id, 12, CircuitPoint.AtHole(board, "bp40"), CircuitPoint.AtHole(board, "a40")));
+        loop.Send(Wire(++id, 13, CircuitPoint.AtHole(board, "bn41"), CircuitPoint.AtHole(board, "l41")));
+        loop.Send(Wire(++id, 14, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "l40")));
+        loop.Send(new SetPower(++id, On: true));
+        for (var slice = 0; slice < 10; slice++)
+            Slice(loop, clock);
+        while (loop.TryTakeEvent(out _)) { }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Snapshot? last = null;
+        for (var slice = 0; slice < 100; slice++)
+            last = Slice(loop, clock);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.NotNull(last);
+        Assert.True(last.IsPowered);
+        Assert.True(last.EventCount > 1000, $"{last.EventCount} events");
+        Assert.False(loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
+        Assert.Equal(0, after - before);
+    }
+
+    /// <summary>
     /// A judge whose last success condition was met leaves the build between two slices, and the loop then runs without
     /// allocating, the other validations' trials untouched. The condition itself was met while the loop ran, which only
     /// ever allocates then, not while trials complete without reaching it.
