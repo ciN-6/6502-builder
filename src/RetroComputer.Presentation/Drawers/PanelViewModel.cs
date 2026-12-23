@@ -19,11 +19,13 @@ public sealed partial class PanelViewModel : ObservableObject
         _close = close;
         _zooms = zooms ?? new PanelZooms();
         Title = new MessageText(localizer, new Message(definition.TitleKey));
-        _notifiedZoom = _zooms.Get(definition.Id);
+        _notifiedZoom = _zooms.Get(ZoomId);
         _zooms.Changed += (_, _) => OnZoomChanged();
     }
 
     public string Id => _definition.Id;
+
+    private string ZoomId => _definition.ZoomId ?? _definition.Id;
 
     /// <summary>The tab's title, re-translated when the language changes.</summary>
     public MessageText Title { get; }
@@ -53,8 +55,8 @@ public sealed partial class PanelViewModel : ObservableObject
     /// <summary>The panel's Zoom in percent, from 50 to 200; the player's, so every career shows it the same.</summary>
     public int Zoom
     {
-        get => _zooms.Get(Id);
-        set => _zooms.Set(Id, value);
+        get => _zooms.Get(ZoomId);
+        set => _zooms.Set(ZoomId, value);
     }
 
     /// <summary>The factor the view scales the panel's content by: <see cref="Zoom"/> over 100.</summary>

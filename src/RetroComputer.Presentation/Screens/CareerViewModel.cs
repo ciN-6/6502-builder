@@ -56,12 +56,15 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _channels = ViewChannels.Of(channels ?? NoLogic.Instance);
         time ??= TimeProvider.System;
 
-        Drawers = new DrawersViewModel(localizer, CorePanels.All, zooms: zooms);
+        Drawers = new DrawersViewModel(
+            localizer, CorePanels.All, zooms: zooms,
+            dynamic: new DynamicPanels(DefineDatasheet, DatasheetContent));
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
+        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.OpcodeSheet])
             Drawers.MakeAvailable(id);
         Drawers.LayoutChanged += OnLayoutChanged;
+        Drawers.DatasheetsChanged += OnDatasheetsChanged;
 
         WorkbenchName = new MessageText(localizer, new Message("core.ui.workbench.main-build"));
         MoneyText = MoneyMessage(Money);
@@ -97,8 +100,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Editor, Editor);
         Calculator = new CalculatorViewModel();
         Drawers.SetPanelContent(CorePanels.Calculator, Calculator);
-        Datasheet = new DatasheetViewModel(datasheets, new KnownParts(parts, _techs), parts);
-        Drawers.SetPanelContent(CorePanels.Datasheet, Datasheet);
+        Datasheets = new DatasheetsViewModel(datasheets, new KnownParts(parts, _techs), parts, OpenDatasheet);
         OpcodeSheet = new OpcodeSheetViewModel(localizer, new KnownParts(parts, _techs), parts);
         Drawers.SetPanelContent(CorePanels.OpcodeSheet, OpcodeSheet);
         Console = new ConsoleViewModel(localizer);
@@ -122,8 +124,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// <summary>The Calculator: bases, width, operations and flags; nothing it holds is kept.</summary>
     public CalculatorViewModel Calculator { get; }
 
-    /// <summary>The Datasheet: one part the player knows, what the game draws from its data and what its mod wrote of it.</summary>
-    public DatasheetViewModel Datasheet { get; }
+    /// <summary>
+    /// The Datasheets: the menu of the parts the player knows, and the panel of each part, one at most, which shows what the game
+    /// draws from its data and what its mod wrote of it.
+    /// </summary>
+    public DatasheetsViewModel Datasheets { get; }
 
     /// <summary>The Opcode sheet: the instruction set of a processor the player knows, by mnemonic or as a grid.</summary>
     public OpcodeSheetViewModel OpcodeSheet { get; }
@@ -250,9 +255,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Instruction.OnPartsPlaced(snapshot.Topology.Parts);
         Instruction.OnTopology(snapshot.Topology);
         SendInstructionPanelIfChanged();
-        Datasheet.Update(snapshot.Career);
-        Datasheet.OnPartsPlaced(snapshot.Topology.Parts);
-        SendDatasheetPanelIfChanged();
+        Datasheets.Update(snapshot.Career);
+        Datasheets.OnPartsPlaced(snapshot.Topology.Parts);
         OpcodeSheet.Update(snapshot.Career);
         OpcodeSheet.OnPartsPlaced(snapshot.Topology.Parts);
         SendOpcodeSheetPanelIfChanged();
@@ -381,17 +385,22 @@ public sealed partial class CareerViewModel : ScreenViewModel
     }
 
     /// <summary>
-    /// The context menu of a part, wherever it appears, asked for its Datasheet: the panel shows that part, its tab brought to the
-    /// front of its drawer, which opens. A part the player does not know is not shown, and the panel stays as it is.
+    /// The Datasheet menu, the context menu of a part wherever it appears, or a reference asked for the Datasheet of a part: its
+    /// panel opens, one for each part, or is highlighted when already open. A part the player does not know has none.
     /// </summary>
     public void OpenDatasheet(string partId)
     {
         ArgumentNullException.ThrowIfNull(partId);
-        if (!Datasheet.Choices.Any(choice => choice.PartId == partId))
+        if (!Datasheets.Knows(partId))
             return;
-        Datasheet.Choose(partId);
-        Drawers.OpenPanel(CorePanels.Datasheet);
+        Drawers.OpenDatasheet(partId);
     }
+
+    private PanelDefinition? DefineDatasheet(string panelId) => Datasheets.Define(panelId);
+
+    private object? DatasheetContent(string panelId) => CorePanels.PartOfDatasheet(panelId) is { } part ? Datasheets.Panel(part) : null;
+
+    private void OnDatasheetsChanged(object? sender, EventArgs e) => Datasheets.SetOpen(Drawers.OpenDatasheets);
 
     private void OnDatasheetRequested(object? sender, string partId) => OpenDatasheet(partId);
 
@@ -424,8 +433,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
                 OnCareerOpened(opened.DrawerLayout);
                 if (opened.InstructionPanel is { } panel)
                     Instruction.Restore(panel);
-                if (opened.DatasheetPanel is { } datasheet)
-                    Datasheet.Restore(datasheet);
                 if (opened.OpcodeSheetPanel is { } opcodeSheet)
                     OpcodeSheet.Restore(opcodeSheet);
                 break;
@@ -453,8 +460,11 @@ public sealed partial class CareerViewModel : ScreenViewModel
         if (layout is null)
             return;
         Drawers.LayoutChanged -= OnLayoutChanged;
+        Drawers.DatasheetsChanged -= OnDatasheetsChanged;
         Drawers = Drawers.Rearranged(layout);
         Drawers.LayoutChanged += OnLayoutChanged;
+        Drawers.DatasheetsChanged += OnDatasheetsChanged;
+        Datasheets.SetOpen(Drawers.OpenDatasheets);
         _layoutChanged = false;
     }
 
@@ -476,13 +486,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         if (Instruction.TryTakeState(out var state))
             _channels.Send(id => new SetInstructionPanel(id, state));
-    }
-
-    /// <summary>Sends the part the Datasheet shows to be saved with the career, if it changed since it was last sent.</summary>
-    private void SendDatasheetPanelIfChanged()
-    {
-        if (Datasheet.TryTakeState(out var state))
-            _channels.Send(id => new SetDatasheetPanel(id, state));
     }
 
     /// <summary>Sends the processor and the reading of the Opcode sheet to be saved with the career, if they changed since last sent.</summary>
@@ -590,11 +593,10 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         SendLayoutIfChanged();
         SendInstructionPanelIfChanged();
-        SendDatasheetPanelIfChanged();
         SendOpcodeSheetPanelIfChanged();
         IsPowered = false;
         Instruction.Dispose();
-        Datasheet.Dispose();
+        Datasheets.Dispose();
         OpcodeSheet.Dispose();
         TechTree.Dispose();
         Console.Dispose();

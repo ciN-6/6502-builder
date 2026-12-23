@@ -37,9 +37,6 @@ internal sealed class CareerFile
     /// <summary>What its Instruction panel shows; none until the view says.</summary>
     public InstructionPanelFile? InstructionPanel { get; init; }
 
-    /// <summary>What its Datasheet shows; none until the view says.</summary>
-    public DatasheetPanelFile? DatasheetPanel { get; init; }
-
     /// <summary>What its Opcode sheet shows; none until the view says.</summary>
     public OpcodeSheetPanelFile? OpcodeSheetPanel { get; init; }
 
@@ -123,12 +120,6 @@ internal sealed class InstructionPanelFile
 
     /// <summary>For each tech, the ranks of its open sections; none while no tech has an entry.</summary>
     public Dictionary<string, List<int>>? OpenSections { get; init; }
-}
-
-internal sealed class DatasheetPanelFile
-{
-    /// <summary>The part whose datasheet it shows; none while it shows none.</summary>
-    public string? ShownPart { get; init; }
 }
 
 internal sealed class OpcodeSheetPanelFile

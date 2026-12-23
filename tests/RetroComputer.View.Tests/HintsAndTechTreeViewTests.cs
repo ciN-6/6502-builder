@@ -155,7 +155,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
 
             var titles = right.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("tab"))
                 .SelectMany(border => border.GetVisualDescendants().OfType<TextBlock>()).Select(text => text.Text);
-            Assert.Equal(["Instruction", "Tech tree", "Editor", "Calculator", "Datasheet", "Opcode sheet"], titles);
+            Assert.Equal(["Instruction", "Tech tree", "Editor", "Calculator", "Opcode sheet"], titles);
             var panel = Assert.Single(right.GetVisualDescendants().OfType<InstructionPanelView>());
             var explanation = Find<ExplanationView>(panel, "Explanation");
             Assert.Equal("A ROM full of instructions", Assert.IsType<ExplanationTextBlock>(explanation.Blocks[0]).PlainText);

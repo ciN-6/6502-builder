@@ -11,4 +11,5 @@ namespace RetroComputer.Presentation.Drawers;
 /// </param>
 /// <param name="TitleKey">The key of the tab's title.</param>
 /// <param name="DefaultDrawer">The drawer it sits in until the player moves it.</param>
-public sealed record PanelDefinition(string Id, string TitleKey, DrawerSide DefaultDrawer);
+/// <param name="ZoomId">The id its Zoom is kept under when several panels share one, as the Datasheets do; its own id when none.</param>
+public sealed record PanelDefinition(string Id, string TitleKey, DrawerSide DefaultDrawer, string? ZoomId = null);

@@ -19,6 +19,9 @@ public sealed class DrawersViewModel : ObservableObject
     private readonly Dictionary<string, object> _contents = new(StringComparer.Ordinal);
     private readonly HashSet<string> _available = new(StringComparer.Ordinal);
     private readonly List<string> _closed = [];
+    private readonly DynamicPanels? _dynamic;
+    private string? _lastDatasheet;
+    private TabGroupViewModel? _lastDatasheetGroup;
 
     /// <param name="localizer">Translates the tabs' titles.</param>
     /// <param name="panels">Every panel the game knows.</param>
@@ -28,8 +31,14 @@ public sealed class DrawersViewModel : ObservableObject
     /// drawer.
     /// </param>
     /// <param name="zooms">The player's Zoom of every panel; a fresh one, with every panel at 100%, unless given.</param>
-    public DrawersViewModel(Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null, PanelZooms? zooms = null)
+    /// <param name="dynamic">
+    /// The panels made as the game runs, such as the Datasheets: those the layout holds are shown at once, and an id it cannot
+    /// define, a part whose mod has vanished, is dropped.
+    /// </param>
+    public DrawersViewModel(
+        Localizer localizer, IReadOnlyList<PanelDefinition> panels, DrawerLayout? layout = null, PanelZooms? zooms = null, DynamicPanels? dynamic = null)
     {
+        _dynamic = dynamic;
         _zooms = zooms ?? new PanelZooms();
         _localizer = localizer;
         _panels = panels;
@@ -39,7 +48,20 @@ public sealed class DrawersViewModel : ObservableObject
         if (layout is not null)
             _closed.AddRange(layout.ClosedPanels.Where(id => _known.ContainsKey(id)).Distinct(StringComparer.Ordinal));
 
-        var arrangement = Arrange(panels, layout ?? DefaultDrawerLayout.Of(panels));
+        var kept = new List<PanelDefinition>();
+        if (dynamic is not null && layout is not null)
+        {
+            foreach (var id in layout.Drawers.SelectMany(drawer => drawer.Groups).SelectMany(group => group.Panels).Distinct(StringComparer.Ordinal))
+            {
+                if (!_known.ContainsKey(id) && dynamic.Define(id) is { } definition)
+                {
+                    _known[id] = definition;
+                    kept.Add(definition);
+                }
+            }
+        }
+
+        var arrangement = Arrange([.. panels, .. kept], layout ?? DefaultDrawerLayout.Of(panels));
         Left = new DrawerViewModel(arrangement[DrawerSide.Left]);
         Right = new DrawerViewModel(arrangement[DrawerSide.Right]);
         Top = new DrawerViewModel(arrangement[DrawerSide.Top]);
@@ -51,6 +73,8 @@ public sealed class DrawersViewModel : ObservableObject
                 LayoutChanged?.Invoke(this, EventArgs.Empty);
                 RefreshActivePanel();
             };
+        foreach (var definition in kept)
+            ShowPanel(definition.Id);
     }
 
     /// <summary>
@@ -65,14 +89,14 @@ public sealed class DrawersViewModel : ObservableObject
     /// </summary>
     public DrawersViewModel Rearranged(DrawerLayout layout)
     {
-        var rearranged = new DrawersViewModel(_localizer, _panels, layout, _zooms);
+        var rearranged = new DrawersViewModel(_localizer, _panels, layout, _zooms, _dynamic);
         foreach (var (id, content) in _contents)
             rearranged.SetPanelContent(id, content);
         foreach (var id in _available)
             rearranged._available.Add(id);
         foreach (var id in _shown.Keys)
         {
-            if (!rearranged._closed.Contains(id))
+            if (rearranged.Knows(id) && !rearranged._closed.Contains(id))
                 rearranged.ShowPanel(id);
         }
 
@@ -107,7 +131,7 @@ public sealed class DrawersViewModel : ObservableObject
         if (_shown.ContainsKey(id))
             return;
 
-        var panel = new PanelViewModel(definition, _localizer, _zooms, ClosePanel) { Content = _contents.GetValueOrDefault(id) };
+        var panel = new PanelViewModel(definition, _localizer, _zooms, ClosePanel) { Content = _contents.GetValueOrDefault(id) ?? _dynamic?.ContentOf(id) };
         _shown[id] = panel;
         Holding(id).Show(panel);
         RefreshMenu();
@@ -188,6 +212,12 @@ public sealed class DrawersViewModel : ObservableObject
         if (!_known.ContainsKey(id))
             throw new ArgumentException($"No panel has the id '{id}'.", nameof(id));
 
+        if (CorePanels.PartOfDatasheet(id) is not null)
+        {
+            CloseDatasheet(id);
+            return;
+        }
+
         if (!_closed.Contains(id))
             _closed.Add(id);
         HidePanel(id);
@@ -205,6 +235,74 @@ public sealed class DrawersViewModel : ObservableObject
         OpenPanel(id);
         Activate(id);
         _shown[id].BlinkCount++;
+    }
+
+    /// <summary>The ids of the parts whose Datasheet is open, in the order the panels were opened.</summary>
+    public IReadOnlyList<string> OpenDatasheets =>
+        [.. _shown.Keys.Select(CorePanels.PartOfDatasheet).OfType<string>()];
+
+    /// <summary>The Datasheets open changed: one was opened or closed. The Datasheet menu ticks them.</summary>
+    public event EventHandler? DatasheetsChanged;
+
+    /// <summary>
+    /// Opens the Datasheet of a part, from the Datasheet menu, a part wherever it appears or a reference: a part has one panel
+    /// at most, so an open one is highlighted. A new one appears in the tab group of the last Datasheet used, else in the first
+    /// group of its default drawer, and becomes the active panel.
+    /// </summary>
+    /// <returns>Whether the part has a Datasheet to open; false when no mod gives it (any more).</returns>
+    public bool OpenDatasheet(string partId)
+    {
+        var id = CorePanels.DatasheetOf(partId);
+        if (_shown.ContainsKey(id))
+        {
+            Highlight(id);
+            return true;
+        }
+
+        if (_dynamic?.Define(id) is not { } definition)
+            return false;
+
+        _known[id] = definition;
+        LastDatasheetGroup()?.Append(id, null);
+        if (!All.Any(drawer => drawer.Holds(id)))
+            this[definition.DefaultDrawer].Append(id, null);
+        ShowPanel(id);
+        OpenPanel(id);
+        Activate(id);
+        DatasheetsChanged?.Invoke(this, EventArgs.Empty);
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private TabGroupViewModel? LastDatasheetGroup()
+    {
+        if (_lastDatasheet is { } last && _shown.ContainsKey(last))
+            return Holding(last).GroupHolding(last);
+        return _lastDatasheetGroup is { } group && All.Any(drawer => drawer.Groups.Contains(group)) ? group : null;
+    }
+
+    /// <summary>A Datasheet closed from its tab goes for good, with its place: reopened, it is a new panel.</summary>
+    private void CloseDatasheet(string id)
+    {
+        if (_shown.ContainsKey(id))
+        {
+            var drawer = Holding(id);
+            var group = drawer.GroupHolding(id);
+            var wasLast = _lastDatasheet == id;
+            HidePanel(id);
+            group.Remove(id);
+            drawer.RemoveGroupIfEmpty(group);
+            if (wasLast)
+            {
+                _lastDatasheet = null;
+                _lastDatasheetGroup = drawer.Groups.Contains(group) ? group : null;
+            }
+        }
+
+        _known.Remove(id);
+        RefreshActivePanel();
+        DatasheetsChanged?.Invoke(this, EventArgs.Empty);
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The available panels, in the order of the panels the game knows: the lines of the View menu.</summary>
@@ -256,6 +354,8 @@ public sealed class DrawersViewModel : ObservableObject
     public void Activate(string? id)
     {
         _activeId = id;
+        if (id is not null && CorePanels.PartOfDatasheet(id) is not null && _shown.ContainsKey(id))
+            _lastDatasheet = id;
         RefreshActivePanel();
     }
 
@@ -272,7 +372,12 @@ public sealed class DrawersViewModel : ObservableObject
             _announcedActive.IsActivePanel = false;
         _announcedActive = now;
         if (now is not null)
+        {
             now.IsActivePanel = true;
+            if (CorePanels.PartOfDatasheet(now.Id) is not null)
+                _lastDatasheet = now.Id;
+        }
+
         OnPropertyChanged(nameof(ActivePanel));
     }
 

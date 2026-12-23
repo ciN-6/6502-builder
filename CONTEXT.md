@@ -188,7 +188,7 @@ A panel of the desktop that shows the instruction set of one processor the playe
 _Avoid_: Opcode table, instruction reference, cheat sheet
 
 **Datasheet**:
-A panel of the desktop that shows one part the player knows, which they pick there or open from the part wherever it appears: what the game draws from the part's data (its pinout, its pins, its grades and what sets them apart) and, when the part's mod wrote one, a text per language like an explanation's. Every part has one, even with no text. The parts the player knows are those a tech of the career put on sale and those in one of its builds or its inventory; in the sandbox, every part. The part shown is kept with the career.
+A panel of the desktop that shows one part the player knows: there is at most one for each part, which the player opens from the Datasheet menu of the top bar or from the part wherever it appears, and closes like any panel: what the game draws from the part's data (its pinout, its pins, its grades and what sets them apart) and, when the part's mod wrote one, a text per language like an explanation's. Every part has one, even with no text. The parts the player knows are those a tech of the career put on sale and those in one of its builds or its inventory; in the sandbox, every part. Which Datasheets are open, and where, is kept with the career.
 _Avoid_: Tech sheet, part sheet, spec sheet
 
 **Control**:

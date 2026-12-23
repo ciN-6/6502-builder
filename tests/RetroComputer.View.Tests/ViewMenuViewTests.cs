@@ -81,7 +81,8 @@ public sealed class ViewMenuViewTests : IDisposable
 
         var ids = lines.Select(line => ((ViewMenuItem)line.DataContext!).Id).ToArray();
         Assert.Contains(CorePanels.Inventory, ids);
-        Assert.Contains(CorePanels.Datasheet, ids);
+        Assert.DoesNotContain(ids, id => id.StartsWith(CorePanels.DatasheetPrefix, StringComparison.Ordinal));
+        Assert.Contains(CorePanels.OpcodeSheet, ids);
         Assert.DoesNotContain(CorePanels.ArduinoMegaFace, ids);
         Assert.DoesNotContain(CorePanels.ProgrammerFace, ids);
         Assert.True(Line(CorePanels.Inventory).IsChecked);

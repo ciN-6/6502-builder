@@ -181,7 +181,6 @@ public sealed class DataFolder
                         : null,
                 }
                 : null,
-            DatasheetPanel = career.DatasheetPanel is { } datasheet ? new DatasheetPanelFile { ShownPart = datasheet.ShownPart } : null,
             OpcodeSheetPanel = career.OpcodeSheetPanel is { } opcodeSheet
                 ? new OpcodeSheetPanelFile { Processor = opcodeSheet.Processor, Mode = opcodeSheet.Mode }
                 : null,
@@ -256,8 +255,6 @@ public sealed class DataFolder
                 panel.ShownTech, [.. panel.NewTechs ?? []],
                 panel.OpenSections?.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value, StringComparer.Ordinal));
 
-        if (file.DatasheetPanel is { } datasheetPanel)
-            career.DatasheetPanel = new DatasheetPanelState(datasheetPanel.ShownPart);
 
         if (file.OpcodeSheetPanel is { } opcodeSheetPanel)
             career.OpcodeSheetPanel = new OpcodeSheetPanelState(opcodeSheetPanel.Processor, opcodeSheetPanel.Mode);
