@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Panels;
 
@@ -13,11 +14,17 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 {
     private readonly Localizer _localizer;
     private readonly Action<int?> _highlight;
+    private readonly WorkbenchViewModel? _workbench;
 
-    internal ControlSectionViewModel(ViewChannels channels, Localizer localizer, TopologyPart part, Action<int?> highlight, InventoryViewModel inventory, Func<int> nextPlacedId)
+    internal ControlSectionViewModel(
+        ViewChannels channels, Localizer localizer, TopologyPart part, Action<int?> highlight, InventoryViewModel inventory, Func<int> nextPlacedId,
+        WorkbenchViewModel? workbench = null)
     {
         _localizer = localizer;
         _highlight = highlight;
+        _workbench = workbench;
+        if (workbench is not null)
+            workbench.PropertyChanged += OnWorkbenchChanged;
         PlacedId = part.Part.Id;
         PartId = part.Part.PartId;
         NameKey = part.Data.NameKey;
@@ -29,7 +36,8 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
                 open = grade.OpenPositions(control.Id, open);
             return new ControlViewModel(channels, localizer, PlacedId, control, open, index < part.ControlValues.Length ? part.ControlValues[index] : control.InitialValue);
         })];
-        Title = new MessageText(localizer, new Message(NameKey));
+        Name = part.Part.Name;
+        Title = new MessageText(localizer, PartCalled.Titled(Name, NameKey));
         if (part.Data.Socket is not null)
             Socket = new ControlSocketViewModel(channels, localizer, PlacedId, inventory, nextPlacedId);
     }
@@ -42,7 +50,13 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 
     internal string NameKey { get; }
 
-    /// <summary>The title in the frame's top line: the part's name, then its number when several copies are placed.</summary>
+    /// <summary>The <b>Name</b> the player gave the part; <see langword="null"/> when it has none.</summary>
+    public string? Name { get; private set; }
+
+    /// <summary>
+    /// The title in the frame's top line: the part's Name when it has one, the whole title; otherwise its model's name, then its
+    /// number when several copies with no Name are placed.
+    /// </summary>
     [ObservableProperty]
     public partial MessageText Title { get; private set; }
 
@@ -55,16 +69,36 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
     /// <summary>The part's socket for a chip, with its Read and Write buttons; <see langword="null"/> for a part that declares none.</summary>
     public ControlSocketViewModel? Socket { get; }
 
-    internal void Numbered(int? number)
+    /// <summary>The part's Name as the topology has it now, and the number it takes among the copies with no Name, if any.</summary>
+    internal void Titled(string? name, int? number)
     {
-        if (number == Number)
+        if (number == Number && name == Name)
             return;
-        Number = number;
+        (Name, Number) = (name, number);
         var previous = Title;
-        Title = new MessageText(_localizer, number is null
-            ? new Message(NameKey)
+        Title = new MessageText(_localizer, name is not null || number is null
+            ? PartCalled.Titled(name, NameKey)
             : new Message("core.ui.controls.numbered", MessageArgument.Key("part", NameKey), MessageArgument.Number("number", number.Value)));
         previous.Dispose();
+    }
+
+    /// <summary>The Name being typed for this part by a double click on its title, while it is; <see langword="null"/> otherwise.</summary>
+    public PartRenaming? Renaming =>
+        _workbench?.Renaming is { Origin: RenameOrigin.ControlPanel } renaming && renaming.PlacedId == PlacedId ? renaming : null;
+
+    /// <summary>A double click on the title: the title becomes a field to type the part's Name in.</summary>
+    public void BeginRename() => _workbench?.BeginRename(PlacedId, RenameOrigin.ControlPanel);
+
+    /// <summary>Enter in the field: gives the part the Name typed.</summary>
+    public void CommitRename() => _workbench?.CommitRename();
+
+    /// <summary>Escape in the field: nothing changes.</summary>
+    public void CancelRename() => _workbench?.CancelRename();
+
+    private void OnWorkbenchChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(WorkbenchViewModel.Renaming))
+            OnPropertyChanged(nameof(Renaming));
     }
 
     internal void OnSnapshot(Snapshot snapshot, TopologyPart part)
@@ -78,6 +112,8 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 
     public void Dispose()
     {
+        if (_workbench is not null)
+            _workbench.PropertyChanged -= OnWorkbenchChanged;
         _highlight(null);
         Title.Dispose();
         Socket?.Dispose();

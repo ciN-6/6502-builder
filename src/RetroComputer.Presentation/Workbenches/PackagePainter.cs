@@ -39,18 +39,49 @@ public static class PackagePainter
     /// push-button on a DIP's legs, carries its own markings instead. A module with controls placed on it keeps its
     /// name above them either way.
     /// </param>
-    public static void Draw(IPainter painter, PartData data, bool marked = true)
+    /// <param name="name">
+    /// The <b>Name</b> the player gave the part, if any: written in place of the model's name wherever the package carries one,
+    /// once legible at <paramref name="zoom"/> (<see cref="PinLabels.MinimumPixels"/>), and nothing else drawn there until then.
+    /// </param>
+    /// <param name="zoom">How close the player looks, which decides whether a Name is legible.</param>
+    /// <returns>
+    /// Whether the package carries the part's name, so that a Name given to it replaced it, legible or not; when it does not, a
+    /// Name goes on a label beside the part (<see cref="NameLabel"/>).
+    /// </returns>
+    public static bool Draw(IPainter painter, PartData data, bool marked = true, string? name = null, double zoom = 1)
     {
         var body = PackageGeometry.Body(data, painter.Pins, painter.Grade?.Id);
         switch (data.Package)
         {
-            case DipPackage dip: Dip(painter, data, dip, body, marked); break;
-            case ModulePackage: Module(painter, data, body, marked); break;
+            case DipPackage dip: return Dip(painter, data, dip, body, marked, name, zoom);
+            case ModulePackage: return Module(painter, data, body, marked, name, zoom);
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
             case PinPatternPackage: Pattern(painter, body); break;
             case HeaderPackage headers: Headers(painter, headers, body); break;
             default: Holder(painter, data.HolesAt(painter.Grade?.Id), body); break;
         }
+        return false;
+    }
+
+    /// <summary>
+    /// Writes a Name across a chip's body, where its marking would be: for a chip whose own drawing wrote its markings, which the
+    /// Name replaces. Nothing before it is legible at this zoom.
+    /// </summary>
+    public static void WriteChipName(IPainter painter, PartData data, string name, double zoom)
+    {
+        var body = PackageGeometry.Body(data, painter.Pins, painter.Grade?.Id);
+        WriteName(painter, name, body.Centre, Math.Min(80, body.Height * 0.42), body.Width * 0.9, zoom);
+    }
+
+    /// <summary>
+    /// Writes a Name across a body, as large as the model's name would be but never wider than the body: nothing before it is
+    /// legible at this zoom.
+    /// </summary>
+    private static void WriteName(IPainter painter, string name, PaintPoint at, double size, double room, double zoom)
+    {
+        size = Math.Min(size, room / (PinLabels.CharacterWidth * name.Length));
+        if (PinLabels.IsLegible(size, zoom))
+            painter.Text(PaintText.Raw(name), at, size, ChipMarking, TextAlignment.Centre);
     }
 
     /// <summary>How far each end of a wire is stripped, bare metal going into its hole.</summary>
@@ -188,7 +219,7 @@ public static class PackagePainter
     private static PaintColor Lighter(PaintColor colour) =>
         new((byte)(colour.R + (255 - colour.R) * 0.55), (byte)(colour.G + (255 - colour.G) * 0.55), (byte)(colour.B + (255 - colour.B) * 0.55), colour.A);
 
-    private static void Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body, bool marked)
+    private static bool Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body, bool marked, string? name, double zoom)
     {
         var rows = dip.Width.RowSpacingMils();
         foreach (var pin in painter.Pins)
@@ -212,9 +243,13 @@ public static class PackagePainter
         painter.Ellipse(new PaintPoint(body.X + 45, body.Bottom - 40), 14, 14, ChipEdge);
 
         if (!marked)
-            return;
+            return false;
         var size = Math.Min(80, body.Height * 0.42);
-        painter.Text(PaintText.Translated(data.NameKey), body.Centre, size, ChipMarking, TextAlignment.Centre);
+        if (name is not null)
+            WriteName(painter, name, body.Centre, size, body.Width * 0.9, zoom);
+        else
+            painter.Text(PaintText.Translated(data.NameKey), body.Centre, size, ChipMarking, TextAlignment.Centre);
+        return name is not null;
     }
 
     /// <summary>A part with pins at places of its own: a plain body, each pin a leg of metal up to it.</summary>
@@ -225,7 +260,7 @@ public static class PackagePainter
         painter.Rectangle(body, ChipBody, new PaintStroke(ChipEdge, 8), cornerRadius: 12);
     }
 
-    private static void Module(IPainter painter, PartData data, PaintRectangle body, bool marked)
+    private static bool Module(IPainter painter, PartData data, PaintRectangle body, bool marked, string? name, double zoom)
     {
         painter.Rectangle(body, ModuleBody, new PaintStroke(Darker(ModuleBody), 10), cornerRadius: 20);
         foreach (var pin in painter.Pins)
@@ -237,9 +272,13 @@ public static class PackagePainter
         // A module with controls on it has its name above them; any other, across its middle.
         var hasControls = data.Controls.Any(control => control.Bounds is not null);
         if (!marked && !hasControls)
-            return;
+            return false;
         var at = hasControls ? new PaintPoint(body.Centre.X, body.Y + PackageGeometry.ModuleNameMargin / 2.0 + 20) : body.Centre;
-        painter.Text(PaintText.Translated(data.NameKey), at, 90, ChipMarking, TextAlignment.Centre);
+        if (name is not null)
+            WriteName(painter, name, at, 90, body.Width * 0.9, zoom);
+        else
+            painter.Text(PaintText.Translated(data.NameKey), at, 90, ChipMarking, TextAlignment.Centre);
+        return name is not null;
     }
 
     /// <summary>An instrument's board, each header a black strip with a socket for each pin, where wires plug in.</summary>

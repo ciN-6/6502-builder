@@ -80,7 +80,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
-        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced, Workbench.Inventory, Workbench.ReservePlacedId);
+        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced, Workbench.Inventory, Workbench.ReservePlacedId, Workbench);
         Drawers.SetPanelContent(CorePanels.ControlPanel, ControlPanel);
         PropertyChanged += (_, e) =>
         {
@@ -295,7 +295,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>What an undo step is, as a message to translate (<c>place 74HC00</c>).</summary>
     private static Message StepMessage(UndoStepDescription step) =>
-        new(step.Key, [.. step.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]);
+        PartCalled.Of(step.Key, step.Arguments);
 
     /// <summary>Undoes the last change to the build of the workbench on screen; the shortcut repeats it as the key repeats.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
@@ -520,8 +520,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
     {
         ArgumentNullException.ThrowIfNull(burntOut);
         Announce(null, burntOut.ElementNameKey is { } element
-            ? new Message("core.ui.career.part-burnt-out-element", MessageArgument.Key("part", burntOut.PartNameKey), MessageArgument.Key("element", element))
-            : new Message("core.ui.career.part-burnt-out", MessageArgument.Key("part", burntOut.PartNameKey)));
+            ? new Message("core.ui.career.part-burnt-out-element", MessageArgument.Message("part", PartCalled.Called(burntOut.Name, burntOut.PartNameKey)), MessageArgument.Key("element", element))
+            : new Message("core.ui.career.part-burnt-out", MessageArgument.Message("part", PartCalled.Called(burntOut.Name, burntOut.PartNameKey))));
     }
 
     /// <summary>The event of a tech succeeding, announced by its name where "tech unlocked" is.</summary>

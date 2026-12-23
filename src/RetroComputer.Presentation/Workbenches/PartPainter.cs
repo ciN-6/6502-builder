@@ -81,8 +81,16 @@ public sealed class PartPainter(
 
     public void Path(PaintPath path, PaintColor? fill, PaintStroke? stroke = null) => workbench.Path(Moved(path), fill, stroke);
 
+    /// <summary>
+    /// Whether texts are dropped: set while a chip's own drawing runs when the player gave the chip a <b>Name</b>, which is written
+    /// in place of everything the drawing writes on it (its maker, its marking, its grade).
+    /// </summary>
+    public bool SuppressText { get; set; }
+
     public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment = TextAlignment.Left)
     {
+        if (SuppressText)
+            return;
         if (orientation != Orientation.None && workbench is IOrientedTextPainter oriented)
             oriented.Text(text, At(at), size, colour, alignment, orientation);
         else

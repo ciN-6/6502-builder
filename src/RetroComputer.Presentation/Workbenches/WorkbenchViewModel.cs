@@ -194,6 +194,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Highlights = CurrentHighlights();
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
+        if (Renaming is { } renaming && Layout.Part(renaming.PlacedId) is null)
+            Renaming = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
         {
             _firstEnd = null;
@@ -215,7 +217,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         switch (gameEvent)
         {
             case Rejected rejected:
-                _refused(new Message(rejected.MessageKey, [.. rejected.Arguments.Select(ToMessageArgument)]));
+                _refused(PartCalled.Of(rejected.MessageKey, rejected.Arguments));
                 break;
             case TechUnlocked unlocked:
                 _techUnlocked?.Invoke(unlocked);
@@ -1424,6 +1426,46 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(partId);
         DatasheetRequested?.Invoke(this, partId);
     }
+
+    /// <summary>The <b>Name</b> being typed for a part, while one is; <see langword="null"/> otherwise. Shown where the gesture began.</summary>
+    [ObservableProperty]
+    public partial PartRenaming? Renaming { get; private set; }
+
+    /// <summary>
+    /// The player starts renaming a placed part (the context menu's "Rename", F2, or a double click on its section's title in
+    /// the Control panel): the field starts with its Name. A wire or a cable, a Ghost part and a part that is not there have none.
+    /// </summary>
+    /// <returns>Whether the part can be renamed.</returns>
+    public bool BeginRename(int placedId, RenameOrigin origin = RenameOrigin.Workbench)
+    {
+        if (Layout.Part(placedId) is not { } part || part.Part.Standing == PartStanding.Ghost)
+            return false;
+        Renaming = new PartRenaming(placedId, origin, part.Part.Part.Name ?? "");
+        return true;
+    }
+
+    /// <summary>Starts renaming the part placed under a point, as its context menu's "Rename" does; wires are not renamed.</summary>
+    /// <returns>Whether a part was there.</returns>
+    public bool BeginRenameAt(PaintPoint at) => Layout.PartAt(at) is { } part && BeginRename(part.Part.Part.Id);
+
+    /// <summary>F2: starts renaming the part selected, if a part is.</summary>
+    /// <returns>Whether a part was selected.</returns>
+    public bool BeginRenameSelected() => Selected is { IsWire: false } selected && BeginRename(selected.PlacedId);
+
+    /// <summary>Enter: gives the part the Name typed, which an empty field takes away. Nothing is sent when it would change nothing.</summary>
+    public void CommitRename()
+    {
+        if (Renaming is not { } renaming)
+            return;
+        Renaming = null;
+        var name = PartNames.Normalize(renaming.Text);
+        if (Layout.Part(renaming.PlacedId) is not { } part || name == part.Part.Part.Name)
+            return;
+        Send(id => new RenamePart(id, renaming.PlacedId, name ?? ""));
+    }
+
+    /// <summary>Escape: nothing changes.</summary>
+    public void CancelRename() => Renaming = null;
 
     /// <summary>Asks for the Datasheet of the part placed under a point, if there is one; wires are not asked for.</summary>
     /// <returns>Whether a part was there.</returns>

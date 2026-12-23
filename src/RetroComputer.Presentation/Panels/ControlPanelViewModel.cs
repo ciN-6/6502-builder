@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Panels;
 
@@ -20,6 +21,7 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
     private readonly Action<int?> _highlight;
     private readonly InventoryViewModel _inventory;
     private readonly Func<int> _nextPlacedId;
+    private readonly WorkbenchViewModel? _workbench;
     private long _topologyVersion = -1;
 
     /// <param name="channels">The three channels to the logic thread.</param>
@@ -29,10 +31,12 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
     /// <param name="highlight">Highlights a placed part on the workbench while its section is pointed at.</param>
     /// <param name="inventory">Whose hand a socket takes its chip from.</param>
     /// <param name="nextPlacedId">Gives the id of a part a socket places.</param>
+    /// <param name="workbench">The workbench on screen, where a double click on a section's title renames its part; none, nothing is renamed here.</param>
     public ControlPanelViewModel(
         ViewChannels channels, Localizer localizer, Func<bool> isPowered, Action<bool> setPowered, Action<int?> highlight,
-        InventoryViewModel inventory, Func<int> nextPlacedId)
+        InventoryViewModel inventory, Func<int> nextPlacedId, WorkbenchViewModel? workbench = null)
     {
+        _workbench = workbench;
         _channels = channels;
         _localizer = localizer;
         _isPowered = isPowered;
@@ -71,6 +75,7 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         if (changed)
         {
             Synchronize(wanted);
+            Retitle(wanted);
             foreach (var section in Sections)
                 section.Socket?.OnTopology(topology);
         }
@@ -96,17 +101,28 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         {
             var existing = Sections.FirstOrDefault(section => section.PlacedId == wanted[i].Part.Id);
             if (existing is null)
-                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight, _inventory, _nextPlacedId));
+                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight, _inventory, _nextPlacedId, _workbench));
             else if (Sections.IndexOf(existing) != i)
                 Sections.Move(Sections.IndexOf(existing), i);
         }
 
-        foreach (var group in Sections.GroupBy(section => section.PartId))
+    }
+
+    /// <summary>
+    /// Titles every section: a part with a Name is titled by it alone; those with none are told apart by a number only when
+    /// several copies of the part have none.
+    /// </summary>
+    private void Retitle(List<TopologyPart> wanted)
+    {
+        var names = wanted.ToDictionary(part => part.Part.Id, part => part.Part.Name);
+        foreach (var named in Sections.Where(section => names.GetValueOrDefault(section.PlacedId) is not null))
+            named.Titled(names[named.PlacedId], null);
+        foreach (var group in Sections.Where(section => names.GetValueOrDefault(section.PlacedId) is null).GroupBy(section => section.PartId))
         {
             var count = group.Count();
             var number = 1;
             foreach (var section in group)
-                section.Numbered(count > 1 ? number++ : null);
+                section.Titled(null, count > 1 ? number++ : null);
         }
     }
 

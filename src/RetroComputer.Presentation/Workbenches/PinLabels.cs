@@ -24,7 +24,7 @@ public static class PinLabels
     public const double TagPixels = 13;
 
     /// <summary>The width of a character, as a share of the text's size: generous, so that a label never runs into the name.</summary>
-    private const double CharacterWidth = 0.62;
+    internal const double CharacterWidth = 0.62;
 
     /// <summary>The height of a capital letter, as a share of the text's size.</summary>
     private const double CapitalHeight = 0.72;
@@ -71,6 +71,13 @@ public static class PinLabels
         var longest = Math.Max(1, data.Pins.Max(pin => pin.Name.Length));
         return Math.Min(LargestMils, room / (CharacterWidth * longest));
     }
+
+    /// <summary>
+    /// Whether a text <paramref name="sizeMils"/> tall, in thousandths of an inch, is about <see cref="MinimumPixels"/> tall on
+    /// screen at this zoom: the one threshold of the pins' names and of the <b>Name</b> a player gave a part.
+    /// </summary>
+    public static bool IsLegible(double sizeMils, double zoom) =>
+        sizeMils * WorkbenchViewModel.PixelsPerMil * zoom >= MinimumPixels * (1 - 1e-9);
 
     /// <summary>The zoom from which the part's labels are drawn.</summary>
     public static double LegibleZoom(PartData data) => MinimumPixels / (SizeMils(data) * WorkbenchViewModel.PixelsPerMil);

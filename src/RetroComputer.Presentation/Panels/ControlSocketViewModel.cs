@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Panels;
 
@@ -44,6 +45,7 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
     public partial MessageText Status { get; private set; }
 
     private string? _chipNameKey;
+    private string? _chipName;
 
     /// <summary>Whether the socket holds a chip.</summary>
     public bool HasChip => ChipId is not null;
@@ -63,12 +65,14 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
 
         ChipId = chip?.Part.Id;
         var nameKey = chip?.Data.NameKey;
-        if (nameKey == _chipNameKey)
+        var name = chip?.Part.Name;
+        if (nameKey == _chipNameKey && name == _chipName)
             return;
-        _chipNameKey = nameKey;
+        (_chipNameKey, _chipName) = (nameKey, name);
         var (previousName, previousStatus) = (ChipName, Status);
-        ChipName = nameKey is null ? null : new MessageText(_localizer, new Message(nameKey));
-        Status = new MessageText(_localizer, new Message(nameKey ?? "core.ui.controls.socket.empty"));
+        // The chip in the socket is called by its Name, as it is anywhere else; its model's name when it has none.
+        ChipName = nameKey is null ? null : new MessageText(_localizer, PartCalled.Titled(name, nameKey));
+        Status = new MessageText(_localizer, nameKey is null ? new Message("core.ui.controls.socket.empty") : PartCalled.Titled(name, nameKey));
         previousName?.Dispose();
         previousStatus.Dispose();
     }
