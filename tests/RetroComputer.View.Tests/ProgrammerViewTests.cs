@@ -43,7 +43,7 @@ public sealed class ProgrammerViewTests : IDisposable
         var data = new DataFolder(_folder);
         SaveCareer(data);
         CareerViewModel career;
-        using (var logic = CurrentApp.StartLogicThread(data))
+        using (var logic = new SteppedLogic(data))
         {
             var window = _window = CurrentApp.CreateMainWindow(logic, data);
             window.Width = 1600;

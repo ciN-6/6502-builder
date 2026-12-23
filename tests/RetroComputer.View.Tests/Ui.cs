@@ -13,6 +13,9 @@ namespace RetroComputer.View.Tests;
 /// <summary>Finding controls on screen and driving them with the mouse, with no display.</summary>
 internal static class Ui
 {
+    /// <summary>The clock of the tests, set as the game's own; the frames move it.</summary>
+    public static HandClock Clock { get; } = new();
+
     public static App CurrentApp => (App)Application.Current!;
 
     public static MainWindow OpenMainWindow()
@@ -59,17 +62,35 @@ internal static class Ui
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Runs the dispatcher and the render clock until <paramref name="condition"/> holds.</summary>
+    /// <summary>
+    /// Runs the frames and steps the logic until <paramref name="condition"/> holds, a frame at a time. The test's clock is the
+    /// frames: <paramref name="seconds"/> is the simulated time the condition has to be reached in, not the time a machine is
+    /// given, so it holds on every run, whatever the machine's speed.
+    /// </summary>
     public static void Until(Func<bool> condition, double seconds = 5)
     {
-        var end = DateTime.UtcNow.AddSeconds(seconds);
-        while (!condition())
+        var frames = (int)Math.Ceiling(seconds / SteppedLogic.FrameTime.TotalSeconds);
+        for (var frame = 0; !condition(); frame++)
         {
-            Assert.True(DateTime.UtcNow < end, "Timed out.");
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(10);
+            Assert.True(frame < frames, $"Not reached in {seconds} s of simulated time.");
+            Frame();
         }
+    }
+
+    /// <summary>Runs frames for <paramref name="seconds"/> of simulated time, for effects that take time to play, such as a fade.</summary>
+    public static void Settle(double seconds = 0.4)
+    {
+        var frames = (int)Math.Ceiling(seconds / SteppedLogic.FrameTime.TotalSeconds);
+        for (var frame = 0; frame < frames; frame++)
+            Frame();
+    }
+
+    /// <summary>Moves on by one frame: the logic by its slices, then what changed laid out and rendered.</summary>
+    public static void Frame()
+    {
+        SteppedLogic.StepAll();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>

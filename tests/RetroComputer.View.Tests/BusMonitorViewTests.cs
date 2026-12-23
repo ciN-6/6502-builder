@@ -30,7 +30,7 @@ public sealed class BusMonitorViewTests : IDisposable
     // As in ClockViewTests: the CPU straddles the groove from column 10, pins 1–20 along row f, 21–40 along row b.
     private const int Column = 10;
 
-    private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new SteppedLogic();
     private readonly MainWindow _window;
     private readonly ArduinoRecorder _received = new();
 
