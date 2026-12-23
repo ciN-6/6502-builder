@@ -38,8 +38,9 @@ public sealed class UndoMissingCopyTests
           "core.undo.step.remove-part": "remove {part}",
           "test.part.lever": "Lever",
           "test.grade.pro": "Pro",
-          "core.ui.copy-needed.undo-title": "Cannot undo: {step}",
-          "core.ui.copy-needed.redo-title": "Cannot redo: {step}",
+          "core.ui.copy-needed.title": "Missing copy",
+          "core.ui.copy-needed.undo-sentence": "Cannot undo: {step}",
+          "core.ui.copy-needed.redo-sentence": "Cannot redo: {step}",
           "core.ui.copy-needed.message": "A copy is missing from your Inventory.",
           "core.ui.copy-needed.price": "Price now: {price}",
           "core.ui.copy-needed.buy": "Buy for {price}",
@@ -52,7 +53,8 @@ public sealed class UndoMissingCopyTests
     private const string French = """
         {
           "core.ui.money": "{amount} $",
-          "core.ui.copy-needed.redo-title": "Impossible de rétablir : {step}",
+          "core.ui.copy-needed.title": "Copie manquante",
+          "core.ui.copy-needed.redo-sentence": "Impossible de rétablir : {step}",
           "core.ui.copy-needed.buy": "Acheter pour {price}",
           "core.undo.step.place-part": "poser {part}",
           "test.part.lever": "Levier"
@@ -125,13 +127,24 @@ public sealed class UndoMissingCopyTests
         ChipToRedo();
 
         var popup = Assert.IsType<CopyNeededViewModel>(_career.CopyPopup);
-        Assert.Equal("Cannot redo: place 74HC00", popup.Title.Text);
+        Assert.Equal("Missing copy", popup.Title.Text);
+        Assert.Equal("Cannot redo: place 74HC00", popup.Sentence.Text);
         Assert.Equal("74HC00", popup.Part.Text);
         Assert.Null(popup.Grade);
         Assert.Equal("Price now: $1.00", popup.Price.Text);
         Assert.Equal("Buy for $1.00", popup.BuyLabel.Text);
         Assert.True(popup.CanBuy);
         Assert.Null(popup.Reason);
+    }
+
+    [Fact]
+    public void The_title_is_the_same_short_text_for_an_undo_and_for_a_redo_and_the_sentence_says_which()
+    {
+        LeverToUndo(10_000);
+
+        var popup = Assert.IsType<CopyNeededViewModel>(_career.CopyPopup);
+        Assert.Equal("Missing copy", popup.Title.Text);
+        Assert.Equal("Cannot undo: remove Lever", popup.Sentence.Text);
     }
 
     [Fact]
@@ -226,7 +239,8 @@ public sealed class UndoMissingCopyTests
         _localizer.Language = "fr";
 
         var popup = _career.CopyPopup!;
-        Assert.Equal("Impossible de rétablir : poser 74HC00", popup.Title.Text);
+        Assert.Equal("Copie manquante", popup.Title.Text);
+        Assert.Equal("Impossible de rétablir : poser 74HC00", popup.Sentence.Text);
         Assert.Equal("Acheter pour 1,00 $", popup.BuyLabel.Text);
     }
 }

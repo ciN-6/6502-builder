@@ -22,12 +22,78 @@
     <Style Selector="TextBlock#Money.debt">
       <Setter Property="Foreground" Value="{StaticResource TroubleTextBrush}" />
     </Style>
+    <!-- A notification: a frame of 2 pixels, square, with its icon at the left, in the reading font. Neutral unless its kind
+         makes it news or trouble; the icon is the one of its kind. -->
     <Style Selector="Border.notice">
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="14,9" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BoxShadow" Value="0 6 20 0 #88000000" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="BorderThickness" Value="2" />
       <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+    </Style>
+    <Style Selector="Border.notice.news">
+      <Setter Property="Background" Value="{StaticResource NewBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource NewFrameBrush}" />
+    </Style>
+    <Style Selector="Border.notice.trouble">
+      <Setter Property="Background" Value="{StaticResource TroubleBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource TroubleFrameBrush}" />
+    </Style>
+    <Style Selector="Border.notice TextBlock.words">
+      <Setter Property="FontFamily" Value="{x:Static look:Fonts.Reading}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.notice.trouble TextBlock.words">
+      <Setter Property="Foreground" Value="{StaticResource TroubleTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.link">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+    <Style Selector="Border.notice look|Icon.mark">
+      <Setter Property="Kind" Value="Undo" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.notice.redone look|Icon.mark">
+      <Setter Property="Kind" Value="Redo" />
+    </Style>
+    <Style Selector="Border.notice.news look|Icon.mark">
+      <Setter Property="Kind" Value="News" />
+      <Setter Property="Foreground" Value="{StaticResource NewFrameBrush}" />
+    </Style>
+    <Style Selector="Border.notice.trouble look|Icon.mark">
+      <Setter Property="Kind" Value="Alert" />
+      <Setter Property="Foreground" Value="{StaticResource TroubleTextBrush}" />
+    </Style>
+    <!-- The announcement of a tech is one button: bare, inverted under the pointer; the arrow shows that it is clicked. -->
+    <Style Selector="Button.announce">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.announce:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource NewFrameBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource NewFrameBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button.announce:pointerover look|Icon.mark">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button.announce:pointerover TextBlock.words">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button.announce look|Icon.hand">
+      <Setter Property="Kind" Value="Hand" />
+      <Setter Property="Foreground" Value="{StaticResource NewFrameBrush}" />
+    </Style>
+    <Style Selector="Button.announce:pointerover look|Icon.hand">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.reading">
+      <Setter Property="FontFamily" Value="{x:Static look:Fonts.Reading}" />
+      <Setter Property="FontSize" Value="14" />
     </Style>
     <Style Selector="StackPanel#ZoomControls Button">
       <Setter Property="Width" Value="32" />
@@ -103,25 +169,38 @@
           <!-- The workbench on screen, drawn by code. -->
           <w:WorkbenchView x:Name="Workbench" DataContext="{Binding Workbench}" />
 
-          <!-- Unlike a refusal, a click on it counts: it opens the tech it names. -->
-          <Border x:Name="Announcement" Classes="notice" IsHitTestVisible="True" Padding="0" IsVisible="{Binding Announcement.IsShown}"
-                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
-                  Background="{StaticResource NewBackgroundBrush}" BorderBrush="{StaticResource SelectionBrush}">
-            <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
-                    Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="SemiBold" Cursor="Hand" />
+          <!-- Unlike a refusal, a click on it counts, if it names a tech: it opens it. A part burnt out takes its place with the colours of trouble and opens nothing. -->
+          <Border x:Name="Announcement" Classes="notice" Padding="0" IsVisible="{Binding Announcement.IsShown}"
+                  Classes.news="{Binding Announcement.Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:NoticeKind.News}}"
+                  Classes.trouble="{Binding Announcement.Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:NoticeKind.Trouble}}"
+                  IsHitTestVisible="{Binding AnnouncementOpensTech}"
+                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0">
+            <Button x:Name="AnnouncementButton" Classes="announce" Command="{Binding OpenAnnouncedTechCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <look:Icon Classes="mark" />
+                <TextBlock x:Name="AnnouncementText" Classes="words" Text="{Binding Announcement.Text.Text}"
+                           Classes.link="{Binding AnnouncementOpensTech}" />
+                <look:Icon Classes="hand" IsVisible="{Binding AnnouncementOpensTech}" />
+              </StackPanel>
+            </Button>
           </Border>
 
-          <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
-                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Background="{StaticResource TroubleBackgroundBrush}" BorderBrush="{StaticResource TroubleFrameBrush}">
-            <TextBlock Text="{Binding Refusal.Text.Text}" />
+          <Border x:Name="Refusal" Classes="notice trouble" IsVisible="{Binding Refusal.IsShown}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <look:Icon Classes="mark" />
+              <TextBlock Classes="words" Text="{Binding Refusal.Text.Text}" />
+            </StackPanel>
           </Border>
 
           <!-- What an undo or a redo just took back or made again. -->
           <Border x:Name="UndoNotice" Classes="notice" IsVisible="{Binding UndoNotice.IsShown}"
-                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
-                  Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}">
-            <TextBlock Text="{Binding UndoNotice.Text.Text}" />
+                  Classes.redone="{Binding UndoNotice.Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:NoticeKind.Redone}}"
+                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <look:Icon Classes="mark" />
+              <TextBlock Classes="words" Text="{Binding UndoNotice.Text.Text}" />
+            </StackPanel>
           </Border>
 
           <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
@@ -139,28 +218,46 @@
       </Grid>
     </DockPanel>
 
-    <!-- The game's first modal popup: the copy an undo or a redo lacks, to buy or not. Enter buys, Escape refuses. -->
-    <Border x:Name="CopyPopup" IsVisible="{Binding IsCopyPopupOpen}" Background="#99000000">
-      <Border DataContext="{Binding CopyPopup}" x:DataType="screens:CopyNeededViewModel"
-              HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320" MaxWidth="480" Padding="20"
-              CornerRadius="8" BorderThickness="1" BoxShadow="0 8 28 0 #AA000000"
-              Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}">
-        <StackPanel Spacing="10">
-          <TextBlock x:Name="CopyTitle" Text="{Binding Title.Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Prompt.Text}" TextWrapping="Wrap" />
-          <TextBlock x:Name="CopyPart" Text="{Binding Part.Text}" FontWeight="SemiBold"
-                     Foreground="{StaticResource AccentBrush}" />
-          <TextBlock x:Name="CopyGrade" Text="{Binding Grade.Text}" IsVisible="{Binding Grade, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock x:Name="CopyPrice" Text="{Binding Price.Text}" />
-          <TextBlock x:Name="CopyReason" Text="{Binding Reason.Text}" TextWrapping="Wrap"
-                     IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"
-                     Foreground="{StaticResource TroubleTextBrush}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="CopyRefuseButton" Content="{Binding RefuseLabel.Text}" Command="{Binding RefuseCommand}" />
-            <Button x:Name="CopyBuyButton" Content="{Binding BuyLabel.Text}" Command="{Binding BuyCommand}" />
+    <!-- The game's first modal popup: the copy an undo or a redo lacks, to buy or not. Enter buys, Escape refuses.
+         The screen is darkened by the input background, half seen through. -->
+    <Border x:Name="CopyPopup" IsVisible="{Binding IsCopyPopupOpen}">
+      <Panel>
+        <Border x:Name="CopyVeil" Background="{StaticResource InputBackgroundBrush}" Opacity="0.8" />
+        <look:TitledFrame x:Name="CopyFrame" DataContext="{Binding CopyPopup}" x:DataType="screens:CopyNeededViewModel"
+                          Title="{Binding Title.Text}" TitleSize="32"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="360" MaxWidth="520"
+                          Padding="20,28,20,16" Background="{StaticResource PanelBackgroundBrush}">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="CopySentence" Classes="reading" Text="{Binding Sentence.Text}" TextWrapping="Wrap" />
+            <TextBlock Classes="reading" Text="{Binding Prompt.Text}" TextWrapping="Wrap" />
+            <TextBlock x:Name="CopyPart" Classes="reading" Text="{Binding Part.Text}"
+                       Foreground="{StaticResource AccentBrush}" />
+            <TextBlock x:Name="CopyGrade" Classes="reading" Text="{Binding Grade.Text}" IsVisible="{Binding Grade, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="CopyPrice" Classes="reading" Text="{Binding Price.Text}" />
+            <Border x:Name="CopyReasonRow" IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <look:Icon Kind="Alert" Foreground="{StaticResource TroubleTextBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                <TextBlock x:Name="CopyReason" Classes="reading" Text="{Binding Reason.Text}" TextWrapping="Wrap" MaxWidth="420"
+                           Foreground="{StaticResource TroubleTextBrush}" />
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="CopyRefuseButton" Command="{Binding RefuseCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding RefuseLabel.Text}" />
+                  <TextBlock x:Name="CopyRefuseKey" Text="{l:T core.ui.copy-needed.key-escape}" TextDecorations="Underline" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="CopyBuyButton" Classes="primary" Command="{Binding BuyCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding BuyLabel.Text}" />
+                  <TextBlock x:Name="CopyBuyKey" Text="{l:T core.ui.copy-needed.key-enter}" TextDecorations="Underline" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </look:TitledFrame>
+      </Panel>
     </Border>
 
     <!-- A tab being dragged follows the pointer above everything. -->

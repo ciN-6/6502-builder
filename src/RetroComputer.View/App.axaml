@@ -126,11 +126,11 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Panel>
-            <Border x:Name="PART_Frame" Margin="0,8,0,0" BorderThickness="2" Padding="{TemplateBinding Padding}"
+            <Border x:Name="PART_Frame" Margin="{TemplateBinding FrameMargin}" BorderThickness="2" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                     ClipToBounds="{TemplateBinding ClipToBounds}">
               <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
             </Border>
-            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="16" Padding="4,0"
+            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="{TemplateBinding TitleSize}" Padding="4,0"
                        Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
             <ContentPresenter x:Name="PART_Corner" Content="{TemplateBinding Corner}" Margin="0,0,8,0"
                               HorizontalAlignment="Right" VerticalAlignment="Top" />
@@ -177,6 +177,12 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
       <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <!-- The button that answers first, such as Buy in the popup: the accent while it can be pressed. -->
+    <Style Selector="Button.primary:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
     </Style>
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
     <Style Selector="look|Icon.check">
