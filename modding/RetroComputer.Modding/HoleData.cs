@@ -25,4 +25,21 @@ public sealed record HoleGroupData
 
     /// <summary>The names of the holes it joins.</summary>
     public IReadOnlyList<string> Holes { get; }
+
+    /// <summary>
+    /// The level the metal is held at, such as a powered breadboard's rails; <see langword="null"/>, the default,
+    /// for a group nothing holds. Pure data: the part has no chip and no invisible pin for it, and the game
+    /// holds the net at the level while the workbench is powered.
+    /// </summary>
+    public HoleLevel? Level { get; init; }
+}
+
+/// <summary>The level a hole group is held at.</summary>
+public enum HoleLevel
+{
+    /// <summary>The positive supply, 5 V.</summary>
+    FiveVolts,
+
+    /// <summary>Ground, 0 V.</summary>
+    Ground,
 }

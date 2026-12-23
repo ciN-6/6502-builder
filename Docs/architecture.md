@@ -182,11 +182,12 @@ The one interface every part goes through, the game's own included; when it is t
 - **Named values**: a registry of typed values (`NamedValues` of `NamedValue`: a number, a number with a unit, money, a key to translate, a raw identifier) that explanations and hints insert by name; setting a value to something new raises `Changed`. The game publishes the data of every part and tech (name, price, a grade's frequency, the money a tech pays, its thresholds), and later the player's settings; a mod adds its own, prefixed with its id. A value is data, never simulation state.
 - **Figure kinds** for explanations: `IFigureKind`, a fenced-block info string's first word and the code that reads the rest into an `IFigure`, which knows its bounds and draws itself through `IPainter`, and may track a part's pins and draw them with a `PinState` each (`IFigure.TrackedPartId`, `TrackedPins`, `Draw(IPainter, pinStates)`, default members since contract 0.30.0). `core` declares `pinout`.
 - **A mod's class**: `IModClass`, named by the `class` of `mod.json` in the mod's assembly, gives what the mod adds beyond parts and techs: its figure kinds, its validations and its own named values.
+- **Grade-specific holes and levels** (contract 0.31.0): `GradeData.Holes` and `GradeData.HoleGroups` replace those of the part at that grade (`PartData.HolesAt(gradeId)`, `HoleGroupsAt(gradeId)`), and `HoleGroupData.Level` (`HoleLevel.FiveVolts` or `Ground`) declares the level a group is held at. Pure data: no chip, no invisible pin. A part file says the same with `holes` and `holeGroups` in a grade, and a hole group is either an array of names or `{ "holes": [...], "level": "five-volts" }`.
 - **Versioned with semver**: another major version is refused, an older minor accepted, a newer minor refused (`ContractVersion.Accepts`).
 
 `RetroComputer.Analyzers` forbids, in parts and the engine: unseeded randomness, wall-clock time, files, network, threads, mutable static state. Nothing is checked at load time.
 
-The contract DLL, the analyzer and the `dotnet new` template ship with the game in a `modding/` folder; no NuGet package. The contract is at version 0.30.0 (`RetroComputer.Modding.csproj`, and `core`'s `mod.json` targets it).
+The contract DLL, the analyzer and the `dotnet new` template ship with the game in a `modding/` folder; no NuGet package. The contract is at version 0.31.0 (`RetroComputer.Modding.csproj`, and `core`'s `mod.json` targets it).
 
 Tickets: [Modding](https://github.com/ciN-6/6502-builder/issues/20) (ADR-0006), [Tech tree et Validation](https://github.com/ciN-6/6502-builder/issues/9), [Instruments du joueur](https://github.com/ciN-6/6502-builder/issues/10), [Assembleur intégré](https://github.com/ciN-6/6502-builder/issues/4).
 

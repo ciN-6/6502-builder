@@ -258,7 +258,7 @@ public static class ModLoader
         try
         {
             var holes = read.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList();
-            var groups = read.HoleGroups?.Select(group => new HoleGroupData(group)).ToList();
+            var groups = read.HoleGroups?.Select(group => HoleGroup(file, group)).ToList();
             if (partClass is not null)
             {
                 if (partClass.Holes.Count > 0)
@@ -278,6 +278,8 @@ public static class ModLoader
                 {
                     Quantities = [.. (grade.Quantities ?? []).Select(quantity => new GradeQuantity(quantity.Id, quantity.Value, quantity.Unit))],
                     SelectorLimits = [.. (grade.SelectorLimits ?? []).Select(limit => new SelectorLimit(limit.Control, limit.Positions))],
+                    Holes = grade.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList(),
+                    HoleGroups = grade.HoleGroups?.Select(group => HoleGroup(file, group)).ToList(),
                 }).ToList(),
                 read.Controls?.Select(control => new ControlData(
                     control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,
@@ -350,6 +352,9 @@ public static class ModLoader
         { Kind: "variable-resistor" } => throw new ModLoadException(file, "a variable resistor has two pins, its knob (control) and its resistance at the knob's first and last stops (ohmsAtFirstStop, ohmsAtLastStop)."),
         _ => throw new ModLoadException(file, $"'{element.Kind}' is not an analog element: source, one-way or variable-resistor."),
     };
+
+    private static HoleGroupData HoleGroup(string file, HoleGroupFile group) =>
+        new(group.Holes) { Level = group.Level is null ? null : ParseKind<HoleLevel>(file, group.Level, "hole level") };
 
     private static Package Package(string file, PackageFile package)
     {
