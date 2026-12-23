@@ -62,6 +62,30 @@ public sealed class UndoChipTests
     }
 
     [Fact]
+    public void Putting_a_chip_from_the_inventory_in_the_socket_is_one_step_undone_back_to_the_inventory_and_redone()
+    {
+        var driver = Driver();
+        var count = driver.Career.Inventory.Count(TestParts.Memory.Id);
+        driver.Send(id => new PlaceChipInProgrammer(id, 30, TestParts.Memory.Id, null, Programmer));
+        var placed = driver.Slice();
+        Assert.Equal(UndoKeys.MoveChipToProgrammer, placed.Undo.NextUndo!.Key);
+        Assert.Equal(count - 1, driver.Career.Inventory.Count(TestParts.Memory.Id));
+
+        driver.Send(id => new Undo(id));
+        driver.Slice();
+        Assert.Empty(driver.Events().OfType<Rejected>());
+        Assert.False(Build(driver).TryGetPart(30, out _));
+        Assert.False(Build(driver).TryGetSocketed(Programmer, out _));
+        Assert.Equal(count, driver.Career.Inventory.Count(TestParts.Memory.Id));
+
+        driver.Send(id => new Redo(id));
+        driver.Slice();
+        Assert.True(Build(driver).TryGetSocketed(Programmer, out var held));
+        Assert.Equal(30, held.Id);
+        Assert.Equal(count - 1, driver.Career.Inventory.Count(TestParts.Memory.Id));
+    }
+
+    [Fact]
     public void Undoing_a_write_gives_the_old_bytes_and_source_back_and_redoing_the_new_ones_the_Editor_untouched()
     {
         var driver = Socketed();

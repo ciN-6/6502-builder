@@ -380,6 +380,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case AddWire wire: Add(wire); break;
             case RemoveWire remove: Remove(remove); break;
             case BendWire bend: Bend(bend); break;
+            case MoveWireEnd end: Move(end); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
@@ -393,6 +394,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case SetEditorSource source: Set(source); break;
             case AssembleEditorSource assemble: Assemble(assemble); break;
             case MoveChipToProgrammer move: Move(move); break;
+            case PlaceChipInProgrammer place: Place(place); break;
             case ReadChipToEditor read: Read(read); break;
             case WriteChipFromEditor write: Write(write); break;
             case Undo undo: Play(undo, forward: false, undo.BuyMissing); break;
@@ -410,7 +412,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         MovePart move => Step(IsTurn(move) ? UndoKeys.RotatePart : UndoKeys.MovePart, PlacedName(move.PlacedId)),
         RemoveWire remove => Step(UndoKeys.RemoveWire, PlacedName(remove.PlacedId)),
         BendWire bend => Step(UndoKeys.BendWire, PlacedName(bend.PlacedId)),
+        MoveWireEnd end => Step(UndoKeys.MoveWireEnd, PlacedName(end.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
+        PlaceChipInProgrammer place => Step(UndoKeys.MoveChipToProgrammer, PartName(place.PartId)),
         WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, Build.TryGetSocketed(write.ProgrammerId, out var chip) ? PartName(chip.PartId) : PlacedName(write.ProgrammerId)),
         _ => null,
     };
@@ -692,6 +696,45 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
         Build.Move(chip with { Position = position, PlantedPins = [], Socket = command.ProgrammerId, Orientation = programmer.Orientation });
         _buildChanged = true;
+    }
+
+    /// <summary>Puts a chip from the inventory into a programmer's socket, out of the circuit, erased: the refusals of the move, then of a placement.</summary>
+    private void Place(PlaceChipInProgrammer command)
+    {
+        if (!TryGetSocket(command, command.ProgrammerId, out var programmer, out var socket)) return;
+        var grade = GradeFor(command.PartId, command.Grade);
+        if (!_registry.TryGet(command.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.UnknownPart, EventArgument.Raw("part", command.PartId));
+            return;
+        }
+
+        var name = EventArgument.Key("part", registered.Data.NameKey);
+        if (registered.Data.Content is null)
+        {
+            Reject(command, RejectionKeys.ChipNotProgrammable, name);
+            return;
+        }
+        if (!socket.Fits(registered.Data))
+        {
+            Reject(command, RejectionKeys.ChipDoesNotFit, name);
+            return;
+        }
+        if (Build.TryGetSocketed(command.ProgrammerId, out var held))
+        {
+            Reject(command, RejectionKeys.SocketOccupied, PartName(held.PartId));
+            return;
+        }
+        if (!CanTakeNewPart(command, command.PlacedId, command.PartId, grade, out _)) return;
+
+        PlayedCareer.Inventory.TryTake(command.PartId, grade);
+        Workbench.IdGiven(command.PlacedId);
+        var offset = programmer.Orientation.Rotate(new WorkbenchPoint(socket.XMils, socket.YMils));
+        var position = new WorkbenchPoint(programmer.Position.XMils + offset.XMils, programmer.Position.YMils + offset.YMils);
+        Build.Add(new PlacedPart(command.PlacedId, command.PartId, grade, position, [], Socket: command.ProgrammerId, Orientation: programmer.Orientation));
+        if (_engine is not null)
+            _chips[command.PlacedId] = registered.CreateChip();
+        _buildChanged = _careerChanged = true;
     }
 
     /// <summary>
@@ -1073,6 +1116,26 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _buildChanged = _careerChanged = true;
     }
 
+    private void Move(MoveWireEnd command)
+    {
+        if (!Build.TryGetWire(command.PlacedId, out var wire))
+        {
+            Reject(command, RejectionKeys.NoSuchWire, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
+
+        var moved = command.Side == WireEndSide.From ? wire with { From = command.End } : wire with { To = command.End };
+        if (moved.From == wire.From && moved.To == wire.To)
+            return;
+        var name = _registry.TryGet(wire.PartId, out var registered) ? registered.Data.NameKey : wire.PartId;
+        // The wire's own holes count as free: two plugs in one hole, the other end's included, are refused all the same.
+        if (!CheckWireEnds(command, moved.From, moved.To, wire.Conductors, name, ownWire: wire.Id))
+            return;
+
+        Build.Reshape(moved);
+        _buildChanged = _careerChanged = true;
+    }
+
     private void Remove(RemoveWire command)
     {
         if (!Build.TryGetWire(command.PlacedId, out var wire))
@@ -1252,7 +1315,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     /// pins of one part), a straight row at the pin pitch from plug 1 along the end's Orientation, no conductor from a plug to
     /// itself, every pin there, every hole free and taken once.
     /// </summary>
-    private bool CheckWireEnds(Command command, WireEnd from, WireEnd to, int conductors, string partName)
+    private bool CheckWireEnds(Command command, WireEnd from, WireEnd to, int conductors, string partName, int? ownWire = null)
     {
         if (from.Plugs.Count != conductors || to.Plugs.Count != conductors)
         {
@@ -1280,7 +1343,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
         foreach (var plug in from.Plugs.Concat(to.Plugs))
         {
-            if (!CheckWireEnd(command, plug)) return false;
+            if (!CheckWireEnd(command, plug, ownWire)) return false;
         }
         return conductors == 1 || (CheckRow(command, from) && CheckRow(command, to));
     }
@@ -1346,10 +1409,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
 
-    private bool CheckWireEnd(Command command, CircuitPoint end)
+    private bool CheckWireEnd(Command command, CircuitPoint end, int? ownWire)
     {
         if (end.Hole is not null)
-            return CheckFreeHole(command, end.PartId, end.Hole);
+            return CheckFreeHole(command, end.PartId, end.Hole, ownWire);
 
         if (!Build.TryGetPart(end.PartId, out var part) || !_registry.TryGet(part.PartId, out var registered))
         {
@@ -1364,7 +1427,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         return true;
     }
 
-    private bool CheckFreeHole(Command command, int holderId, string hole)
+    private bool CheckFreeHole(Command command, int holderId, string hole, int? ownWire = null)
     {
         if (!Build.TryGetPart(holderId, out var holder) || !_registry.TryGet(holder.PartId, out var registered))
         {
@@ -1376,7 +1439,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.NoSuchHole, EventArgument.Raw("hole", hole));
             return false;
         }
-        if (!Build.IsFree(holderId, hole))
+        if (Build.Occupant(holderId, hole) is { } occupant && occupant != ownWire)
         {
             Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", hole));
             return false;

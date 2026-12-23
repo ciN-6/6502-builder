@@ -307,7 +307,9 @@ public sealed partial class CareerView : UserControl
             }
             else if (!Workbench.PlaceInHand(at, this, another: e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
             {
-                Inventory.EmptyHand();
+                // Let go over a socket of the Control panel, the part goes in it; anywhere else, back to the Inventory.
+                if (ControlSocketView.At(this.InputHitTest(at) as Visual)?.DataContext is not ControlSocketViewModel socket || !socket.PlaceInHand())
+                    Inventory.EmptyHand();
             }
 
             e.Handled = true;

@@ -93,6 +93,25 @@ public sealed record AddWire(
 /// <param name="Bends">Its Bends, on the workbench.</param>
 public sealed record BendWire(long Id, int PlacedId, IReadOnlyList<WorkbenchPoint> Bends) : Command(Id);
 
+/// <summary>Which of the two ends of a wire or cable, as <see cref="PlacedWire"/> names them.</summary>
+public enum WireEndSide
+{
+    /// <summary>The end at <see cref="PlacedWire.From"/>.</summary>
+    From,
+
+    /// <summary>The end at <see cref="PlacedWire.To"/>.</summary>
+    To,
+}
+
+/// <summary>
+/// Moves one end of a placed wire, or cable, applied whole or refused with nothing changed, under the rules of
+/// <see cref="AddWire"/>, the holes of the end moved counting as free. It keeps its id, grade, Bends and other end.
+/// </summary>
+/// <param name="PlacedId">The wire's id in the build.</param>
+/// <param name="Side">Which end moves.</param>
+/// <param name="End">Where it plugs in now.</param>
+public sealed record MoveWireEnd(long Id, int PlacedId, WireEndSide Side, WireEnd End) : Command(Id);
+
 /// <summary>Removes a wire, putting it back in the inventory.</summary>
 /// <param name="PlacedId">Its id in the build.</param>
 public sealed record RemoveWire(long Id, int PlacedId) : Command(Id);
@@ -169,6 +188,18 @@ public sealed record AssembleEditorSource(long Id) : Command(Id);
 /// <param name="ChipId">The chip's id in the build.</param>
 /// <param name="ProgrammerId">The programmer's id in the build.</param>
 public sealed record MoveChipToProgrammer(long Id, int ChipId, int ProgrammerId) : Command(Id);
+
+/// <summary>
+/// Puts a programmable chip, taken from the inventory, straight into the programmer's socket, apart from the circuit: a new
+/// part of the build with erased bytes, one change to the build, one undo step. It is refused for a part with no
+/// non-volatile memory, one that does not fit the socket and a socket that already holds a chip, as
+/// <see cref="MoveChipToProgrammer"/> is, and for a part the inventory does not hold.
+/// </summary>
+/// <param name="PlacedId">The chip's id in the build, not yet taken by a part or a wire.</param>
+/// <param name="PartId">The id of the chip's part: <c>core.at28c256</c>.</param>
+/// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record PlaceChipInProgrammer(long Id, int PlacedId, string PartId, string? Grade, int ProgrammerId) : Command(Id);
 
 /// <summary>
 /// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip

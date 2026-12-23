@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Panels;
@@ -32,6 +33,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     private PaintPoint? _wireFrom;
     private bool _partHeld;
     private bool _bending;
+
+    /// <summary>Whether an end of a cable is held by one of its plugs.</summary>
+    private bool _endHeld;
     private bool _dragged;
 
     /// <summary>Whether Alt is held, which turns the Net trace on while the pointer is over the workbench.</summary>
@@ -83,6 +87,47 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         _workbench!.PlaceInHand(at, another);
         return true;
+    }
+
+    /// <summary>Takes the part placed with this id by its middle, to carry it from outside the workbench, as the Control panel's socket does.</summary>
+    public bool GrabPlaced(int placedId) => _workbench?.GrabPlaced(placedId) ?? false;
+
+    /// <summary>The part grabbed from outside is dragged to <paramref name="position"/>: previewed over the workbench, nothing shown elsewhere.</summary>
+    public void DragGrabbedTo(Point position, Visual relativeTo)
+    {
+        if (_workbench is not { } workbench)
+            return;
+        if (OnWorkbenchHit(position, relativeTo) is { } at)
+            workbench.MoveGrabbedTo(at);
+        else
+            workbench.ParkGrabbed();
+    }
+
+    /// <summary>The part grabbed from outside is let go at <paramref name="position"/>: placed over the workbench, left where it was anywhere else.</summary>
+    public void DropGrabbedAt(Point position, Visual relativeTo)
+    {
+        if (_workbench is not { } workbench)
+            return;
+        if (OnWorkbenchHit(position, relativeTo) is { } at)
+            workbench.DropGrabbed(at);
+        else
+            workbench.CancelMove();
+    }
+
+    /// <summary>The part grabbed from outside stays where it was.</summary>
+    public void CancelGrab() => _workbench?.CancelMove();
+
+    /// <summary>The point of the workbench under a position, if what is on top there belongs to the workbench and not to a panel above it.</summary>
+    private PaintPoint? OnWorkbenchHit(Point position, Visual relativeTo) =>
+        IsOnTop(position, relativeTo) ? OnWorkbench(position, relativeTo) : null;
+
+    /// <summary>Whether the workbench is the topmost thing at a position: a panel laid over it hides it.</summary>
+    private bool IsOnTop(Point position, Visual relativeTo)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top || relativeTo.TranslatePoint(position, top) is not { } at)
+            return false;
+        var hit = top.InputHitTest(at) as Visual;
+        return hit is not null && (hit == this || this.IsVisualAncestorOf(hit));
     }
 
     /// <summary>The point of the workbench under the pointer, or <see langword="null"/> if it is not over the workbench.</summary>
@@ -237,9 +282,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             _panningFrom = at;
         }
-        else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending))
+        else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
         {
-            // A part being moved stays where it was, a wire being bent as it was.
+            // A part being moved stays where it was, a wire being bent or whose end is being moved as it was.
+            workbench.CancelEnd();
             workbench.CancelMove();
             workbench.CancelBend();
             EndGesture();
@@ -287,11 +333,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             // drag from the same place still bends the wire.
             _secondPress = IsSecondPress(e, at);
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-            // A press on the wire selected bends it, before the holes under it; on a part's body, it grabs the part to
-            // move it; on a hole or a free pin, it draws a wire.
-            _bending = workbench.GrabWire(onWorkbench);
-            _partHeld = !_bending && workbench.GrabPart(onWorkbench);
-            _wireFrom = _partHeld || _bending ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
+            // A press on a wire's end takes it (on a pin, only the wire selected's); on the wire selected, it bends it, before the holes under it; on a
+            // part's body, it grabs the part to move it; on a hole or a free pin, it draws a wire.
+            _endHeld = workbench.GrabEnd(onWorkbench);
+            _bending = !_endHeld && workbench.GrabWire(onWorkbench);
+            _partHeld = !_endHeld && !_bending && workbench.GrabPart(onWorkbench);
+            _wireFrom = _endHeld || _partHeld || _bending ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
         }
         else
         {
@@ -366,9 +413,17 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         if (_dragged && _wireFrom is { } start)
             Effects.WireInProgress = (start, Effects.Hovered ?? onWorkbench);
         if (_dragged && _partHeld)
-            workbench.MoveGrabbedTo(onWorkbench);
+        {
+            // Over a panel laid above the workbench, such as a socket of the Control panel, nothing is previewed.
+            if (IsOnTop(e.GetPosition(this), this))
+                workbench.MoveGrabbedTo(onWorkbench);
+            else
+                workbench.ParkGrabbed();
+        }
         if (_dragged && _bending)
             workbench.DragBendTo(onWorkbench);
+        if (_dragged && _endHeld)
+            workbench.DragEndTo(onWorkbench);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -389,14 +444,17 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             if (_dragged && _wireFrom is not null)
                 workbench.ConnectHoles(workbench.ToWorkbench(_pressedAt.X, _pressedAt.Y), workbench.ToWorkbench(at.X, at.Y));
             else if (_dragged && _partHeld)
-                workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
+                DropPartHeld(workbench, e, at);
             else if (_dragged && _bending)
                 workbench.DropBend();
-            else if (!_dragged && _secondPress && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
+            else if (!_dragged && _secondPress && !workbench.IsMovingCableEnd && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
             {
                 // A double click on the wire selected adds a Corner or turns a Bend into one and back, and selects nothing else.
                 workbench.CancelMove();
             }
+            else if (_endHeld)
+                // Dragged or not: an end only clicked selects its wire.
+                workbench.DropEnd(workbench.ToWorkbench(at.X, at.Y));
             else if (!_dragged)
             {
                 workbench.CancelMove();
@@ -413,6 +471,24 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         e.Handled = true;
         _altHeld = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         UpdateNetTrace();
+    }
+
+    /// <summary>
+    /// The part grabbed let go: on a socket of the Control panel, a chip goes in it; on another panel above the workbench, it stays
+    /// where it was; on the workbench, it is placed there.
+    /// </summary>
+    private void DropPartHeld(WorkbenchViewModel workbench, PointerReleasedEventArgs e, Point at)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top && top.InputHitTest(e.GetPosition(top)) is Visual hit && !IsOnTop(e.GetPosition(this), this))
+        {
+            if (Screens.ControlSocketView.At(hit)?.DataContext is ControlSocketViewModel socket)
+                workbench.DropGrabbedOnSocket(socket.ProgrammerId);
+            else
+                workbench.CancelMove();
+            return;
+        }
+
+        workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -435,7 +511,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
     /// <summary>
     /// The Net trace follows Alt and the pointer, and is off while a button is down (a wire pulled, a part moved or
-    /// dragged, a Bend dragged, a part placed) or a part is in hand.
+    /// dragged, a Bend or a wire's end dragged, a part placed) or a part is in hand.
     /// </summary>
     private void UpdateNetTrace()
     {
@@ -472,11 +548,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _spaceHeld = false;
     }
 
-    /// <summary>Ends a gesture of the pointer under way on the workbench, as Escape does: a wire drawn, a part moved, a Bend dragged.</summary>
+    /// <summary>Ends a gesture of the pointer under way on the workbench, as Escape does: a wire drawn, a part moved, a Bend or a wire's end dragged.</summary>
     /// <returns>Whether there was one.</returns>
     public bool CancelGesture()
     {
-        if (_workbench is not { } workbench || !(_pressed || _placing || workbench.IsMoving || workbench.IsBending))
+        if (_workbench is not { } workbench || !(_pressed || _placing || workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
             return false;
         workbench.Cancel();
         EndGesture();
@@ -499,6 +575,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _workbench?.CancelMove();
         if (_bending)
             _workbench?.CancelBend();
+        if (_endHeld)
+            _workbench?.CancelEnd();
+        _endHeld = false;
         _partHeld = false;
         _bending = false;
         Effects.WireInProgress = null;

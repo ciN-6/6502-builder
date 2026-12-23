@@ -34,7 +34,7 @@ public sealed class DrawerTests
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
         Assert.True(drawers.Bottom.IsOpen);
 
-        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace], TabIds(drawers.Top));
         Assert.False(drawers.Top.IsOpen);
     }
 
@@ -212,6 +212,20 @@ public sealed class DrawerTests
     }
 
     [Fact]
+    public void A_layout_saved_with_the_programmer_s_old_face_loads_without_its_tab_and_keeps_the_other_panels()
+    {
+        var layout = new DrawerLayout([
+            DrawerState.Single(DrawerSide.Top, ["core.face.programmer", CorePanels.ArduinoMegaFace], "core.face.programmer", true, 300),
+        ]);
+
+        var drawers = AllCorePanelsShown(layout);
+
+        Assert.DoesNotContain("core.face.programmer", TabIds(drawers.Top));
+        Assert.Contains(CorePanels.ArduinoMegaFace, TabIds(drawers.Top));
+        Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Groups.Any(group => group.Panels.Contains("core.face.programmer")));
+    }
+
+    [Fact]
     public void A_layout_with_an_unknown_panel_id_loads_without_it_and_the_default_fills_the_gap()
     {
         var layout = new DrawerLayout([
@@ -227,7 +241,7 @@ public sealed class DrawerTests
         Assert.False(drawers.Right.IsOpen);
         Assert.Equal(500, drawers.Right.Size);
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
-        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace], TabIds(drawers.Top));
         Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Groups[0].Panels.Contains("some-mod.retired"));
     }
 
@@ -267,12 +281,13 @@ public sealed class DrawerTests
         drawers.OpenPanel(CorePanels.ArduinoMegaFace);
         drawers.HidePanel(CorePanels.ArduinoMegaFace);
 
-        Assert.Equal(CorePanels.ProgrammerFace, drawers.Top.ActiveTab?.Id);
+        Assert.Equal(CorePanels.ControlPanel, drawers.Top.ActiveTab?.Id);
         var top = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top);
-        Assert.Equal(CorePanels.ProgrammerFace, top.Groups[0].ActivePanel);
+        Assert.Equal(CorePanels.ControlPanel, top.Groups[0].ActivePanel);
 
-        drawers.HidePanel(CorePanels.ProgrammerFace);
-        drawers.HidePanel(CorePanels.ProgrammerFace);
+        drawers.HidePanel(CorePanels.ArduinoMegaFace);
+        drawers.HidePanel(CorePanels.ArduinoMegaFace);
+        drawers.HidePanel(CorePanels.ControlPanel);
 
         Assert.Empty(drawers.Top.Tabs);
         Assert.Null(drawers.Top.ActiveTab);

@@ -34,6 +34,16 @@
       <CoreModData Include="$(CoreModSource)sketches/**/*.ino" Folder="sketches/" />
     </ItemGroup>
 
+    <!-- A file the core mod no longer has leaves the output too: the mod loader would still load it. -->
+    <ItemGroup>
+      <CoreModExpected Include="@(CoreModFile->'$(CoreModDestination)%(Filename)%(Extension)')" />
+      <CoreModExpected Include="@(CoreModData->'$(CoreModDestination)%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" />
+      <CoreModCopied Include="$(CoreModDestination)**/*" />
+      <CoreModStale Include="@(CoreModCopied->'%(FullPath)')" />
+      <CoreModStale Remove="@(CoreModExpected->'%(FullPath)')" />
+    </ItemGroup>
+    <Delete Files="@(CoreModStale)" />
+
     <Copy SourceFiles="@(CoreModFile)" DestinationFolder="$(CoreModDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(CoreModData)" DestinationFiles="@(CoreModData->'$(CoreModDestination)%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
@@ -42,7 +52,12 @@
   <Target Name="PublishCoreMod" AfterTargets="Publish">
     <ItemGroup>
       <PublishedCoreModFile Include="$(OutDir)mods/core/**/*" />
+      <PublishedCoreModExpected Include="@(PublishedCoreModFile->'$(PublishDir)mods/core/%(RecursiveDir)%(Filename)%(Extension)')" />
+      <PublishedCoreModCopied Include="$(PublishDir)mods/core/**/*" />
+      <PublishedCoreModStale Include="@(PublishedCoreModCopied->'%(FullPath)')" />
+      <PublishedCoreModStale Remove="@(PublishedCoreModExpected->'%(FullPath)')" />
     </ItemGroup>
+    <Delete Files="@(PublishedCoreModStale)" />
     <Copy SourceFiles="@(PublishedCoreModFile)" DestinationFiles="@(PublishedCoreModFile->'$(PublishDir)mods/core/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

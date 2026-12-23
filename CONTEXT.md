@@ -317,7 +317,7 @@ A mode of the workbench: while the player holds Alt with the pointer on a wire, 
 _Avoid_: Trace alone (reserved for a Circuit board's tracks), highlight, probe
 
 **Cable**:
-A part like a wire with several conductors side by side, whose two ends are each a row of plugs; conductor *i* joins plug *i* of one end to plug *i* of the other, each into its own net, and never to its neighbours. It is drawn, bent and removed as one wire is, and its bends are shared by all its conductors.
+A part like a wire with several conductors side by side, whose two ends are each a row of plugs; conductor *i* joins plug *i* of one end to plug *i* of the other, each into its own net, and never to its neighbours. It is drawn, bent and removed as one wire is, and its bends are shared by all its conductors. Once placed, either of its ends can be moved.
 _Avoid_: Ribbon, bus, harness, connector, multi-wire
 
 **Circuit board**:

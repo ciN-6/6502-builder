@@ -84,7 +84,6 @@ public sealed class ViewMenuViewTests : IDisposable
         Assert.DoesNotContain(ids, id => id.StartsWith(CorePanels.DatasheetPrefix, StringComparison.Ordinal));
         Assert.Contains(CorePanels.OpcodeSheet, ids);
         Assert.DoesNotContain(CorePanels.ArduinoMegaFace, ids);
-        Assert.DoesNotContain(CorePanels.ProgrammerFace, ids);
         Assert.True(Line(CorePanels.Inventory).IsChecked);
         Assert.False(Line(CorePanels.Shop).IsChecked);
         Assert.Equal("Shop", ((ViewMenuItem)Line(CorePanels.Shop).DataContext!).Title.Text);

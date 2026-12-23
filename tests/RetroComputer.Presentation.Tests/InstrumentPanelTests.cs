@@ -70,7 +70,7 @@ public sealed class InstrumentPanelTests
         var console = Assert.Single(_career.Drawers.Bottom.Tabs);
         Assert.Equal(CorePanels.Console, console.Id);
         Assert.Same(_career.Console, console.Content);
-        Assert.Empty(_career.Drawers.Top.Tabs);
+        Assert.Equal([CorePanels.ControlPanel], _career.Drawers.Top.Tabs.Select(tab => tab.Id));
     }
 
     [Fact]
@@ -78,10 +78,10 @@ public sealed class InstrumentPanelTests
     {
         Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
         Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
-        Assert.Empty(_career.Drawers.Top.Tabs);
+        Assert.DoesNotContain(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
 
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
-        var face = Assert.Single(_career.Drawers.Top.Tabs);
+        var face = Assert.Single(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Assert.Equal(CorePanels.ArduinoMegaFace, face.Id);
         Assert.Same(_career.ArduinoFace, face.Content);
         Assert.False(_career.Drawers.Top.IsOpen);
@@ -119,7 +119,7 @@ public sealed class InstrumentPanelTests
         var face = _career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.ArduinoMegaFace);
         _career.Drawers.Right.SelectTabCommand.Execute(face);
         Assert.Same(face, _career.Drawers.Right.ActiveTab);
-        Assert.Empty(_career.Drawers.Top.Tabs);
+        Assert.Equal([CorePanels.ControlPanel], _career.Drawers.Top.Tabs.Select(tab => tab.Id));
     }
 
     [Fact]
@@ -128,18 +128,17 @@ public sealed class InstrumentPanelTests
         Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
         Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
-        Assert.Single(_career.Drawers.Top.Tabs);
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace], _career.Drawers.Top.Tabs.Select(tab => tab.Id));
 
         Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
         Workbench.RemoveSelected();
         Frame();
         Frame();
-        Assert.Empty(_career.Drawers.Top.Tabs);
-        Assert.Null(_career.Drawers.Top.ActiveTab);
+        Assert.Equal([CorePanels.ControlPanel], _career.Drawers.Top.Tabs.Select(tab => tab.Id));
+        Assert.Equal(CorePanels.ControlPanel, _career.Drawers.Top.ActiveTab?.Id);
 
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
-        var face = Assert.Single(_career.Drawers.Top.Tabs);
-        Assert.Equal(CorePanels.ArduinoMegaFace, face.Id);
+        var face = Assert.Single(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Assert.Same(_career.ArduinoFace, face.Content);
     }
 
@@ -151,8 +150,8 @@ public sealed class InstrumentPanelTests
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
         Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && item.IsOpen);
 
-        Assert.Single(_career.Drawers.Top.Tabs).CloseCommand.Execute(null);
-        Assert.Empty(_career.Drawers.Top.Tabs);
+        _career.Drawers.ClosePanel(CorePanels.ArduinoMegaFace);
+        Assert.DoesNotContain(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && !item.IsOpen);
 
         Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
@@ -162,7 +161,7 @@ public sealed class InstrumentPanelTests
         Assert.DoesNotContain(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace);
 
         Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
-        Assert.Empty(_career.Drawers.Top.Tabs);
+        Assert.DoesNotContain(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && !item.IsOpen);
     }
 

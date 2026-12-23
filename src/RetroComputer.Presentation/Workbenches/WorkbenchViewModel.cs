@@ -64,6 +64,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>The part placed being moved, while it is.</summary>
     private MoveGesture? _move;
+
+    /// <summary>The cable's end being moved, while it is.</summary>
+    private EndGesture? _end;
     private long _topologyVersion = -1;
     private Topology _topology = null!;
     private PaintPoint? _tracedAt;
@@ -188,7 +191,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _nextPlacedId = Math.Max(_nextPlacedId, wire.Wire.Id + 1);
         _topology = topology;
         Layout = WorkbenchLayout.Of(topology);
-        Highlights = HighlightsOf(Highlighted);
+        Highlights = CurrentHighlights();
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
@@ -200,6 +203,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _move = Layout.Part(move.Part.Part.Part.Id) is { } part ? move with { Part = part } : null;
         if (_bend is { } bend)
             _bend = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == bend.Wire.Wire.Wire.Id) is { } wire ? bend with { Wire = wire } : null;
+        if (_end is { } end)
+            _end = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == end.Wire.Wire.Wire.Id) is { } cable ? end with { Wire = cable } : null;
         RefreshPreview();
         RefreshNetTrace();
     }
@@ -228,8 +233,28 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void Highlight(ReferenceTarget? target)
     {
         Highlighted = target;
-        Highlights = HighlightsOf(target);
+        Highlights = CurrentHighlights();
         Inventory.Highlight(target?.PartId);
+    }
+
+    private int? _highlightedPlacedId;
+
+    /// <summary>
+    /// A section of the Control panel pointed at, or left: highlights that one placed part on the workbench, the same
+    /// way a reference of an explanation does. <see langword="null"/> leaves none.
+    /// </summary>
+    public void HighlightPlaced(int? placedId)
+    {
+        _highlightedPlacedId = placedId;
+        Highlights = CurrentHighlights();
+    }
+
+    private WorkbenchHighlights CurrentHighlights()
+    {
+        var reference = HighlightsOf(Highlighted);
+        if (_highlightedPlacedId is not { } placedId || Layout.Part(placedId) is not { } part)
+            return reference;
+        return new WorkbenchHighlights([.. reference.Parts, part.Bounds], reference.Pins, reference.Labels);
     }
 
     private WorkbenchHighlights HighlightsOf(ReferenceTarget? target)
@@ -430,7 +455,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     private void RefreshPreview()
     {
-        var preview = PreviewOfBend() ?? PreviewOfMove() ?? PreviewInHand();
+        var preview = PreviewOfEnd() ?? PreviewOfBend() ?? PreviewOfMove() ?? PreviewInHand();
         if (preview is null || !preview.LooksLike(Preview))
             Preview = preview;
         IReadOnlyList<BendHandle> bends = _bend is { } bend ? bend.Shown : SelectedWire()?.Bends ?? [];
@@ -501,14 +526,17 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         List<(CircuitPoint Point, PaintPoint At)> plugs = [first];
         for (var k = 1; k < wanted; k++)
         {
-            var target = new PaintPoint(first.At.X + k * step.X, first.At.Y + k * step.Y);
-            if (Layout.ConnectionAt(target) is not { } plug || Math.Abs(plug.At.X - target.X) > 1 || Math.Abs(plug.At.Y - target.Y) > 1)
+            if (ConnectionExactlyAt(new PaintPoint(first.At.X + k * step.X, first.At.Y + k * step.Y)) is not { } plug)
                 break;
             plugs.Add(plug);
         }
 
         return new CableRow(plugs, wanted, orientation);
     }
+
+    /// <summary>The hole or free pin at <paramref name="target"/>, to the mil, if any.</summary>
+    private (CircuitPoint Point, PaintPoint At)? ConnectionExactlyAt(PaintPoint target) =>
+        Layout.ConnectionAt(target) is { } plug && Math.Abs(plug.At.X - target.X) <= 1 && Math.Abs(plug.At.Y - target.Y) <= 1 ? plug : null;
 
     private PlacementPreview PreviewCable(PartData data, PaintPoint at)
     {
@@ -683,7 +711,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// A double click on the wire selected: on its soft Bend, makes it a Corner; on a Corner, a soft Bend again, one point
     /// either way; elsewhere on the wire, adds a Corner there, in its place along the wire. One <see cref="BendWire"/> each.
-    /// A wire not selected takes nothing.
+    /// A wire not selected takes nothing, nor does the end of a wire of one conductor: a Corner there could not be dragged,
+    /// the end being taken first.
     /// </summary>
     /// <returns>Whether the wire selected was there; otherwise the double click is another gesture.</returns>
     public bool DoubleClickAt(PaintPoint at)
@@ -696,7 +725,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var bends = wire.Bends.ToList();
         if (BendAt(bends, at) is { } i)
             bends[i] = bends[i] with { Corner = !bends[i].Corner };
-        else if (wire.Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
+        else if (wire.Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils && !(wire.Conductors == 1 && EndUnder(wire, at, pins: true) is not null))
             bends.Insert(wire.Curve.SegmentNearest(at), new BendHandle(new PaintPoint(Math.Round(at.X), Math.Round(at.Y)), Corner: true));
         else
             return false;
@@ -821,6 +850,46 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// A part placed grabbed from outside the workbench, by its middle, such as the chip in a socket of the Control panel: from
+    /// here it follows the pointer, is previewed and dropped like any part grabbed by its body.
+    /// </summary>
+    /// <returns>Whether the part is placed.</returns>
+    public bool GrabPlaced(int placedId)
+    {
+        _move = null;
+        if (Layout.Part(placedId) is not { } part)
+            return false;
+        var middle = part.Bounds.Centre;
+        _move = new MoveGesture(part, middle, middle);
+        return true;
+    }
+
+    /// <summary>The part grabbed is over something that is not the workbench: nothing is previewed, and it still waits to be let go or cancelled.</summary>
+    public void ParkGrabbed()
+    {
+        if (_move is not { } move)
+            return;
+        _move = move with { At = move.From, Dragged = false };
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// The part grabbed let go over the socket of the placed part <paramref name="programmerId"/> in the Control panel: one
+    /// <see cref="MoveChipToProgrammer"/>. Nothing is sent when it is already in that socket; the logic thread refuses a part
+    /// that is not programmable, that does not fit or a socket that is taken, and the part stays where it was.
+    /// </summary>
+    public void DropGrabbedOnSocket(int programmerId)
+    {
+        if (_move is not { } move)
+            return;
+        _move = null;
+        RefreshPreview();
+        var placed = move.Part.Part.Part;
+        if (placed.Socket != programmerId)
+            Send(id => new MoveChipToProgrammer(id, placed.Id, programmerId));
+    }
+
     /// <summary>The part grabbed follows the pointer to <paramref name="at"/>: the placement preview shows where it would land.</summary>
     public void MoveGrabbedTo(PaintPoint at)
     {
@@ -858,10 +927,171 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins, target.Orientation));
     }
 
+    // ---- Moving an end of a wire placed. ----
+
+    /// <summary>Whether an end of a wire is held, by one of its plugs for a cable, to move it.</summary>
+    public bool IsMovingEnd => _end is not null;
+
+    /// <summary>Whether the end held is a cable's, which a double click leaves alone.</summary>
+    public bool IsMovingCableEnd => _end is { Wire.Conductors: > 1 };
+
+    /// <summary>
+    /// The pointer pressed on the workbench with the hand empty: takes the end of a wire under it. An end in a hole, and a
+    /// cable's end by any of its plugs, are taken whether or not the wire is selected; the end of a wire of one conductor
+    /// on a pin only when it is selected, a drag from the pin drawing another wire otherwise. The wire of one conductor
+    /// selected comes first, then, of several wires there, the one drawn last. Controls come first: the caller asks
+    /// <see cref="PressControl"/> before.
+    /// </summary>
+    /// <returns>Whether an end was taken; otherwise the press is another gesture.</returns>
+    public bool GrabEnd(PaintPoint at)
+    {
+        var selected = SelectedWire() is { Conductors: 1 } wire ? wire : null;
+        _end = selected is null ? null : EndUnder(selected, at, pins: true);
+        for (var i = Layout.Wires.Count - 1; i >= 0 && _end is null; i--)
+            _end = EndUnder(Layout.Wires[i], at, pins: Layout.Wires[i].Conductors > 1);
+        return _end is not null;
+    }
+
+    /// <summary>
+    /// The end of <paramref name="wire"/> whose plug is nearest <paramref name="at"/>, within reach of it, or
+    /// <see langword="null"/>; an end on pins only when <paramref name="pins"/> says so.
+    /// </summary>
+    private static EndGesture? EndUnder(LaidWire wire, PaintPoint at, bool pins)
+    {
+        EndGesture? found = null;
+        var best = WorkbenchLayout.ReachMils;
+        foreach (var side in (ReadOnlySpan<WireEndSide>)[WireEndSide.From, WireEndSide.To])
+        {
+            var end = side == WireEndSide.From ? wire.Wire.Wire.From : wire.Wire.Wire.To;
+            if (!pins && end.First.Hole is null)
+                continue;
+            var plugs = (side == WireEndSide.From ? wire.FromPlugs : wire.ToPlugs) ?? [];
+            for (var plug = 0; plug < plugs.Count; plug++)
+            {
+                var distance = Distance(plugs[plug], at);
+                if (distance > best)
+                    continue;
+                best = distance;
+                found = new EndGesture(wire, side, plug, end.Orientation, at);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>The plug grabbed follows the pointer to <paramref name="at"/>, its end with it: the preview shows where it would go.</summary>
+    public void DragEndTo(PaintPoint at)
+    {
+        if (_end is not { } end)
+            return;
+        _end = end with { At = at, Dragged = true };
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// The end grabbed let go at <paramref name="at"/>: one <see cref="MoveWireEnd"/> for a full row, which the logic thread
+    /// refuses if it is taken. Nothing is sent where there is no hole nor pin, or where the end was; a row that does not fit
+    /// is refused with its reason. An end never dragged was clicked: its wire is selected.
+    /// </summary>
+    public void DropEnd(PaintPoint at)
+    {
+        if (_end is not { } end)
+            return;
+        _end = null;
+        var wire = end.Wire.Wire.Wire;
+        if (!end.Dragged)
+        {
+            Selected = new WorkbenchItem(wire.Id, IsWire: true);
+            RefreshPreview();
+            return;
+        }
+
+        var (row, _) = TargetOf(end with { At = at });
+        RefreshPreview();
+        if (row is null)
+            return;
+        if (row.Plugs.Count < row.Wanted || row.Fault is not null)
+        {
+            _refused(new Message(row.Fault!));
+            return;
+        }
+
+        var moved = row.End;
+        if (moved != (end.Side == WireEndSide.From ? wire.From : wire.To))
+            Send(id => new MoveWireEnd(id, wire.Id, end.Side, moved));
+    }
+
+    /// <summary>Escape or a right click while an end is moved: the wire stays as it was, and nothing is sent.</summary>
+    public void CancelEnd()
+    {
+        if (_end is null)
+            return;
+        _end = null;
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// Where the plugs of the end grabbed would be, plug 1 first, the plug grabbed on the hole or pin under the pointer, or
+    /// under the pointer itself with none there; and the holes and pins they find, <see langword="null"/> with none under
+    /// the pointer.
+    /// </summary>
+    private (CableRow? Row, IReadOnlyList<PaintPoint> Plugs) TargetOf(EndGesture end)
+    {
+        var wanted = end.Wire.Conductors;
+        var step = end.Orientation.Rotate(new PaintPoint(Package.PinPitchMils, 0));
+        var under = Layout.ConnectionAt(end.At);
+        var anchor = under?.At ?? end.At;
+        var plugs = new PaintPoint[wanted];
+        List<(CircuitPoint Point, PaintPoint At)> found = [];
+        for (var k = 0; k < wanted; k++)
+        {
+            plugs[k] = new PaintPoint(anchor.X + (k - end.Plug) * step.X, anchor.Y + (k - end.Plug) * step.Y);
+            if (under is not null && ConnectionExactlyAt(plugs[k]) is { } plug)
+                found.Add(plug);
+        }
+
+        return (under is null ? null : new CableRow(found, wanted, end.Orientation), plugs);
+    }
+
+    private PlacementPreview? PreviewOfEnd()
+    {
+        if (_end is not { Dragged: true } end || !_parts.TryGet(end.Wire.Wire.Wire.PartId, out var part))
+            return null;
+        var wire = end.Wire.Wire.Wire;
+        var (row, plugs) = TargetOf(end);
+        var (first, last) = end.Side == WireEndSide.From ? (plugs, end.Wire.ToPlugs ?? []) : (end.Wire.FromPlugs ?? [], plugs);
+        var own = end.Side == WireEndSide.From ? wire.From : wire.To;
+
+        var holes = new List<PaintPoint>();
+        var taken = new List<PaintPoint>();
+        foreach (var (point, where) in row?.Plugs ?? [])
+        {
+            if (point.Hole is not { } hole)
+                continue;
+            holes.Add(where);
+            // The holes the end is in now are free for it; those of the other end are not.
+            if (Layout.IsTaken(point.PartId, hole) && !own.Plugs.Contains(point))
+                taken.Add(where);
+        }
+
+        List<PaintPoint> path = [first[0], .. end.Wire.Path.Skip(1).SkipLast(1), last[0]];
+        var blocked = taken.Count > 0 || row is null || row.Fault is not null;
+        return new PlacementPreview(part.Data, part.Data.Grade(wire.Grade), wire.Id, path[0], path, holes, taken, blocked,
+            Orientation: end.Orientation, FirstPlugs: first, LastPlugs: last,
+            Corners: [false, .. end.Wire.Bends.Select(bend => bend.Corner), false]);
+    }
+
+    /// <summary>
+    /// An end of a wire held: the wire, which end, the plug grabbed, the Orientation the end is turned to and where
+    /// the pointer is.
+    /// </summary>
+    private sealed record EndGesture(LaidWire Wire, WireEndSide Side, int Plug, Orientation Orientation, PaintPoint At, bool Dragged = false);
+
     // ---- Turning. ----
 
     /// <summary>
-    /// <c>R</c>, or Shift+<c>R</c> the other way: turns, in this order, the part in hand a quarter turn (not a part with two
+    /// <c>R</c>, or Shift+<c>R</c> the other way: turns, in this order, the cable's end being moved a quarter turn around the
+    /// plug grabbed, the part in hand a quarter turn (not a part with two
     /// leads nor a wire), the part placed being moved a quarter turn, or the part selected to the next Orientation it fits
     /// in. A part selected that fits in none stays as it is, and a message says so.
     /// </summary>
@@ -869,6 +1099,17 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void Turn(bool clockwise = true)
     {
         var step = clockwise ? 1 : -1;
+        if (_end is { } end)
+        {
+            // A wire of one conductor has no Orientation.
+            if (end.Wire.Conductors > 1)
+            {
+                _end = end with { Orientation = end.Orientation.Turned(step) };
+                RefreshPreview();
+            }
+            return;
+        }
+
         if (Inventory.InHand is { } item)
         {
             // A cable's end being placed is turned too, each end on its own; a wire of one conductor has no Orientation.
@@ -1211,9 +1452,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Remove(item);
     }
 
-    /// <summary>Escape: a wire being bent or a part being moved stays as it was; otherwise empties the hand and drops the selection.</summary>
+    /// <summary>Escape: a wire being bent, a cable's end or a part being moved stays as it was; otherwise empties the hand and drops the selection.</summary>
     public void Cancel()
     {
+        if (_end is not null)
+        {
+            CancelEnd();
+            return;
+        }
         if (_bend is not null)
         {
             CancelBend();
@@ -1304,7 +1550,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// The player asks to undo the last change to the build: an <see cref="Game.Logic.Undo"/> goes to the logic thread, which
     /// does nothing when there is none. The hand stays as it is, a part in it included.
-    /// During a gesture of the view model's (a part moved, a Bend dragged, a wire started with its first end planted), the
+    /// During a gesture of the view model's (a part moved, a Bend or a cable's end dragged, a wire started with its first end planted), the
     /// undo cancels the gesture as Escape does, and stops there: nothing is sent.
     /// </summary>
     public void Undo(bool buyMissing = false)
@@ -1318,8 +1564,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Send(id => new Undo(id, buyMissing));
     }
 
-    /// <summary>Whether a part is being moved, a Bend dragged or a wire started: what an undo cancels instead of undoing.</summary>
-    public bool IsGestureUnderway => _move is not null || _bend is not null || _firstEnd is not null;
+    /// <summary>Whether a part is being moved, a Bend or a cable's end dragged, or a wire started: what an undo cancels instead of undoing.</summary>
+    public bool IsGestureUnderway => _move is not null || _bend is not null || _end is not null || _firstEnd is not null;
 
     /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
     public void Redo(bool buyMissing = false)
@@ -1334,6 +1580,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private void Send(Func<long, Command> command) => _channels.Send(command);
 
     private int NextPlacedId() => _nextPlacedId++;
+
+    /// <summary>An id for a part placed by a command sent from outside the workbench, such as the Control panel's socket.</summary>
+    public int ReservePlacedId() => NextPlacedId();
 
     private bool Exists(WorkbenchItem item) =>
         item.IsWire ? Layout.Wires.Any(wire => wire.Wire.Wire.Id == item.PlacedId) : Layout.Part(item.PlacedId) is not null;

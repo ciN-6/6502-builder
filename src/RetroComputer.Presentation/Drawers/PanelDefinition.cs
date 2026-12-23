@@ -3,8 +3,7 @@ using RetroComputer.Game.Drawers;
 namespace RetroComputer.Presentation.Drawers;
 
 /// <summary>
-/// A panel a drawer can hold as a tab: a panel of the desktop, or the enlarged face of an instrument or
-/// of the programmer.
+/// A panel a drawer can hold as a tab: a panel of the desktop, or the enlarged face of an instrument.
 /// </summary>
 /// <param name="Id">
 /// Stable: the career saves the layout under it, so renaming it ships with a migration (ADR-0005, ADR-0011).

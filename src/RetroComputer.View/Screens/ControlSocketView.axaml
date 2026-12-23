@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:views="using:RetroComputer.View.Screens"
+             x:Class="RetroComputer.View.Screens.ControlSocketView"
+             x:DataType="panels:ControlSocketViewModel">
+
+  <!-- The socket of a part in the Control panel: the ZIF socket with its two rows of contacts and, when it holds one, the chip
+       lying in it, named; under them the two buttons. A part in hand clicked on the socket goes in it, and so does a part dragged
+       to it; the chip is dragged out to the workbench. -->
+  <UserControl.Styles>
+    <Style Selector="Border.contact">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="Margin" Value="5,0" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="12,4" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="6" Margin="0,0,0,6">
+    <Border x:Name="Socket" Background="{StaticResource InputBackgroundBrush}" BorderBrush="{StaticResource NewFrameBrush}" BorderThickness="2"
+            Padding="10,6" HorizontalAlignment="Left">
+      <Grid RowDefinitions="Auto,Auto,Auto">
+        <ItemsControl ItemsSource="{x:Static views:ControlSocketView.ContactRow}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="contact" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border x:Name="Chip" Grid.Row="1" Height="34" Margin="0,4" Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}"
+                BorderThickness="1" IsVisible="{Binding HasChip}">
+          <TextBlock Text="{Binding ChipName.Text, FallbackValue=''}" Foreground="{StaticResource TextBrush}" look:PixelFont.BaseSize="16"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <Border Grid.Row="1" Height="34" Margin="0,4" IsVisible="{Binding IsEmpty}" />
+        <ItemsControl Grid.Row="2" ItemsSource="{x:Static views:ControlSocketView.ContactRow}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="contact" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </Border>
+    <TextBlock x:Name="StatusText" Foreground="{StaticResource TextBrush}" look:PixelFont.BaseSize="16" TextWrapping="Wrap" Text="{Binding Status.Text}" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button x:Name="ReadButton" Content="{l:T core.ui.controls.socket.read}" Command="{Binding ReadChipCommand}" look:PixelFont.BaseSize="16" />
+      <Button x:Name="WriteButton" Content="{l:T core.ui.controls.socket.write}" Command="{Binding WriteChipCommand}" look:PixelFont.BaseSize="16" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

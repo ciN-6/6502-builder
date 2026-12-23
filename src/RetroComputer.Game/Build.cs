@@ -146,11 +146,11 @@ public sealed partial class Build
     /// <summary>Gives a wire other bends, keeping its id, its grade and its ends.</summary>
     internal void Bend(int wireId, IReadOnlyList<WorkbenchPoint> bends) => Reshape(_wires[wireId] with { Bends = [.. bends] });
 
-    /// <summary>Puts a wire in another shape, keeping its id and its grade: other bends, or ends turned with their part.</summary>
+    /// <summary>Puts a wire in another shape, keeping its id and its grade: other bends, ends turned with their part, or an end moved.</summary>
     internal void Reshape(PlacedWire after)
     {
         var before = _wires[after.Id];
-        _wires[after.Id] = after;
+        PutShape(after);
         NoteBent(before, after);
     }
 

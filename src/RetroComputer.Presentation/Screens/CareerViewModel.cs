@@ -61,7 +61,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
             dynamic: new DynamicPanels(DefineDatasheet, DatasheetContent));
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.OpcodeSheet])
+        foreach (var id in (string[])[CorePanels.ControlPanel, CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.OpcodeSheet])
             Drawers.MakeAvailable(id);
         Drawers.LayoutChanged += OnLayoutChanged;
         Drawers.DatasheetsChanged += OnDatasheetsChanged;
@@ -83,6 +83,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
+        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced, Workbench.Inventory, Workbench.ReservePlacedId);
+        Drawers.SetPanelContent(CorePanels.ControlPanel, ControlPanel);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsPowered))
+                ControlPanel.OnPowerChanged();
+        };
         Shop = new ShopViewModel(parts, _techs, localizer, _channels);
         Drawers.SetPanelContent(CorePanels.Shop, Shop);
         Instruction = new InstructionPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
@@ -107,13 +114,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
-        ProgrammerFace = new ProgrammerFaceViewModel(_channels, localizer);
-        Drawers.SetPanelContent(CorePanels.ProgrammerFace, ProgrammerFace);
         Workbench.DatasheetRequested += OnDatasheetRequested;
         Workbench.Inventory.DatasheetRequested += OnDatasheetRequested;
         Shop.DatasheetRequested += OnDatasheetRequested;
         Instruction.DatasheetRequested += OnDatasheetRequested;
     }
+
+    /// <summary>The Control panel, in the top drawer: the power switch and what the parts placed offer to operate by hand.</summary>
+    public ControlPanelViewModel ControlPanel { get; }
 
     /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
     public ShopViewModel Shop { get; }
@@ -138,9 +146,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Arduino Mega's face, in the top drawer.</summary>
     public ArduinoFaceViewModel ArduinoFace { get; }
-
-    /// <summary>The programmer's face, in the top drawer: its socket and its two buttons.</summary>
-    public ProgrammerFaceViewModel ProgrammerFace { get; }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
@@ -266,7 +271,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
-        ProgrammerFace.OnSnapshot(snapshot);
+        ControlPanel.OnSnapshot(snapshot);
     }
 
     /// <summary>The undo and redo buttons and their tooltips, as the undo summary changes.</summary>
@@ -600,7 +605,6 @@ public sealed partial class CareerViewModel : ScreenViewModel
         OpcodeSheet.Dispose();
         TechTree.Dispose();
         Console.Dispose();
-        ProgrammerFace.Dispose();
         _mainMenu();
     }
 }
