@@ -1,0 +1,105 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using RetroComputer.Game.Logic;
+using RetroComputer.Presentation.Localization;
+
+namespace RetroComputer.Presentation.Panels;
+
+/// <summary>
+/// The Control panel: the power switch first, then one section for each placed part that has a control, in the order the
+/// parts were placed. A part gets its section from what its data declares (<c>PartData.Controls</c>), a mod's part included:
+/// nothing here names a part.
+/// </summary>
+public sealed class ControlPanelViewModel : ObservableObject, IDisposable
+{
+    private readonly ViewChannels _channels;
+    private readonly Localizer _localizer;
+    private readonly Func<bool> _isPowered;
+    private readonly Action<bool> _setPowered;
+    private readonly Action<int?> _highlight;
+    private long _topologyVersion = -1;
+
+    /// <param name="channels">The three channels to the logic thread.</param>
+    /// <param name="localizer">Translates the names.</param>
+    /// <param name="isPowered">Whether the workbench is powered, as the top bar's switch says.</param>
+    /// <param name="setPowered">Switches the workbench, as the top bar's switch does.</param>
+    /// <param name="highlight">Highlights a placed part on the workbench while its section is pointed at.</param>
+    public ControlPanelViewModel(ViewChannels channels, Localizer localizer, Func<bool> isPowered, Action<bool> setPowered, Action<int?> highlight)
+    {
+        _channels = channels;
+        _localizer = localizer;
+        _isPowered = isPowered;
+        _setPowered = setPowered;
+        _highlight = highlight;
+    }
+
+    /// <summary>The power switch, the same as the top bar's: both show the state of the workbench.</summary>
+    public bool IsPowered
+    {
+        get => _isPowered();
+        set => _setPowered(value);
+    }
+
+    /// <summary>The top bar's switch changed: this one shows it too.</summary>
+    internal void OnPowerChanged() => OnPropertyChanged(nameof(IsPowered));
+
+    /// <summary>The sections after the power switch, in the order the parts were placed.</summary>
+    public ObservableCollection<ControlSectionViewModel> Sections { get; } = [];
+
+    /// <summary>A snapshot: sections follow the parts placed when the build changes, and their values follow every one.</summary>
+    public void OnSnapshot(Snapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var topology = snapshot.Topology;
+        var changed = topology.Version != _topologyVersion;
+        _topologyVersion = topology.Version;
+
+        var wanted = topology.Parts
+            .Where(part => part.Standing == PartStanding.Installed && part.Data.Controls.Count > 0)
+            .OrderBy(part => part.Part.Id)
+            .ToList();
+
+        if (changed)
+            Synchronize(wanted);
+        foreach (var part in wanted)
+        {
+            var section = Sections.FirstOrDefault(section => section.PlacedId == part.Part.Id);
+            section?.OnSnapshot(snapshot, part);
+        }
+    }
+
+    private void Synchronize(List<TopologyPart> wanted)
+    {
+        for (var i = Sections.Count - 1; i >= 0; i--)
+        {
+            if (wanted.All(part => part.Part.Id != Sections[i].PlacedId))
+            {
+                Sections[i].Dispose();
+                Sections.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var existing = Sections.FirstOrDefault(section => section.PlacedId == wanted[i].Part.Id);
+            if (existing is null)
+                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight));
+            else if (Sections.IndexOf(existing) != i)
+                Sections.Move(Sections.IndexOf(existing), i);
+        }
+
+        foreach (var group in Sections.GroupBy(section => section.PartId))
+        {
+            var count = group.Count();
+            var number = 1;
+            foreach (var section in group)
+                section.Numbered(count > 1 ? number++ : null);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var section in Sections)
+            section.Dispose();
+    }
+}

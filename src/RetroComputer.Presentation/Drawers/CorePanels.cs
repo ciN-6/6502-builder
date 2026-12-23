@@ -17,6 +17,9 @@ public static class CorePanels
     /// <summary>The Editor's Assembly tab: not a panel of its own, but a tech opens it as one, by this id.</summary>
     public const string EditorAssembly = "core.editor.assembly";
     public const string Console = "core.console";
+
+    /// <summary>The Control panel: what the player operates by hand on the workbench, there from the start of a career.</summary>
+    public const string ControlPanel = "core.control-panel";
     public const string ArduinoMegaFace = "core.face.arduino-mega";
     public const string ProgrammerFace = "core.face.programmer";
 
@@ -38,6 +41,7 @@ public static class CorePanels
         new(Datasheet, "core.ui.panel.datasheet", DrawerSide.Right),
         new(OpcodeSheet, "core.ui.panel.opcode-sheet", DrawerSide.Right),
         new(Console, "core.ui.panel.console", DrawerSide.Bottom),
+        new(ControlPanel, "core.ui.panel.control-panel", DrawerSide.Top),
         new(ArduinoMegaFace, "core.ui.panel.arduino-mega", DrawerSide.Top),
         new(ProgrammerFace, "core.ui.panel.programmer", DrawerSide.Top),
     ];
