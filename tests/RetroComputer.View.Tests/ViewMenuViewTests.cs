@@ -72,6 +72,18 @@ public sealed class ViewMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_View_menu_of_the_top_bar_opens_on_a_click()
+    {
+        var menu = Find<MenuItem>(_window, "ViewMenu");
+        Assert.True(menu.IsEffectivelyEnabled, $"disabled; command={menu.Command}, toggle={menu.ToggleType}, lines={menu.ItemCount}");
+
+        Click(_window, menu);
+        Render();
+
+        Assert.True(menu.IsSubMenuOpen);
+    }
+
+    [AvaloniaFact]
     public void The_View_menu_lists_the_available_panels_with_the_open_ones_ticked()
     {
         Click(_window, CloseButton(Tab(Left, CorePanels.Shop)!));

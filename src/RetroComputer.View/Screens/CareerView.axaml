@@ -123,7 +123,7 @@
             <Menu VerticalAlignment="Center">
               <MenuItem x:Name="ViewMenu" Header="{l:T core.ui.career.view-menu}" ItemsSource="{Binding Drawers.ViewMenu}">
                 <MenuItem.Styles>
-                  <Style Selector="MenuItem" x:DataType="drawers:ViewMenuItem">
+                  <Style Selector="MenuItem &gt; MenuItem" x:DataType="drawers:ViewMenuItem">
                     <Setter Property="Header" Value="{Binding Title.Text}" />
                     <Setter Property="Command" Value="{Binding ChooseCommand}" />
                     <Setter Property="ToggleType" Value="CheckBox" />
@@ -135,7 +135,7 @@
               <MenuItem x:Name="DatasheetMenu" Header="{l:T core.ui.career.datasheet-menu}" ItemsSource="{Binding Datasheets.Menu}"
                         IsEnabled="{Binding Datasheets.HasParts}">
                 <MenuItem.Styles>
-                  <Style Selector="MenuItem" x:DataType="panels:DatasheetMenuItem">
+                  <Style Selector="MenuItem &gt; MenuItem" x:DataType="panels:DatasheetMenuItem">
                     <Setter Property="Header" Value="{Binding Name}" />
                     <Setter Property="Command" Value="{Binding ChooseCommand}" />
                     <Setter Property="ToggleType" Value="CheckBox" />
