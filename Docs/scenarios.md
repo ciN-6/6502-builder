@@ -109,6 +109,14 @@ The game departs from the video on purpose in the tech *Subroutines and the stac
 11. Add a clear-display instruction (`%00000001`) to the LCD init so a reset clears the screen before printing.
 12. Reassemble, burn, reseat the clock wire that fell out, and see each reset clear and reprint the message.
 
+The game departs from the video on purpose in the tech *RAM for the stack*:
+
+- **A gate of its own for CE** (step 4): a third 74HC1G00, or a free gate of the 74HC00 whose inputs the player frees first, in place of the video's third gate of the 74HC00. The reference build uses the single gate on a third breadboard, the most expensive case; the 74HC00 variant is tested too.
+- **The clock wire is not split** (step 5) and **no unused gate to tie high** (step 6): the clock reaches the gate and the VIA through two wires from the processor's PHI2, and the chip the player picks decides what is left over.
+- **The timing is explained, not simulated** (step 4): the text says why the clock goes into CE (the address must stay still during a write) and that the game does not simulate that delay, so CE on A15 alone works too and the tech can succeed that way. The video's "CS" is the sheet's CE; the text says so.
+- **No clear instruction and no clock wire to reseat** (steps 11 and 12): the clear-display instruction is already taught in *Hello, world! on one line*, and the tech succeeds on the subroutines seen on the bus and the whole message, about 67 seconds after the reset at 10 Hz.
+- **The return address is read at `$01FE` and `$01FF`** (steps 9 and 10), as in the video, but the addresses of the program are those of the game's listing (`$800F` for the first `jsr`, back at `$8012`), not the video's.
+
 ## Stage 8 — A real 1 MHz clock
 
 1. Use good breadboards, because cheap ones have weak contact springs that bend and stop gripping the wires.

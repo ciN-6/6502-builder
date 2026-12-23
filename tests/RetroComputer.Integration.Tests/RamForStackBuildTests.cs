@@ -7,7 +7,7 @@ using static RetroComputer.Integration.Tests.LcdTechBench;
 namespace RetroComputer.Integration.Tests;
 
 /// <summary>
-/// The AS6C62256 on a reference build of its own (<c>ReferenceBuilds/ram-for-stack</c>): the build of <em>Subroutines and the
+/// The AS6C62256 on a reference build of its own (<c>ReferenceBuilds/ram-for-stack-74hc00</c>, the variant of the build of <em>RAM for the stack</em> with a free gate of the 74HC00): the build of <em>Subroutines and the
 /// stack</em> with the RAM on a third breadboard, wired as the video does it: its address and data to the buses, OE to A14,
 /// WE to R/W, and CE to a free gate of the 74HC00, which makes NAND(A15 inverted, the clock). The real processor, the EEPROM,
 /// the 65C22 and the Arduino Mega run with it. Every run takes its Seed from the test and its time from a hand clock.
@@ -17,7 +17,7 @@ public sealed class RamForStackBuildTests : IDisposable
     private const int Cpu = 3, Ram = 96, Gates = 92, Arduino = 7, Eeprom = 90, Via = 94;
     private const int Seconds = 1, RamCe = 20, RamOe = 22, RamWe = 27;
     private static readonly int[] RamAddress = [10, 9, 8, 7, 6, 5, 4, 3, 25, 24, 21, 23, 2, 26, 1], RamData = [11, 12, 13, 15, 16, 17, 18, 19];
-    private const string Wired = "ram-for-stack";
+    private const string Wired = "ram-for-stack-74hc00";
 
     /// <summary>A <c>jsr</c> and its <c>rts</c>, the stack pointer set first, and a <c>nop</c> where the call returns to.</summary>
     private const string Program = """

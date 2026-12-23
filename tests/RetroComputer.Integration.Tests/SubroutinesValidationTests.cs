@@ -7,7 +7,7 @@ namespace RetroComputer.Integration.Tests;
 
 /// <summary>
 /// The Subroutines validation on the real processor and the Arduino Mega: the reference build of <em>Subroutines and the
-/// stack</em> with the AS6C62256 (<c>ram-for-stack</c>) and the same build without it, a program in the EEPROM, and a tech
+/// stack</em> with the AS6C62256 (<c>ram-for-stack-74hc00</c>) and the same build without it, a program in the EEPROM, and a tech
 /// of the test that waits for the validation. Every run takes its Seed from the test and its time from a hand clock.
 /// </summary>
 public sealed class SubroutinesValidationTests : IDisposable
@@ -21,7 +21,7 @@ public sealed class SubroutinesValidationTests : IDisposable
     private static readonly TechData Subroutines = new(
         TechId, "test.tech.subroutines", [], successConditions: [new SuccessCondition(ValidationId, "work-units-per-second", 0)]);
 
-    private readonly LcdTechBench _withRam = new("core.subroutines-and-stack", "ram-for-stack", LcdOnTheBuild.Eight2);
+    private readonly LcdTechBench _withRam = new("core.subroutines-and-stack", "ram-for-stack-74hc00", LcdOnTheBuild.Eight2);
     private readonly LcdTechBench _withoutRam = new("core.subroutines-and-stack", "subroutines-and-stack", LcdOnTheBuild.Eight2);
 
     public void Dispose()

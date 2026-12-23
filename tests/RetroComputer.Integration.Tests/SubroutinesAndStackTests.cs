@@ -42,6 +42,9 @@ public sealed class SubroutinesAndStackTests : IDisposable
 
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.subroutines-and-stack");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>RAM for the stack</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.ram-for-stack", "core.tech.ram-for-stack", Succeeded);
+
     [Fact]
     public void It_unlocks_once_Hello_world_on_two_lines_succeeds_pays_nothing_sells_nothing_and_asks_for_the_Stack_validation()
     {
@@ -202,7 +205,7 @@ public sealed class SubroutinesAndStackTests : IDisposable
         {
             var run = Play(null, seed, seconds: 3);
 
-            Assert.Equal([Succeeded], run.Events.OfType<TechSucceeded>());
+            Assert.Equal([Announced], run.Events.OfType<TechUnlocked>().Where(unlocked => unlocked.TechId == Announced.TechId));
             Assert.True(run.Career.RecordsOf(TechId).ContainsKey(new RecordId("core.stack", "work-units-per-second")));
             Assert.All(run.Screens, screen => Assert.Equal("", screen.Text.Replace("\n", "")));
             Assert.False(run.Missed);
@@ -222,7 +225,7 @@ public sealed class SubroutinesAndStackTests : IDisposable
             Assert.NotEqual(0x01FF, run.Cycles[call + 3].Address);
             Assert.Equal([0x8D, 0x8D], run.Cycles.Skip(rts + 3).Take(2).Select(cycle => cycle.Data));
             Assert.Equal(0x8D8D, run.Cycles[rts + 5].Address);
-            Assert.Empty(run.Events.OfType<TechSucceeded>());
+            Assert.DoesNotContain(run.Events.OfType<TechUnlocked>(), unlocked => unlocked.TechId == Announced.TechId);
             Assert.All(run.Screens, screen => Assert.Equal("", screen.Text.Replace("\n", "")));
             Assert.False(run.Missed);
         }
@@ -265,9 +268,10 @@ public sealed class SubroutinesAndStackTests : IDisposable
         }
         var (screens, played) = Watch(loop, clock, LcdOnTheBuild.Eight2, seconds: 20);
 
-        Assert.Equal([Succeeded], played.OfType<TechSucceeded>());
+        Assert.Equal([Announced], played.OfType<TechUnlocked>());
         Assert.All(screens, screen => Assert.Equal("", screen.Text.Replace("\n", "")));
-        Assert.Equal(money, career.Money.Cents);
+        // Nothing was bought; the 20 are what the unlocking of RAM for the stack pays.
+        Assert.Equal(money + 2000, career.Money.Cents);
         Assert.True(career.RecordsOf(TechId)[new RecordId("core.stack", "work-units-per-second")] > 0);
         Assert.Equal(0, career.Inventory.Count("core.programmer", null));
     }

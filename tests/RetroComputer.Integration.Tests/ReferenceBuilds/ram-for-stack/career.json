@@ -18,6 +18,7 @@
     "core.hard-wired-nop",
     "core.hello-one-line",
     "core.hello-two-lines",
+    "core.ram-for-stack",
     "core.rom-full-of-instructions",
     "core.subroutines-and-stack"
   ],
@@ -82,6 +83,18 @@
       "values": {
         "core.whole-message{message=\"Hello, \\nworld!\"}": {
           "work-units-per-second": 0.3125
+        }
+      }
+    },
+    "core.subroutines-and-stack": {
+      "met": {
+        "core.stack": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.stack": {
+          "work-units-per-second": 1.0
         }
       }
     }
