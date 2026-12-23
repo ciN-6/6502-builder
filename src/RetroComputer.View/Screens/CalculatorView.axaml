@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.CalculatorView"
@@ -9,34 +10,31 @@
        red border); the width, the reading and the operation above; the result and its flags C, Z, N, V below. -->
   <UserControl.Styles>
     <Style Selector="TextBox.value">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="MinHeight" Value="26" />
       <Setter Property="Padding" Value="6,3" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBox.value.invalid">
-      <Setter Property="BorderBrush" Value="#E04040" />
-      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{StaticResource TroubleFrameBrush}" />
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.flag">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="TextBlock.flag.set">
-      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
     </Style>
   </UserControl.Styles>
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="8">
-      <TextBlock Text="{l:T core.ui.panel.calculator}" FontSize="15" FontWeight="SemiBold" />
       <StackPanel Orientation="Horizontal" Spacing="8">
         <TextBlock Classes="label" Text="{l:T core.ui.calculator.width}" />
         <RadioButton x:Name="Bits8" GroupName="CalculatorWidth" Content="{l:T core.ui.calculator.bits-8}"
@@ -62,7 +60,7 @@
     <TextBox x:Name="ResultHex" Grid.Row="3" Grid.Column="2" Classes="value" Classes.invalid="{Binding Result.HexInvalid}" Text="{Binding Result.Hex, Mode=TwoWay}" IsReadOnly="True" />
     <TextBox x:Name="ResultDecimal" Grid.Row="3" Grid.Column="3" Classes="value" Classes.invalid="{Binding Result.DecimalInvalid}" Text="{Binding Result.Decimal, Mode=TwoWay}" IsReadOnly="True" />
       </Grid>
-      <TextBlock Classes="label" Text="{l:T core.ui.calculator.operation}" />
+      <look:SectionTitle Title="{l:T core.ui.calculator.operation}" />
       <ListBox x:Name="OperationList" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
@@ -71,7 +69,7 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="panels:CalculatorOperationItem">
-            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource MonospaceFont}" />
+            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource ReadingFont}" />
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

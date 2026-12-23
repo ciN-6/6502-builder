@@ -1,3 +1,4 @@
+using RetroComputer.View.Look;
 using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
@@ -29,12 +30,18 @@ public sealed class HexView : Control
     /// <summary>Where each part of a row starts, in characters: chip address, CPU address, first byte.</summary>
     private const int CpuColumn = 6, BytesColumn = 13;
 
-    private static readonly IBrush Text = Brushes.Gainsboro;
-    private static readonly IBrush Address = new SolidColorBrush(Color.Parse("#8A8F98"));
-    private static readonly IBrush CpuAddress = new SolidColorBrush(Color.Parse("#6A8FB8"));
-    private static readonly IBrush CursorFill = new SolidColorBrush(Color.Parse("#1E78E0"));
-    private static readonly IBrush CursorBlurred = new SolidColorBrush(Color.Parse("#3A3B40"));
-    private static readonly IBrush Pending = new SolidColorBrush(Color.Parse("#E0C060"));
+    /// <summary>The bytes are numbers of the code, and the addresses its labels.</summary>
+    public static IBrush ByteBrush => Roles.Of(PaletteRole.CodeNumber);
+
+    public static IBrush AddressBrush => Roles.Of(PaletteRole.CodeLabel);
+
+    private static IBrush Text => ByteBrush;
+    private static IBrush Address => AddressBrush;
+    private static IBrush Header => Roles.Of(PaletteRole.SecondaryText);
+    private static IBrush CpuAddress => AddressBrush;
+    private static IBrush CursorFill => Roles.Of(PaletteRole.Highlight);
+    private static IBrush CursorBlurred => Roles.Of(PaletteRole.SubtleBorder);
+    private static IBrush Pending => Roles.Of(PaletteRole.Accent);
 
     private readonly Typeface _typeface;
     private double _charWidth, _rowHeight;
@@ -48,7 +55,7 @@ public sealed class HexView : Control
 
     public HexView()
     {
-        var family = Application.Current?.TryFindResource("MonospaceFont", out var font) == true && font is FontFamily mono
+        var family = Application.Current?.TryFindResource("ReadingFont", out var font) == true && font is FontFamily mono
             ? mono
             : FontFamily.Default;
         _typeface = new Typeface(family);
@@ -56,6 +63,7 @@ public sealed class HexView : Control
         _charWidth = sample.WidthIncludingTrailingWhitespace;
         _rowHeight = Math.Ceiling(sample.Height + 2);
         ClipToBounds = true;
+        Roles.RedrawOnChange(this);
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 
@@ -139,10 +147,10 @@ public sealed class HexView : Control
         if (_editor is null) return;
 
         var y = Padding;
-        context.DrawText(Formatted(ChipHeader, Address), new Point(Padding, y));
-        context.DrawText(Formatted(CpuHeader, Address), new Point(Padding + CpuColumn * _charWidth, y));
+        context.DrawText(Formatted(ChipHeader, Header), new Point(Padding, y));
+        context.DrawText(Formatted(CpuHeader, Header), new Point(Padding + CpuColumn * _charWidth, y));
         var header = string.Join(' ', Enumerable.Range(0, EditorViewModel.BytesPerRow).Select(column => $"+{column}"));
-        context.DrawText(Formatted(header, Address), new Point(Padding + BytesColumn * _charWidth, y));
+        context.DrawText(Formatted(header, Header), new Point(Padding + BytesColumn * _charWidth, y));
         y += _rowHeight;
 
         foreach (var row in _editor.VisibleRows)

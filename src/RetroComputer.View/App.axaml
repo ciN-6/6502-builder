@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              xmlns:views="using:RetroComputer.View.Screens"
+             xmlns:look="using:RetroComputer.View.Look"
              x:Class="RetroComputer.View.App"
              RequestedThemeVariant="Dark">
 
@@ -16,33 +17,211 @@
   </Application.DataTemplates>
 
   <Application.Resources>
-    <SolidColorBrush x:Key="PanelBrush" Color="#1F1F22" />
+    <!-- One brush per role, coloured by code (PaletteBrushes) with the player's Palette, then changed in place. -->
+    <SolidColorBrush x:Key="PanelBackgroundBrush" />
+    <SolidColorBrush x:Key="TabBackgroundBrush" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" />
+    <SolidColorBrush x:Key="SubtleBorderBrush" />
+    <SolidColorBrush x:Key="FrameStrokeBrush" />
+    <SolidColorBrush x:Key="AccentBrush" />
+    <SolidColorBrush x:Key="TextBrush" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" />
+    <SolidColorBrush x:Key="OnAccentBrush" />
+    <SolidColorBrush x:Key="TroubleBackgroundBrush" />
+    <SolidColorBrush x:Key="TroubleFrameBrush" />
+    <SolidColorBrush x:Key="TroubleTextBrush" />
+    <SolidColorBrush x:Key="NewBackgroundBrush" />
+    <SolidColorBrush x:Key="NewFrameBrush" />
+    <SolidColorBrush x:Key="LinkBrush" />
+    <SolidColorBrush x:Key="SuccessBrush" />
+    <SolidColorBrush x:Key="HighlightBrush" />
+    <SolidColorBrush x:Key="StaleBackgroundBrush" />
+    <SolidColorBrush x:Key="SelectionBrush" />
+    <SolidColorBrush x:Key="DisabledTextBrush" />
+    <SolidColorBrush x:Key="ConsoleTextBrush" />
+    <SolidColorBrush x:Key="CodeMnemonicBrush" />
+    <SolidColorBrush x:Key="CodeOperandBrush" />
+    <SolidColorBrush x:Key="CodeLabelBrush" />
+    <SolidColorBrush x:Key="CodeDirectiveBrush" />
+    <SolidColorBrush x:Key="CodeNumberBrush" />
+    <SolidColorBrush x:Key="CodeStringBrush" />
+    <SolidColorBrush x:Key="CodeCommentBrush" />
     <SolidColorBrush x:Key="WorkbenchBrush" Color="#2A2B2E" />
-    <SolidColorBrush x:Key="EdgeBrush" Color="#3A3B40" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#E0C060" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#AAAAAA" />
-    <SolidColorBrush x:Key="StripBrush" Color="#26272B" />
-    <SolidColorBrush x:Key="TabHoverBrush" Color="#323338" />
-    <SolidColorBrush x:Key="TabActiveBrush" Color="#2C2D31" />
-    <SolidColorBrush x:Key="SelectionBrush" Color="#1E78E0" />
-    <SolidColorBrush x:Key="HighlightBrush" Color="#F0B030" />
-    <SolidColorBrush x:Key="AnnouncementBrush" Color="#1D2A3A" />
-    <SolidColorBrush x:Key="RefusalBrush" Color="#3A1F22" />
-    <SolidColorBrush x:Key="RefusalEdgeBrush" Color="#C0504D" />
-    <SolidColorBrush x:Key="DebtBrush" Color="#F06060" />
-    <SolidColorBrush x:Key="ConsoleBrush" Color="#33FF66" />
-    <SolidColorBrush x:Key="ArduinoBrush" Color="#00708A" />
-    <FontFamily x:Key="MonospaceFont">Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace</FontFamily>
+    <!-- Fields and lists: one line of 2 pixels under, square, in place of the theme's frame. -->
+    <Thickness x:Key="TextControlBorderThemeThickness">0,0,0,2</Thickness>
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+    <Thickness x:Key="ComboBoxBorderThemeThickness">0,0,0,2</Thickness>
+    <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
+    <x:Double x:Key="ScrollBarSize">8</x:Double>
+    <FontFamily x:Key="ReadingFont">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <!-- The thumb of a scroll bar takes a colour resource, not a brush: only a style reaches the palette's brush; its selector needs a pseudo-class, or a template binding wins. -->
+    <Style Selector="ScrollBar:vertical /template/ Thumb">
+      <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
+    </Style>
+    <Style Selector="ScrollBar:horizontal /template/ Thumb">
+      <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
+    </Style>
+    <!-- A sub-part or Section of a panel: a title, then a line of 2 pixels to the right edge. -->
+    <Style Selector="look|SectionTitle">
+      <Setter Property="Margin" Value="0,6,0,4" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="16"
+                       Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+            <Border x:Name="PART_Line" Grid.Column="1" Height="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                    Background="{StaticResource SubtleBorderBrush}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- Lists: bare rows, lighter under the pointer, the chosen one inverted. -->
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <!-- A table: its headers in the secondary text over a line of 2 pixels, no grid. -->
+    <Style Selector="Border.table-header">
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.table-header TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- A part of a list in hand or highlighted: a frame of 2 pixels and its symbol; bare otherwise. -->
+    <Style Selector="Border.list-row">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.list-row:pointerover">
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
+    </Style>
+    <Style Selector="Border.list-row.in-hand">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.list-row.highlighted">
+      <Setter Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
+    </Style>
+    <!-- The frame with a title in its top line: a Tab group's, and the popup's. -->
+    <Style Selector="look|TitledFrame">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border x:Name="PART_Frame" Margin="{TemplateBinding FrameMargin}" BorderThickness="2" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                    ClipToBounds="{TemplateBinding ClipToBounds}">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Border>
+            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" look:PixelFont.BaseSize="{TemplateBinding TitleSize}" Padding="4,0"
+                       Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <ContentPresenter x:Name="PART_Corner" Content="{TemplateBinding Corner}" Margin="0,0,8,0"
+                              HorizontalAlignment="Right" VerticalAlignment="Top" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="look|TitledFrame /template/ Border#PART_Frame">
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="look|TitledFrame /template/ TextBlock#PART_Title">
+      <Setter Property="Foreground" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
+    </Style>
+    <Style Selector="look|TitledFrame:accent /template/ Border#PART_Frame">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="look|TitledFrame:accent /template/ TextBlock#PART_Title">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <!-- Buttons, in one place: an outline of 2 pixels with no fill, square, in the pixel font. Inverted under the pointer, in the
+         accent when pressed or checked, in the disabled text and the subtle border, with no transparency, when disabled. -->
+    <Style Selector="Button, ToggleButton">
+      <Setter Property="look:PixelFont.BaseSize" Value="16" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Padding" Value="10,2" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:checked:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <!-- The button that answers first, such as Buy in the popup: the accent while it can be pressed. -->
+    <Style Selector="Button.primary:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
-    <Style Selector="TextBlock.check">
-      <Setter Property="Text" Value="✓" />
+    <Style Selector="look|Icon.check">
+      <Setter Property="Kind" Value="Check" />
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Boxes and round buttons are the common icon next to the content, in the text colour of the control. -->
+    <Style Selector="CheckBox">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="2">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <look:Icon Kind="Box" IsOn="{TemplateBinding IsChecked}" VerticalAlignment="Center" />
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                RecognizesAccessKey="True" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="2">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <look:Icon Kind="Radio" IsOn="{TemplateBinding IsChecked}" VerticalAlignment="Center" />
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                RecognizesAccessKey="True" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- The triangle of a list: the shape of IconKind.Down, as pixels of 2. -->
+    <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
+      <Setter Property="Data" Value="M0,4 H16 V6 H14 V8 H12 V10 H10 V12 H6 V10 H4 V8 H2 V6 H0 Z" />
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
     </Style>
     <!-- The header of a foldable Section of an explanation: a plain row, not a button. -->
     <Style Selector="Button.section-toggle">
@@ -50,15 +229,15 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0,2" />
     </Style>
-    <Style Selector="Button.section-toggle TextBlock.mark">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Style Selector="Button.section-toggle look|Icon.mark">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="Button.section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="views|TrialCells">
       <Setter Property="Full" Value="{StaticResource AccentBrush}" />
-      <Setter Property="Empty" Value="{StaticResource EdgeBrush}" />
+      <Setter Property="Empty" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
   </Application.Styles>
 </Application>

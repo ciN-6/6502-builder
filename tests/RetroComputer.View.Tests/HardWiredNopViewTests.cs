@@ -110,11 +110,11 @@ public sealed class HardWiredNopViewTests : IDisposable
         DrawWire(StripEnd("SOB"), Hole("tp3"));
         Assert.Equal(11, Workbench.Layout.Wires.Count);
 
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.SimulatedTime > 0);
 
         Assert.True(Career.IsPowered);
-        Assert.True(Find<ToggleSwitch>(_window, "PowerSwitch").IsChecked);
+        Assert.True(Find<ToggleButton>(_window, "PowerSwitch").IsChecked);
         Assert.True(Find<Button>(_window, "ReplaySameSeedButton").IsEffectivelyEnabled);
         Assert.Equal(NetValue.Strong1, _received.ValueAt(Cpu, Pin("VDD")));
         Assert.Equal(NetValue.Strong1, _received.ValueAt(Cpu, Pin("RDY")));

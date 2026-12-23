@@ -5,6 +5,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using RetroComputer.Presentation.Explanations;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View.Explanations;
 
@@ -16,9 +17,9 @@ namespace RetroComputer.View.Explanations;
 /// </summary>
 public sealed class ExplanationTextBlock : SelectableTextBlock
 {
-    private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
-    private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x2C, 0x2D, 0x31));
-    private static readonly IBrush ReferenceBrush = new SolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xFF));
+    private static FontFamily Monospace => Fonts.Reading;
+    private static IBrush CodeBackground => Roles.Of(PaletteRole.InputBackground);
+    private static IBrush ReferenceBrush => Roles.Of(PaletteRole.Link);
 
     private readonly List<(int Start, int End, ReferenceTarget Target)> _references = [];
     private readonly StringBuilder _text = new();

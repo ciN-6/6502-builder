@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -156,7 +157,7 @@ public sealed class Lcd8x2ViewTests : IDisposable
         var viewport = Find<Control>(window, "Viewport").Bounds;
         workbench.PanBy(viewport.Width / 2 - x, viewport.Height / 2 - y);
 
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(stopAt ?? (() => _screen.SimulatedTime > 0), seconds: 60);
         if (run)
             Run(workbench);

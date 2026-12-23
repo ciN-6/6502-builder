@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -79,7 +80,7 @@ public sealed class BlinkViewTests : IDisposable
         Assert.Equal("5 / 5", Find<TextBlock>(panel, "PointerCount").Text);
 
         // Switched on and reset, the program runs: the LEDs alternate, every other one lit.
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(() => _received.SimulatedTime > 0);
         var button = workbench.Layout.Part(Button)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
@@ -124,7 +125,7 @@ public sealed class BlinkViewTests : IDisposable
         var workbench = career.Workbench;
         Until(() => workbench.Layout.Parts.Count(part => part.Part.Part.PartId == Led.Data.Id) == 8);
 
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(() => _received.SimulatedTime > 0);
         var button = workbench.Layout.Part(Button)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));

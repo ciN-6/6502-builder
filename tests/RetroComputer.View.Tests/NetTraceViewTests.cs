@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -271,7 +272,7 @@ public sealed class NetTraceViewTests
         AltOn(Hole("h10"));
         var off = Trace;
 
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         Until(() => _channels.Sent.Any(command => command is SetPower { On: true }));
         Frames(3);
         AltOn(Hole("i10"));

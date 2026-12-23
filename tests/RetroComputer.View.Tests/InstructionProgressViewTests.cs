@@ -1,6 +1,8 @@
+using Avalonia.Controls.Primitives;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Avalonia;
+using RetroComputer.View.Look;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -84,7 +86,7 @@ public sealed class InstructionProgressViewTests : IDisposable
             if (e.Property == TrialCells.ProgressProperty)
                 shown.Add(e.GetNewValue<int>());
         };
-        Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
+        Click(Window, Find<ToggleButton>(Window, "PowerSwitch"));
         Until(() => shown.Count > 11, seconds: 20);
 
         // A work unit a millisecond: the eighth completes the trial, and the judge breaks the next one after three.
@@ -104,7 +106,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         Screenshots.Save(Window, "instruction-progress.png");
 
         // Switched off: the same cells, empty.
-        Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
+        Click(Window, Find<ToggleButton>(Window, "PowerSwitch"));
         Until(() => Cells.Progress == 0 && !Career.IsPowered);
         Assert.Equal((8, false), (Cells.Length, Cells.IsContinuous));
     }
@@ -118,7 +120,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         window.Show();
         Render();
         Assert.Same(CurrentApp.FindResource("AccentBrush"), cells.Full);
-        Assert.Same(CurrentApp.FindResource("EdgeBrush"), cells.Empty);
+        Assert.Same(CurrentApp.FindResource("SubtleBorderBrush"), cells.Empty);
 
         Assert.Equal([true, true, true, true, true, false, false, false], Enumerable.Range(0, 8).Select(i => IsFull(window, cells, cells.Cell(i).Center)));
 
@@ -143,7 +145,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         Open(trialLength: 1000);
 
         Assert.True(Cells.IsContinuous);
-        Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
+        Click(Window, Find<ToggleButton>(Window, "PowerSwitch"));
         Until(() => Cells.Progress > 3, seconds: 10);
         Assert.Equal(1000, Cells.Length);
     }
@@ -202,7 +204,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         Assert.DoesNotContain(line.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("record") && text.IsEffectivelyVisible);
 
         // The eighth millisecond completes the first trial: its record marks the validation and the tech, and says so.
-        Click(Window, Find<ToggleSwitch>(Window, "PowerSwitch"));
+        Click(Window, Find<ToggleButton>(Window, "PowerSwitch"));
         Until(() => Career.Instruction.Trials[0].IsMet, seconds: 20);
         Until(() => Career.Announcement.IsShown);
         Render();
@@ -217,11 +219,11 @@ public sealed class InstructionProgressViewTests : IDisposable
 
         // In the panel's list, the tech with a validation is marked; the one without none is not.
         var list = Find<ComboBox>(Window, "TechChoice");
-        Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("succeeded") && text.IsEffectivelyVisible);
+        Assert.Contains(list.GetVisualDescendants().OfType<Icon>(), text => text.Classes.Contains("succeeded") && text.IsEffectivelyVisible);
         list.IsDropDownOpen = true;
         Render();
         var marks = Enumerable.Range(0, 2).Select(index => list.ContainerFromIndex(index)!.GetVisualDescendants()
-            .OfType<TextBlock>().Single(text => text.Classes.Contains("succeeded")).IsEffectivelyVisible);
+            .OfType<Icon>().Single(text => text.Classes.Contains("succeeded")).IsEffectivelyVisible);
         Assert.Equal([true, false], marks);
         list.IsDropDownOpen = false;
 
@@ -230,7 +232,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         Until(() => Window.GetVisualDescendants().OfType<TechTreeView>().Any());
         Render();
         var tree = Window.GetVisualDescendants().OfType<TechTreeView>().Single();
-        var succeeded = tree.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("succeeded"));
+        var succeeded = tree.GetVisualDescendants().OfType<Icon>().Where(text => text.Classes.Contains("succeeded"));
         Assert.Equal([true, false], succeeded.Select(text => text.IsEffectivelyVisible));
         Screenshots.Save(Window, "tech-tree-succeeded.png");
     }
@@ -272,8 +274,8 @@ public sealed class InstructionProgressViewTests : IDisposable
     private Control TrialLine() =>
         Window.GetVisualDescendants().OfType<Control>().Single(control => control.Classes.Contains("trial"));
 
-    private static TextBlock Mark(Control line) =>
-        line.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("mark"));
+    private static Icon Mark(Control line) =>
+        line.GetVisualDescendants().OfType<Icon>().Single(text => text.Classes.Contains("mark"));
 
     private Control PartLine() =>
         Window.GetVisualDescendants().OfType<Control>().Single(control => control.Classes.Contains("part-to-place"));

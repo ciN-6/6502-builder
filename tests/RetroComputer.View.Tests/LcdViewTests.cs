@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -76,7 +77,7 @@ public sealed class LcdViewTests : IDisposable
         Until(() => workbench.Layout.Part(ResetButton) is not null && workbench.Layout.Part(Lcd) is not null && workbench.Layout.Part(Pot) is not null);
 
         // Switched on and reset, the program runs at 500 Hz and writes the text.
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(() => _screen.SimulatedTime > 0, seconds: 30);
         var button = workbench.Layout.Part(ResetButton)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));

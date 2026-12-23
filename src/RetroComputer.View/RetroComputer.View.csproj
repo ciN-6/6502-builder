@@ -14,6 +14,17 @@
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
   </ItemGroup>
 
+  <!-- The fonts, in the assembly (avares://RetroComputer.View/Assets/Fonts/...). Unscii 16 and Unscii 8 share a family name, so each has its folder. -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\**\*.ttf" />
+    <AvaloniaResource Include="Assets\Fonts\JetBrainsMono\OFL.txt" />
+  </ItemGroup>
+
+  <!-- The text of JetBrains Mono's licence (OFL 1.1) travels with the game, beside the executable. -->
+  <ItemGroup>
+    <None Include="Assets\Fonts\JetBrainsMono\OFL.txt" Link="licenses\JetBrainsMono-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>

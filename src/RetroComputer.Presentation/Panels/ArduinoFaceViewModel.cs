@@ -73,10 +73,12 @@ public sealed partial class FacePin(int number, string name) : ObservableObject
 
     /// <summary>Its level as the instrument reads it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHigh), nameof(IsLow))]
+    [NotifyPropertyChangedFor(nameof(IsHigh), nameof(IsLow), nameof(IsNotRead))]
     public partial PinLevel Level { get; set; }
 
     public bool IsHigh => Level == PinLevel.High;
 
     public bool IsLow => Level == PinLevel.Low;
+
+    public bool IsNotRead => Level == PinLevel.NotRead;
 }

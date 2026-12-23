@@ -606,4 +606,63 @@ public sealed class SaveFileTests : IDisposable
         foreach (var career in Directory.EnumerateFiles(_folder.Path, "career.json", SearchOption.AllDirectories))
             Assert.DoesNotContain("zoom", File.ReadAllText(career), StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void The_palette_makes_the_round_trip_and_is_atelier_when_absent()
+    {
+        Assert.Equal(GameSettings.DefaultPalette, _data.LoadSettings().Palette);
+        Assert.Equal("atelier", GameSettings.DefaultPalette);
+
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "language": "fr" }""");
+        Assert.Equal("atelier", _data.LoadSettings().Palette);
+
+        Assert.True(_data.SaveSettings(GameSettings.Default with { Palette = "c64" }));
+        Assert.Equal("c64", _data.LoadSettings().Palette);
+        Assert.Contains("\"palette\": \"c64\"", File.ReadAllText(_data.SettingsFile));
+        Assert.NotEqual(GameSettings.Default, GameSettings.Default with { Palette = "amber" });
+    }
+
+    [Fact]
+    public void A_blank_palette_in_the_settings_is_atelier_and_an_unknown_one_is_kept_for_the_presentation_to_resolve()
+    {
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "palette": "  " }""");
+        Assert.Equal("atelier", _data.LoadSettings().Palette);
+
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "palette": "mod.green" }""");
+        Assert.Equal("mod.green", _data.LoadSettings().Palette);
+    }
+
+    [Fact]
+    public void The_career_file_holds_no_palette()
+    {
+        _data.SaveSettings(GameSettings.Default with { Palette = "amber" });
+        foreach (var career in Directory.EnumerateFiles(_folder.Path, "career.json", SearchOption.AllDirectories))
+            Assert.DoesNotContain("palette", File.ReadAllText(career), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void The_display_makes_the_round_trip_and_is_the_window_when_absent_or_blank()
+    {
+        Assert.Equal("window", GameSettings.DefaultDisplay);
+        Assert.Equal("window", _data.LoadSettings().Display);
+
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "display": "  " }""");
+        Assert.Equal("window", _data.LoadSettings().Display);
+
+        Assert.True(_data.SaveSettings(GameSettings.Default with { Display = "fullscreen" }));
+        Assert.Equal("fullscreen", _data.LoadSettings().Display);
+        Assert.Contains("\"display\": \"fullscreen\"", File.ReadAllText(_data.SettingsFile));
+        Assert.NotEqual(GameSettings.Default, GameSettings.Default with { Display = "fullscreen" });
+    }
+
+    [Fact]
+    public void An_unknown_display_is_kept_for_the_presentation_to_resolve_and_the_career_file_holds_none()
+    {
+        _folder.Write("settings.json", """{ "schemaVersion": 1, "display": "mod.wide" }""");
+        Assert.Equal("mod.wide", _data.LoadSettings().Display);
+
+        _data.SaveSettings(GameSettings.Default with { Display = "fullscreen" });
+        foreach (var career in Directory.EnumerateFiles(_folder.Path, "career.json", SearchOption.AllDirectories))
+            Assert.DoesNotContain("display", File.ReadAllText(career), StringComparison.OrdinalIgnoreCase);
+    }
 }

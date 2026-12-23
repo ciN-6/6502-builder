@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game.Drawers;
 using RetroComputer.Presentation.Localization;
 
@@ -7,7 +8,7 @@ namespace RetroComputer.Presentation.Drawers;
 /// The four drawers around the workbench (ADR-0011) and the panels they hold. A panel appears only once
 /// <see cref="ShowPanel"/> is called for it, in the drawer the layout places it in.
 /// </summary>
-public sealed class DrawersViewModel
+public sealed class DrawersViewModel : ObservableObject
 {
     private readonly Localizer _localizer;
     private readonly PanelZooms _zooms;
@@ -39,7 +40,11 @@ public sealed class DrawersViewModel
         Bottom = new DrawerViewModel(arrangement[DrawerSide.Bottom]);
         All = [Left, Right, Top, Bottom];
         foreach (var drawer in All)
-            drawer.PropertyChanged += (_, _) => LayoutChanged?.Invoke(this, EventArgs.Empty);
+            drawer.PropertyChanged += (_, _) =>
+            {
+                LayoutChanged?.Invoke(this, EventArgs.Empty);
+                RefreshActivePanel();
+            };
     }
 
     /// <summary>
@@ -135,7 +140,28 @@ public sealed class DrawersViewModel
             : null;
 
     /// <summary>Makes the panel with this id the active one; <see langword="null"/> leaves none, as a click on the workbench does.</summary>
-    public void Activate(string? id) => _activeId = id;
+    public void Activate(string? id)
+    {
+        _activeId = id;
+        RefreshActivePanel();
+    }
+
+    private PanelViewModel? _announcedActive;
+
+    /// <summary>Tells the view when <see cref="ActivePanel"/> became another panel, or none: it frames the panel in the accent.</summary>
+    private void RefreshActivePanel()
+    {
+        var now = ActivePanel;
+        if (now == _announcedActive)
+            return;
+
+        if (_announcedActive is not null)
+            _announcedActive.IsActivePanel = false;
+        _announcedActive = now;
+        if (now is not null)
+            now.IsActivePanel = true;
+        OnPropertyChanged(nameof(ActivePanel));
+    }
 
     /// <summary>Whether the game knows a panel with this id.</summary>
     public bool Knows(string id) => _known.ContainsKey(id);

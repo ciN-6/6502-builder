@@ -2,6 +2,7 @@ using Avalonia.Media;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using RetroComputer.Modding;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View.Screens;
 
@@ -11,24 +12,24 @@ namespace RetroComputer.View.Screens;
 /// </summary>
 public sealed class SourceColorizer : DocumentColorizingTransformer
 {
-    private static readonly IReadOnlyDictionary<SegmentKind, IBrush> Brushes = new Dictionary<SegmentKind, IBrush>
+    private static readonly IReadOnlyDictionary<SegmentKind, PaletteRole> Roles = new Dictionary<SegmentKind, PaletteRole>
     {
-        [SegmentKind.Mnemonic] = new SolidColorBrush(Color.FromRgb(0x6C, 0xB6, 0xFF)),
-        [SegmentKind.Operand] = new SolidColorBrush(Color.FromRgb(0xD4, 0xD4, 0xD4)),
-        [SegmentKind.Label] = new SolidColorBrush(Color.FromRgb(0xE0, 0xC0, 0x60)),
-        [SegmentKind.Directive] = new SolidColorBrush(Color.FromRgb(0xC5, 0x86, 0xC0)),
-        [SegmentKind.Number] = new SolidColorBrush(Color.FromRgb(0xB5, 0xCE, 0xA8)),
-        [SegmentKind.String] = new SolidColorBrush(Color.FromRgb(0xCE, 0x91, 0x78)),
-        [SegmentKind.Comment] = new SolidColorBrush(Color.FromRgb(0x7F, 0x84, 0x8E)),
-        [SegmentKind.Error] = new SolidColorBrush(Color.FromRgb(0xF0, 0x70, 0x70)),
+        [SegmentKind.Mnemonic] = PaletteRole.CodeMnemonic,
+        [SegmentKind.Operand] = PaletteRole.CodeOperand,
+        [SegmentKind.Label] = PaletteRole.CodeLabel,
+        [SegmentKind.Directive] = PaletteRole.CodeDirective,
+        [SegmentKind.Number] = PaletteRole.CodeNumber,
+        [SegmentKind.String] = PaletteRole.CodeString,
+        [SegmentKind.Comment] = PaletteRole.CodeComment,
+        [SegmentKind.Error] = PaletteRole.TroubleText,
     };
 
-    private static readonly TextDecorationCollection ErrorUnderline =
+    private static TextDecorationCollection ErrorUnderline() =>
     [
         new TextDecoration
         {
             Location = TextDecorationLocation.Underline,
-            Stroke = new SolidColorBrush(Color.FromRgb(0xF0, 0x50, 0x50)),
+            Stroke = Look.Roles.Of(PaletteRole.TroubleText),
             StrokeThickness = 1.5,
         },
     ];
@@ -40,7 +41,7 @@ public sealed class SourceColorizer : DocumentColorizingTransformer
     public IReadOnlyList<(int Line, int Column, int Length)> Errors { get; set; } = [];
 
     /// <summary>The brush a kind of segment is drawn with.</summary>
-    public static IBrush BrushOf(SegmentKind kind) => Brushes[kind];
+    public static IBrush BrushOf(SegmentKind kind) => Look.Roles.Of(Roles[kind]);
 
     protected override void ColorizeLine(DocumentLine line)
     {
@@ -48,14 +49,14 @@ public sealed class SourceColorizer : DocumentColorizingTransformer
         {
             if (segment.Line == line.LineNumber && Span(line, segment.Column, segment.Length) is { } span)
             {
-                var brush = Brushes[segment.Kind];
+                var brush = BrushOf(segment.Kind);
                 ChangeLinePart(span.Start, span.End, element => element.TextRunProperties.SetForegroundBrush(brush));
             }
         }
         foreach (var (lineNumber, column, length) in Errors)
         {
             if (lineNumber == line.LineNumber && Span(line, column, length) is { } span)
-                ChangeLinePart(span.Start, span.End, element => element.TextRunProperties.SetTextDecorations(ErrorUnderline));
+                ChangeLinePart(span.Start, span.End, element => element.TextRunProperties.SetTextDecorations(ErrorUnderline()));
         }
     }
 
