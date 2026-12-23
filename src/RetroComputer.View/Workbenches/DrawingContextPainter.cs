@@ -15,7 +15,7 @@ namespace RetroComputer.View.Workbenches;
 /// <c>Render</c>: no draw list of its own, since the compositor keeps each control's drawing until it is
 /// invalidated. Brushes and pens are immutable and cached for the whole application.
 /// </summary>
-internal sealed class DrawingContextPainter(DrawingContext context, Localizer localizer) : IOrientedTextPainter
+internal sealed class DrawingContextPainter(DrawingContext context, Localizer localizer, FontFamily font) : IOrientedTextPainter
 {
     private static readonly ConcurrentDictionary<PaintColor, ImmutableSolidColorBrush> Brushes = new();
     private static readonly ConcurrentDictionary<PaintStroke, ImmutablePen> Pens = new();
@@ -77,7 +77,7 @@ internal sealed class DrawingContextPainter(DrawingContext context, Localizer lo
     public void Text(PaintText text, PaintPoint at, double size, PaintColor colour, TextAlignment alignment = TextAlignment.Left)
     {
         var shown = text.IsKey ? localizer.Format(new Message(text.Text, [.. text.Arguments.Select(ToMessageArgument)])) : text.Text;
-        var formatted = new FormattedText(shown, localizer.Culture, FlowDirection.LeftToRight, Typeface.Default, size, Brush(colour));
+        var formatted = new FormattedText(shown, localizer.Culture, FlowDirection.LeftToRight, new Typeface(font), size, Brush(colour));
         var x = alignment switch
         {
             TextAlignment.Centre => at.X - formatted.Width / 2,
