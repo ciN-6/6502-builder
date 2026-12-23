@@ -96,18 +96,18 @@ public sealed class ControlPanelViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_career_saved_with_the_old_top_drawer_gets_the_panel_at_the_end_of_it_and_still_shows_its_own_tab()
+    public void A_career_saved_with_the_old_top_drawer_gets_the_panel_at_the_end_of_it_and_drops_the_programmer_s_tab()
     {
         var layout = _career.Drawers.ToLayout();
         var old = new DrawerLayout([.. layout.Drawers.Select(drawer => drawer.Side != DrawerSide.Top ? drawer : drawer with
         {
-            Groups = [new TabGroupState([CorePanels.ArduinoMegaFace], CorePanels.ArduinoMegaFace, 1)],
+            Groups = [new TabGroupState([CorePanels.ArduinoMegaFace, "core.face.programmer"], "core.face.programmer", 1)],
         })]);
 
         var rearranged = _career.Drawers.Rearranged(old);
 
         Assert.Equal([CorePanels.ControlPanel], rearranged.Top.Tabs.Select(tab => tab.Id));
-        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ControlPanel, CorePanels.ProgrammerFace], rearranged.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top).Groups[0].Panels);
+        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ControlPanel], rearranged.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top).Groups[0].Panels);
     }
 
     [AvaloniaFact]
