@@ -1,6 +1,6 @@
 # Roadmap
 
-The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 is cut into implementation issues; the milestones after it are only sketched and are cut when their turn comes.
+The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 to M3 are done, so stages 1 to 7 are playable (there is no stage 6 transcript); the milestones after them are only sketched and are cut when their turn comes.
 
 Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://github.com/ciN-6/6502-builder/issues/44); the reasons live in its tickets, named below. The architecture it builds on is `Docs/architecture.md`, its words `CONTEXT.md`, its reasons `Docs/adr/`.
 
@@ -11,10 +11,10 @@ Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://gith
 - **An instrument or a grade arrives with the first stage that uses it.**
 - **Vertical slices, not layers.** Inside a milestone, a part is one issue that crosses every layer: data and class in `core`, engine if needed, rules, view model, view, persistence, integration test. Too big for one session, it splits into "logic" then "view", the view blocked by the logic. Ticket: [Ordre des tranches et pistes de M1](https://github.com/ciN-6/6502-builder/issues/49).
 - **One GitHub Milestone per milestone.** Its issues are written in French, labelled `ready-for-agent`, test-first (`tdd`), and linked by native dependencies.
-- **Commitment.** The order is firm through M4 (M2, M3, Blueprints, M4); after that the list is indicative and reviewed at the end of each milestone.
-- **Releases.** M1 publishes builds but no tag. The first `v*` tag closes M2 and opens early access; from it on, every save format change ships with a migration (`AGENTS.md`, ADR-0005).
+- **Commitment.** The order is firm through M4 (Blueprints, then M4); after that the list is indicative and reviewed at the end of each milestone.
+- **Releases.** M1 publishes builds but no tag. The first `v*` tag opens early access; it was to close M2 and is not placed yet (see *Left over from M1 to M3*). From it on, every save format change ships with a migration (`AGENTS.md`, ADR-0005).
 
-## M1 — From the bare processor to assembly (stages 1 to 3)
+## M1 — From the bare processor to assembly (stages 1 to 3) — done
 
 [GitHub Milestone M1](https://github.com/ciN-6/6502-builder/milestone/1).
 
@@ -92,17 +92,24 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 
 ## After M1
 
-Sketched only. Each milestone lists the decisions to take before cutting it into issues.
+M2 and M3 are done; the rest is sketched only. Each milestone lists the decisions to take before cutting it into issues.
 
-### M2 — Hello, world on an LCD (stage 4)
+### M2 — Hello, world on an LCD (stage 4) — done
 
-**Delivers.** The two character LCDs, the 8×1 then the 8×2, and the contrast potentiometer ([Milestone M2](https://github.com/ciN-6/6502-builder/milestone/2); sub-issues of [#276](https://github.com/ciN-6/6502-builder/issues/276): #277 analog nets, #278 analog LED, #279 potentiometer, #280 and #281 parts that burn out, #282 the 8×1 controller, #283 the 8×1 on the workbench, #284 the 8×2 and its backlight, #285 to #289 the validations and the two techs). *Built: the parts, the parts that burn out, the validations and the two techs, Hello, world! on one line (`core.hello-one-line`, the 8×1, the message scrolls) then Hello, world! on two lines (`core.hello-two-lines`, the 8×2, the message whole), written in English and in French.* **Orders and customers**: the product workbench, delivery and verdict; the first order asks for a display that shows a given message. **Parts that burn out** from excess current (an LED or a backlight without its resistor). **First sounds** (crackle, hum). **French**, the second language. M2 ends with **early access and the first `v*` tag**; save migrations are owed from that tag on.
+**Delivers.** The two character LCDs, the 8×1 then the 8×2, and the contrast potentiometer ([Milestone M2](https://github.com/ciN-6/6502-builder/milestone/2); sub-issues of [#276](https://github.com/ciN-6/6502-builder/issues/276): #277 analog nets, #278 analog LED, #279 potentiometer, #280 and #281 parts that burn out, #282 the 8×1 controller, #283 the 8×1 on the workbench, #284 the 8×2 and its backlight, #285 to #289 the validations and the two techs). *Built: the parts, the parts that burn out, the validations and the two techs, Hello, world! on one line (`core.hello-one-line`, the 8×1, the message scrolls) then Hello, world! on two lines (`core.hello-two-lines`, the 8×2, the message whole), written in English and in French.* **Parts that burn out** from excess current (an LED or a backlight without its resistor). **French**, the second language.
 
-**Decide before cutting.** The distribution channel and updates, needed for the first `v*` tag; an open point of [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42), outside the implementation map.
+### M3 — Stack and RAM (stages 5 and 7) — done
 
-### M3 — Stack and RAM (stages 5 and 7)
+**Delivers.** The 62256 RAM and address decoding. [Milestone M3](https://github.com/ciN-6/6502-builder/milestone/3); sub-issues of [tech RAM #330](https://github.com/ciN-6/6502-builder/issues/330): #331 the 65C22 holds the last byte of the data bus, #332 the RAM `core.as6c62256` and its Datasheet, #333 the `core.stack` validation, #334 the tech `core.subroutines-and-stack` (*built: the explanation and its five Hints in English and French, the reference build, the end of `core.hello-two-lines` without the paragraph that gave the failure away*), #335 the `core.subroutines` validation, #336 the tech `core.ram-for-stack` (*built: the explanation and its five Hints in English and French, its expected connections for the RAM, the reference build with a third 74HC1G00 and a third breadboard, money 20*).
 
-**Delivers.** The 62256 RAM and address decoding; **bus contention**, heating and a part that burns out from it. [Milestone M3](https://github.com/ciN-6/6502-builder/milestone/3); sub-issues of [tech RAM #330](https://github.com/ciN-6/6502-builder/issues/330): #331 the 65C22 holds the last byte of the data bus, #332 the RAM `core.as6c62256` and its Datasheet, #333 the `core.stack` validation, #334 the tech `core.subroutines-and-stack` (*built: the explanation and its five Hints in English and French, the reference build, the end of `core.hello-two-lines` without the paragraph that gave the failure away*), #335 the `core.subroutines` validation, #336 the tech `core.ram-for-stack` (*built: the explanation and its five Hints in English and French, its expected connections for the RAM, the reference build with a third 74HC1G00 and a third breadboard, money 20*).
+### Left over from M1 to M3
+
+Planned for M2 or M3, not built, and not placed in a milestone yet:
+
+- **Orders and customers**: the product workbench, delivery and verdict; the first order asks for a display that shows a given message.
+- **First sounds** (crackle, hum).
+- **Early access and the first `v*` tag**; save migrations are owed from that tag on. **Decide before:** the distribution channel and updates, an open point of [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42).
+- **Bus contention**: heating and a part that burns out from it.
 
 ### Blueprints (systems milestone)
 
@@ -110,9 +117,19 @@ Sketched only. Each milestone lists the decisions to take before cutting it into
 
 ### M4 — 1 MHz (stages 8 and 9)
 
-**Delivers.** The crystal oscillator, a second breadboard, waiting on the LCD's busy flag; the **oscilloscope** and its bandwidth grade; the **wire grade**. Exit criterion: the build holds 1 MHz at ×1 with its instruments, on a reference machine.
+**Delivers.** Three techs (names provisional):
 
-**Decide before cutting.** The reference machine for the 1 MHz threshold.
+| Tech | Stage | What the player lives |
+|---|---|---|
+| *A clean 1 MHz clock* | 8 | Adds a second breadboard and the crystal oscillator. The tech asks the player to lengthen the clock wire, see the ringing on the oscilloscope and the program derail, then shorten it. |
+| *Waiting on the LCD* | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. |
+| *A message in memory* | 9 | Prints a zero-ended string in a loop, onto the second line. A small software tech; it may fold into the previous one. |
+
+*A clean 1 MHz clock* has two success conditions, met in any order: one sees the processor clocked by the ringing (a new validation), one sees the program run cleanly at 1 MHz. The failure is provoked by the player, so sensible wiring still never fails (ADR-0002).
+
+It brings the **wire grade**, the **oscilloscope** and its bandwidth grade, and the wire parasitics of ADR-0002, decided but not built. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: the build holds 1 MHz at ×1 with its instruments, on a reference machine.
+
+**Decide before cutting.** The reference machine for the 1 MHz threshold (M1 measured 0.36 MHz on a cloud VM). The wire length that rings, realistic and reachable on two breadboards, while the slower edges of the clock module derail no earlier build. Whether the Arduino reads the bus at 1 MHz. Whether the decoupling capacitor comes here.
 
 *The order is indicative from here on.*
 
@@ -122,7 +139,15 @@ Sketched only. Each milestone lists the decisions to take before cutting it into
 
 ### M5 — Decimal and interrupts (stages 10 to 12)
 
-**Delivers.** Binary-to-decimal, hardware interrupts and interrupts through the VIA; the **simulation speed** ceiling raised above ×1.
+**Delivers.** Three techs (names provisional), and the **simulation speed** ceiling raised above ×1.
+
+| Tech | Stage | What the player lives |
+|---|---|---|
+| *Binary to decimal* | 10 | Writes the division by 10 and `push_char`; the digits first come out reversed. |
+| *Hardware interrupts* | 11 | Wires a button to IRQB, where one press counts thousands of times, then to NMIB. |
+| *Interrupts through the VIA* | 12 | Moves the button to CA1, meets contact bounce, debounces in software and pays for the delay. |
+
+**Decide before cutting.** How the validation of *Binary to decimal* keeps the player from writing the number as text (supply the number, or fold the tech into the next one). Who presses the button: the player, or a part the validation drives. How much of contact bounce comes before M6's fine analog.
 
 ### M6 — PS/2 keyboard (stages 13 to 15)
 
