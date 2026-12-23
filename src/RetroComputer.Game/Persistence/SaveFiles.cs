@@ -288,6 +288,8 @@ internal sealed class SettingsFile
     public Dictionary<string, int>? PanelZooms { get; init; }
 
     public string? Palette { get; init; }
+
+    public string? Display { get; init; }
 }
 
 [JsonSourceGenerationOptions(

@@ -13,9 +13,20 @@ namespace RetroComputer.Game.Persistence;
 /// The stable identifier of the player's Palette, such as <c>atelier</c>; absent or blank it is <see cref="DefaultPalette"/>.
 /// An identifier this game does not know is kept as it is: the presentation shows Atelier in its place.
 /// </param>
+/// <param name="Display">
+/// The stable identifier of how the game is shown, <c>window</c> or <c>fullscreen</c>; absent or blank it is
+/// <see cref="DefaultDisplay"/>. An identifier this game does not know is kept as it is: the presentation shows the window.
+/// </param>
 public sealed record GameSettings(
-    string Language, int SaveIntervalMinutes, IReadOnlyDictionary<string, int>? PanelZooms = null, string? Palette = null)
+    string Language, int SaveIntervalMinutes, IReadOnlyDictionary<string, int>? PanelZooms = null, string? Palette = null,
+    string? Display = null)
 {
+    /// <summary>The identifier of the Display shown when the player chose none: a window.</summary>
+    public const string DefaultDisplay = "window";
+
+    /// <summary>The identifier of the player's Display.</summary>
+    public string Display { get; init; } = string.IsNullOrWhiteSpace(Display) ? DefaultDisplay : Display;
+
     /// <summary>The identifier of the Palette shown when the player chose none.</summary>
     public const string DefaultPalette = "atelier";
 
@@ -30,11 +41,11 @@ public sealed record GameSettings(
     public IReadOnlyDictionary<string, int> PanelZooms { get; init; } = PanelZooms ?? new Dictionary<string, int>();
 
     public bool Equals(GameSettings? other) =>
-        other is not null && Language == other.Language && Palette == other.Palette && SaveIntervalMinutes == other.SaveIntervalMinutes
+        other is not null && Language == other.Language && Palette == other.Palette && Display == other.Display && SaveIntervalMinutes == other.SaveIntervalMinutes
         && PanelZooms.Count == other.PanelZooms.Count
         && PanelZooms.All(zoom => other.PanelZooms.TryGetValue(zoom.Key, out var value) && value == zoom.Value);
 
-    public override int GetHashCode() => HashCode.Combine(Language, SaveIntervalMinutes, PanelZooms.Count, Palette);
+    public override int GetHashCode() => HashCode.Combine(Language, SaveIntervalMinutes, PanelZooms.Count, Palette, Display);
 
     public const int MinimumSaveIntervalMinutes = 1;
 

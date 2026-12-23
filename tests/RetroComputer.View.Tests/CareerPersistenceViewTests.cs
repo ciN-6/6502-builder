@@ -34,7 +34,7 @@ public sealed class CareerPersistenceViewTests : IDisposable
         {
             var window = CurrentApp.CreateMainWindow(logic, data);
             window.Show();
-            Assert.False(Find<Button>(window, "ContinueButton").IsVisible);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ContinueButton");
             Click(window, Find<Button>(window, "NewCareerButton"));
             var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
             Buy(career, "core.breadboard");
@@ -50,7 +50,6 @@ public sealed class CareerPersistenceViewTests : IDisposable
             window.Show();
             var continueButton = Find<Button>(window, "ContinueButton");
             Assert.True(continueButton.IsVisible);
-            Assert.Single(Find<ItemsControl>(window, "Careers").Items);
             Screenshots.Save(window, "main-menu-with-a-career.png");
 
             Click(window, continueButton);

@@ -116,6 +116,11 @@ public sealed partial class App : Application
         // The player's Palette, from the settings, and every change of it, shown at once.
         Brushes.Apply(shell.Palette.Current);
         shell.Palette.Changed += (_, _) => Brushes.Apply(shell.Palette.Current);
+        // The player's Display, from the settings, and every change of it.
+        void ShowDisplay() =>
+            window.WindowState = shell.Display.Current.IsFullScreen ? WindowState.FullScreen : WindowState.Normal;
+        ShowDisplay();
+        shell.Display.Changed += (_, _) => ShowDisplay();
         window.DataContext = shell;
         return window;
     }
