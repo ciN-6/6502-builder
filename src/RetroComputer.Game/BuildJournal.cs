@@ -121,7 +121,8 @@ public sealed partial class Build
         var part = _parts[moved.Id];
         foreach (var pin in part.PlantedPins)
             _occupants.Remove((pin.HolderId, pin.Hole));
-        _parts[moved.Id] = moved;
+        // A step never sets a name back on a part that stays: the Name is the player's, whatever the step found.
+        _parts[moved.Id] = moved with { Name = part.Name };
         foreach (var pin in moved.PlantedPins)
             _occupants.Add((pin.HolderId, pin.Hole), moved.Id);
     }
@@ -142,7 +143,7 @@ public sealed partial class Build
             _sources[partId] = source;
     }
 
-    /// <summary>What goes with a part when it leaves the build: where its controls are set, its bytes and its source.</summary>
+    /// <summary>What goes with a part when it leaves the build: where its controls are set, its bytes, its source and its Name.</summary>
     private PartBelongings BelongingsOf(int partId)
     {
         List<KeyValuePair<string, int>>? controls = null;
@@ -151,7 +152,9 @@ public sealed partial class Build
             if (id == partId)
                 (controls ??= []).Add(new(control, value));
         }
-        return new PartBelongings(controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.GetValueOrDefault(partId, []));
+        return new PartBelongings(
+            controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.GetValueOrDefault(partId, []),
+            _parts[partId].Name);
     }
 
     private void Restore(int partId, PartBelongings belongings)
@@ -163,7 +166,8 @@ public sealed partial class Build
     }
 
     /// <summary>What goes with a part when it leaves the build, kept by reference: bytes are never changed in place.</summary>
-    private sealed record PartBelongings(IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, ImmutableSortedSet<int> BurntElements)
+    private sealed record PartBelongings(
+        IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, ImmutableSortedSet<int> BurntElements, string? Name = null)
     {
         public static PartBelongings None { get; } = new([], null, null, []);
 
@@ -227,7 +231,8 @@ public sealed partial class Build
 
         private void Put(Build build)
         {
-            build.PutPart(part);
+            // Its Name goes and comes with it, as it was when it left: a part placed from the inventory again has none.
+            build.PutPart(part with { Name = _belongings.Name });
             build.Restore(part.Id, _belongings);
             if (!added && _belongings.Burnt)
                 build._burnt[part.Id] = _belongings.BurntElements;

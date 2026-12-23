@@ -274,6 +274,13 @@ public sealed class WorkbenchViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private void ShiftRightClick(Point at)
+    {
+        _window.MouseDown(at, MouseButton.Right, RawInputModifiers.Shift);
+        _window.MouseUp(at, MouseButton.Right, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaFact]
     public void A_click_in_the_inventory_takes_a_part_whose_preview_shows_only_over_the_workbench_then_a_click_places_it()
     {
@@ -360,6 +367,151 @@ public sealed class WorkbenchViewTests
 
         Assert.Null(InHand);
         Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    private WorkbenchView WorkbenchControl => Find<WorkbenchView>(_window, "Workbench");
+
+    [AvaloniaFact]
+    public void A_right_click_alone_on_a_part_opens_its_menu_and_removes_nothing()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        var sent = _channels.Sent.Count;
+
+        RightClick(OnScreen(Hole("f10") + ChipMiddle));
+
+        Assert.True(WorkbenchControl.PartMenu?.IsOpen);
+        Assert.Equal(2, Workbench.Layout.Parts.Count);
+        Assert.Equal(sent, _channels.Sent.Count);
+    }
+
+    [AvaloniaFact]
+    public void Shift_and_a_right_click_on_a_part_remove_it_and_open_no_menu()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        var chip = Workbench.Layout.Parts[1].Part.Part.Id;
+
+        ShiftRightClick(OnScreen(Hole("f10") + ChipMiddle));
+
+        Assert.Equal(new RemovePart(Workbench.LastCommandId, chip), _channels.Sent[^1]);
+        Assert.NotEqual(true, WorkbenchControl.PartMenu?.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void A_right_click_alone_on_a_wire_removes_nothing_and_Shift_and_a_right_click_on_a_wire_remove_it()
+    {
+        PlaceBoard();
+        Workbench.ConnectHoles(Hole("a40"), Hole("a50"));
+        Settle();
+        var onWire = OnScreen(Workbench.Layout.Wires[0].Curve.Samples[8].At);
+        var sent = _channels.Sent.Count;
+
+        RightClick(onWire);
+        Settle();
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Single(Workbench.Layout.Wires);
+
+        ShiftRightClick(onWire);
+        Settle();
+        Assert.IsType<RemoveWire>(_channels.Sent[^1]);
+        Assert.Empty(Workbench.Layout.Wires);
+    }
+
+    [AvaloniaFact]
+    public void A_right_click_alone_on_a_cable_removes_nothing_and_Shift_and_a_right_click_on_a_cable_remove_it()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Cable.Id));
+        Click(_window, OnScreen(Hole("a5")));
+        Click(_window, OnScreen(Hole("a23")));
+        Settle();
+        var cable = Assert.Single(Workbench.Layout.Wires);
+        Assert.Equal(TestParts.Cable.Id, cable.Wire.Wire.PartId);
+        var onCable = OnScreen(cable.Curve.Samples[cable.Curve.Samples.Count / 2].At);
+        var sent = _channels.Sent.Count;
+
+        RightClick(onCable);
+        Settle();
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Single(Workbench.Layout.Wires);
+
+        ShiftRightClick(onCable);
+        Settle();
+        Assert.IsType<RemoveWire>(_channels.Sent[^1]);
+        Assert.Empty(Workbench.Layout.Wires);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void A_right_click_during_a_bend_cancels_it_and_opens_no_menu(RawInputModifiers shift)
+    {
+        PlaceBoard();
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a20")));
+        Settle();
+        var onCurve = OnScreen(Workbench.Layout.Wires.Single().Curve.Samples[8].At);
+        Click(_window, onCurve);
+        var sent = _channels.Sent.Count;
+        var to = OnScreen(new PaintPoint(1250, 1250));
+
+        _window.MouseDown(onCurve, MouseButton.Left);
+        _window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Workbench.IsBending);
+        _window.MouseDown(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Workbench.IsBending);
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.NotEqual(true, WorkbenchControl.PartMenu?.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void With_a_part_in_hand_Shift_and_a_right_click_remove_nothing_open_no_menu_and_empty_the_hand()
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        var sent = _channels.Sent.Count;
+        Click(_window, InventoryLine(TestParts.Inverter.Id));
+        Assert.NotNull(InHand);
+        MoveTo(OnScreen(Hole("f10") + ChipMiddle));
+
+        ShiftRightClick(OnScreen(Hole("f10") + ChipMiddle));
+
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Equal(2, Workbench.Layout.Parts.Count);
+        Assert.NotEqual(true, WorkbenchControl.PartMenu?.IsOpen);
+        Assert.Null(InHand);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void A_right_click_during_a_move_cancels_it_and_opens_no_menu(RawInputModifiers shift)
+    {
+        PlaceBoard();
+        PlaceChip(TestParts.Chip.Id, "f10");
+        var sent = _channels.Sent.Count;
+        var from = OnScreen(Hole("f10") + ChipMiddle);
+        var to = OnScreen(Hole("f30") + ChipMiddle);
+
+        _window.MouseDown(from, MouseButton.Left);
+        _window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Workbench.IsMoving);
+        _window.MouseDown(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Workbench.IsMoving);
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Equal(2, Workbench.Layout.Parts.Count);
+        Assert.NotEqual(true, WorkbenchControl.PartMenu?.IsOpen);
     }
 
     [AvaloniaFact]
@@ -560,7 +712,14 @@ public sealed class WorkbenchViewTests
         Frames(2);
         Screenshots.Save(_window, "bent-wire-selected.png");
 
+        // A right click alone leaves the Bend where it is; with Shift it takes it off and keeps the wire.
+        var sentBeforeRightClick = _channels.Sent.Count;
         RightClick(OnScreen(new PaintPoint(bent.XMils, bent.YMils)));
+        Settle();
+        Assert.Equal(sentBeforeRightClick, _channels.Sent.Count);
+        Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+
+        ShiftRightClick(OnScreen(new PaintPoint(bent.XMils, bent.YMils)));
         Settle();
 
         Assert.Empty(Assert.IsType<BendWire>(_channels.Sent[^1]).Bends);
@@ -618,8 +777,8 @@ public sealed class WorkbenchViewTests
         Settle();
         Assert.True(Assert.Single(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends).Corner);
 
-        // A right click takes it off.
-        RightClick(at);
+        // Shift and a right click take it off.
+        ShiftRightClick(at);
         Settle();
         Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
         Assert.Single(Workbench.Layout.Wires);
@@ -804,7 +963,7 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
-    public void A_click_on_a_part_then_Delete_sends_RemovePart_and_a_right_click_on_a_wire_RemoveWire()
+    public void A_click_on_a_part_then_Delete_sends_RemovePart_and_Shift_and_a_right_click_on_a_wire_RemoveWire()
     {
         PlaceBoard();
         PlaceChip(TestParts.Chip.Id, "f10");
@@ -821,9 +980,11 @@ public sealed class WorkbenchViewTests
 
         // On the wire as it is drawn, sagging a little below the straight line from a40 to a50.
         var onWire = OnScreen(Workbench.Layout.Wires[0].Curve.Samples[8].At);
-        _window.MouseDown(onWire, MouseButton.Right);
-        _window.MouseUp(onWire, MouseButton.Right);
-        Dispatcher.UIThread.RunJobs();
+        var sentBefore = _channels.Sent.Count;
+        RightClick(onWire);
+        Assert.Equal(sentBefore, _channels.Sent.Count);
+
+        ShiftRightClick(onWire);
 
         Assert.Equal(new RemoveWire(Workbench.LastCommandId, wire), _channels.Sent[^1]);
     }

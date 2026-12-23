@@ -157,6 +157,13 @@ public sealed partial class Build
     internal void SetControl(int partId, string controlId, int value) => _controls[(partId, controlId)] = value;
 
     /// <summary>
+    /// Gives a placed part its <see cref="PlacedPart.Name"/>, or takes it away with <see langword="null"/>. Like
+    /// <see cref="SetControl"/>, it is never noted in the journal: it is no undo step, and no undo sets a name back on a part that stays.
+    /// The caller has normalised the text (<see cref="PartNames.Normalize"/>).
+    /// </summary>
+    internal void Rename(int partId, string? name) => _parts[partId] = _parts[partId] with { Name = name };
+
+    /// <summary>
     /// Gives a placed part's chip its bytes, copied: the engine reads them without copying, so they are never changed in
     /// place. The caller checks their count against the part's <see cref="PartData.Content"/>.
     /// </summary>
@@ -181,6 +188,29 @@ public sealed partial class Build
     }
 }
 
+/// <summary>The rules for the <b>Name</b> the player gives a placed part.</summary>
+public static class PartNames
+{
+    /// <summary>The most characters a Name holds.</summary>
+    public const int MaxLength = 24;
+
+    /// <summary>
+    /// What a text typed becomes: spaces trimmed at both ends and at most <see cref="MaxLength"/> characters (never cutting a
+    /// surrogate pair in two), <see langword="null"/> when nothing is left, which gives the part its model's name back.
+    /// </summary>
+    public static string? Normalize(string? text)
+    {
+        var trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > MaxLength)
+        {
+            var length = char.IsHighSurrogate(trimmed[MaxLength - 1]) ? MaxLength - 1 : MaxLength;
+            trimmed = trimmed[..length].TrimEnd();
+        }
+        return trimmed.Length == 0 ? null : trimmed;
+    }
+}
+
 /// <summary>The Editor's source a chip was written with, kept beside its bytes.</summary>
 /// <param name="Text">The source.</param>
 /// <param name="IsOutOfDate">Whether it no longer matched the image written, as the Editor's flag said.</param>
@@ -200,9 +230,13 @@ public sealed record ChipSource(string Text, bool IsOutOfDate);
 /// Which way it is turned around its <paramref name="Position"/>, its origin; always <see cref="Orientation.None"/> for a part
 /// with two leads, which the holes of its leads turn.
 /// </param>
+/// <param name="Name">
+/// The <b>Name</b> the player gave it, such as "Reset", never translated; <see langword="null"/> when it has none and shows its
+/// model's name. Never changes <see cref="PartData.NameKey"/>, which every copy of the model shares. Set by <see cref="Build.Rename"/>.
+/// </param>
 public sealed record PlacedPart(
     int Id, string PartId, string? Grade, WorkbenchPoint Position, IReadOnlyList<PlantedPin> PlantedPins, int? Socket = null,
-    Orientation Orientation = Orientation.None)
+    Orientation Orientation = Orientation.None, string? Name = null)
 {
     /// <summary>Whether a socket holds it, apart from the circuit.</summary>
     public bool IsInSocket => Socket is not null;

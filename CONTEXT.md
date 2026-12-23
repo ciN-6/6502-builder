@@ -104,6 +104,10 @@ _Avoid_: Random seed, graine
 Anything the player places in the build: a chip, a resistor, an LED, a button, a wire, a cable, an off-board module. A part can burn out when it is pushed past its limits: what burnt in it stops working until the part is replaced, and the rest of it goes on. An LED or a resistor is then dead; an LCD whose backlight burnt still shows its text, unlit. Either way the whole part counts as burnt out. The player sees it burn out: a cloud of smoke at that moment, then a discreet **burn mark** that stays on the part, wherever it goes and after the career is opened again, and an announcement that names what burnt and why, never how to repair it: a part whose element has a name (the 8×2 LCD's backlight) announces that name alone. A part taken off the build is lost, not put back in the Inventory.
 _Avoid_: Component, item, piece
 
+**Name**:
+What the player calls a placed part, such as "Reset" for a push button: at most 24 characters, spaces trimmed at both ends, twins allowed, never translated. It is not the name of the part's model, which a mod gives and the game translates: the model's name stays on the **Datasheet**, in a part's tooltip and beside the Name in messages ("Reset (Push button)"). An empty Name is none, and the part shows its model's name again. Any part placed can have one, a mod's and a breadboard included, a **Ghost part** keeping the one it had; wires and cables cannot. It sits on the workbench in place of the name written on the part, or on a small label beside it when the part writes none, as legible as the names of its pins, and in the **Control panel** as its section's whole title. It follows the part wherever it goes, the **Programmer** included, and is lost when the part goes back to the **Inventory**, though an undo of that removal brings it back. Giving or changing one is not an **Undo step** and does not break the **Trial**, as operating a **Control** does not: it is allowed while the build runs and the circuit is not compiled again. Saved with the build.
+_Avoid_: Label, title, nickname, tag, rename
+
 **Ghost part**:
 A part placed in a build that the game no longer knows as it was placed: its mod is missing from the career, or a mod has changed its shape. It keeps its place and its wires, nothing is lost, but its workbench cannot be switched on until the player removes it or brings the mod back.
 _Avoid_: Missing part, unknown part, placeholder
@@ -200,7 +204,7 @@ A knob, switch or button on a part that the player operates by hand while the bu
 _Avoid_: Setting, knob, input, widget
 
 **Control panel**:
-A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one titled section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. Copies of the same part are told apart by a number, and pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
+A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one titled section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. A section is titled by the part's **Name** when it has one, and otherwise by its model's name; only the copies with no Name are told apart by a number, and only when there are several, so that of two push buttons one named "Reset" reads "Reset" and "Push button". The player renames a part by double-clicking its section's title. Pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
 _Avoid_: Control window, dashboard, console
 
 **Equipment**:
@@ -248,7 +252,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. The chip in its socket is shown by its **Name** when it has one. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:

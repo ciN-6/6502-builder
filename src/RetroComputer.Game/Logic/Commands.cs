@@ -128,6 +128,16 @@ public sealed record SetPower(long Id, bool On, bool ReplaySameSeed = false) : C
 public sealed record SetControl(long Id, int PlacedId, string ControlId, int Value) : Command(Id);
 
 /// <summary>
+/// Gives a placed part a <b>Name</b>, or takes it away. The logic thread trims it and keeps at most
+/// <see cref="PartNames.MaxLength"/> characters; an empty one gives the part its model's name back. Like <see cref="SetControl"/>,
+/// it is no undo step and not changing the build: the circuit is not compiled again and the trial runs on, the power on or off.
+/// A wire or a cable, and a part no mod gives any more (a Ghost part), cannot be renamed.
+/// </summary>
+/// <param name="PlacedId">The part's id in the build.</param>
+/// <param name="Name">What the player typed, raw.</param>
+public sealed record RenamePart(long Id, int PlacedId, string Name) : Command(Id);
+
+/// <summary>
 /// The player asks for a hint on a tech: what the judges of its validations saw comes back as a <see cref="HintGiven"/>
 /// event. Free, and it changes nothing; a tech the game does not know is refused.
 /// </summary>

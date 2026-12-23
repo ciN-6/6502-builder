@@ -383,6 +383,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case MoveWireEnd end: Move(end); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
+            case RenamePart rename: Rename(rename); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case SetInstructionPanel panel: SetInstructionPanel(panel); break;
             case SetOpcodeSheetPanel opcodeSheet: SetOpcodeSheetPanel(opcodeSheet); break;
@@ -415,7 +416,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         MoveWireEnd end => Step(UndoKeys.MoveWireEnd, PlacedName(end.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
         PlaceChipInProgrammer place => Step(UndoKeys.MoveChipToProgrammer, PartName(place.PartId)),
-        WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, Build.TryGetSocketed(write.ProgrammerId, out var chip) ? PartName(chip.PartId) : PlacedName(write.ProgrammerId)),
+        WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, PlacedName(Build.TryGetSocketed(write.ProgrammerId, out var chip) ? chip.Id : write.ProgrammerId)),
         _ => null,
     };
 
@@ -426,13 +427,22 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private static UndoStepDescription Step(string key, EventArgument part) => new(key, [part]);
 
-    /// <summary>The name of the part or wire with this id in the build, or its id when there is none.</summary>
-    private EventArgument PlacedName(int placedId)
+    private static UndoStepDescription Step(string key, EventArgument[] part) => new(key, part);
+
+    /// <summary>
+    /// The name of the part or wire with this id in the build, or its id when there is none: its model's name key and, for a part
+    /// the player named, that Name beside it (<see cref="EventArgument.PartNameArgument"/>), raw.
+    /// </summary>
+    private EventArgument[] PlacedName(int placedId)
     {
-        if (Build.TryGetPart(placedId, out var part)) return PartName(part.PartId);
-        if (Build.TryGetWire(placedId, out var wire)) return PartName(wire.PartId);
-        return EventArgument.Raw("part", placedId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (Build.TryGetPart(placedId, out var part)) return PlacedArguments(part);
+        if (Build.TryGetWire(placedId, out var wire)) return [PartName(wire.PartId)];
+        return [EventArgument.Raw("part", placedId.ToString(System.Globalization.CultureInfo.InvariantCulture))];
     }
+
+    /// <summary>The arguments that name a part placed: its model's name key, then its Name when it has one.</summary>
+    private EventArgument[] PlacedArguments(PlacedPart part) =>
+        part.Name is { } name ? [PartName(part.PartId), EventArgument.PlayerName(name)] : [PartName(part.PartId)];
 
     /// <summary>
     /// Undoes the last step of the workbench on screen, or redoes the last one undone: the build as the step left it, or
@@ -681,12 +691,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
         if (Build.TryGetSocketed(command.ProgrammerId, out var held))
         {
-            Reject(command, RejectionKeys.SocketOccupied, PartName(held.PartId));
+            Reject(command, RejectionKeys.SocketOccupied, PlacedArguments(held));
             return;
         }
         if (!Build.IsFree(chip.Id))
         {
-            Reject(command, RejectionKeys.PartNotFree, name);
+            Reject(command, RejectionKeys.PartNotFree, PlacedArguments(chip));
             return;
         }
 
@@ -1063,7 +1073,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
         if (!Build.IsFree(part.Id))
         {
-            Reject(command, RejectionKeys.PartNotFree, PartName(part.PartId));
+            Reject(command, RejectionKeys.PartNotFree, PlacedArguments(part));
             return;
         }
 
@@ -1085,7 +1095,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var data = Data(part.PartId);
         _events.Enqueue(new PartBurntOut(
             report.Time, part.Id, part.PartId, data.NameKey, report.Element,
-            report.Element < data.AnalogElements.Count ? data.AnalogElements[report.Element].NameKey : null));
+            report.Element < data.AnalogElements.Count ? data.AnalogElements[report.Element].NameKey : null, part.Name));
     }
 
     /// <summary>
@@ -1215,6 +1225,31 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             _engine.SetControl(part.Id, index, command.Value);
             TakeReports();
         }
+    }
+
+    /// <summary>
+    /// Gives a placed part its Name, or takes it away. Like operating a control, it is not changing the build: the circuit is not
+    /// compiled again, the trial runs on, no undo step is made, and the power may be on. The view gets the new Name in the topology.
+    /// </summary>
+    private void Rename(RenamePart command)
+    {
+        if (!Build.TryGetPart(command.PlacedId, out var part))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
+        // A part no mod gives any more is a Ghost part: it keeps the Name it had, and takes no other.
+        if (!_registry.TryGet(part.PartId, out _))
+        {
+            Reject(command, RejectionKeys.UnknownPart, EventArgument.Raw("part", part.PartId));
+            return;
+        }
+
+        var name = PartNames.Normalize(command.Name);
+        if (name == part.Name) return;
+        Build.Rename(part.Id, name);
+        _unsaved = true;
+        SetTopologyPart(part.Id, topologyPart => topologyPart with { Part = topologyPart.Part with { Name = name } });
     }
 
     /// <summary>A new topology, the same but for one control value of one part, for the view to draw it.</summary>

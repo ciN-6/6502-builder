@@ -204,6 +204,9 @@ internal sealed class PlacedPartFile
 
     /// <summary>The numbers of its elements that burnt out; none for an intact part. The overload under way is never saved.</summary>
     public List<int>? Burnt { get; init; }
+
+    /// <summary>The Name the player gave it, as typed (never translated); none for a part with none, and in every file saved before Names.</summary>
+    public string? Name { get; init; }
 }
 
 internal sealed class PlantedPinFile

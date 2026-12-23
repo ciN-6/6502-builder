@@ -15,5 +15,7 @@
       <w:PreviewLayer x:Name="Preview" Opacity="0.7" />
       <w:EffectsLayer x:Name="Effects" />
     </Panel>
+    <!-- The field a part's Name is typed in, over the part, while one is (not transformed: it keeps its size at any zoom). -->
+    <TextBox x:Name="RenameBox" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" Width="220" />
   </Panel>
 </UserControl>

@@ -11,7 +11,8 @@
   <!-- The section of one placed part: its name in the frame's top line, then one widget per control, the same for every part:
        a list of positions, a switch with its off and on, a button that is active while held, a dial; and, for a part with a socket,
        the socket with its chip and its two buttons. -->
-  <look:TitledFrame Title="{Binding Title.Text}" Margin="0,0,8,8" Padding="8,6">
+  <Panel>
+  <look:TitledFrame x:Name="Frame" Title="{Binding Title.Text}" Margin="0,0,8,8" Padding="8,6">
    <StackPanel>
     <ItemsControl ItemsSource="{Binding Controls}">
       <ItemsControl.ItemTemplate>
@@ -75,4 +76,8 @@
     <views:ControlSocketView DataContext="{Binding Socket}" />
    </StackPanel>
   </look:TitledFrame>
+  <!-- The field the part's Name is typed in, where its title is, after a double click on the title. -->
+  <TextBox x:Name="RenameBox" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+           Margin="6,0,0,0" MinHeight="0" MinWidth="160" Padding="4,2" look:PixelFont.BaseSize="16" />
+  </Panel>
 </UserControl>

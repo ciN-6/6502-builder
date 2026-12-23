@@ -194,6 +194,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Highlights = CurrentHighlights();
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
+        if (Renaming is { } renaming && Layout.Part(renaming.PlacedId) is null)
+            Renaming = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
         {
             _firstEnd = null;
@@ -215,7 +217,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         switch (gameEvent)
         {
             case Rejected rejected:
-                _refused(new Message(rejected.MessageKey, [.. rejected.Arguments.Select(ToMessageArgument)]));
+                _refused(PartCalled.Of(rejected.MessageKey, rejected.Arguments));
                 break;
             case TechUnlocked unlocked:
                 _techUnlocked?.Invoke(unlocked);
@@ -742,8 +744,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         RefreshPreview();
     }
 
-    /// <summary>A right click: on a Bend of the wire selected, removes that Bend and keeps the wire.</summary>
-    /// <returns>Whether a Bend was there; otherwise the right click removes what is under the pointer, as before.</returns>
+    /// <summary>Shift and a right click: on a Bend of the wire selected, removes that Bend and keeps the wire.</summary>
+    /// <returns>Whether a Bend was there; otherwise the Shift and right click removes what is under the pointer.</returns>
     public bool RemoveBendAt(PaintPoint at)
     {
         if (SelectedWire() is not { } wire)
@@ -755,6 +757,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         SendBends(wire, bends);
         return true;
     }
+
+    /// <summary>Whether a Bend of the wire selected is within reach of <paramref name="at"/>.</summary>
+    public bool IsBendAt(PaintPoint at) => SelectedWire() is { } wire && BendAt(wire.Bends.ToList(), at) is not null;
 
     /// <summary>The Bend within reach of <paramref name="at"/>, the first along the wire.</summary>
     private static int? BendAt(IReadOnlyList<BendHandle> bends, PaintPoint at)
@@ -1422,6 +1427,53 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         DatasheetRequested?.Invoke(this, partId);
     }
 
+    /// <summary>The <b>Name</b> being typed for a part, while one is; <see langword="null"/> otherwise. Shown where the gesture began.</summary>
+    [ObservableProperty]
+    public partial PartRenaming? Renaming { get; private set; }
+
+    /// <summary>
+    /// The player starts renaming a placed part (the context menu's "Rename", F2, or a double click on its section's title in
+    /// the Control panel): the field starts with its Name. A wire or a cable, a Ghost part and a part that is not there have none.
+    /// </summary>
+    /// <returns>Whether the part can be renamed.</returns>
+    public bool BeginRename(int placedId, RenameOrigin origin = RenameOrigin.Workbench)
+    {
+        if (Layout.Part(placedId) is not { } part || part.Part.Standing == PartStanding.Ghost)
+            return false;
+        Renaming = new PartRenaming(placedId, origin, part.Part.Part.Name ?? "");
+        return true;
+    }
+
+    /// <summary>
+    /// The key of the model's translated name of a part the player named, under a point: what its tooltip says, since the Name hides
+    /// the model's name on the workbench. <see langword="null"/> for a part with no Name, a wire and an empty place.
+    /// </summary>
+    public string? ModelNameKeyOfNamedPartAt(PaintPoint at) =>
+        Layout.PartAt(at) is { Part: { Part.Name: not null } part } ? part.Data.NameKey : null;
+
+    /// <summary>Starts renaming the part placed under a point, as its context menu's "Rename" does; wires are not renamed.</summary>
+    /// <returns>Whether a part was there.</returns>
+    public bool BeginRenameAt(PaintPoint at) => Layout.PartAt(at) is { } part && BeginRename(part.Part.Part.Id);
+
+    /// <summary>F2: starts renaming the part selected, if a part is.</summary>
+    /// <returns>Whether a part was selected.</returns>
+    public bool BeginRenameSelected() => Selected is { IsWire: false } selected && BeginRename(selected.PlacedId);
+
+    /// <summary>Enter: gives the part the Name typed, which an empty field takes away. Nothing is sent when it would change nothing.</summary>
+    public void CommitRename()
+    {
+        if (Renaming is not { } renaming)
+            return;
+        Renaming = null;
+        var name = PartNames.Normalize(renaming.Text);
+        if (Layout.Part(renaming.PlacedId) is not { } part || name == part.Part.Part.Name)
+            return;
+        Send(id => new RenamePart(id, renaming.PlacedId, name ?? ""));
+    }
+
+    /// <summary>Escape: nothing changes.</summary>
+    public void CancelRename() => Renaming = null;
+
     /// <summary>Asks for the Datasheet of the part placed under a point, if there is one; wires are not asked for.</summary>
     /// <returns>Whether a part was there.</returns>
     public bool RequestDatasheetAt(PaintPoint at)
@@ -1438,7 +1490,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Selected = Layout.ItemAt(at);
     }
 
-    /// <summary>A right click: removes the part or wire under the pointer, back to the Inventory.</summary>
+    /// <summary>Shift and a right click: removes the part or wire under the pointer, back to the Inventory.</summary>
     public void RemoveAt(PaintPoint at)
     {
         if (Layout.ItemAt(at) is { } item)

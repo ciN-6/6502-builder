@@ -1,3 +1,4 @@
+using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Presentation.Workbenches;
@@ -30,15 +31,23 @@ public sealed class BuildPainter(ViewLog log)
                 burntElements: part.Part.BurntElements);
             var id = part.Part.Part.Id;
             var drawsItself = data.Drawing is not null && !_failed.Contains(id);
-            PackagePainter.Draw(painter, data, marked: !drawsItself);
+            var name = part.Part.Part.Name;
+            // A chip the player named has that Name written on it in place of what its own drawing writes (its marking, its grade).
+            var chipNamed = name is not null && drawsItself && data.Package is DipPackage;
+            var written = PackagePainter.Draw(painter, data, marked: !drawsItself, name: name, zoom: zoom) || chipNamed;
             if (drawsItself)
             {
                 try
                 {
+                    painter.SuppressText = chipNamed;
                     data.Drawing!.Draw(painter);
+                    painter.SuppressText = false;
+                    if (chipNamed)
+                        PackagePainter.WriteChipName(painter, data, name!, zoom);
                 }
                 catch (Exception exception)
                 {
+                    painter.SuppressText = false;
                     _failed.Add(id);
                     log.Write(new PartDrawingFailed(data.ModId, data.Id, id, exception));
                     threw = true;
@@ -69,6 +78,10 @@ public sealed class BuildPainter(ViewLog log)
 
             if (PinLabels.Has(part.Part))
                 PinLabels.Draw(workbench, data, part.Origin, part.Pins, part.Orientation, zoom);
+
+            // A Name the package did not write on the part goes on a label beside it.
+            if (name is not null && !written && part.Part.Standing != PartStanding.Ghost)
+                NameLabel.Draw(workbench, name, part.Bounds, zoom);
         }
 
         foreach (var wire in layout.Wires)

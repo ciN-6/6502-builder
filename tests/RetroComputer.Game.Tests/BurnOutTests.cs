@@ -81,6 +81,21 @@ public sealed class BurnOutTests : IDisposable
     }
 
     [Fact]
+    public void A_part_the_player_named_burns_out_with_its_name_told_beside_its_model_s_and_the_rename_changes_nothing_while_it_runs()
+    {
+        var driver = Overloaded();
+        RunTo(driver, Second);
+        driver.Events();
+
+        driver.Send(id => new RenamePart(id, Lights, "Status"));
+        RunTo(driver, 3 * Second);
+
+        var burnt = Assert.Single(driver.Events().OfType<PartBurntOut>());
+        Assert.Equal(("Status", TestParts.Lights.NameKey), (burnt.Name, burnt.PartNameKey));
+        Assert.Equal(2 * Second, burnt.Time);
+    }
+
+    [Fact]
     public void Cutting_the_power_takes_the_overload_back_to_zero()
     {
         var driver = Overloaded();

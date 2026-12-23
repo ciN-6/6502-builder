@@ -52,7 +52,8 @@ public sealed record ShortCircuit(long Time, int PlacedId, int Pin, string? Hole
 /// <param name="PartNameKey">The key of the part's translated name.</param>
 /// <param name="Element">The number of the element in the part (<see cref="PartData.ElementCount"/>).</param>
 /// <param name="ElementNameKey">The key of the element's translated name, such as a backlight's; <see langword="null"/> when the part's name says enough.</param>
-public sealed record PartBurntOut(long Time, int PlacedId, string PartId, string PartNameKey, int Element, string? ElementNameKey) : GameEvent;
+/// <param name="Name">The part's Name, raw, beside its model's <paramref name="PartNameKey"/>; <see langword="null"/> when it has none.</param>
+public sealed record PartBurntOut(long Time, int PlacedId, string PartId, string PartNameKey, int Element, string? ElementNameKey, string? Name = null) : GameEvent;
 
 /// <summary>
 /// The simulation fell behind the simulation speed asked for: the time it could not catch up is dropped.
@@ -146,6 +147,15 @@ public sealed record SaveFailed(string CareerId, string MessageKey, IReadOnlyLis
 /// <param name="Number">For <see cref="EventArgumentKind.Number"/>, the number.</param>
 public sealed record EventArgument(string Name, EventArgumentKind Kind, string Text, long Number)
 {
+    /// <summary>
+    /// The name of the argument that carries the <b>Name</b> a player gave a placed part, raw, beside the <c>part</c> argument that
+    /// carries its model's name key: a message about that part says "Reset (Push button)" and the view composes it.
+    /// </summary>
+    public const string PartNameArgument = "name";
+
+    /// <summary>The Name the player gave a part, raw, to go beside its model's <c>part</c> argument.</summary>
+    public static EventArgument PlayerName(string name) => Raw(PartNameArgument, name);
+
     /// <summary>An identifier shown as is, never translated (<c>a13</c>, <c>core.w65c02s</c>).</summary>
     public static EventArgument Raw(string name, string text) => new(name, EventArgumentKind.Raw, text, 0);
 

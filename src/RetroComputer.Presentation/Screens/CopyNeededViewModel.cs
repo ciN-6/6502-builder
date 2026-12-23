@@ -31,7 +31,7 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
         Needed = needed;
         _buy = buy;
         _refuse = refuse;
-        var step = new Message(needed.Step.Key, [.. needed.Step.Arguments.Select(Workbenches.WorkbenchViewModel.ToMessageArgument)]);
+        var step = Workbenches.PartCalled.Of(needed.Step.Key, needed.Step.Arguments);
         var undo = needed.Direction == UndoDirection.Undo;
         Title = new MessageText(localizer, new Message("core.ui.copy-needed.title"));
         Sentence = new MessageText(localizer, new Message(
