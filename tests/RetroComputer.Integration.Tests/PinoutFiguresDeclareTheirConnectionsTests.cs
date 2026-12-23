@@ -25,6 +25,7 @@ public sealed partial class PinoutFiguresDeclareTheirConnectionsTests
     [Theory]
     [InlineData("core.hard-wired-nop")]
     [InlineData("core.rom-full-of-instructions")]
+    [InlineData("core.ram-for-stack")]
     public void Every_highlighted_pin_of_a_pinout_figure_is_declared_but_the_ones_left_to_a_problem(string techId)
     {
         var tech = CoreMod.Loaded.Techs.Techs.Single(each => each.Id == techId);
@@ -66,7 +67,7 @@ public sealed partial class PinoutFiguresDeclareTheirConnectionsTests
     {
         Assert.Empty(CoreMod.Loaded.Refused);
         Assert.Empty(CoreMod.Loaded.Conflicts);
-        foreach (var id in new[] { "core.hard-wired-nop", "core.rom-full-of-instructions" })
+        foreach (var id in new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.ram-for-stack" })
             Assert.NotNull(CoreMod.Loaded.Techs.Techs.Single(tech => tech.Id == id).ExpectedConnections);
     }
 }

@@ -13,7 +13,7 @@ namespace RetroComputer.Integration.Tests;
 /// </summary>
 public sealed class ExpectedConnectionsReferenceBuildTests : IDisposable
 {
-    private const string Nop = "core.hard-wired-nop", Rom = "core.rom-full-of-instructions";
+    private const string Nop = "core.hard-wired-nop", Rom = "core.rom-full-of-instructions", RamTech = "core.ram-for-stack", Ram = "core.as6c62256";
     private const string Cpu = "core.w65c02s", Eeprom = "core.at28c256", Via = "core.w65c22", Gate = "core.74hc1g00", Quad = "core.74hc00";
     private const int Breadboard = 1, Button = 6, ButtonWire = 41, GateToCeWire = 204;
 
@@ -24,6 +24,7 @@ public sealed class ExpectedConnectionsReferenceBuildTests : IDisposable
     private static readonly int[] GatePins = [1, 2, 3, 4, 6];
     private static readonly int[] ViaPins = [1, 20, 22, 25, 34, 35, 36, 37, 38];
     private static readonly int[] QuadPins = [7, 14];
+    private static readonly int[] RamPins = [14, 20, 22, 27, 28];
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
     private readonly List<LogicLoop> _loops = [];
@@ -150,6 +151,36 @@ public sealed class ExpectedConnectionsReferenceBuildTests : IDisposable
         Assert.Equal(before, pressed);
         Assert.Equal(before, released);
         Assert.All(before, pair => Assert.Equal(PinState.Right, pair.Value));
+    }
+
+    [Theory]
+    [InlineData("ram-for-stack")]
+    [InlineData("ram-for-stack-74hc00")]
+    public void On_the_reference_builds_of_RAM_for_the_stack_the_five_pins_of_the_RAM_figure_are_right_with_a_74HC1G00_or_a_gate_of_the_74HC00(string reference)
+    {
+        var loop = Load(reference);
+
+        AssertAll(PinState.Right, States(loop, RamTech, Ram, RamPins), RamPins);
+    }
+
+    [Fact]
+    public void The_RAM_s_CE_is_yellow_in_the_air_and_red_on_either_rail_and_the_other_pins_stay_right()
+    {
+        var loop = Load("ram-for-stack");
+        const int CeWire = 927, Board = 95;
+
+        // The gate's output wire out: CE is joined to nothing.
+        Send(loop, id => new RemoveWire(id, CeWire));
+        Assert.Equal(PinState.Pending, States(loop, RamTech, Ram, RamPins)[20]);
+        AssertAll(PinState.Right, States(loop, RamTech, Ram, RamPins), 14, 22, 27, 28);
+
+        // CE on the plus rail, then on the minus rail: red both times.
+        Send(loop, id => new AddWire(id, 520, "core.wire", null, CircuitPoint.AtHole(Board, "a18"), CircuitPoint.AtHole(Breadboard, "tp44")));
+        Assert.Equal(PinState.Wrong, States(loop, RamTech, Ram, RamPins)[20]);
+        Send(loop, id => new RemoveWire(id, 520));
+        TopologyOf(loop);
+        Send(loop, id => new AddWire(id, 521, "core.wire", null, CircuitPoint.AtHole(Board, "a18"), CircuitPoint.AtHole(Breadboard, "tn44")));
+        Assert.Equal(PinState.Wrong, States(loop, RamTech, Ram, RamPins)[20]);
     }
 
     [Fact]

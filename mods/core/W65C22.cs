@@ -7,7 +7,7 @@ namespace RetroComputer.Mods.Core;
 /// and PB0–PB7, each line an input or an output as its data direction register says. Selected when CS1 is high and CS2B
 /// low, it takes RS0–RS3 as the register's number: 0 is ORB/IRB, 1 ORA/IRA, 2 DDRB, 3 DDRA. Read (R/WB high), it drives
 /// the register onto D0–D7 while PHI2 is high; written (R/WB low), it takes D0–D7 on the falling edge of PHI2. Otherwise
-/// it lets go of the data bus.
+/// it drives nothing strongly on the data bus, only holding the last level there (see the remarks).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,6 +24,19 @@ namespace RetroComputer.Mods.Core;
 /// Registers 4 to 15 (timers, shift register, auxiliary and peripheral control, interrupt flags and enable) wait for the
 /// milestones that need them: read, they give <c>$00</c>; written, they do nothing. CA1, CA2, CB1 and CB2 are not
 /// simulated, and IRQB, open-drain, never pulls low.
+/// </para>
+/// <para>
+/// Bus hold. Powered, selected or not, with or without a clock and with no time limit, the chip holds each line of
+/// D0–D7 that nothing else drives at the last level it saw there, weakly (<see cref="NetValue.Weak0"/> or
+/// <see cref="NetValue.Weak1"/>): any strong output wins, and the level it leaves is the one held from then on. The
+/// level seen is the one standing when PHI2 falls, where the processor itself takes the bus: the engine settles
+/// combinational logic round by round with no delay, so a memory briefly answers an address the decoder has not yet
+/// deselected, a glitch of no duration on a real bus that must not be kept. At power-on
+/// each line takes a level from the seed. A resistor on a line wins too: when the line reads <see cref="NetValue.X"/>
+/// (the weak hold against the resistor's weak level) the chip lets go of it, then holds what settles. Cutting the supply
+/// releases everything. Only D0–D7 hold: the datasheet says every pin but PHI2, a deliberate departure, since an input
+/// the player forgot (RESB, CS2B, a port) must stay visibly unstable and keep reading seeded noise. The byte so held is
+/// not reliable data: it is what the last cycle left, no more.
 /// </para>
 /// </remarks>
 public sealed class W65C22 : IChip
@@ -85,6 +98,9 @@ public sealed class W65C22 : IChip
     private byte _ora, _orb, _ddra, _ddrb;
     private bool _clockHigh;
 
+    /// <summary>The level held on each data line, bit 0 for D0, and the lines the chip let go of because they read <see cref="NetValue.X"/>.</summary>
+    private byte _held, _letGo;
+
     /// <summary>Powered on: the port registers come from the seed until the first reset.</summary>
     public void OnPowerOn(IChipContext context)
     {
@@ -94,6 +110,9 @@ public sealed class W65C22 : IChip
         _ddra = (byte)random.NextInt32(0x100);
         _ddrb = (byte)random.NextInt32(0x100);
         _clockHigh = context.Read(Phi2).IsHigh();
+        _held = (byte)random.NextInt32(0x100);
+        _letGo = 0;
+        DriveData(context, 0, 0, release: true, sample: false);
     }
 
     /// <inheritdoc/>
@@ -108,7 +127,8 @@ public sealed class W65C22 : IChip
         var readWrite = context.Read(Rwb);
 
         // The data bus is still the processor's on the falling edge: the chip takes it in this same round.
-        if (_clockHigh && !clockHigh && selected && readWrite.IsLow())
+        var fell = _clockHigh && !clockHigh;
+        if (fell && selected && readWrite.IsLow())
             Write(context);
         _clockHigh = clockHigh;
 
@@ -118,7 +138,7 @@ public sealed class W65C22 : IChip
         if (selected && clockHigh && readWrite.IsHigh())
             DriveRegister(context);
         else
-            DriveData(context, 0, 0, release: true);
+            DriveData(context, 0, 0, release: true, sample: fell);
     }
 
     /// <inheritdoc/>
@@ -213,16 +233,55 @@ public sealed class W65C22 : IChip
         }
     }
 
-    private static void DriveData(IChipContext context, int value, int unknown, bool release)
+    /// <summary>
+    /// Puts a value on D0–D7, or lets go of them, which holds the last level seen weakly; <paramref name="sample"/>
+    /// says the cycle ends (PHI2 falls), when a strong level on a line becomes the one held. A bit at <paramref name="unknown"/>
+    /// is driven <see cref="NetValue.X"/> and leaves the held level alone.
+    /// </summary>
+    private void DriveData(IChipContext context, int value, int unknown, bool release, bool sample = false)
     {
         var data = DataPins;
         for (var bit = 0; bit < data.Length; bit++)
         {
-            var level = release ? NetValue.Z
-                : (unknown >> bit & 1) != 0 ? NetValue.X
-                : (value >> bit & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0;
-            context.Drive(data[bit], level);
+            var mask = (byte)(1 << bit);
+            if (release)
+            {
+                Hold(context, data[bit], mask, sample);
+                continue;
+            }
+
+            _letGo &= (byte)~mask;
+            if ((unknown & mask) != 0)
+            {
+                context.Drive(data[bit], NetValue.X);
+                continue;
+            }
+            var high = (value & mask) != 0;
+            _held = (byte)(high ? _held | mask : _held & ~mask);
+            context.Drive(data[bit], high ? NetValue.Strong1 : NetValue.Strong0);
         }
+    }
+
+    /// <summary>Holds one data line at the last level seen: what another driver sets on it is the new level.</summary>
+    private void Hold(IChipContext context, int pin, byte mask, bool sample)
+    {
+        var level = context.Read(pin);
+        switch (level)
+        {
+            case NetValue.Strong0 or NetValue.Strong1 when sample || (_letGo & mask) != 0:
+                _held = (byte)(level == NetValue.Strong1 ? _held | mask : _held & ~mask);
+                _letGo &= (byte)~mask;
+                break;
+            case NetValue.X:
+                // Weak against weak, a resistor against the hold: the resistor wins. Let go, then hold what settles.
+                _letGo |= mask;
+                break;
+            case NetValue.Weak0 or NetValue.Weak1 when (_letGo & mask) != 0:
+                _held = (byte)(level == NetValue.Weak1 ? _held | mask : _held & ~mask);
+                _letGo &= (byte)~mask;
+                break;
+        }
+        context.Drive(pin, (_letGo & mask) != 0 ? NetValue.Z : (_held & mask) != 0 ? NetValue.Weak1 : NetValue.Weak0);
     }
 }
 

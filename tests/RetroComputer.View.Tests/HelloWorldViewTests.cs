@@ -29,8 +29,10 @@ public sealed class HelloWorldViewTests : IDisposable
     [AvaloniaTheory]
     [InlineData("hello-one-line", 600, "Scrolling message", "The screen is blank or shows dark rectangles", "The scrolling does not count")]
     [InlineData("hello-two-lines", 700, "Whole message", "The screen is hard to read or blank", "The backlight is dark or burnt out")]
+    [InlineData("ram-for-stack", 700, "Subroutines", "Compare what the jsr writes", "The message shows but Subroutines does not move", 2)]
+    [InlineData("subroutines-and-stack", 700, "Stack", "A blank screen is normal here", "The addresses make no sense")]
     public void The_reference_build_opens_with_the_LCD_its_explanation_and_five_hints(
-        string careerId, int lcd, string validation, string firstHint, string lastHint)
+        string careerId, int lcd, string validation, string firstHint, string lastHint, int judges = 1)
     {
         var data = new DataFolder(_folder);
         var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", careerId);
@@ -59,14 +61,14 @@ public sealed class HelloWorldViewTests : IDisposable
             hint.BringIntoView();
             Render();
             Click(window, hint);
-            var expected = asked;
+            var expected = asked + judges - 1;
             Until(() => career.Instruction.Hints?.Blocks.Count == expected);
             Render();
         }
         var texts = Find<ExplanationView>(panel, "Hints").Blocks.Select(block => Assert.IsType<ExplanationTextBlock>(block).PlainText).ToList();
         Assert.StartsWith($"The judge of {validation}", texts[0], StringComparison.Ordinal);
-        Assert.StartsWith(firstHint, texts[1], StringComparison.Ordinal);
-        Assert.StartsWith(lastHint, texts[5], StringComparison.Ordinal);
+        Assert.StartsWith(firstHint, texts[judges], StringComparison.Ordinal);
+        Assert.StartsWith(lastHint, texts[judges + 4], StringComparison.Ordinal);
         Assert.Equal("5 / 5", Find<TextBlock>(panel, "PointerCount").Text);
         Find<ScrollViewer>(panel, "Scroller").ScrollToEnd();
         Render();

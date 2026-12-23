@@ -41,14 +41,6 @@
     <Style Selector="views|GroupHandle:pointerover">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
     </Style>
-    <Style Selector="Button.zoom">
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="6,0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border#Frame:not(.expanded) StackPanel.zoom-strip">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
     <Style Selector="Border.drop-zone">
       <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
       <Setter Property="Opacity" Value="0" />
@@ -96,12 +88,6 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </Border>
-                <!-- The Zoom of the displayed tab: smaller, back to 100 %, larger. Hidden while the drawer is folded. -->
-                <StackPanel Classes="zoom-strip" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center">
-                  <Button Classes="zoom zoom-out" Content="&#x2212;" Command="{Binding ZoomOutCommand}" IsEnabled="{Binding CanZoomOut}" />
-                  <Button Classes="zoom zoom-reset" Content="{Binding ActiveZoomText}" Command="{Binding ResetZoomCommand}" MinWidth="44" />
-                  <Button Classes="zoom zoom-in" Content="+" Command="{Binding ZoomInCommand}" IsEnabled="{Binding CanZoomIn}" />
-                </StackPanel>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -46,20 +46,10 @@ public sealed partial class PanelViewModel : ObservableObject
     /// <summary>The factor the view scales the panel's content by: <see cref="Zoom"/> over 100.</summary>
     public double ZoomScale => Drawers.Zoom.Scale(Zoom);
 
-    /// <summary>The Zoom as text, such as <c>150%</c>.</summary>
-    public string ZoomText => FormattableString.Invariant($"{Zoom}%");
-
-    public bool CanZoomIn => Zoom < Drawers.Zoom.Maximum;
-
-    public bool CanZoomOut => Zoom > Drawers.Zoom.Minimum;
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
     public void ZoomIn() => Zoom = Drawers.Zoom.In(Zoom);
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
     public void ZoomOut() => Zoom = Drawers.Zoom.Out(Zoom);
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
     public void ResetZoom() => Zoom = Drawers.Zoom.Default;
 
     private int _notifiedZoom;
@@ -73,8 +63,5 @@ public sealed partial class PanelViewModel : ObservableObject
         _notifiedZoom = zoom;
         OnPropertyChanged(nameof(Zoom));
         OnPropertyChanged(nameof(ZoomScale));
-        OnPropertyChanged(nameof(ZoomText));
-        OnPropertyChanged(nameof(CanZoomIn));
-        OnPropertyChanged(nameof(CanZoomOut));
     }
 }

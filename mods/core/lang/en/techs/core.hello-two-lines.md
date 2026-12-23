@@ -92,7 +92,3 @@ loop:
 
 Read your program again. Thirteen blocks send the thirteen characters, and from one to the next a single line changes. A
 *subroutine* would hold that block once, and the program would call it for each character.
-
-But when a subroutine ends, the processor has to go back to where it was called from, so it must have written that address
-down somewhere. The EEPROM cannot take it, since the processor only reads from it. It needs memory it can write to, **RAM**,
-and this computer has none yet.

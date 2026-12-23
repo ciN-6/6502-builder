@@ -35,10 +35,14 @@ public sealed class OpcodeSheetTests : IDisposable
               "core.ui.opcode-sheet.undefined": "Undefined: acts as a no-op of {bytes} bytes and {cycles} cycles.",
               "core.ui.opcode-sheet.bytes": "{bytes} {bytes, plural, one {byte} other {bytes}}",
               "core.ui.opcode-sheet.cycles": "{cycles} {cycles, plural, one {cycle} other {cycles}}",
+              "core.ui.opcode-sheet.no-match": "No instruction matches \"{text}\".",
               "test.part.small-cpu": "Small CPU"
             }
             """);
-        _localizer.AddTable("fr", """{ "core.opcode.lda": "Charge l'accumulateur.", "test.part.small-cpu": "Petit CPU" }""");
+        _localizer.AddTable("fr", """
+            { "core.opcode.lda": "Charge l'accumulateur.", "core.opcode.nop": "Ne fait rien, opération élémentaire.",
+              "core.ui.opcode-sheet.no-match": "Rien ne correspond à « {text} ».", "test.part.small-cpu": "Petit CPU" }
+            """);
     }
 
     public void Dispose()
@@ -352,5 +356,203 @@ public sealed class OpcodeSheetTests : IDisposable
         panel.Choose(Small);
         Assert.True(panel.TryTakeState(out var state));
         Assert.Equal(new OpcodeSheetPanelState(Small, OpcodeSheetMode.Grid), state);
+    }
+
+    // ----- The search field -----
+
+    private OpcodeSheetViewModel Searching()
+    {
+        var panel = Panel();
+        panel.Update(Career([Opening.Id]));
+        return panel;
+    }
+
+    private static string[] Mnemonics(OpcodeSheetViewModel panel) => [.. panel.Cards.Select(card => card.Mnemonic)];
+
+    private static string[] Lit(OpcodeSheetViewModel panel) => [.. panel.Cells.Where(cell => !cell.IsDimmed).Select(cell => cell.OpcodeText)];
+
+    [Theory]
+    [InlineData("lda")]
+    [InlineData("LDA")]
+    [InlineData("$a9")]
+    [InlineData("a9")]
+    [InlineData("accumulator loads")]
+    public void By_mnemonic_the_mnemonic_the_opcode_or_a_word_of_the_description_keeps_the_whole_card(string typed)
+    {
+        var panel = Searching();
+        var all = Mnemonics(panel);
+        var modes = panel.Cards.Single(card => card.Mnemonic == "LDA").Modes.Select(mode => mode.Opcode).ToList();
+        Assert.True(modes.Count > 1);
+
+        panel.Search.Text = typed;
+
+        Assert.Contains("LDA", Mnemonics(panel));
+        Assert.Equal(modes, panel.Cards.Single(card => card.Mnemonic == "LDA").Modes.Select(mode => mode.Opcode));
+        Assert.Equal(all.Where(Mnemonics(panel).Contains), Mnemonics(panel));
+        Assert.False(panel.Search.IsNoMatchShown);
+    }
+
+    [Fact]
+    public void The_cards_that_do_not_match_go_and_the_order_does_not_change()
+    {
+        var panel = Searching();
+        var all = Mnemonics(panel);
+
+        panel.Search.Text = "lda";
+
+        Assert.Equal(["LDA"], Mnemonics(panel));
+        panel.Search.Text = "";
+        Assert.Equal(all, Mnemonics(panel));
+        panel.Search.Text = "  ";
+        Assert.Equal(all, Mnemonics(panel));
+        Assert.DoesNotContain(panel.Cells, cell => cell.IsDimmed);
+        Assert.False(panel.Search.IsNoMatchShown);
+    }
+
+    [Theory]
+    [InlineData("Immediate")]
+    [InlineData("absolute")]
+    [InlineData("zp,x")]
+    [InlineData("#")]
+    public void Neither_the_addressing_mode_nor_its_notation_make_an_instruction_match(string typed)
+    {
+        var panel = Searching();
+
+        panel.Search.Text = typed;
+
+        Assert.DoesNotContain("LDA", Mnemonics(panel));
+        Assert.All(panel.Cells.Where(cell => !cell.IsUndefined), cell => Assert.True(cell.IsDimmed));
+    }
+
+    [Fact]
+    public void A_flag_does_not_make_an_instruction_match()
+    {
+        var panel = Searching();
+
+        panel.Search.Text = "Carry";
+
+        Assert.Empty(panel.Cards);
+        Assert.Empty(Lit(panel));
+    }
+
+    [Fact]
+    public void In_the_grid_each_cell_is_judged_alone_and_none_leaves_its_place()
+    {
+        var panel = Searching();
+        panel.Mode = OpcodeSheetMode.Grid;
+        var places = panel.Cells.Select(cell => cell.Opcode).ToList();
+
+        panel.Search.Text = "lda";
+        var lda = panel.Cells.Where(cell => cell.Mnemonic == "LDA").Select(cell => cell.OpcodeText).ToList();
+        Assert.NotEmpty(lda);
+        Assert.Equal(lda.Order(), Lit(panel).Order());
+
+        panel.Search.Text = "$a9";
+        Assert.Equal(["$A9"], Lit(panel));
+        panel.Search.Text = "a9";
+        Assert.Equal(["$A9"], Lit(panel));
+
+        panel.Search.Text = "$02";
+        Assert.Equal(["$02"], Lit(panel));
+        Assert.True(panel.Cells[2].IsUndefined);
+        Assert.Equal(256, panel.Cells.Count);
+        Assert.Equal(places, panel.Cells.Select(cell => cell.Opcode));
+        Assert.Equal(16, panel.GridRows.Count);
+        Assert.All(panel.GridRows, row => Assert.Equal(16, row.Cells.Count));
+    }
+
+    [Fact]
+    public void The_selection_stays_while_the_player_searches_even_if_its_cell_is_dimmed()
+    {
+        var panel = Searching();
+        panel.Mode = OpcodeSheetMode.Grid;
+        panel.SelectCell(0xA9);
+
+        panel.Search.Text = "nop";
+
+        Assert.Equal(0xA9, panel.SelectedOpcode);
+        Assert.Equal("LDA", panel.SelectedCard?.Mnemonic);
+        Assert.True(panel.Cells[0xA9].IsDimmed);
+    }
+
+    [Fact]
+    public void Without_a_result_the_message_quotes_the_text_in_both_views()
+    {
+        var panel = Searching();
+
+        panel.Search.Text = " zzz ";
+        Assert.True(panel.Search.IsNoMatchShown);
+        Assert.Equal("No instruction matches \"zzz\".", panel.Search.NoMatch.Text);
+        panel.Mode = OpcodeSheetMode.Grid;
+        Assert.True(panel.Search.IsNoMatchShown);
+        Assert.All(panel.Cells, cell => Assert.True(cell.IsDimmed));
+
+        panel.Search.Text = "lda";
+        Assert.False(panel.Search.IsNoMatchShown);
+    }
+
+    [Fact]
+    public void An_undefined_opcode_found_by_its_hex_is_a_result_in_the_grid_only()
+    {
+        var panel = Searching();
+        panel.Search.Text = "$02";
+        Assert.True(panel.Search.IsNoMatchShown);
+
+        panel.Mode = OpcodeSheetMode.Grid;
+        Assert.False(panel.Search.IsNoMatchShown);
+    }
+
+    [Fact]
+    public void The_text_is_kept_when_the_view_or_the_processor_changes_and_is_never_saved()
+    {
+        var panel = Panel(sandbox: true, second: true);
+        panel.Update(Career([]));
+        panel.Choose(Cpu);
+        panel.TryTakeState(out _);
+
+        panel.Search.Text = "lda";
+        panel.Mode = OpcodeSheetMode.Grid;
+        panel.Choose(Small);
+        panel.Mode = OpcodeSheetMode.ByMnemonic;
+
+        Assert.Equal("lda", panel.Search.Text);
+        Assert.Empty(panel.Cards);
+        Assert.True(panel.Search.IsNoMatchShown);
+        panel.Choose(Cpu);
+        Assert.Equal(["LDA"], Mnemonics(panel));
+    }
+
+    [Fact]
+    public void The_field_is_hidden_while_no_processor_is_known()
+    {
+        var panel = Panel();
+        panel.Update(Career([]));
+        Assert.False(panel.Search.IsFieldVisible);
+
+        panel.Update(Career([Opening.Id]));
+        Assert.True(panel.Search.IsFieldVisible);
+    }
+
+    [Fact]
+    public void A_word_typed_without_accent_finds_an_accented_description_and_a_change_of_language_filters_again()
+    {
+        var panel = Searching();
+        panel.Search.Text = "operation elementaire";
+        Assert.Empty(panel.Cards);
+
+        _localizer.Language = "fr";
+        try
+        {
+            Assert.Contains("NOP", Mnemonics(panel));
+            panel.Search.Text = "zzz";
+            Assert.Equal("Rien ne correspond à « zzz ».", panel.Search.NoMatch.Text);
+            panel.Search.Text = "operation elementaire";
+            Assert.Equal(["NOP"], Mnemonics(panel));
+        }
+        finally
+        {
+            _localizer.Language = "en";
+        }
+        Assert.Empty(panel.Cards);
     }
 }

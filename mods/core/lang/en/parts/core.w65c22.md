@@ -62,4 +62,16 @@ pattern to `$6000`: `$55` lights every other LED, `$AA` the others.
 the control lines. [IRQB](pin:core.w65c22/21) is the interrupt request, open-drain: wire it to the processor's IRQB with
 a pull-up. These lines come with the interrupt techs: here, they are drawn and not simulated yet.
 
+## The data bus when nobody drives it
+
+When no chip drives the data bus, this one does not let go of it: while powered, it holds each line of
+[D0](pin:core.w65c22/33) to [D7](pin:core.w65c22/26) at the last level it saw there, selected or not, however long
+the wait and with the clock stopped. Any chip that drives the line wins, and the line then holds the level it left. A
+resistor on the line wins too, since the hold is weak. The other pins hold nothing: a [RESB](pin:core.w65c22/34) or a
+[CS2B](pin:core.w65c22/23) left unconnected stays unstable.
+
+Do not count on that byte: it is only what the last cycle left behind, not data. The processor that reads a memory
+which does not answer gets that byte, and no more. Power-up leaves each line at a random level, kept until something
+drives it.
+
 Power-up leaves the registers at random values until the first reset: reset the chip before you trust a port.

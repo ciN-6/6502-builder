@@ -105,63 +105,11 @@ public sealed partial class TabGroupViewModel : ObservableObject
         Changed();
     }
 
-    /// <summary>Zooms the active tab in one step; nothing without a tab.</summary>
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public void ZoomIn() => ActiveTab?.ZoomIn();
-
-    /// <summary>Zooms the active tab out one step; nothing without a tab.</summary>
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public void ZoomOut() => ActiveTab?.ZoomOut();
-
-    /// <summary>Puts the active tab back to 100%; nothing without a tab.</summary>
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public void ResetZoom() => ActiveTab?.ResetZoom();
-
-    /// <summary>The active tab's Zoom in percent; 100 without a tab.</summary>
-    public int ActiveZoom => ActiveTab?.Zoom ?? Zoom.Default;
-
-    /// <summary>The active tab's Zoom as text, such as <c>150%</c>.</summary>
-    public string ActiveZoomText => FormattableString.Invariant($"{ActiveZoom}%");
-
-    public bool CanZoomIn => ActiveZoom < Zoom.Maximum;
-
-    public bool CanZoomOut => ActiveZoom > Zoom.Minimum;
-
-    private PanelViewModel? _watched;
-
     private void Changed()
     {
         var active = ActiveTab;
         foreach (var tab in Tabs)
             tab.IsActive = tab == active;
         OnPropertyChanged(nameof(ActiveTab));
-        Watch(active);
-        NotifyZoom();
-    }
-
-    private void Watch(PanelViewModel? active)
-    {
-        if (_watched == active)
-            return;
-
-        if (_watched is not null)
-            _watched.PropertyChanged -= OnActiveTabChanged;
-        _watched = active;
-        if (active is not null)
-            active.PropertyChanged += OnActiveTabChanged;
-    }
-
-    private void OnActiveTabChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(PanelViewModel.Zoom))
-            NotifyZoom();
-    }
-
-    private void NotifyZoom()
-    {
-        OnPropertyChanged(nameof(ActiveZoom));
-        OnPropertyChanged(nameof(ActiveZoomText));
-        OnPropertyChanged(nameof(CanZoomIn));
-        OnPropertyChanged(nameof(CanZoomOut));
     }
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:look="using:RetroComputer.View.Look"
+             xmlns:local="using:RetroComputer.View.Screens"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.OpcodeSheetView"
@@ -38,6 +39,14 @@
     </Style>
     <Style Selector="Button.cell.undefined TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <!-- A cell the search does not match: dimmed to another opacity than the greyed undefined ones; it stays in its place and
+         clickable. -->
+    <Style Selector="Button.cell.dimmed">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.cell.dimmed.undefined">
+      <Setter Property="Opacity" Value="0.15" />
     </Style>
     <Style Selector="Border.chosenRow">
       <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
@@ -99,7 +108,7 @@
   <!-- The Opcode sheet: above, the processor among those the player knows (no selector for a single one) and the way to read
        it; under it, the instructions by mnemonic, each with its description, its flags and its addressing modes, or the grid of
        the 256 opcodes with the card of the opcode chosen. -->
-  <Grid RowDefinitions="Auto,Auto,*">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
     <TextBlock x:Name="NoProcessor" Text="{l:T core.ui.opcode-sheet.none}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"
                IsVisible="{Binding !HasProcessor}" />
     <ComboBox x:Name="ProcessorChoice" Margin="0,0,8,6" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.opcode-sheet.choose}"
@@ -110,7 +119,10 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding HasProcessor}">
+    <local:SearchBox Grid.Row="1" x:Name="Search" DataContext="{Binding Search}" Margin="0,0,8,0" />
+    <TextBlock Grid.Row="2" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" TextWrapping="Wrap" Margin="0,0,0,8"
+               Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
+    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding HasProcessor}">
       <RadioButton x:Name="ByMnemonicChoice" GroupName="OpcodeSheetMode" Content="{l:T core.ui.opcode-sheet.by-mnemonic}"
                    IsChecked="{Binding IsByMnemonic, Mode=TwoWay}" />
       <RadioButton x:Name="GridChoice" GroupName="OpcodeSheetMode" Content="{l:T core.ui.opcode-sheet.grid}"
@@ -118,7 +130,7 @@
     </StackPanel>
 
     <!-- By mnemonic. -->
-    <ScrollViewer Grid.Row="2" x:Name="MnemonicScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsByMnemonic}">
+    <ScrollViewer Grid.Row="4" x:Name="MnemonicScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsByMnemonic}">
       <ItemsControl x:Name="Cards" Margin="0,0,8,12" ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="panels:OpcodeMnemonicCard">
@@ -129,7 +141,7 @@
     </ScrollViewer>
 
     <!-- The grid: the row is the high nibble, the column the low one; under it, the card of the opcode chosen. -->
-    <ScrollViewer Grid.Row="2" x:Name="GridScroll" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding IsGrid}">
+    <ScrollViewer Grid.Row="4" x:Name="GridScroll" HorizontalScrollBarVisibility="Auto" IsVisible="{Binding IsGrid}">
       <StackPanel Margin="0,0,8,12" Spacing="10">
         <StackPanel MinWidth="640">
           <Grid ColumnDefinitions="22,*">
@@ -159,7 +171,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="panels:OpcodeCell">
-                        <Button Classes="cell" Classes.undefined="{Binding IsUndefined}" Click="OnCellClick" ToolTip.Tip="{Binding OpcodeText}">
+                        <Button Classes="cell" Classes.undefined="{Binding IsUndefined}" Classes.dimmed="{Binding IsDimmed}" Click="OnCellClick" ToolTip.Tip="{Binding OpcodeText}">
                           <StackPanel>
                             <TextBlock Text="{Binding Mnemonic}" FontFamily="{StaticResource ReadingFont}" FontSize="10" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding ModeText}" FontFamily="{StaticResource ReadingFont}" FontSize="8"
