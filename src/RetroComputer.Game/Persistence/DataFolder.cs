@@ -292,6 +292,7 @@ public sealed class DataFolder
                 Source = build.Source(part.Id)?.Text,
                 SourceOutOfDate = build.Source(part.Id) is { IsOutOfDate: true } ? true : null,
                 Burnt = build.IsBurnt(part.Id) ? [.. build.BurntElements(part.Id)] : null,
+                Name = part.Name,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
             {
@@ -346,7 +347,7 @@ public sealed class DataFolder
                 if (part.Orientation is { } degrees && !Orientations.IsDefined(degrees))
                     throw Unreadable(path);
                 build.Add(new PlacedPart(part.Id, part.Part, part.Grade, new WorkbenchPoint(part.X, part.Y), pins, part.Socket,
-                    (Orientation)(part.Orientation ?? 0)));
+                    (Orientation)(part.Orientation ?? 0), PartNames.Normalize(part.Name)));
                 foreach (var element in part.Burnt ?? [])
                 {
                     // One the part's data no longer has is kept: its mod changed it, the part is burnt out all the same.
