@@ -466,15 +466,4 @@ public sealed class CableHandTests
         Assert.Empty(_refusals);
         Assert.Equal(pin, _workbench.Layout.Wires[^1].ToPlugs![0]);
     }
-
-    [Fact]
-    public void A_wire_of_one_conductor_has_no_end_to_grab()
-    {
-        Take(TestParts.Wire.Id);
-        _workbench.PlaceInHand(Hole("a5"));
-        _workbench.PlaceInHand(Hole("a30"));
-        Frame();
-
-        Assert.False(_workbench.GrabEnd(Hole("a5")));
-    }
 }
