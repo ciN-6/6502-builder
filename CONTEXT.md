@@ -272,6 +272,10 @@ How far an element of a part, such as an LED or a resistor, has come towards bur
 The element shines too bright while its overload builds up.
 _Avoid_: Heat, wear, damage
 
+**Heat**:
+How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out. What the heat has damaged stays damaged once it has fallen.
+_Avoid_: Overload, temperature, wear
+
 **Potentiometer**:
 A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
 _Avoid_: Pot, trimmer, variable resistor
