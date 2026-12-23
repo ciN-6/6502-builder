@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
-using Avalonia.Media;
 using RetroComputer.View;
+using RetroComputer.View.Look;
 using RetroComputer.View.Tests;
 
 [assembly: AvaloniaTestApplication(typeof(TestAppBuilder))]
@@ -9,8 +9,8 @@ using RetroComputer.View.Tests;
 namespace RetroComputer.View.Tests;
 
 /// <summary>
-/// The real application with no window: headless, drawn by Skia so frames can be captured, with the
-/// default font family given explicitly (Docs/research/test-packages-dotnet10.md, Avalonia #23023).
+/// The real application with no window: headless, drawn by Skia so frames can be captured, with the game's
+/// fonts and default font family given explicitly (Docs/research/test-packages-dotnet10.md, Avalonia #23023).
 /// </summary>
 public static class TestAppBuilder
 {
@@ -18,7 +18,6 @@ public static class TestAppBuilder
         AppBuilder.Configure<App>()
             .AfterSetup(builder => ((App)builder.Instance!).Time = Ui.Clock)
             .UseSkia()
-            .WithInterFont()
-            .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+            .WithGameFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }

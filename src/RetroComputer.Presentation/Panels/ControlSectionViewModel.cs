@@ -14,7 +14,7 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
     private readonly Localizer _localizer;
     private readonly Action<int?> _highlight;
 
-    internal ControlSectionViewModel(ViewChannels channels, Localizer localizer, TopologyPart part, Action<int?> highlight)
+    internal ControlSectionViewModel(ViewChannels channels, Localizer localizer, TopologyPart part, Action<int?> highlight, InventoryViewModel inventory, Func<int> nextPlacedId)
     {
         _localizer = localizer;
         _highlight = highlight;
@@ -30,6 +30,8 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
             return new ControlViewModel(channels, localizer, PlacedId, control, open, index < part.ControlValues.Length ? part.ControlValues[index] : control.InitialValue);
         })];
         Title = new MessageText(localizer, new Message(NameKey));
+        if (part.Data.Socket is not null)
+            Socket = new ControlSocketViewModel(channels, localizer, PlacedId, inventory, nextPlacedId);
     }
 
     /// <summary>The id of the placed part.</summary>
@@ -49,6 +51,9 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 
     /// <summary>One widget per control of the part, in the order its data declares them.</summary>
     public IReadOnlyList<ControlViewModel> Controls { get; }
+
+    /// <summary>The part's socket for a chip, with its Read and Write buttons; <see langword="null"/> for a part that declares none.</summary>
+    public ControlSocketViewModel? Socket { get; }
 
     internal void Numbered(int? number)
     {
@@ -75,6 +80,7 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
     {
         _highlight(null);
         Title.Dispose();
+        Socket?.Dispose();
         foreach (var control in Controls)
             control.Dispose();
     }

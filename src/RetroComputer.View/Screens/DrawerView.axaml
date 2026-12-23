@@ -117,6 +117,11 @@
                           <Button x:Name="ClearConsoleButton" Content="{l:T core.ui.console.clear}" Command="{Binding ClearCommand}"
                                   Height="20" MinHeight="0" Padding="8,0" VerticalContentAlignment="Center" />
                         </DataTemplate>
+                        <!-- The button's own label: the templates here reach into it, and the empty one below would swallow it. -->
+                        <DataTemplate DataType="x:String">
+                          <!-- The line is the 16 px of the glyphs: the pixel font's own line is taller than the inside of the button. -->
+                          <TextBlock Text="{Binding}" LineHeight="16" />
+                        </DataTemplate>
                         <DataTemplate DataType="x:Object">
                           <Panel />
                         </DataTemplate>
@@ -160,9 +165,6 @@
                         </DataTemplate>
                         <DataTemplate DataType="panels:ArduinoFaceViewModel">
                           <views:ArduinoFaceView />
-                        </DataTemplate>
-                        <DataTemplate DataType="panels:ProgrammerFaceViewModel">
-                          <views:ProgrammerFaceView />
                         </DataTemplate>
                       </ContentControl.DataTemplates>
                     </ContentControl>

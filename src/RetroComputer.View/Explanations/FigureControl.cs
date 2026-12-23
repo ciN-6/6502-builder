@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using RetroComputer.Modding;
+using RetroComputer.View.Look;
 using RetroComputer.View.Workbenches;
 
 namespace RetroComputer.View.Explanations;
@@ -60,6 +61,6 @@ public sealed class FigureControl : Control
         var localizer = (Application.Current as App)?.Localizer
             ?? throw new InvalidOperationException("A figure needs the running App and its Localizer.");
         using (context.PushTransform(Matrix.CreateTranslation(-bounds.X, -bounds.Y) * Matrix.CreateScale(Scale, Scale)))
-            Figure.Draw(new DrawingContextPainter(context, localizer), PinStates);
+            Figure.Draw(new DrawingContextPainter(context, localizer, Fonts.Reading), PinStates);
     }
 }

@@ -142,7 +142,7 @@ public sealed class CareerViewTests
         Render();
 
         Assert.NotNull(Tab(Find<DrawerView>(window, "BottomDrawer"), CorePanels.Console));
-        Assert.NotNull(Tab(Find<DrawerView>(window, "TopDrawer"), CorePanels.ProgrammerFace));
+        Assert.NotNull(Tab(Find<DrawerView>(window, "TopDrawer"), CorePanels.ControlPanel));
         Screenshots.Save(window, "career-every-panel.png");
     }
 
@@ -260,7 +260,7 @@ public sealed class CareerViewTests
     {
         var (window, career) = OpenCareer();
         var drawers = career.Drawers;
-        foreach (var id in new[] { CorePanels.Console, CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace, CorePanels.Shop, CorePanels.Editor })
+        foreach (var id in new[] { CorePanels.Console, CorePanels.ArduinoMegaFace, CorePanels.ControlPanel, CorePanels.Shop, CorePanels.Editor })
         {
             if (!drawers.MovePanel(id, DrawerSide.Left, DrawerEnd.End))
                 break;

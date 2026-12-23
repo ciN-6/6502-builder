@@ -193,18 +193,11 @@ public sealed class ExplanationView : UserControl
     private ExplanationTextBlock Text(IReadOnlyList<ExplanationInline> inlines, string kind)
     {
         var text = new ExplanationTextBlock(inlines, OnHovered, target => DatasheetRequested?.Invoke(this, target)) { Classes = { kind } };
-        switch (kind)
-        {
-            case "heading1":
-                text.FontSize = 20;
-                text.FontWeight = FontWeight.SemiBold;
-                break;
-            case "heading2":
-                text.FontSize = 16;
-                text.FontWeight = FontWeight.SemiBold;
-                text.Margin = new Thickness(0, 6, 0, 0);
-                break;
-        }
+        // A heading names what follows: the pixel font, which has no bold.
+        if (kind is "heading1" or "heading2")
+            PixelFont.SetBaseSize(text, 16);
+        if (kind == "heading2")
+            text.Margin = new Thickness(0, 6, 0, 0);
 
         return text;
     }

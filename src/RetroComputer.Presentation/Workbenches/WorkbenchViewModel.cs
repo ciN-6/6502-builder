@@ -853,6 +853,46 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// A part placed grabbed from outside the workbench, by its middle, such as the chip in a socket of the Control panel: from
+    /// here it follows the pointer, is previewed and dropped like any part grabbed by its body.
+    /// </summary>
+    /// <returns>Whether the part is placed.</returns>
+    public bool GrabPlaced(int placedId)
+    {
+        _move = null;
+        if (Layout.Part(placedId) is not { } part)
+            return false;
+        var middle = part.Bounds.Centre;
+        _move = new MoveGesture(part, middle, middle);
+        return true;
+    }
+
+    /// <summary>The part grabbed is over something that is not the workbench: nothing is previewed, and it still waits to be let go or cancelled.</summary>
+    public void ParkGrabbed()
+    {
+        if (_move is not { } move)
+            return;
+        _move = move with { At = move.From, Dragged = false };
+        RefreshPreview();
+    }
+
+    /// <summary>
+    /// The part grabbed let go over the socket of the placed part <paramref name="programmerId"/> in the Control panel: one
+    /// <see cref="MoveChipToProgrammer"/>. Nothing is sent when it is already in that socket; the logic thread refuses a part
+    /// that is not programmable, that does not fit or a socket that is taken, and the part stays where it was.
+    /// </summary>
+    public void DropGrabbedOnSocket(int programmerId)
+    {
+        if (_move is not { } move)
+            return;
+        _move = null;
+        RefreshPreview();
+        var placed = move.Part.Part.Part;
+        if (placed.Socket != programmerId)
+            Send(id => new MoveChipToProgrammer(id, placed.Id, programmerId));
+    }
+
     /// <summary>The part grabbed follows the pointer to <paramref name="at"/>: the placement preview shows where it would land.</summary>
     public void MoveGrabbedTo(PaintPoint at)
     {
@@ -1543,6 +1583,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private void Send(Func<long, Command> command) => _channels.Send(command);
 
     private int NextPlacedId() => _nextPlacedId++;
+
+    /// <summary>An id for a part placed by a command sent from outside the workbench, such as the Control panel's socket.</summary>
+    public int ReservePlacedId() => NextPlacedId();
 
     private bool Exists(WorkbenchItem item) =>
         item.IsWire ? Layout.Wires.Any(wire => wire.Wire.Wire.Id == item.PlacedId) : Layout.Part(item.PlacedId) is not null;
