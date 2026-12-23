@@ -13,7 +13,7 @@ public static class Palettes
 
     /// <summary>Every Palette, Atelier first.</summary>
     public static IReadOnlyList<PaletteChoice> All { get; } =
-        [Default, new("c64", "core.ui.palette.c64"), new("amber", "core.ui.palette.amber")];
+        [Default, new("c64", "core.ui.palette.c64"), new("amber", "core.ui.palette.amber"), new("green", "core.ui.palette.green")];
 
     /// <summary>The Palette with this identifier; Atelier when it is absent or unknown.</summary>
     public static PaletteChoice Resolve(string? id) =>

@@ -41,6 +41,9 @@ public sealed class PaletteViewTests
     [InlineData("amber", PaletteRole.InputBackground, "#0B0905")]
     [InlineData("amber", PaletteRole.Highlight, "#FFFF70")]
     [InlineData("amber", PaletteRole.ConsoleText, "#FFB000")]
+    [InlineData("green", PaletteRole.InputBackground, "#050B06")]
+    [InlineData("green", PaletteRole.Highlight, "#F0FF80")]
+    [InlineData("green", PaletteRole.ConsoleText, "#33FF66")]
     public void Each_palette_gives_each_role_the_value_of_the_table(string palette, PaletteRole role, string hex)
     {
         Choose(palette);

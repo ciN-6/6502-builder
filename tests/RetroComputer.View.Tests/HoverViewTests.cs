@@ -41,6 +41,7 @@ public sealed class HoverViewTests : IDisposable
     [InlineData("atelier")]
     [InlineData("c64")]
     [InlineData("amber")]
+    [InlineData("green")]
     public void The_title_of_a_section_stays_in_the_text_colour_on_the_panel_under_the_pointer_and_pressed(string palette)
     {
         CurrentApp.Brushes.Apply(Palettes.Resolve(palette));

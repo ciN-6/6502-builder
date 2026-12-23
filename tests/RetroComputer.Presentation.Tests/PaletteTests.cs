@@ -5,7 +5,7 @@ using RetroComputer.Presentation.Screens;
 
 namespace RetroComputer.Presentation.Tests;
 
-/// <summary>The player's Palette: the three the game has, the one shown, the next one, and who keeps it.</summary>
+/// <summary>The player's Palette: the four the game has, the one shown, the next one, and who keeps it.</summary>
 public sealed class PaletteTests : IDisposable
 {
     private readonly TemporaryFolder _folder = new();
@@ -13,9 +13,9 @@ public sealed class PaletteTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public void The_game_has_three_palettes_Atelier_first()
+    public void The_game_has_four_palettes_Atelier_first()
     {
-        Assert.Equal(["atelier", "c64", "amber"], Palettes.All.Select(palette => palette.Id));
+        Assert.Equal(["atelier", "c64", "amber", "green"], Palettes.All.Select(palette => palette.Id));
         Assert.Equal("atelier", Palettes.Default.Id);
         Assert.Equal(GameSettings.DefaultPalette, Palettes.Default.Id);
         Assert.All(Palettes.All, palette => Assert.StartsWith("core.ui.palette.", palette.NameKey));
@@ -24,7 +24,8 @@ public sealed class PaletteTests : IDisposable
     [Theory]
     [InlineData("atelier", "c64")]
     [InlineData("c64", "amber")]
-    [InlineData("amber", "atelier")]
+    [InlineData("amber", "green")]
+    [InlineData("green", "atelier")]
     public void The_next_palette_follows_the_list_and_wraps_around(string current, string next) =>
         Assert.Equal(next, Palettes.Next(Palettes.Resolve(current)).Id);
 
@@ -44,11 +45,12 @@ public sealed class PaletteTests : IDisposable
         Assert.Equal("c64", setting.Current.Id);
         setting.Next();
         setting.Next();
+        setting.Next();
         setting.Select("atelier");
         setting.Select("atelier");
         setting.Select("nothing");
 
-        Assert.Equal(["amber", "atelier"], changes);
+        Assert.Equal(["amber", "green", "atelier"], changes);
         Assert.Equal("atelier", setting.Current.Id);
     }
 
@@ -60,6 +62,8 @@ public sealed class PaletteTests : IDisposable
         var shell = new ShellViewModel(new Localizer(), () => { }, data: data);
 
         Assert.Equal("amber", shell.Palette.Current.Id);
+        shell.Palette.Next();
+        Assert.Equal("green", shell.Palette.Current.Id);
         shell.Palette.Next();
 
         var saved = data.LoadSettings();

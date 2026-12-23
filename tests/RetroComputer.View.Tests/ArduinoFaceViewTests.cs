@@ -135,6 +135,7 @@ public sealed class ArduinoFaceViewTests
     [InlineData("atelier", "#E0C060")]
     [InlineData("c64", "#EDF171")]
     [InlineData("amber", "#FFB000")]
+    [InlineData("green", "#33FF66")]
     public void A_high_pin_takes_the_accent_of_the_palette_already_shown(string palette, string accent)
     {
         var (window, view) = Show(Face(), 600, 300);
