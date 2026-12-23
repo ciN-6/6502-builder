@@ -94,7 +94,3 @@ loop:
 
 Relisez votre programme. Treize blocs envoient les treize caractères et, de l'un à l'autre, une seule ligne change. Une
 *sous-routine* contiendrait ce bloc une seule fois, et le programme l'appellerait pour chaque caractère.
-
-Mais quand une sous-routine se termine, le processeur doit revenir là d'où il l'a appelée : il faut donc qu'il ait noté cette
-adresse quelque part. L'EEPROM ne peut pas la recevoir, puisque le processeur ne fait qu'y lire. Il lui faut une mémoire où
-écrire, de la **RAM**, et cet ordinateur n'en a pas encore.

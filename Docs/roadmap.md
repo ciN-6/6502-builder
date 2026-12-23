@@ -102,7 +102,7 @@ Sketched only. Each milestone lists the decisions to take before cutting it into
 
 ### M3 — Stack and RAM (stages 5 and 7)
 
-**Delivers.** The 62256 RAM and address decoding; **bus contention**, heating and a part that burns out from it. [Milestone M3](https://github.com/ciN-6/6502-builder/milestone/3); sub-issues of [tech RAM #330](https://github.com/ciN-6/6502-builder/issues/330): #331 the 65C22 holds the last byte of the data bus, #332 the RAM `core.as6c62256` and its Datasheet, #333 the `core.stack` validation, #334 the tech `core.subroutines-and-stack`, #335 the `core.subroutines` validation, #336 the tech `core.ram-for-stack`.
+**Delivers.** The 62256 RAM and address decoding; **bus contention**, heating and a part that burns out from it. [Milestone M3](https://github.com/ciN-6/6502-builder/milestone/3); sub-issues of [tech RAM #330](https://github.com/ciN-6/6502-builder/issues/330): #331 the 65C22 holds the last byte of the data bus, #332 the RAM `core.as6c62256` and its Datasheet, #333 the `core.stack` validation, #334 the tech `core.subroutines-and-stack` (*built: the explanation and its five Hints in English and French, the reference build, the end of `core.hello-two-lines` without the paragraph that gave the failure away*), #335 the `core.subroutines` validation, #336 the tech `core.ram-for-stack`.
 
 ### Blueprints (systems milestone)
 

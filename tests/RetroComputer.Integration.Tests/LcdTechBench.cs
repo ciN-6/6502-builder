@@ -50,6 +50,25 @@ internal sealed class LcdTechBench(string techId, string referenceCareer, LcdOnT
         return [.. document.Blocks.OfType<CodeListing>().Select(listing => listing.Code.ReplaceLineEndings("\n").TrimEnd('\n') + "\n")];
     }
 
+    /// <summary>The tables of the explanation in a language, in order: each row (the header's too) is the plain text of its cells.</summary>
+    public List<List<string[]>> Tables(string language)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreMod.Loaded.Mods.Single(mod => mod.Id == "core").Folder);
+        localizer.Language = language;
+        var document = TechExplanations.Load(CoreMod.Loaded, localizer).Document(techId)!;
+        return [.. document.Blocks.OfType<Table>().Select(table => table.Rows.Select(row => row.Cells.Select(TextOf).ToArray()).ToList())];
+    }
+
+    private static string TextOf(IReadOnlyList<ExplanationInline> inlines) => string.Concat(inlines.Select(inline => inline switch
+    {
+        PlainText text => text.Text,
+        InlineCode code => code.Code,
+        Emphasis emphasis => TextOf(emphasis.Inlines),
+        Reference reference => TextOf(reference.Inlines),
+        _ => "",
+    }));
+
     public static string WithoutComments(string listing) =>
         string.Join("\n", listing.Split('\n').Select(line => line.Split(';')[0].TrimEnd()));
 

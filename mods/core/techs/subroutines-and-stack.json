@@ -1,0 +1,17 @@
+{
+  "id": "core.subroutines-and-stack",
+  "nameKey": "core.tech.subroutines-and-stack",
+  "unlockConditions": [ { "succeeded": "core.hello-two-lines" } ],
+  "money": 0,
+  "unlockedParts": [],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.stack", "metric": "work-units-per-second", "threshold": 0 } ],
+  "hints": [
+    "core.tech.subroutines-and-stack.hint.1",
+    "core.tech.subroutines-and-stack.hint.2",
+    "core.tech.subroutines-and-stack.hint.3",
+    "core.tech.subroutines-and-stack.hint.4",
+    "core.tech.subroutines-and-stack.hint.5"
+  ],
+  "partsToPlace": []
+}

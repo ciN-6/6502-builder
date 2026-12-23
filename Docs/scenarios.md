@@ -87,6 +87,13 @@ The game departs from the video on purpose here, in the techs *Hello, world! on 
 12. Add `ldx #$ff` and `txs` at the start of the program so the stack pointer begins at `$01FF` instead of a random value.
 13. Conclude that subroutines need RAM mapped at `$0100`–`$01FF` before `RTS` can find its way back.
 
+The game departs from the video on purpose in the tech *Subroutines and the stack*:
+
+- **The program is rewritten in one go** (steps 1 to 4): `lcd_instruction` and `print_char` are written together, `print_char` right after `lcd_instruction`, and the whole program is given to copy, without `ldx #$ff` and `txs`.
+- **The Arduino Mega is already wired** (step 6): it has stayed on the build since *A hard-wired NOP*, so there is nothing to hook up again.
+- **No capacitor on the single-step button** (step 7): the clock module's button gives one clean pulse.
+- **The tech succeeds without RAM** (steps 12 and 13): once `ldx #$ff` and `txs` are there, a `jsr` writes at `$01FF` and `$01FE` and an `rts` reads them back, `$8D8D` and all; the screen stays blank, and the text says so. The program is then at `$800C` (`$800F` with `ldx` and `txs`), not the video's addresses.
+
 ## Stage 7 — RAM for the stack
 
 1. Seat a RAM chip and wire its 15 address lines to the address bus and its 8 data lines to the data bus.
