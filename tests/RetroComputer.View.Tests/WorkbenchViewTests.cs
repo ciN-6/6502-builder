@@ -28,9 +28,16 @@ namespace RetroComputer.View.Tests;
 public sealed class WorkbenchViewTests
 {
     private const int BoardId = 1;
-    private readonly FakeChannels _channels = new(TestParts.Registry(), TestParts.Career);
+    private readonly FakeChannels _channels = new(TestParts.Registry(), CareerWithACable);
     private readonly Window _window;
     private readonly CareerViewModel _career;
+
+    private static Career CareerWithACable()
+    {
+        var career = TestParts.Career();
+        career.Inventory.Add(TestParts.Cable.Id);
+        return career;
+    }
 
     public WorkbenchViewTests()
     {
@@ -76,6 +83,8 @@ public sealed class WorkbenchViewTests
         AddWire wire => Workbench.Layout.Wires.Any(each => each.Wire.Wire.Id == wire.PlacedId),
         BendWire bend => Workbench.Layout.Wires.Any(each => each.Wire.Wire.Id == bend.PlacedId && each.Wire.Wire.Bends.SequenceEqual(bend.Bends)),
         MovePart move => Workbench.Layout.Part(move.PlacedId)?.Part.Part.Position == move.Position,
+        MoveWireEnd moved => Workbench.Layout.Wires.Any(each => each.Wire.Wire.Id == moved.PlacedId
+            && (moved.Side == WireEndSide.From ? each.Wire.Wire.From : each.Wire.Wire.To) == moved.End),
         _ => true,
     };
 
@@ -619,9 +628,12 @@ public sealed class WorkbenchViewTests
     /// <summary>Adds a Corner on the middle of the selected wire by a double click, then drags it to <paramref name="to"/>.</summary>
     private void CornerAt(PaintPoint to)
     {
-        var curve = Workbench.Layout.Wires.Single().Curve;
-        // The point of the wire farthest from the Corners it has, for the double click not to land on one.
-        var middle = curve.Samples.Select(sample => sample.At)
+        var wire = Workbench.Layout.Wires.Single();
+        // The point of the wire farthest from the Corners it has, for the double click not to land on one, and off the
+        // plugs of a cable, where a press takes that end.
+        PaintPoint[] plugs = wire.Conductors == 1 ? [] : [.. wire.FromPlugs!, .. wire.ToPlugs!];
+        var middle = wire.Curve.Samples.Select(sample => sample.At)
+            .Where(at => plugs.All(plug => Math.Abs(plug.X - at.X) + Math.Abs(plug.Y - at.Y) > 2 * WorkbenchLayout.ReachMils))
             .MaxBy(at => Workbench.SelectedBends.Select(bend => Math.Abs(bend.At.X - at.X) + Math.Abs(bend.At.Y - at.Y)).DefaultIfEmpty(1e9).Min())!;
         DoubleClick(OnScreen(middle));
         Settle();
@@ -662,6 +674,46 @@ public sealed class WorkbenchViewTests
         Assert.All(Workbench.SelectedBends, bend => Assert.True(bend.Corner));
         Frames(2);
         Screenshots.Save(_window, "issue-268-corner-cable.png");
+    }
+
+    [AvaloniaFact]
+    public void A_placed_cables_end_dragged_by_a_plug_and_turned_with_R_is_moved_and_a_click_on_a_plug_selects_it()
+    {
+        PlaceBoard();
+        Workbench.Inventory.TakeCommand.Execute(Workbench.Inventory.Items.Single(item => item.PartId == TestParts.Cable.Id));
+        Workbench.PlaceInHand(Hole("a5"));
+        Workbench.PlaceInHand(Hole("a20"));
+        Settle();
+        var id = Assert.Single(Workbench.Layout.Wires).Wire.Wire.Id;
+
+        // A plug off the curve, which starts at plug 1.
+        Click(_window, OnScreen(Hole("a7")));
+        Assert.Equal(new WorkbenchItem(id, IsWire: true), Workbench.Selected);
+        Assert.IsType<AddWire>(_channels.Sent[^1]);
+
+        _window.MouseDown(OnScreen(Hole("a6")), MouseButton.Left);
+        _window.MouseMove(OnScreen(Hole("b30")), RawInputModifiers.LeftMouseButton);
+        Press(Key.R, PhysicalKey.R);
+        Frames(2);
+        Assert.Equal(id, Workbench.Preview!.PlacedId);
+        Screenshots.Save(_window, "cable-end-moved.png");
+        _window.MouseUp(OnScreen(Hole("b30")), MouseButton.Left);
+        Settle();
+
+        var move = Assert.IsType<MoveWireEnd>(_channels.Sent[^1]);
+        Assert.Equal((id, WireEndSide.From, Orientation.Quarter), (move.PlacedId, move.Side, move.End.Orientation));
+        Assert.Equal(Hole("a30"), Assert.Single(Workbench.Layout.Wires).FromPlugs![0]);
+        Assert.Null(Workbench.Preview);
+
+        // Escape during the drag: the cable stays, and nothing is sent.
+        var sent = _channels.Sent.Count;
+        _window.MouseDown(OnScreen(Hole("a22")), MouseButton.Left);
+        _window.MouseMove(OnScreen(Hole("a42")), RawInputModifiers.LeftMouseButton);
+        Press(Key.Escape, PhysicalKey.Escape);
+        _window.MouseUp(OnScreen(Hole("a42")), MouseButton.Left);
+        Frames(2);
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Null(Workbench.Preview);
     }
 
     [AvaloniaFact]

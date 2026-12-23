@@ -97,6 +97,25 @@ public sealed record AddWire(
 /// <param name="Bends">Its Bends, on the workbench.</param>
 public sealed record BendWire(long Id, int PlacedId, IReadOnlyList<WorkbenchPoint> Bends) : Command(Id);
 
+/// <summary>Which of the two ends of a wire or cable, as <see cref="PlacedWire"/> names them.</summary>
+public enum WireEndSide
+{
+    /// <summary>The end at <see cref="PlacedWire.From"/>.</summary>
+    From,
+
+    /// <summary>The end at <see cref="PlacedWire.To"/>.</summary>
+    To,
+}
+
+/// <summary>
+/// Moves one end of a placed wire, or cable, applied whole or refused with nothing changed, under the rules of
+/// <see cref="AddWire"/>, the holes of the end moved counting as free. It keeps its id, grade, Bends and other end.
+/// </summary>
+/// <param name="PlacedId">The wire's id in the build.</param>
+/// <param name="Side">Which end moves.</param>
+/// <param name="End">Where it plugs in now.</param>
+public sealed record MoveWireEnd(long Id, int PlacedId, WireEndSide Side, WireEnd End) : Command(Id);
+
 /// <summary>Removes a wire, putting it back in the inventory.</summary>
 /// <param name="PlacedId">Its id in the build.</param>
 public sealed record RemoveWire(long Id, int PlacedId) : Command(Id);

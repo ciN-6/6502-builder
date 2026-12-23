@@ -65,6 +65,9 @@ public static class UndoKeys
     /// <summary>A wire bent: <c>{part}</c> (name key).</summary>
     public const string BendWire = "core.undo.step.bend-wire";
 
+    /// <summary>One end of a cable moved: <c>{part}</c> (name key).</summary>
+    public const string MoveWireEnd = "core.undo.step.move-wire-end";
+
     /// <summary>A wire removed: <c>{part}</c> (name key).</summary>
     public const string RemoveWire = "core.undo.step.remove-wire";
 
@@ -76,5 +79,5 @@ public static class UndoKeys
 
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [PlacePart, RemovePart, MovePart, RotatePart, AddWire, BendWire, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor];
+        [PlacePart, RemovePart, MovePart, RotatePart, AddWire, BendWire, MoveWireEnd, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor];
 }
