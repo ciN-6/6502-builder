@@ -1,6 +1,7 @@
 {
   "core.ui.shop.no-match": "Rien en vente ne correspond à « {text} ».",
   "core.ui.inventory.no-match": "Rien dans l'Inventory ne correspond à « {text} ».",
+  "core.ui.opcode-sheet.no-match": "Aucune instruction ni aucun opcode ne correspond à « {text} ».",
   "core.ui.search.placeholder": "Rechercher",
   "core.ui.search.clear": "Effacer la recherche",
   "core.ui.tech.buy-missing": "Acheter ce qui manque",

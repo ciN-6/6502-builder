@@ -41,6 +41,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
     private OpcodeSheetMode _mode;
     private bool _stateChanged;
     private bool _read;
+    private IReadOnlyList<OpcodeMnemonicCard> _allCards = [];
     private IReadOnlyList<OpcodeMnemonicCard> _cards = [];
     private IReadOnlyList<OpcodeCell> _cells = [];
     private IReadOnlyList<OpcodeGridRow> _rows = [];
@@ -55,9 +56,16 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         _known = known;
         _parts = parts;
         _sandbox = sandbox;
+        Search = new OpcodeSheetSearch(this, localizer);
         if (localizer is not null)
             localizer.LanguageChanged += OnLanguageChanged;
     }
+
+    /// <summary>
+    /// The search field under the title: its text lives as long as the panel (the career is open) and is never saved. It
+    /// filters <see cref="Cards"/> by mnemonic and dims the <see cref="Cells"/> that do not match in the grid.
+    /// </summary>
+    public OpcodeSheetSearch Search { get; }
 
     /// <summary>The processors the player may choose: the known parts that have an opcode table, by name in the player's language.</summary>
     [ObservableProperty]
@@ -99,6 +107,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsByMnemonic));
             OnPropertyChanged(nameof(IsGrid));
+            Search.Notify();
         }
     }
 
@@ -188,7 +197,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         var cell = _cells[opcode];
         SelectedCard = null;
         SelectedUndefined = null;
-        if (cell.Mnemonic is { } mnemonic && _cards.FirstOrDefault(card => card.Mnemonic == mnemonic) is { } card)
+        if (cell.Mnemonic is { } mnemonic && _allCards.FirstOrDefault(card => card.Mnemonic == mnemonic) is { } card)
             SelectedCard = card with { Modes = [.. card.Modes.Select(row => row with { IsSelected = row.Opcode == opcode })] };
         else if (TableOf(_shown) is { } table)
             SelectedUndefined = Undefined(table[(byte)opcode]);
@@ -239,6 +248,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Search.Dispose();
         if (_localizer is not null)
             _localizer.LanguageChanged -= OnLanguageChanged;
     }
@@ -253,6 +263,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         _shown = processorId;
         ClearSelection();
         Invalidate();
+        Search.Notify();
         OnPropertyChanged(nameof(ProcessorId));
         OnPropertyChanged(nameof(Shown));
     }
@@ -278,6 +289,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasProcessor));
         OnPropertyChanged(nameof(HasSelector));
         OnPropertyChanged(nameof(Shown));
+        Search.Notify();
     }
 
     private void Read()
@@ -285,6 +297,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         if (_read)
             return;
         _read = true;
+        _allCards = [];
         _cards = [];
         _cells = [];
         _rows = [];
@@ -300,7 +313,7 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
                 row.Code, Hex(row.Code), row.Data.Mnemonic, row.Data.Mnemonic is null ? "" : Notation(row.Data.Mode), row.Data.Mnemonic is null)),
         ];
         _rows = [.. Enumerable.Range(0, 16).Select(high => new OpcodeGridRow(high.ToString("X", System.Globalization.CultureInfo.InvariantCulture), [.. _cells.Skip(high * 16).Take(16)]))];
-        _cards =
+        _allCards =
         [
             .. table.Mnemonics.Select(entry => new OpcodeMnemonicCard(
                 entry.Key,
@@ -308,6 +321,18 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
                 [.. FlagOrder.Select(flag => new OpcodeFlag(flag.Letter, entry.Value.Modifies.HasFlag(flag.Flag)))],
                 [.. rows.Where(row => row.Data.Mnemonic == entry.Key).Select(row => Row(row.Code, row.Data))])),
         ];
+
+        // The search: a card stays whole or goes; a cell is judged alone, on its own mnemonic, description and opcode.
+        var typed = Search.Text;
+        var descriptions = _allCards.ToDictionary(card => card.Mnemonic, card => card.Description, StringComparer.Ordinal);
+        _cards = [.. _allCards.Where(card => ListSearch.Matches(typed, CardText(card)))];
+        _cells = [.. _cells.Select(cell => cell with
+        {
+            IsDimmed = !ListSearch.Matches(typed, cell.Mnemonic is { } mnemonic
+                ? $"{mnemonic}|{descriptions.GetValueOrDefault(mnemonic)}|{cell.OpcodeText}"
+                : cell.OpcodeText),
+        })];
+        _rows = [.. Enumerable.Range(0, 16).Select(high => new OpcodeGridRow(high.ToString("X", System.Globalization.CultureInfo.InvariantCulture), [.. _cells.Skip(high * 16).Take(16)]))];
     }
 
     private OpcodeModeRow Row(int code, OpcodeData data) =>
@@ -400,6 +425,27 @@ public sealed partial class OpcodeSheetViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectedUndefined));
     }
 
+    /// <summary>What the search looks at on a card: the mnemonic, the description and the opcodes in hexadecimal.</summary>
+    private static string CardText(OpcodeMnemonicCard card) =>
+        $"{card.Mnemonic}|{card.Description}|{string.Join('|', card.Modes.Select(mode => mode.OpcodeText))}";
+
+    /// <summary>The text of the search changed: filters again.</summary>
+    internal void SearchChanged()
+    {
+        Invalidate();
+        Search.Notify();
+    }
+
+    /// <summary>Whether the search lets nothing through in the way the sheet is read now.</summary>
+    internal bool HasNoMatch
+    {
+        get
+        {
+            Read();
+            return HasProcessor && (IsGrid ? _cells.All(cell => cell.IsDimmed) : _cards.Count == 0);
+        }
+    }
+
     private void Invalidate()
     {
         _read = false;
@@ -462,4 +508,55 @@ public sealed record OpcodeGridRow(string Label, IReadOnlyList<OpcodeCell> Cells
 /// <param name="Mnemonic">The instruction, or <see langword="null"/> for an undefined opcode.</param>
 /// <param name="ModeText">The notation of the addressing mode; empty for an undefined opcode.</param>
 /// <param name="IsUndefined">Whether the opcode is undefined, which the grid greys.</param>
-public sealed record OpcodeCell(int Opcode, string OpcodeText, string? Mnemonic, string ModeText, bool IsUndefined);
+/// <param name="IsDimmed">Whether the search does not match the cell: dimmed, still in its place and clickable.</param>
+public sealed record OpcodeCell(int Opcode, string OpcodeText, string? Mnemonic, string ModeText, bool IsUndefined, bool IsDimmed = false);
+
+/// <summary>
+/// The search field of the Opcode sheet. It looks at the mnemonic, the description in the player's language and the opcode in
+/// hexadecimal (<c>$A9</c>), never at the addressing mode, its notation nor the flags, with the matching rule of the Shop.
+/// </summary>
+public sealed partial class OpcodeSheetSearch : ObservableObject, ISearchField, IDisposable
+{
+    private readonly OpcodeSheetViewModel _sheet;
+    private readonly Localizer _localizer;
+
+    internal OpcodeSheetSearch(OpcodeSheetViewModel sheet, Localizer? localizer)
+    {
+        _sheet = sheet;
+        localizer ??= new Localizer();
+        _localizer = localizer;
+        NoMatch = new MessageText(localizer, new Message(NoMatchKey, MessageArgument.Raw("text", "")));
+    }
+
+    private const string NoMatchKey = "core.ui.opcode-sheet.no-match";
+
+    /// <summary>What is typed in the field.</summary>
+    [ObservableProperty]
+    public partial string Text { get; set; } = "";
+
+    /// <summary>The field is shown while a processor is, which is what there is to search.</summary>
+    public bool IsFieldVisible => _sheet.HasProcessor;
+
+    /// <summary>The message for a search with no result, quoting the text typed.</summary>
+    [ObservableProperty]
+    public partial MessageText NoMatch { get; private set; }
+
+    /// <summary>Whether the text lets nothing through in the way the sheet is read now.</summary>
+    public bool IsNoMatchShown => _sheet.HasNoMatch && Text.Trim().Length > 0;
+
+    partial void OnTextChanged(string value)
+    {
+        var old = NoMatch;
+        NoMatch = new MessageText(_localizer, new Message(NoMatchKey, MessageArgument.Raw("text", value.Trim())));
+        old.Dispose();
+        _sheet.SearchChanged();
+    }
+
+    internal void Notify()
+    {
+        OnPropertyChanged(nameof(IsFieldVisible));
+        OnPropertyChanged(nameof(IsNoMatchShown));
+    }
+
+    public void Dispose() => NoMatch.Dispose();
+}
