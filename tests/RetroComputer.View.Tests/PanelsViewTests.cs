@@ -222,6 +222,28 @@ public sealed class PanelsInWindowViewTests : IDisposable
         Assert.True(buttonBottom <= contentTop + 0.5, $"The button reaches {buttonBottom}, the Console starts at {contentTop}.");
     }
 
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    public void The_clear_button_of_the_Console_shows_its_whole_label(string language)
+    {
+        CurrentApp.Localizer.Language = language;
+        Career.Drawers.OpenPanel(CorePanels.Console);
+        Render();
+        var button = Find<Button>(_window, "ClearConsoleButton");
+        var label = button.GetVisualDescendants().OfType<TextBlock>().Single();
+
+        Assert.Equal(CurrentApp.Localizer["core.ui.console.clear"], label.Text);
+        // The text is laid out, not dropped for want of height, and inside the button.
+        Assert.True(label.TextLayout.WidthIncludingTrailingWhitespace > 0, "The label draws nothing.");
+        var at = label.TranslatePoint(default, button)!.Value;
+        Assert.True(label.Bounds.Width >= label.TextLayout.Width - 0.5, $"The label is {label.Bounds.Width} wide for {label.TextLayout.Width}.");
+        Assert.True(label.Bounds.Height >= label.TextLayout.Height - 0.5, $"The label is {label.Bounds.Height} high for {label.TextLayout.Height}.");
+        Assert.InRange(at.X, 0, button.Bounds.Width - label.Bounds.Width);
+        Assert.InRange(at.Y, -0.5, button.Bounds.Height - label.Bounds.Height + 0.5);
+        CurrentApp.Localizer.Language = "en";
+    }
+
     [AvaloniaFact]
     public void The_clear_button_shows_only_while_the_Console_is_the_panel_shown_in_its_group()
     {
