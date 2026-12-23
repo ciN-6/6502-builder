@@ -1,5 +1,5 @@
 using Avalonia;
-using Avalonia.Media;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View;
 
@@ -12,7 +12,6 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            .WithInterFont()
-            .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+            .WithGameFonts()
             .LogToTrace();
 }

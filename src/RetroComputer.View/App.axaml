@@ -55,6 +55,8 @@
     <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
     <x:Double x:Key="ScrollBarSize">8</x:Double>
     <FontFamily x:Key="ReadingFont">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
+    <!-- The theme's own font is Inter: windows, popups and fields read in JetBrains Mono unless told otherwise. -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
   </Application.Resources>
 
   <Application.Styles>
@@ -178,6 +180,10 @@
       <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
       <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
     </Style>
+    <!-- A menu is clicked: the pixel font, as a button. -->
+    <Style Selector="MenuItem">
+      <Setter Property="look:PixelFont.BaseSize" Value="16" />
+    </Style>
     <!-- The button that answers first, such as Buy in the popup: the accent while it can be pressed. -->
     <Style Selector="Button.primary:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource AccentBrush}" />
@@ -232,8 +238,10 @@
     <Style Selector="Button.section-toggle look|Icon.mark">
       <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
-    <Style Selector="Button.section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <!-- Not inverted as a button is: with no fill under it, its text keeps the text colour. -->
+    <Style Selector="Button.section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.section-toggle:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     </Style>
     <Style Selector="views|TrialCells">
       <Setter Property="Full" Value="{StaticResource AccentBrush}" />
