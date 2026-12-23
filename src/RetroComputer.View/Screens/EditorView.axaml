@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:views="using:RetroComputer.View.Screens"
@@ -10,7 +11,7 @@
        code, with a scroll bar over the whole image. -->
   <UserControl.Styles>
     <Style Selector="TextBox.hex">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="MinHeight" Value="26" />
       <Setter Property="Padding" Value="6,3" />
@@ -27,13 +28,13 @@
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.editor}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <!-- Once Assembly opens it, the Assembly tab beside the hex one, each brought to the front by its button. -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="0,0,0,8" IsVisible="{Binding IsAssemblyOpen}">
       <ToggleButton x:Name="AssemblyTab" Classes="tab" Content="{l:T core.ui.editor.tab.assembly}"
@@ -60,7 +61,7 @@
         <Button x:Name="RedoButton" Content="{l:T core.ui.editor.redo}" Command="{Binding RedoCommand}" />
       </StackPanel>
     </StackPanel>
-    <Border Background="#18181A" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4">
+    <Border Background="{StaticResource InputBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <views:HexView x:Name="Hex" Editor="{Binding}"
                        ChipHeader="{l:T core.ui.editor.chip}" CpuHeader="{l:T core.ui.editor.cpu}" />

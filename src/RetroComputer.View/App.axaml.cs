@@ -10,7 +10,9 @@ using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Instruments;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Look;
 using RetroComputer.Presentation.Screens;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View;
 
@@ -41,6 +43,9 @@ public sealed partial class App : Application
     /// <summary>The sketches in the mods loaded, read once at startup.</summary>
     public Sketches Sketches { get; private set; } = Sketches.None;
 
+    /// <summary>One brush per role, coloured by the player's Palette; every view paints with them.</summary>
+    public PaletteBrushes Brushes { get; private set; } = null!;
+
     public override void Initialize()
     {
         Mods = ModLoader.Load(ModsFolder);
@@ -51,6 +56,7 @@ public sealed partial class App : Application
         Datasheets = PartDatasheets.Load(Mods, Localizer);
         Sketches = Sketches.Load(Mods);
         AvaloniaXamlLoader.Load(this);
+        Brushes = new PaletteBrushes(Resources, Palettes.Default);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -101,9 +107,13 @@ public sealed partial class App : Application
         ILogicChannels? channels = null, DataFolder? data = null, Action<string>? openFolder = null)
     {
         var window = new MainWindow();
-        window.DataContext = new ShellViewModel(
+        var shell = new ShellViewModel(
             Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches,
             openFolder: openFolder ?? (path => OpenInFileExplorer(window, path)), datasheets: Datasheets);
+        // The player's Palette, from the settings, and every change of it, shown at once.
+        Brushes.Apply(shell.Palette.Current);
+        shell.Palette.Changed += (_, _) => Brushes.Apply(shell.Palette.Current);
+        window.DataContext = shell;
         return window;
     }
 

@@ -7,6 +7,7 @@ using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Instruments;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Look;
 using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Screens;
@@ -26,6 +27,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly PartDatasheets? _datasheets;
     private readonly DataFolder? _data;
     private readonly PanelZooms _zooms;
+    private readonly PaletteSetting _palette;
     private readonly TechTree? _techs;
     private readonly Sketches? _sketches;
     private readonly Action<string>? _openFolder;
@@ -64,13 +66,18 @@ public sealed partial class ShellViewModel : ObservableObject
         _explanations = explanations;
         _data = data;
         _zooms = new PanelZooms(data?.LoadSettings().PanelZooms);
+        _palette = new PaletteSetting(data?.LoadSettings().Palette);
         if (data is not null)
         {
             // The language is saved elsewhere with the same file: read the settings as they are now, change only the zooms.
             _zooms.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { PanelZooms = _zooms.ToDictionary() });
+            _palette.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { Palette = _palette.Current.Id });
         }
         CurrentScreen = MainMenu();
     }
+
+    /// <summary>The player's Palette: the list, the one shown and the next; the main menu's Options will offer it.</summary>
+    public PaletteSetting Palette => _palette;
 
     /// <summary>The screen the window shows.</summary>
     [ObservableProperty]

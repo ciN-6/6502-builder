@@ -13,10 +13,10 @@
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="TextBlock.pin">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
   </UserControl.Styles>
@@ -33,7 +33,7 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <TextBlock Grid.Row="1" x:Name="NoPart" Text="{l:T core.ui.datasheet.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+    <TextBlock Grid.Row="1" x:Name="NoPart" Text="{l:T core.ui.datasheet.none}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"
                IsVisible="{Binding Generated, Converter={x:Static ObjectConverters.IsNull}}" />
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                   IsVisible="{Binding Generated, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -50,7 +50,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="panels:DatasheetPin">
                 <Grid ColumnDefinitions="32,70,*" Margin="0,1">
-                  <TextBlock Classes="pin" Text="{Binding Number}" Foreground="{StaticResource MutedBrush}" />
+                  <TextBlock Classes="pin" Text="{Binding Number}" Foreground="{StaticResource SecondaryTextBrush}" />
                   <TextBlock Grid.Column="1" Classes="pin" Text="{Binding Name}" />
                   <TextBlock Grid.Column="2" Classes="pin" Text="{Binding Direction}" TextWrapping="Wrap" />
                 </Grid>

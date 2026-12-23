@@ -9,38 +9,38 @@
        and beside them the sketch it runs, read only. -->
   <UserControl.Styles>
     <Style Selector="Border.pin">
-      <Setter Property="Background" Value="#004D5F" />
+      <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}" />
       <Setter Property="CornerRadius" Value="2" />
       <Setter Property="Padding" Value="4,2" />
       <Setter Property="Margin" Value="0,0,3,3" />
       <Setter Property="Width" Value="62" />
     </Style>
     <Style Selector="Border.pin TextBlock">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     </Style>
     <Style Selector="Ellipse.level">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
       <Setter Property="Fill" Value="Transparent" />
-      <Setter Property="Stroke" Value="#5A8A96" />
+      <Setter Property="Stroke" Value="{StaticResource FrameStrokeBrush}" />
       <Setter Property="StrokeThickness" Value="1" />
     </Style>
     <Style Selector="Ellipse.level.low">
-      <Setter Property="Fill" Value="#223344" />
-      <Setter Property="Stroke" Value="#223344" />
+      <Setter Property="Fill" Value="{StaticResource SubtleBorderBrush}" />
+      <Setter Property="Stroke" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
     <Style Selector="Ellipse.level.high">
-      <Setter Property="Fill" Value="#7CFC00" />
-      <Setter Property="Stroke" Value="#7CFC00" />
+      <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+      <Setter Property="Stroke" Value="{StaticResource SuccessBrush}" />
     </Style>
   </UserControl.Styles>
 
   <Grid ColumnDefinitions="3*,2*" ColumnSpacing="10">
-    <Border Background="{StaticResource ArduinoBrush}" CornerRadius="6" Padding="10,8">
+    <Border Background="{StaticResource NewBackgroundBrush}" CornerRadius="6" Padding="10,8">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="White" FontWeight="SemiBold"
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"
                    Text="{l:T core.ui.face.arduino-mega.title}" />
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <ItemsControl x:Name="PinList" ItemsSource="{Binding Pins}">
@@ -64,13 +64,13 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <Border Grid.Column="1" Background="#1E1E1E" CornerRadius="4" Padding="8,6">
+    <Border Grid.Column="1" Background="{StaticResource InputBackgroundBrush}" CornerRadius="4" Padding="8,6">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" Foreground="{StaticResource MutedBrush}" FontSize="12"
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12"
                    Text="{l:T core.ui.face.arduino-mega.sketch}" />
         <ScrollViewer HorizontalScrollBarVisibility="Auto">
-          <SelectableTextBlock x:Name="SketchText" Text="{Binding Sketch}" FontFamily="{StaticResource MonospaceFont}"
-                               FontSize="12" Foreground="#D4D4D4" />
+          <SelectableTextBlock x:Name="SketchText" Text="{Binding Sketch}" FontFamily="{StaticResource ReadingFont}"
+                               FontSize="12" Foreground="{StaticResource TextBrush}" />
         </ScrollViewer>
       </DockPanel>
     </Border>

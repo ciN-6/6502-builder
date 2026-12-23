@@ -118,7 +118,7 @@ public sealed class InstructionProgressViewTests : IDisposable
         window.Show();
         Render();
         Assert.Same(CurrentApp.FindResource("AccentBrush"), cells.Full);
-        Assert.Same(CurrentApp.FindResource("EdgeBrush"), cells.Empty);
+        Assert.Same(CurrentApp.FindResource("SubtleBorderBrush"), cells.Empty);
 
         Assert.Equal([true, true, true, true, true, false, false, false], Enumerable.Range(0, 8).Select(i => IsFull(window, cells, cells.Cell(i).Center)));
 

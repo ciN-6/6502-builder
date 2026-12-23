@@ -74,7 +74,7 @@ public sealed class ShopViewTests : IDisposable
         Until(() => Career.Workbench.Inventory.Items.Any(item => item.PartId == Cpu && item.Count == 10));
         Render();
         Assert.True(Career.IsInDebt);
-        Assert.Equal(Brush("DebtBrush"), money.Foreground);
+        Assert.Equal(Brush("TroubleTextBrush"), money.Foreground);
         Until(() => !Career.Announcement.IsShown && !Career.Refusal.IsShown, seconds: 10);
         Render();
         Screenshots.Save(_window, "shop.png");

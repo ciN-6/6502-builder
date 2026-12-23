@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
              x:Class="RetroComputer.View.Screens.TechTreeView"
@@ -12,12 +13,12 @@
       <Setter Property="Padding" Value="10,8" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Opacity" Value="0.6" />
     </Style>
     <Style Selector="Border.tech-node.unlocked">
-      <Setter Property="Background" Value="{StaticResource StripBrush}" />
+      <Setter Property="Background" Value="{StaticResource TabBackgroundBrush}" />
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Border.tech-node.shown">
@@ -32,7 +33,7 @@
     </Style>
     <Style Selector="TextBlock.state">
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.new">
@@ -54,7 +55,7 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.condition">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="TextBlock.record">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -62,7 +63,7 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.tech-tree}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.tech-tree}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="Nodes" ItemsSource="{Binding Techs}">
         <ItemsControl.ItemsPanel>

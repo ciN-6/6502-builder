@@ -14,7 +14,7 @@
       <Setter Property="MaxLines" Value="2" />
     </Style>
     <Style Selector="DockPanel.part-to-place TextBlock.count">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="DockPanel.part-to-place.complete TextBlock">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -42,10 +42,10 @@
     </ComboBox>
     <Grid Grid.Row="1" x:Name="UnderChoice" RowDefinitions="Auto,*">
       <Border x:Name="Progress" IsVisible="{Binding HasProgress}" Margin="0,0,8,10"
-              Background="{StaticResource StripBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4">
+              Background="{StaticResource TabBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="4" Margin="10,8">
-            <TextBlock Text="{l:T core.ui.tech.trial}" FontSize="11" Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Trials.Count}" />
+            <TextBlock Text="{l:T core.ui.tech.trial}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Trials.Count}" />
             <ItemsControl ItemsSource="{Binding Trials}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="panels:TrialProgressViewModel">
@@ -53,7 +53,7 @@
                        push it out; under them the record's value for each metric, which stay while the trial fills and empties; a met condition shows the mark and the values, no trial. -->
                   <StackPanel Classes="trial" Classes.succeeded="{Binding IsMet}" Margin="0,1">
                     <DockPanel HorizontalSpacing="8">
-                      <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}"
+                      <TextBlock DockPanel.Dock="Right" Classes="count" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}"
                                  IsVisible="{Binding IsOpen}">
                         <TextBlock.Text>
                           <MultiBinding StringFormat="{}{0}/{1}">
@@ -83,7 +83,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasPartsToPlace}">
-              <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{l:T core.ui.tech.parts-to-place}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
               <Button Grid.Column="1" x:Name="BuyMissingPartsButton" Content="{l:T core.ui.tech.buy-missing}"
                       Command="{Binding BuyMissingPartsCommand}" FontSize="11" Padding="8,2" />
             </Grid>
@@ -113,18 +113,18 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-      <TextBlock Grid.Row="1" x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+      <TextBlock Grid.Row="1" x:Name="NoExplanation" Text="{l:T core.ui.tech.none}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"
                  IsVisible="{Binding Document, Converter={x:Static ObjectConverters.IsNull}}" />
       <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,8,12" Spacing="12">
           <e:ExplanationView x:Name="Explanation" Document="{Binding Document}" PinStates="{Binding PinStates}" AreSectionsFoldable="True" OpenSections="{Binding OpenSections}" />
-          <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource StripBrush}"
-                  BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
+          <Border x:Name="HintSection" IsVisible="{Binding HasHints}" Background="{StaticResource TabBackgroundBrush}"
+                  BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{l:T core.ui.tech.hints}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                  <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedBrush}">
+                  <TextBlock x:Name="PointerCount" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}">
                     <TextBlock.Text>
                       <MultiBinding StringFormat="{}{0} / {1}">
                         <Binding Path="PointersShown" />

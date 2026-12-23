@@ -15,18 +15,18 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.tab TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Border.tab:pointerover">
-      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
     <Style Selector="Border#Frame.expanded Border.tab.active">
-      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
     </Style>
     <Style Selector="Border#Frame.expanded Border.tab.active TextBlock">
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     </Style>
     <Style Selector="ContentPresenter:nth-child(1) Border.group-separator">
       <Setter Property="IsVisible" Value="False" />
@@ -42,7 +42,7 @@
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Border#Frame:not(.expanded) StackPanel.zoom-strip">
@@ -63,9 +63,9 @@
     </Style>
   </UserControl.Styles>
 
-  <Border x:Name="Frame" Classes.expanded="{Binding IsExpanded}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
+  <Border x:Name="Frame" Classes.expanded="{Binding IsExpanded}" Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}">
     <DockPanel>
-      <Border x:Name="Strip" Background="{StaticResource StripBrush}" MinWidth="30" MinHeight="30">
+      <Border x:Name="Strip" Background="{StaticResource TabBackgroundBrush}" MinWidth="30" MinHeight="30">
         <LayoutTransformControl x:Name="StripTransform">
           <ItemsControl ItemsSource="{Binding Groups}">
             <ItemsControl.ItemsPanel>
@@ -78,7 +78,7 @@
                 <!-- The tab bar of one group: a tab dropped here joins the group. -->
                 <StackPanel Orientation="Horizontal">
                 <!-- The line between this group and the one before it; the first group has none. -->
-                <Border Classes="group-separator" Width="1" Background="{StaticResource EdgeBrush}" />
+                <Border Classes="group-separator" Width="1" Background="{StaticResource SubtleBorderBrush}" />
                 <Border Classes="tab-bar" Background="Transparent">
                   <ItemsControl ItemsSource="{Binding Tabs}">
                     <ItemsControl.ItemsPanel>

@@ -1,4 +1,7 @@
 {
+  "core.ui.palette.atelier": "Atelier",
+  "core.ui.palette.c64": "C64",
+  "core.ui.palette.amber": "Ambre",
   "core.ui.shop.no-match": "Rien en vente ne correspond à « {text} ».",
   "core.ui.inventory.no-match": "Rien dans l'Inventory ne correspond à « {text} ».",
   "core.ui.search.placeholder": "Rechercher",

@@ -9,17 +9,17 @@
        until the player scrolls up; a button at the top right clears it. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.line">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource ConsoleTextBrush}" />
     </Style>
     <Style Selector="TextBlock.line.note">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="FontStyle" Value="Italic" />
     </Style>
   </UserControl.Styles>
 
-  <Border Background="Black" CornerRadius="4" Padding="8,6">
+  <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="4" Padding="8,6">
    <Grid>
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto">
       <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}">

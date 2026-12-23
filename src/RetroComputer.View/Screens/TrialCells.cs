@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View.Screens;
 
@@ -19,6 +20,8 @@ public sealed class TrialCells : Control
     public static readonly StyledProperty<IBrush?> EmptyProperty = AvaloniaProperty.Register<TrialCells, IBrush?>(nameof(Empty));
 
     private const double RowHeight = 12, Gap = 2, NarrowestCell = 4, WidestCell = 16;
+
+    public TrialCells() => Roles.RedrawOnChange(this);
 
     static TrialCells()
     {

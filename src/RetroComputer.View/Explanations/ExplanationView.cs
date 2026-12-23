@@ -4,6 +4,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AvaloniaEdit;
+using RetroComputer.View.Look;
 using IFigure = RetroComputer.Modding.IFigure;
 using PinState = RetroComputer.Modding.PinState;
 using RetroComputer.Presentation.Explanations;
@@ -36,9 +37,9 @@ public sealed class ExplanationView : UserControl
     public static readonly StyledProperty<IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?> PinStatesProperty =
         AvaloniaProperty.Register<ExplanationView, IReadOnlyDictionary<IFigure, IReadOnlyDictionary<int, PinState>>?>(nameof(PinStates));
 
-    private static readonly FontFamily Monospace = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
-    private static readonly IBrush CodeBackground = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1B));
-    private static readonly IBrush RuleBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x40));
+    private static FontFamily Monospace => Fonts.Reading;
+    private static IBrush CodeBackground => Roles.Of(PaletteRole.InputBackground);
+    private static IBrush RuleBrush => Roles.Of(PaletteRole.SubtleBorder);
 
     private readonly StackPanel _blocks = new() { Spacing = 10 };
     private readonly List<SectionParts> _sections = [];
@@ -220,9 +221,11 @@ public sealed class ExplanationView : UserControl
             ShowLineNumbers = false,
             WordWrap = false,
             Background = Brushes.Transparent,
+            Foreground = Roles.Of(PaletteRole.Text),
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
+        Roles.RedrawOnChange(editor);
         if (code.Segments.Count > 0)
             editor.TextArea.TextView.LineTransformers.Add(new Screens.SourceColorizer { Segments = code.Segments });
         var copy = new Button

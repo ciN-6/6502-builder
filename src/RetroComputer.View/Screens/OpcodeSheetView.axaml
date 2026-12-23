@@ -12,19 +12,19 @@
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="TextBlock.mono">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="TextBlock.flag">
-      <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="Opacity" Value="0.45" />
     </Style>
     <Style Selector="TextBlock.flag.set">
-      <Setter Property="Foreground" Value="{StaticResource ConsoleBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource ConsoleTextBrush}" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Opacity" Value="1" />
     </Style>
@@ -39,7 +39,7 @@
       <Setter Property="Opacity" Value="0.3" />
     </Style>
     <Style Selector="Border.chosenRow">
-      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -48,7 +48,7 @@
     <DataTemplate x:Key="OpcodeCard" x:DataType="panels:OpcodeMnemonicCard">
       <StackPanel Margin="0,0,0,12" Spacing="3">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Classes="heading" Text="{Binding Mnemonic}" FontFamily="{StaticResource MonospaceFont}" />
+          <TextBlock Classes="heading" Text="{Binding Mnemonic}" FontFamily="{StaticResource ReadingFont}" />
           <ItemsControl ItemsSource="{Binding Flags}" VerticalAlignment="Center" ToolTip.Tip="{l:T core.ui.opcode-sheet.flags}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -90,7 +90,7 @@
        it; under it, the instructions by mnemonic, each with its description, its flags and its addressing modes, or the grid of
        the 256 opcodes with the card of the opcode chosen. -->
   <Grid RowDefinitions="Auto,Auto,*">
-    <TextBlock x:Name="NoProcessor" Text="{l:T core.ui.opcode-sheet.none}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+    <TextBlock x:Name="NoProcessor" Text="{l:T core.ui.opcode-sheet.none}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"
                IsVisible="{Binding !HasProcessor}" />
     <ComboBox x:Name="ProcessorChoice" Margin="0,0,8,6" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.opcode-sheet.choose}"
               IsVisible="{Binding HasSelector}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Shown, Mode=TwoWay}">
@@ -151,9 +151,9 @@
                       <DataTemplate x:DataType="panels:OpcodeCell">
                         <Button Classes="cell" Classes.undefined="{Binding IsUndefined}" Click="OnCellClick" ToolTip.Tip="{Binding OpcodeText}">
                           <StackPanel>
-                            <TextBlock Text="{Binding Mnemonic}" FontFamily="{StaticResource MonospaceFont}" FontSize="10" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding ModeText}" FontFamily="{StaticResource MonospaceFont}" FontSize="8"
-                                       Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Mnemonic}" FontFamily="{StaticResource ReadingFont}" FontSize="10" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding ModeText}" FontFamily="{StaticResource ReadingFont}" FontSize="8"
+                                       Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center" />
                           </StackPanel>
                         </Button>
                       </DataTemplate>

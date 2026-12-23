@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:local="using:RetroComputer.View.Screens"
              xmlns:l="using:RetroComputer.View.Localization"
              xmlns:panels="using:RetroComputer.Presentation.Panels"
@@ -19,10 +20,10 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.inventory-item:pointerover">
-      <Setter Property="Background" Value="{StaticResource TabHoverBrush}" />
+      <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
     <Style Selector="Border.inventory-item.in-hand">
-      <Setter Property="Background" Value="{StaticResource TabActiveBrush}" />
+      <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource SelectionBrush}" />
     </Style>
     <!-- A reference hovered in the Instruction panel points at this part or one of its pins. -->
@@ -32,10 +33,10 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <TextBlock DockPanel.Dock="Top" Text="{l:T core.ui.panel.inventory}" look:PixelFont.BaseSize="16" Margin="0,0,0,8" />
     <local:SearchBox DockPanel.Dock="Top" x:Name="Search" DataContext="{Binding Search}" />
     <TextBlock DockPanel.Dock="Top" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" FontSize="13" TextWrapping="Wrap"
-               Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
+               Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
     <ScrollViewer>
       <ItemsControl x:Name="Items" ItemsSource="{Binding Search.VisibleItems}">
         <ItemsControl.ItemTemplate>
@@ -50,7 +51,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Name.Text}" FontSize="13" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat='×{0}'}" FontSize="12"
-                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                           Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
               </Grid>
             </Border>
           </DataTemplate>

@@ -18,21 +18,21 @@
       <Setter Property="Width" Value="16" />
       <Setter Property="Height" Value="13" />
       <Setter Property="BorderThickness" Value="1.5" />
-      <Setter Property="BorderBrush" Value="{StaticResource MutedBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="CornerRadius" Value="2" />
     </Style>
     <Style Selector="ToggleButton.drawer-toggle Border.edge">
-      <Setter Property="Background" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Background" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.drawer-toggle:checked Border.edge">
-      <Setter Property="Background" Value="White" />
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
     </Style>
     <!-- The money in the top bar, red below zero. -->
     <Style Selector="TextBlock#Money">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
     </Style>
     <Style Selector="TextBlock#Money.debt">
-      <Setter Property="Foreground" Value="{StaticResource DebtBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TroubleTextBrush}" />
     </Style>
     <Style Selector="Border.notice">
       <Setter Property="CornerRadius" Value="6" />
@@ -56,8 +56,8 @@
   <Panel>
     <DockPanel>
       <Border DockPanel.Dock="Top" Height="44" Padding="8,0"
-              Background="{StaticResource PanelBrush}"
-              BorderBrush="{StaticResource EdgeBrush}" BorderThickness="0,0,0,1">
+              Background="{StaticResource PanelBackgroundBrush}"
+              BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
@@ -117,21 +117,21 @@
           <!-- Unlike a refusal, a click on it counts: it opens the tech it names. -->
           <Border x:Name="Announcement" Classes="notice" IsHitTestVisible="True" Padding="0" IsVisible="{Binding Announcement.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
-                  Background="{StaticResource AnnouncementBrush}" BorderBrush="{StaticResource SelectionBrush}">
+                  Background="{StaticResource NewBackgroundBrush}" BorderBrush="{StaticResource SelectionBrush}">
             <Button x:Name="AnnouncementButton" Content="{Binding Announcement.Text.Text}" Command="{Binding OpenAnnouncedTechCommand}"
                     Background="Transparent" BorderThickness="0" Padding="14,9" FontWeight="SemiBold" Cursor="Hand" />
           </Border>
 
           <Border x:Name="Refusal" Classes="notice" IsVisible="{Binding Refusal.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}">
+                  Background="{StaticResource TroubleBackgroundBrush}" BorderBrush="{StaticResource TroubleFrameBrush}">
             <TextBlock Text="{Binding Refusal.Text.Text}" />
           </Border>
 
           <!-- What an undo or a redo just took back or made again. -->
           <Border x:Name="UndoNotice" Classes="notice" IsVisible="{Binding UndoNotice.IsShown}"
                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
-                  Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
+                  Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}">
             <TextBlock Text="{Binding UndoNotice.Text.Text}" />
           </Border>
 
@@ -144,7 +144,7 @@
             <Button x:Name="ZoomToFitButton" Command="{Binding Workbench.ZoomToFitCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-to-fit}">
               <Path Data="M0,4 L0,0 L4,0 M8,0 L12,0 L12,4 M12,8 L12,12 L8,12 M4,12 L0,12 L0,8"
-                    Stroke="{StaticResource MutedBrush}" StrokeThickness="1.5" />
+                    Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.5" />
             </Button>
           </StackPanel>
         </Panel>
@@ -156,7 +156,7 @@
       <Border DataContext="{Binding CopyPopup}" x:DataType="screens:CopyNeededViewModel"
               HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="320" MaxWidth="480" Padding="20"
               CornerRadius="8" BorderThickness="1" BoxShadow="0 8 28 0 #AA000000"
-              Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource EdgeBrush}">
+              Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SubtleBorderBrush}">
         <StackPanel Spacing="10">
           <TextBlock x:Name="CopyTitle" Text="{Binding Title.Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock Text="{Binding Prompt.Text}" TextWrapping="Wrap" />
@@ -166,7 +166,7 @@
           <TextBlock x:Name="CopyPrice" Text="{Binding Price.Text}" />
           <TextBlock x:Name="CopyReason" Text="{Binding Reason.Text}" TextWrapping="Wrap"
                      IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"
-                     Foreground="{StaticResource DebtBrush}" />
+                     Foreground="{StaticResource TroubleTextBrush}" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <Button x:Name="CopyRefuseButton" Content="{Binding RefuseLabel.Text}" Command="{Binding RefuseCommand}" />
             <Button x:Name="CopyBuyButton" Content="{Binding BuyLabel.Text}" Command="{Binding BuyCommand}" />
@@ -178,7 +178,7 @@
     <!-- A tab being dragged follows the pointer above everything. -->
     <Canvas IsHitTestVisible="False">
       <Border x:Name="DragGhost" IsVisible="False" Padding="12,7" CornerRadius="4" Opacity="0.9"
-              Background="{StaticResource TabActiveBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
+              Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource SelectionBrush}" BorderThickness="1">
         <TextBlock x:Name="DragGhostText" FontSize="12" />
       </Border>
     </Canvas>
