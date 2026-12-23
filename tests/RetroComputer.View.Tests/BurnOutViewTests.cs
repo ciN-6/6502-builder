@@ -38,7 +38,7 @@ public sealed class BurnOutViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         CopyReference(data, swapped: [FirstResistor, SecondResistor]);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -97,7 +97,7 @@ public sealed class BurnOutViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         CopyReference(data, burnt: [FirstLed]);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -129,11 +129,6 @@ public sealed class BurnOutViewTests : IDisposable
         window.Close();
     }
 
-    private static void Settle(double seconds)
-    {
-        var clock = Stopwatch.StartNew();
-        Until(() => clock.Elapsed.TotalSeconds > seconds, seconds: seconds + 5);
-    }
 
     private static PaintPoint Hole(Presentation.Workbenches.WorkbenchViewModel workbench, string name) =>
         workbench.Layout.Holes.Single(hole => hole.HolderId == SecondBoard && hole.Name == name).At;

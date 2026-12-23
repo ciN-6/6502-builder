@@ -36,7 +36,7 @@ public sealed class EditorViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var channels = new RecordingChannels(logic);
         var window = CurrentApp.CreateMainWindow(channels, data);
         window.Width = 1600;

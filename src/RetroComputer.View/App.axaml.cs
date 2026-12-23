@@ -32,6 +32,9 @@ public sealed partial class App : Application
     /// <summary>The mods loaded at startup from <see cref="ModsFolder"/>: their parts and tech tree.</summary>
     public LoadedMods Mods { get; private set; } = null!;
 
+    /// <summary>The clock the game goes by, for the notices it shows; the system's unless a test sets its own.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
     /// <summary>The techs' explanations in the mods loaded, read once at startup for their errors.</summary>
     public TechExplanations Explanations { get; private set; } = null!;
 
@@ -102,7 +105,7 @@ public sealed partial class App : Application
     {
         var window = new MainWindow();
         window.DataContext = new ShellViewModel(
-            Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches,
+            Localizer, Quit, channels, Mods.Parts, explanations: Explanations, data: data, techs: Mods.Techs, sketches: Sketches, time: Time,
             openFolder: openFolder ?? (path => OpenInFileExplorer(window, path)), datasheets: Datasheets);
         return window;
     }

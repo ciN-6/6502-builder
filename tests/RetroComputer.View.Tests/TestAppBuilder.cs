@@ -16,6 +16,7 @@ public static class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
+            .AfterSetup(builder => ((App)builder.Instance!).Time = Ui.Clock)
             .UseSkia()
             .WithInterFont()
             .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })

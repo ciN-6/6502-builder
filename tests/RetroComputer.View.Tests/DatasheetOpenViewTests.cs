@@ -26,7 +26,7 @@ public sealed class DatasheetOpenViewTests : IDisposable
 {
     private const string Cpu = "core.w65c02s", Breadboard = "core.breadboard";
 
-    private readonly Game.Logic.LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new SteppedLogic();
     private readonly MainWindow _window;
 
     public DatasheetOpenViewTests()

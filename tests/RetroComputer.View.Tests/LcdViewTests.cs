@@ -62,7 +62,7 @@ public sealed class LcdViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         Build(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -126,12 +126,6 @@ public sealed class LcdViewTests : IDisposable
 
     private const double WorkbenchViewModelPixelsPerMil = Presentation.Workbenches.WorkbenchViewModel.PixelsPerMil;
 
-    /// <summary>Lets the frame loop run for a while, so that every dot has had the time to fade.</summary>
-    private static void Settle(double seconds = 0.4)
-    {
-        var clock = Stopwatch.StartNew();
-        Until(() => clock.Elapsed.TotalSeconds > seconds, seconds: seconds + 5);
-    }
 
     /// <summary>The reference build with an LCD on port B and port A, a potentiometer on two wires, and the hello program in its ROM.</summary>
     private void Build(DataFolder data)

@@ -23,7 +23,7 @@ public sealed class ActivePanelViewTests : IDisposable
 {
     private const string Wire = "core.wire";
 
-    private readonly Game.Logic.LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new SteppedLogic();
     private readonly MainWindow _window;
 
     public ActivePanelViewTests()
