@@ -6,7 +6,9 @@ namespace RetroComputer.Simulation;
 /// A circuit compiled into nets: union-find over the holes each part's metal joins (a breadboard's strips
 /// and rails), the pins its contacts always join, the holes pins are planted in, and wires. Every pin and hole is
 /// a node; a net is a set of joined nodes holding at least one pin. Contacts a control makes, resistors and one-way
-/// elements do not merge nets: they are <see cref="Links"/> between them. Built at each recompilation, never in the simulation loop.
+/// elements do not merge nets: they are <see cref="Links"/> between them. Holes are the ones of each part at its grade
+/// (<see cref="PartData.HolesAt"/>); a hole group a grade holds at a level (<see cref="HoleGroupData.Level"/>) is a net
+/// of its own even with no pin on it, and drives it (<see cref="NetHeldStart"/>). Built at each recompilation, never in the simulation loop.
 /// </summary>
 internal sealed class CompiledCircuit
 {
@@ -23,20 +25,21 @@ internal sealed class CompiledCircuit
         var nodeCount = 0;
         foreach (var part in parts)
         {
-            var holes = new Dictionary<string, int>(part.Data.Holes.Count, StringComparer.Ordinal);
-            for (var h = 0; h < part.Data.Holes.Count; h++)
-                holes.Add(part.Data.Holes[h].Name, h);
+            var partHoles = part.Data.HolesAt(part.Grade?.Id);
+            var holes = new Dictionary<string, int>(partHoles.Count, StringComparer.Ordinal);
+            for (var h = 0; h < partHoles.Count; h++)
+                holes.Add(partHoles[h].Name, h);
 
             var nodes = new PartNodes(part, nodeCount, nodeCount + part.Data.Pins.Count, holes);
             _nodesOfPart.Add(part.Id, nodes);
-            nodeCount += part.Data.Pins.Count + part.Data.Holes.Count;
+            nodeCount += part.Data.Pins.Count + partHoles.Count;
         }
 
         var sets = new UnionFind(nodeCount);
         foreach (var part in parts)
         {
             var nodes = _nodesOfPart[part.Id];
-            foreach (var group in part.Data.HoleGroups)
+            foreach (var group in part.Data.HoleGroupsAt(part.Grade?.Id))
             {
                 var first = nodes.HoleBase + nodes.Holes[group.Holes[0]];
                 for (var h = 1; h < group.Holes.Count; h++)
@@ -89,11 +92,50 @@ internal sealed class CompiledCircuit
             NetOfPin[p] = netOfPin;
         }
 
+        // A held group is a net even with no pin on it: it drives it.
+        var heldOfNet = new List<List<(int Part, string Hole, NetValue Level)>>();
+        for (var p = 0; p < parts.Count; p++)
+        {
+            foreach (var group in parts[p].Data.HoleGroupsAt(parts[p].Grade?.Id))
+            {
+                if (group.Level is not { } level) continue;
+                var root = sets.Find(_nodesOfPart[parts[p].Id].HoleBase + _nodesOfPart[parts[p].Id].Holes[group.Holes[0]]);
+                if (netOfRoot[root] == NoNet)
+                {
+                    netOfRoot[root] = pinsOfNet.Count;
+                    pinsOfNet.Add([]);
+                }
+                while (heldOfNet.Count < pinsOfNet.Count) heldOfNet.Add([]);
+                heldOfNet[netOfRoot[root]].Add((p, group.Holes[0], level == HoleLevel.FiveVolts ? NetValue.Strong1 : NetValue.Strong0));
+            }
+        }
+        while (heldOfNet.Count < pinsOfNet.Count) heldOfNet.Add([]);
+
         _netOfNode = new int[nodeCount];
         for (var node = 0; node < nodeCount; node++)
             _netOfNode[node] = netOfRoot[sets.Find(node)];
 
         NetCount = pinsOfNet.Count;
+        NetHeldStart = new int[NetCount + 1];
+        var heldCount = 0;
+        foreach (var held in heldOfNet)
+            heldCount += held.Count;
+        NetHeldPart = new int[heldCount];
+        NetHeldHole = new string[heldCount];
+        NetHeldLevel = new NetValue[heldCount];
+        var nextHeld = 0;
+        for (var net = 0; net < NetCount; net++)
+        {
+            NetHeldStart[net] = nextHeld;
+            foreach (var (part, hole, level) in heldOfNet[net])
+            {
+                NetHeldPart[nextHeld] = part;
+                NetHeldHole[nextHeld] = hole;
+                NetHeldLevel[nextHeld] = level;
+                nextHeld++;
+            }
+        }
+        NetHeldStart[NetCount] = nextHeld;
         NetPinStart = new int[NetCount + 1];
         var pinCount = 0;
         foreach (var pins in pinsOfNet)
@@ -179,9 +221,31 @@ internal sealed class CompiledCircuit
     /// <summary>The index (number − 1) of each pin of each net.</summary>
     public int[] NetPinIndex { get; }
 
-    /// <summary>The net a hole or pin is on, or −1 if no pin is on it.</summary>
+    /// <summary>Where each net's held hole groups start in <see cref="NetHeldPart"/>, <see cref="NetHeldHole"/> and <see cref="NetHeldLevel"/>; one more entry than nets.</summary>
+    public int[] NetHeldStart { get; }
+
+    /// <summary>The part, by its index in the circuit, of each held hole group of each net.</summary>
+    public int[] NetHeldPart { get; }
+
+    /// <summary>The name of the first hole of each held hole group of each net: how a report names the group.</summary>
+    public string[] NetHeldHole { get; }
+
+    /// <summary>The level each held hole group of each net drives: <see cref="NetValue.Strong1"/> for 5 V, <see cref="NetValue.Strong0"/> for ground.</summary>
+    public NetValue[] NetHeldLevel { get; }
+
+    /// <summary>The net a hole or pin is on, or −1 if no pin is on it and no hole group a grade holds.</summary>
     /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
     public int NetOf(CircuitPoint point) => _netOfNode[NodeOf(point)];
+
+    /// <summary>The net of a hole, if the part and the hole exist and it is on a net; otherwise <see langword="false"/>.</summary>
+    public bool TryNetOfHole(int partId, string hole, out int net)
+    {
+        net = NoNet;
+        if (!_nodesOfPart.TryGetValue(partId, out var nodes) || !nodes.Holes.TryGetValue(hole, out var index))
+            return false;
+        net = _netOfNode[nodes.HoleBase + index];
+        return net != NoNet;
+    }
 
     private int NodeOf(CircuitPoint point)
     {

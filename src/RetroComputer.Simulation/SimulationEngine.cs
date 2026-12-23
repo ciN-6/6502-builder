@@ -160,6 +160,18 @@ public sealed class SimulationEngine
             slots[p].Rewire(compiled.NetOfPin[p]);
         }
 
+        // A short between hole groups held at a level has no pin to remember it by: name it by a hole.
+        var heldShortedBefore = new List<(int PartId, string Hole)>();
+        if (_circuit is { } before)
+        {
+            for (var net = 0; net < before.NetCount; net++)
+            {
+                if (!_netShorted[net]) continue;
+                for (var h = before.NetHeldStart[net]; h < before.NetHeldStart[net + 1]; h++)
+                    heldShortedBefore.Add((_slots[before.NetHeldPart[h]].Id, before.NetHeldHole[h]));
+            }
+        }
+
         foreach (var old in _slots)
         {
             if (!kept.Contains(old))
@@ -199,6 +211,11 @@ public sealed class SimulationEngine
         {
             if (slot.NetOfPin[pin] >= 0)
                 _netShorted[slot.NetOfPin[pin]] = true;
+        }
+        foreach (var (partId, hole) in heldShortedBefore)
+        {
+            if (compiled.TryNetOfHole(partId, hole, out var net))
+                _netShorted[net] = true;
         }
         for (var net = 0; net < netCount; net++)
             _own[net] = OwnDrivers(net);
@@ -852,6 +869,9 @@ public sealed class SimulationEngine
             var part = _slots[circuit.NetPinPart[p]];
             outputs.Add(part.Drives[circuit.NetPinIndex[p]], part.OutputOhms[circuit.NetPinIndex[p]]);
         }
+        // A held hole group is a perfect source.
+        for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            outputs.Add(circuit.NetHeldLevel[h], 0);
         return outputs;
     }
 
@@ -862,6 +882,8 @@ public sealed class SimulationEngine
         var drivers = new NetDrivers();
         for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
             drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            drivers.Add(circuit.NetHeldLevel[h]);
         return drivers;
     }
 
@@ -897,7 +919,10 @@ public sealed class SimulationEngine
         return isAnalog ? _analog!.Value(net, drivers) : links.Resolve(net, _own);
     }
 
-    /// <summary>Reports a short circuit starting on the nets, naming the first pin that drives them strongly.</summary>
+    /// <summary>
+    /// Reports a short circuit starting on the nets, naming the first pin that drives them strongly or, when none does,
+    /// the first hole group held at a level, by its part and its first hole.
+    /// </summary>
     private void ReportShort(ReadOnlySpan<int> nets)
     {
         var circuit = _circuit!;
@@ -910,6 +935,13 @@ public sealed class SimulationEngine
                 Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetPinPart[p]].Id, circuit.NetPinIndex[p] + 1, null));
                 return;
             }
+        }
+        foreach (var net in nets)
+        {
+            if (circuit.NetHeldStart[net] == circuit.NetHeldStart[net + 1]) continue;
+            var held = circuit.NetHeldStart[net];
+            Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetHeldPart[held]].Id, 0, null, Hole: circuit.NetHeldHole[held]));
+            return;
         }
     }
 

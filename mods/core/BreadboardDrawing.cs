@@ -18,25 +18,39 @@ public sealed class BreadboardDrawing : IPartDrawing
 
     public void Draw(IPainter painter)
     {
+        var powered = painter.Grade?.Id == Breadboard.PoweredGradeId;
+
         // Rails, from Breadboard: tp at 0, tn one pitch below; bp and bn below the strips.
         const double left = 0;
         const double right = (Breadboard.Columns - 1) * Pitch;
-        const double bottomRail = 16 * Pitch;
+        double bottomRail = Breadboard.BottomRailY(powered);
         RailLine(painter, left, right, -0.6 * Pitch, PlusRail);
         RailLine(painter, left, right, 1.6 * Pitch, MinusRail);
         RailLine(painter, left, right, bottomRail - 0.6 * Pitch, PlusRail);
         RailLine(painter, left, right, bottomRail + 1.6 * Pitch, MinusRail);
 
+        // The powered board says what its rails are held at, at both ends of each, on the board between its edge and the first hole.
+        if (powered)
+        {
+            RailName(painter, left, right, 0, "+5V", PlusRail);
+            RailName(painter, left, right, Pitch, "GND", MinusRail);
+            RailName(painter, left, right, bottomRail, "+5V", PlusRail);
+            RailName(painter, left, right, bottomRail + Pitch, "GND", MinusRail);
+        }
+
         // Row letters at both ends of the strips, column numbers above and below them.
-        const string rows = "abcdefghij";
+        var perStrip = powered ? 6 : 5;
+        var rows = powered ? "abcdefghijkl" : "abcdefghij";
+        var bottomFirstRow = (Breadboard.TopRowY + (perStrip - 1) * Pitch + Breadboard.GrooveMils) / Pitch;
         for (var row = 0; row < rows.Length; row++)
         {
-            var y = row < 5 ? (3 + row) * Pitch : (10 + row - 5) * Pitch;
+            var y = row < perStrip ? (3 + row) * Pitch : (bottomFirstRow + row - perStrip) * Pitch;
             var name = PaintText.Raw(rows[row].ToString());
             painter.Text(name, new PaintPoint(-0.8 * Pitch, y), TextSize, Printing, TextAlignment.Centre);
             painter.Text(name, new PaintPoint(right + 0.8 * Pitch, y), TextSize, Printing, TextAlignment.Centre);
         }
 
+        var lastRow = powered ? 18 : 16;
         for (var column = 1; column <= Breadboard.Columns; column++)
         {
             if (column != 1 && column % 5 != 0)
@@ -45,8 +59,15 @@ public sealed class BreadboardDrawing : IPartDrawing
             var number = PaintText.Raw(column.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var x = (column - 1) * Pitch;
             painter.Text(number, new PaintPoint(x, 2.2 * Pitch), TextSize, Printing, TextAlignment.Centre);
-            painter.Text(number, new PaintPoint(x, 14.8 * Pitch), TextSize, Printing, TextAlignment.Centre);
+            painter.Text(number, new PaintPoint(x, (lastRow - 1.2) * Pitch), TextSize, Printing, TextAlignment.Centre);
         }
+    }
+
+    private static void RailName(IPainter painter, double left, double right, double y, string name, PaintColor colour)
+    {
+        var text = PaintText.Raw(name);
+        painter.Text(text, new PaintPoint(left + Pitch, y), TextSize, colour, TextAlignment.Centre);
+        painter.Text(text, new PaintPoint(right - Pitch, y), TextSize, colour, TextAlignment.Centre);
     }
 
     private static void RailLine(IPainter painter, double left, double right, double y, PaintColor colour) =>

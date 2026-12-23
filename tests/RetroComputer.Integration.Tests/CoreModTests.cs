@@ -89,7 +89,7 @@ public sealed class CoreModTests
     {
         string[] cables = ["core.cable-2", "core.cable-4", "core.cable-8"];
         Assert.True(Loaded.Techs.TryGet("core.hard-wired-nop", out var hardWiredNop));
-        Assert.Equal([.. cables.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion))],
+        Assert.Equal([.. cables.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion)), new UnlockedPart("core.breadboard", "powered", SaleMoment.Completion)],
             hardWiredNop.UnlockedParts.Where(part => part.Sale == SaleMoment.Completion));
 
         var shop = new Shop(Loaded.Parts, Loaded.Techs);
@@ -266,7 +266,8 @@ public sealed class CoreModTests
             new[] { "core.w65c02s", "core.breadboard", "core.power-module", "core.wire", "core.clock-module", "core.resistor-1k", "core.push-button", "core.arduino-mega" }.Select(AtUnlock),
             tech.UnlockedParts.Where(part => part.Sale == SaleMoment.Unlock));
         Assert.Equal(
-            new[] { "core.cable-2", "core.cable-4", "core.cable-8" }.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion)),
+            new[] { "core.cable-2", "core.cable-4", "core.cable-8" }.Select(cable => new UnlockedPart(cable, null, SaleMoment.Completion))
+                .Append(new UnlockedPart("core.breadboard", "powered", SaleMoment.Completion)),
             tech.UnlockedParts.Where(part => part.Sale == SaleMoment.Completion));
         Assert.Equal(new Money(8000), tech.Money);
         Assert.Equal(["core.console"], tech.Panels);
@@ -470,7 +471,7 @@ public sealed class CoreModTests
     /// <summary>The parts whose generated datasheet is enough: no written part.</summary>
     private static readonly string[] PartsWithoutText =
     [
-        "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
+        "core.cable-2", "core.cable-4", "core.cable-8", "core.led", "core.push-button",
         "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.wire",
     ];
 

@@ -47,7 +47,7 @@ internal sealed class PartFile
 
     public List<HoleFile>? Holes { get; init; }
 
-    public List<List<string>>? HoleGroups { get; init; }
+    public List<HoleGroupFile>? HoleGroups { get; init; }
 
     /// <summary>Whether it is equipment, bought once at a grade and kept.</summary>
     public bool Equipment { get; init; }
@@ -208,6 +208,64 @@ internal sealed class GradeFile
     public List<GradeQuantityFile>? Quantities { get; init; }
 
     public List<SelectorLimitFile>? SelectorLimits { get; init; }
+
+    /// <summary>The holes of the part at this grade, replacing its own.</summary>
+    public List<HoleFile>? Holes { get; init; }
+
+    /// <summary>The hole groups of the part at this grade, replacing its own.</summary>
+    public List<HoleGroupFile>? HoleGroups { get; init; }
+}
+
+/// <summary>
+/// A hole group: an array of hole names, or an object with those names (<c>holes</c>) and the level the group is held
+/// at (<c>level</c>: <c>five-volts</c> or <c>ground</c>).
+/// </summary>
+[JsonConverter(typeof(HoleGroupFileConverter))]
+internal sealed class HoleGroupFile
+{
+    public required List<string> Holes { get; init; }
+
+    public string? Level { get; init; }
+}
+
+internal sealed class HoleGroupFileConverter : JsonConverter<HoleGroupFile>
+{
+    public override HoleGroupFile Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartArray)
+            return new HoleGroupFile { Holes = ReadNames(ref reader) };
+
+        if (reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("A hole group is an array of hole names or an object with holes and level.");
+
+        List<string>? holes = null;
+        string? level = null;
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            var name = reader.GetString();
+            reader.Read();
+            switch (name)
+            {
+                case "holes": holes = ReadNames(ref reader); break;
+                case "level": level = reader.GetString(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return new HoleGroupFile { Holes = holes ?? throw new JsonException("A hole group object lists its holes."), Level = level };
+    }
+
+    public override void Write(Utf8JsonWriter writer, HoleGroupFile value, JsonSerializerOptions options) =>
+        throw new NotSupportedException();
+
+    private static List<string> ReadNames(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+            throw new JsonException("The holes of a group are an array of names.");
+        var names = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            names.Add(reader.GetString() ?? throw new JsonException("A hole name is a string."));
+        return names;
+    }
 }
 
 internal sealed class GradeQuantityFile

@@ -34,8 +34,13 @@ public sealed record PoweredOn(ulong Seed, bool Replayed) : GameEvent;
 /// <summary>A short circuit started: two strong drivers of a net disagree. Told once, when it starts.</summary>
 /// <param name="Time">When, in simulated nanoseconds since power-on.</param>
 /// <param name="PlacedId">The id in the build of a part driving the net strongly.</param>
-/// <param name="Pin">That part's pin on the net.</param>
-public sealed record ShortCircuit(long Time, int PlacedId, int Pin) : GameEvent;
+/// <param name="Pin">That part's pin on the net; 0 when it drives the net by a hole group a grade holds at a level.</param>
+/// <param name="Hole">
+/// In that case, the name of the first hole of the hole group, such as a powered breadboard's + rail: a hole group has no
+/// name or number of its own, and a hole names it for the view without a chip or an invisible pin. <see langword="null"/>
+/// when a pin drives the net.
+/// </param>
+public sealed record ShortCircuit(long Time, int PlacedId, int Pin, string? Hole = null) : GameEvent;
 
 /// <summary>
 /// An element of a part burnt out from too much current: an open circuit from then on, saved with the build. The power stays

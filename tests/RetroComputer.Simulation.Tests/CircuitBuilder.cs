@@ -22,6 +22,14 @@ internal sealed class CircuitBuilder
         return id;
     }
 
+    /// <summary>Adds a part with holes, placed at a grade, and returns its id.</summary>
+    public int AddBoard(PartData data, GradeData grade)
+    {
+        var id = _nextId++;
+        _parts.Add(new CircuitPart(id, data, null, Grade: grade));
+        return id;
+    }
+
     /// <summary>Adds an off-board module, its pins reached by wires only, and returns its id.</summary>
     public int AddModule(PartData data, IChip chip)
     {

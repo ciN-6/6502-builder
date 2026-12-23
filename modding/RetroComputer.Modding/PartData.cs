@@ -101,6 +101,13 @@ public sealed class PartData
         holeGroups ??= [];
         RequireUniqueIds(id, holes.Select(hole => hole.Name), "hole", nameof(holes));
         RequireHoleGroupsOfKnownHoles(id, holes, holeGroups);
+        foreach (var grade in grades)
+        {
+            if (grade.Holes is null && grade.HoleGroups is null) continue;
+            var gradeHoles = grade.Holes ?? holes;
+            RequireUniqueIds(id, gradeHoles.Select(hole => hole.Name), $"hole of the grade '{grade.Id}'", "grades");
+            RequireHoleGroupsOfKnownHoles(id, gradeHoles, grade.HoleGroups ?? holeGroups, $" at the grade '{grade.Id}'");
+        }
 
         Id = id;
         NameKey = nameKey;
@@ -252,9 +259,23 @@ public sealed class PartData
 
     /// <summary>
     /// Whether this is the part's implicit standard grade, the only one of a part that declares none: it is the part
-    /// itself, with nothing to tell it apart by.
+    /// itself, with nothing to tell it apart by. A declared grade called <see cref="StandardGradeId"/> that bears the part's
+    /// own name key counts as one too.
     /// </summary>
-    public bool IsImplicitGrade(string? id) => HasImplicitGrade && id is (null or StandardGradeId);
+    public bool IsImplicitGrade(string? id) =>
+        id is (null or StandardGradeId) && (HasImplicitGrade || Grade(StandardGradeId)?.NameKey == NameKey);
+
+    /// <summary>
+    /// The holes of a copy of the part at a grade: the grade's own when it replaces them
+    /// (<see cref="GradeData.Holes"/>), otherwise the part's.
+    /// </summary>
+    public IReadOnlyList<HoleData> HolesAt(string? gradeId) => Grade(gradeId)?.Holes ?? Holes;
+
+    /// <summary>
+    /// The hole groups of a copy of the part at a grade: the grade's own when it replaces them
+    /// (<see cref="GradeData.HoleGroups"/>), otherwise the part's.
+    /// </summary>
+    public IReadOnlyList<HoleGroupData> HoleGroupsAt(string? gradeId) => Grade(gradeId)?.HoleGroups ?? HoleGroups;
 
     /// <summary>The key of the translated name of a copy of the part at a grade: the grade's, or the part's own for its implicit grade.</summary>
     public string NameKeyAt(string? gradeId) => !IsImplicitGrade(gradeId) && Grade(gradeId) is { } grade ? grade.NameKey : NameKey;
@@ -344,7 +365,7 @@ public sealed class PartData
     }
 
     private static void RequireHoleGroupsOfKnownHoles(
-        string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups)
+        string partId, IReadOnlyList<HoleData> holes, IReadOnlyList<HoleGroupData> groups, string where = "")
     {
         var known = holes.Select(hole => hole.Name).ToHashSet(StringComparer.Ordinal);
         var grouped = new HashSet<string>(StringComparer.Ordinal);
@@ -353,9 +374,9 @@ public sealed class PartData
             foreach (var hole in group.Holes)
             {
                 if (!known.Contains(hole))
-                    throw new ArgumentException($"A hole group of '{partId}' names the hole '{hole}', which it does not have.", "holeGroups");
+                    throw new ArgumentException($"A hole group of '{partId}'{where} names the hole '{hole}', which it does not have.", "holeGroups");
                 if (!grouped.Add(hole))
-                    throw new ArgumentException($"The hole '{hole}' of '{partId}' is in two hole groups.", "holeGroups");
+                    throw new ArgumentException($"The hole '{hole}' of '{partId}'{where} is in two hole groups.", "holeGroups");
             }
         }
     }
@@ -445,6 +466,20 @@ public sealed record GradeData(string Id, string NameKey, Money Price)
     /// selector not listed opens all its positions. None by default.
     /// </summary>
     public IReadOnlyList<SelectorLimit> SelectorLimits { get; init; } = [];
+
+    /// <summary>
+    /// The holes of the part at this grade, replacing the part's own (<see cref="PartData.Holes"/>), names unique
+    /// within the grade; <see langword="null"/>, the default, for a grade that keeps the part's. Read them through
+    /// <see cref="PartData.HolesAt"/>.
+    /// </summary>
+    public IReadOnlyList<HoleData>? Holes { get; init; }
+
+    /// <summary>
+    /// The hole groups of the part at this grade, replacing the part's own (<see cref="PartData.HoleGroups"/>), of
+    /// the holes the grade has; <see langword="null"/>, the default, for a grade that keeps the part's. Read them
+    /// through <see cref="PartData.HoleGroupsAt"/>.
+    /// </summary>
+    public IReadOnlyList<HoleGroupData>? HoleGroups { get; init; }
 
     /// <summary>The quantity with this id, or <see langword="null"/>.</summary>
     public GradeQuantity? Quantity(string id)

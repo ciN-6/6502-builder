@@ -284,6 +284,49 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
+    public void A_part_file_gives_a_grade_its_own_holes_and_levels_to_its_hole_groups()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/board.json", """
+            {
+              "id": "full.board", "nameKey": "full.part.board", "package": { "kind": "board" },
+              "grades": [ { "id": "standard", "nameKey": "full.grade.standard", "price": 1 },
+                          { "id": "powered", "nameKey": "full.grade.powered", "price": 2,
+                            "holes": [ { "name": "h1", "xMils": 0, "yMils": 0 }, { "name": "h2", "xMils": 100, "yMils": 0 }, { "name": "h3", "xMils": 200, "yMils": 0 } ],
+                            "holeGroups": [ [ "h1", "h2" ], { "holes": [ "h3" ], "level": "five-volts" } ] } ],
+              "holes": [ { "name": "h1", "xMils": 0, "yMils": 0 }, { "name": "h2", "xMils": 100, "yMils": 0 } ],
+              "holeGroups": [ { "holes": [ "h1" ], "level": "ground" }, [ "h2" ] ]
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(2, data.HolesAt("standard").Count);
+        Assert.Equal(HoleLevel.Ground, data.HoleGroupsAt("standard")[0].Level);
+        Assert.Null(data.HoleGroupsAt("standard")[1].Level);
+        Assert.Equal(3, data.HolesAt("powered").Count);
+        Assert.Null(data.HoleGroupsAt("powered")[0].Level);
+        Assert.Equal(HoleLevel.FiveVolts, data.HoleGroupsAt("powered")[1].Level);
+    }
+
+    [Fact]
+    public void A_part_file_with_an_unknown_hole_level_is_refused()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/board.json", """
+            {
+              "id": "full.board", "nameKey": "full.part.board", "package": { "kind": "board" },
+              "holes": [ { "name": "h1", "xMils": 0, "yMils": 0 } ],
+              "holeGroups": [ { "holes": [ "h1" ], "level": "twelve-volts" } ]
+            }
+            """);
+
+        Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+    }
+
+    [Fact]
     public void A_part_file_declares_its_analog_elements_and_the_internal_resistance_of_an_output()
     {
         using var mods = new TestMods();

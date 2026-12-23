@@ -12,8 +12,11 @@ namespace RetroComputer.Game.Persistence;
 /// </summary>
 public static class ShapeFingerprint
 {
-    /// <summary>The fingerprint of a part's shape: sixteen lowercase hexadecimal digits.</summary>
-    public static string Of(PartData part)
+    /// <summary>
+    /// The fingerprint of a part's shape at the grade it is placed at (its holes are the grade's, if it replaces them):
+    /// sixteen lowercase hexadecimal digits. A part placed at a grade that keeps its holes has the fingerprint it always had.
+    /// </summary>
+    public static string Of(PartData part, string? grade = null)
     {
         ArgumentNullException.ThrowIfNull(part);
 
@@ -28,7 +31,7 @@ public static class ShapeFingerprint
         if (part.Package is WirePackage { Conductors: > 1 } cable)
             shape.Append(CultureInfo.InvariantCulture, $"|conductors {cable.Conductors}");
         shape.Append(CultureInfo.InvariantCulture, $"|pins {part.Pins.Count}");
-        foreach (var hole in part.Holes)
+        foreach (var hole in part.HolesAt(grade))
             shape.Append(CultureInfo.InvariantCulture, $"|{hole.Name} {hole.XMils} {hole.YMils}");
         // Only a part with content says so, so that the others keep the fingerprint they were saved with.
         if (part.Content is { } content)

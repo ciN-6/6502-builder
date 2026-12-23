@@ -84,7 +84,7 @@ public sealed class PreviewPainter(ViewLog log)
         }
 
         var pins = preview.Pins.Select(pin => preview.Orientation.Unrotate(pin - preview.Origin)).ToList();
-        var body = preview.Orientation.Rotate(PackageGeometry.Body(preview.Data, pins));
+        var body = preview.Orientation.Rotate(PackageGeometry.Body(preview.Data, pins, preview.Grade?.Id));
         workbench.Rectangle(
             body with { X = body.X + preview.Origin.X, Y = body.Y + preview.Origin.Y },
             Blocked.WithAlpha(0x90), new PaintStroke(Blocked, 14), cornerRadius: 12);

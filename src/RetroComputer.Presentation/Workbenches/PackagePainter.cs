@@ -41,7 +41,7 @@ public static class PackagePainter
     /// </param>
     public static void Draw(IPainter painter, PartData data, bool marked = true)
     {
-        var body = PackageGeometry.Body(data, painter.Pins);
+        var body = PackageGeometry.Body(data, painter.Pins, painter.Grade?.Id);
         switch (data.Package)
         {
             case DipPackage dip: Dip(painter, data, dip, body, marked); break;
@@ -49,7 +49,7 @@ public static class PackagePainter
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
             case PinPatternPackage: Pattern(painter, body); break;
             case HeaderPackage headers: Headers(painter, headers, body); break;
-            default: Holder(painter, data, body); break;
+            default: Holder(painter, data.HolesAt(painter.Grade?.Id), body); break;
         }
     }
 
@@ -279,12 +279,12 @@ public static class PackagePainter
         painter.Path(outline, LeadBody, new PaintStroke(Darker(LeadBody), 8));
     }
 
-    private static void Holder(IPainter painter, PartData data, PaintRectangle body)
+    private static void Holder(IPainter painter, IReadOnlyList<HoleData> holes, PaintRectangle body)
     {
         painter.Rectangle(body, BoardBody, new PaintStroke(BoardEdge, 10), cornerRadius: 40);
 
         // A groove where the widest gap between rows of holes is, if one is at least three pitches wide.
-        var rows = data.Holes.Select(hole => hole.YMils).Distinct().Order().ToList();
+        var rows = holes.Select(hole => hole.YMils).Distinct().Order().ToList();
         var (gap, below) = (0, 0);
         for (var i = 1; i < rows.Count; i++)
         {
@@ -295,7 +295,7 @@ public static class PackagePainter
         if (gap >= 3 * Pitch)
             painter.Rectangle(new PaintRectangle(body.X + 20, below - gap / 2.0 - 40, body.Width - 40, 80), Groove);
 
-        foreach (var hole in data.Holes)
+        foreach (var hole in holes)
             painter.Rectangle(new PaintRectangle(hole.XMils - 16, hole.YMils - 16, 32, 32), HoleColour, cornerRadius: 4);
     }
 
