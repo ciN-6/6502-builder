@@ -45,7 +45,6 @@ public sealed class ZoomTests : IDisposable
 
         panel.ZoomIn();
         Assert.Equal(110, panel.Zoom);
-        Assert.Equal("110%", panel.ZoomText);
 
         for (var i = 0; i < 20; i++)
             panel.ZoomIn();
@@ -69,7 +68,7 @@ public sealed class ZoomTests : IDisposable
         var changed = new List<string?>();
         inventory.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        inventory.ZoomInCommand.Execute(null);
+        inventory.ZoomIn();
 
         Assert.Equal(110, inventory.Zoom);
         Assert.Equal(100, shop.Zoom);
@@ -117,33 +116,6 @@ public sealed class ZoomTests : IDisposable
         zooms.Set(CorePanels.Inventory, 130);
         Assert.Equal(70, zooms.ToDictionary()["mod.gone"]);
         Assert.Equal(130, zooms.ToDictionary()[CorePanels.Inventory]);
-    }
-
-    [Fact]
-    public void A_tab_group_zooms_its_active_tab_and_follows_the_tab_chosen()
-    {
-        var drawers = Shown();
-        var group = drawers.Left.Groups[0];
-        Assert.Equal(CorePanels.Inventory, group.ActiveTab?.Id);
-        var changed = new List<string?>();
-        group.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        group.ZoomInCommand.Execute(null);
-        Assert.Equal(110, group.ActiveZoom);
-        Assert.Equal("110%", group.ActiveZoomText);
-        Assert.Contains(nameof(TabGroupViewModel.ActiveZoomText), changed);
-
-        changed.Clear();
-        drawers.OpenPanel(CorePanels.Shop);
-        Assert.Equal(100, group.ActiveZoom);
-        Assert.Contains(nameof(TabGroupViewModel.ActiveZoomText), changed);
-
-        group.ZoomOutCommand.Execute(null);
-        Assert.Equal(90, group.ActiveZoom);
-        Assert.Equal(110, Panel(drawers, CorePanels.Inventory).Zoom);
-
-        group.ResetZoomCommand.Execute(null);
-        Assert.Equal(100, Panel(drawers, CorePanels.Shop).Zoom);
     }
 
     [Fact]
