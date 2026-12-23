@@ -1444,6 +1444,13 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// The key of the model's translated name of a part the player named, under a point: what its tooltip says, since the Name hides
+    /// the model's name on the workbench. <see langword="null"/> for a part with no Name, a wire and an empty place.
+    /// </summary>
+    public string? ModelNameKeyOfNamedPartAt(PaintPoint at) =>
+        Layout.PartAt(at) is { Part: { Part.Name: not null } part } ? part.Data.NameKey : null;
+
     /// <summary>Starts renaming the part placed under a point, as its context menu's "Rename" does; wires are not renamed.</summary>
     /// <returns>Whether a part was there.</returns>
     public bool BeginRenameAt(PaintPoint at) => Layout.PartAt(at) is { } part && BeginRename(part.Part.Part.Id);

@@ -244,7 +244,7 @@ The program an Arduino runs. In the first milestone it is fixed, supplied by the
 _Avoid_: Firmware, script, program
 
 **Programmer**:
-A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. Each programmable chip carries its own program, which goes with it.
+A device beside the breadboard that writes a programmable chip: the player moves the chip from the breadboard or the inventory into its socket, on the workbench or in the control panel, writes it from the editor or reads it back into the editor there, and puts it back. A chip in its socket is out of the circuit, and moves with the programmer. The chip in its socket is shown by its **Name** when it has one. Each programmable chip carries its own program, which goes with it.
 _Avoid_: Burner, flasher
 
 **Net**:

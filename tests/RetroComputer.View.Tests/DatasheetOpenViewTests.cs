@@ -131,7 +131,11 @@ public sealed class DatasheetOpenViewTests : IDisposable
         _window.MouseDown(onScreen, MouseButton.Right);
         _window.MouseUp(onScreen, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
-        Invoke(view.PartMenu!);
+        // "Rename" comes first, before "Datasheet".
+        Assert.Equal(["Rename", "Datasheet"], view.PartMenu!.Items.OfType<MenuItem>().Select(item => (string?)item.Header));
+        var datasheet = view.PartMenu.Items.OfType<MenuItem>().Single(item => item.Classes.Contains("datasheet"));
+        datasheet.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
 
         Assert.Single(workbench.Layout.Parts);
         AssertDatasheetOpenOn(Breadboard);
