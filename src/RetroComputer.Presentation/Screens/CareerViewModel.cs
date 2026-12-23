@@ -59,7 +59,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers = new DrawersViewModel(localizer, CorePanels.All, zooms: zooms);
         // What a career starts with; the other panels wait for the tech that opens them or the part that
         // makes them useful.
-        foreach (var id in (string[])[CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
+        foreach (var id in (string[])[CorePanels.ControlPanel, CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction, CorePanels.TechTree, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet])
             Drawers.ShowPanel(id);
         Drawers.LayoutChanged += OnLayoutChanged;
 
@@ -80,6 +80,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
         _parts = parts;
         Workbench = new WorkbenchViewModel(_channels, parts, localizer, OnCommandRefused, log, OnTechUnlocked);
         Drawers.SetPanelContent(CorePanels.Inventory, Workbench.Inventory);
+        ControlPanel = new ControlPanelViewModel(_channels, localizer, () => IsPowered, on => IsPowered = on, Workbench.HighlightPlaced);
+        Drawers.SetPanelContent(CorePanels.ControlPanel, ControlPanel);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsPowered))
+                ControlPanel.OnPowerChanged();
+        };
         Shop = new ShopViewModel(parts, _techs, localizer, _channels);
         Drawers.SetPanelContent(CorePanels.Shop, Shop);
         Instruction = new InstructionPanelViewModel(explanations, Workbench.Highlight, _techs, _channels);
@@ -112,6 +119,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Shop.DatasheetRequested += OnDatasheetRequested;
         Instruction.DatasheetRequested += OnDatasheetRequested;
     }
+
+    /// <summary>The Control panel, in the top drawer: the power switch and what the parts placed offer to operate by hand.</summary>
+    public ControlPanelViewModel ControlPanel { get; }
 
     /// <summary>The Shop, beside the Inventory: what the unlocked techs make available, and their prices.</summary>
     public ShopViewModel Shop { get; }
@@ -263,6 +273,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
         ProgrammerFace.OnSnapshot(snapshot);
+        ControlPanel.OnSnapshot(snapshot);
     }
 
     /// <summary>The undo and redo buttons and their tooltips, as the undo summary changes.</summary>

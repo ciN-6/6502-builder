@@ -736,9 +736,9 @@ public sealed class WorkbenchViewTests
     private void CornerAt(PaintPoint to)
     {
         var wire = Workbench.Layout.Wires.Single();
-        // The point of the wire farthest from the Corners it has, for the double click not to land on one, and off the
-        // plugs of a cable, where a press takes that end.
-        PaintPoint[] plugs = wire.Conductors == 1 ? [] : [.. wire.FromPlugs!, .. wire.ToPlugs!];
+        // The point of the wire farthest from the Corners it has, for the double click not to land on one, and off its
+        // plugs, where a press takes that end.
+        PaintPoint[] plugs = [.. wire.FromPlugs!, .. wire.ToPlugs!];
         var middle = wire.Curve.Samples.Select(sample => sample.At)
             .Where(at => plugs.All(plug => Math.Abs(plug.X - at.X) + Math.Abs(plug.Y - at.Y) > 2 * WorkbenchLayout.ReachMils))
             .MaxBy(at => Workbench.SelectedBends.Select(bend => Math.Abs(bend.At.X - at.X) + Math.Abs(bend.At.Y - at.Y)).DefaultIfEmpty(1e9).Min())!;
@@ -821,6 +821,69 @@ public sealed class WorkbenchViewTests
         Frames(2);
         Assert.Equal(sent, _channels.Sent.Count);
         Assert.Null(Workbench.Preview);
+    }
+
+    [AvaloniaFact]
+    public void A_placed_wires_end_dragged_in_a_hole_or_from_a_pin_of_the_wire_selected_is_moved()
+    {
+        PlaceBoard();
+        Workbench.DropPart(TestParts.Module.Id, new PaintPoint(300, 3000));
+        Settle();
+        var pin = Workbench.Layout.Parts[^1].Pins[0];
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a20")));
+        Settle();
+        var id = Assert.Single(Workbench.Layout.Wires).Wire.Wire.Id;
+
+        // In a hole, the wire not selected; Escape and a right click leave it.
+        var sent = _channels.Sent.Count;
+        foreach (var escape in new[] { true, false })
+        {
+            _window.MouseDown(OnScreen(Hole("a5")), MouseButton.Left);
+            _window.MouseMove(OnScreen(Hole("c10")), RawInputModifiers.LeftMouseButton);
+            Frames(2);
+            Assert.Equal(id, Workbench.Preview!.PlacedId);
+            if (escape)
+                Press(Key.Escape, PhysicalKey.Escape);
+            else
+                _window.MouseDown(OnScreen(Hole("c10")), MouseButton.Right);
+            _window.MouseUp(OnScreen(Hole("c10")), MouseButton.Left);
+            _window.MouseUp(OnScreen(Hole("c10")), MouseButton.Right);
+            Frames(2);
+            Assert.Null(Workbench.Preview);
+        }
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Single(Workbench.Layout.Wires);
+
+        // A click selects; a double click on the end adds no Corner.
+        DoubleClick(OnScreen(Hole("a5")));
+        Assert.Equal(new WorkbenchItem(id, IsWire: true), Workbench.Selected);
+        Assert.Equal(sent, _channels.Sent.Count);
+
+        // A Bend next to the end of the wire selected: the end wins, and the Bend stays. Onto a pin.
+        Drag(_window, OnScreen(Workbench.Layout.Wires[0].Curve.Samples[8].At), OnScreen(Hole("a20") + new PaintPoint(-20, 30)));
+        Settle();
+        var bend = Assert.Single(Workbench.Layout.Wires[0].Wire.Wire.Bends);
+        Drag(_window, OnScreen(Hole("a20")), OnScreen(pin));
+        Settle();
+        var move = Assert.IsType<MoveWireEnd>(_channels.Sent[^1]);
+        Assert.Equal((id, WireEndSide.To), (move.PlacedId, move.Side));
+        Assert.Equal(bend, Assert.Single(Workbench.Layout.Wires[0].Wire.Wire.Bends));
+
+        // From the pin of the wire selected, it moves.
+        Drag(_window, OnScreen(pin), OnScreen(Hole("a30")));
+        Settle();
+        Assert.IsType<MoveWireEnd>(_channels.Sent[^1]);
+        Assert.Single(Workbench.Layout.Wires);
+
+        // Back on the pin, the wire not selected: a drag from it draws another wire.
+        Drag(_window, OnScreen(Hole("a30")), OnScreen(pin));
+        Settle();
+        Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Null(Workbench.Selected);
+        Drag(_window, OnScreen(pin), OnScreen(Hole("a40")));
+        Settle();
+        Assert.IsType<AddWire>(_channels.Sent[^1]);
+        Assert.Equal(2, Workbench.Layout.Wires.Count);
     }
 
     [AvaloniaFact]

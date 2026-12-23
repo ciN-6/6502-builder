@@ -242,7 +242,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         }
         else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
         {
-            // A part being moved stays where it was, a wire being bent or a cable's end being moved as it was.
+            // A part being moved stays where it was, a wire being bent or whose end is being moved as it was.
             workbench.CancelEnd();
             workbench.CancelMove();
             workbench.CancelBend();
@@ -293,7 +293,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             // drag from the same place still bends the wire.
             _secondPress = IsSecondPress(e, at);
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-            // A press on a plug of a cable takes that end; on the wire selected, it bends it, before the holes under it; on a
+            // A press on a wire's end takes it (on a pin, only the wire selected's); on the wire selected, it bends it, before the holes under it; on a
             // part's body, it grabs the part to move it; on a hole or a free pin, it draws a wire.
             _endHeld = workbench.GrabEnd(onWorkbench);
             _bending = !_endHeld && workbench.GrabWire(onWorkbench);
@@ -345,8 +345,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         // A button pressed while another is held comes as a move, not as a press: a right click, with or without Shift,
         // cancels the move or the bend in progress there too, and opens no menu.
-        if (e.GetCurrentPoint(Viewport).Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending))
+        if (e.GetCurrentPoint(Viewport).Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
         {
+            workbench.CancelEnd();
             workbench.CancelMove();
             workbench.CancelBend();
             EndGesture();
@@ -412,14 +413,14 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 workbench.DropGrabbed(workbench.ToWorkbench(at.X, at.Y));
             else if (_dragged && _bending)
                 workbench.DropBend();
-            else if (_endHeld)
-                // Dragged or not: an end only clicked selects its cable.
-                workbench.DropEnd(workbench.ToWorkbench(at.X, at.Y));
-            else if (!_dragged && _secondPress && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
+            else if (!_dragged && _secondPress && !workbench.IsMovingCableEnd && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
             {
                 // A double click on the wire selected adds a Corner or turns a Bend into one and back, and selects nothing else.
                 workbench.CancelMove();
             }
+            else if (_endHeld)
+                // Dragged or not: an end only clicked selects its wire.
+                workbench.DropEnd(workbench.ToWorkbench(at.X, at.Y));
             else if (!_dragged)
             {
                 workbench.CancelMove();
@@ -458,7 +459,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
     /// <summary>
     /// The Net trace follows Alt and the pointer, and is off while a button is down (a wire pulled, a part moved or
-    /// dragged, a Bend or a cable's end dragged, a part placed) or a part is in hand.
+    /// dragged, a Bend or a wire's end dragged, a part placed) or a part is in hand.
     /// </summary>
     private void UpdateNetTrace()
     {
@@ -495,7 +496,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _spaceHeld = false;
     }
 
-    /// <summary>Ends a gesture of the pointer under way on the workbench, as Escape does: a wire drawn, a part moved, a Bend or a cable's end dragged.</summary>
+    /// <summary>Ends a gesture of the pointer under way on the workbench, as Escape does: a wire drawn, a part moved, a Bend or a wire's end dragged.</summary>
     /// <returns>Whether there was one.</returns>
     public bool CancelGesture()
     {

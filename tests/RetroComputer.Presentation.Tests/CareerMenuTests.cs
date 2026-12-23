@@ -189,7 +189,7 @@ public sealed class CareerMenuTests : IDisposable
         Frames(shell);
         var drawers = Career(shell).Drawers;
 
-        Assert.Equal([CorePanels.Shop], drawers.Top.Tabs.Select(tab => tab.Id));
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.Shop], drawers.Top.Tabs.Select(tab => tab.Id));
         Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Groups[0].Panels.Contains("some-mod.retired"));
         drawers.Top.IsOpen = false;
         Frames(shell);
