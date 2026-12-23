@@ -41,6 +41,8 @@ public sealed class SearchViewTests : IDisposable
 
     private CareerViewModel Career => Assert.IsType<CareerViewModel>(((ShellViewModel)_window.DataContext!).CurrentScreen);
 
+    private DrawerView Right => Find<DrawerView>(_window, "RightDrawer");
+
     private DrawerView Left => Find<DrawerView>(_window, "LeftDrawer");
 
     private void ClickTab(string title)
@@ -211,5 +213,29 @@ public sealed class SearchViewTests : IDisposable
         Assert.True(noMatch.IsVisible);
         Assert.Contains("zzz", noMatch.Text);
         Assert.Contains("Inventory", noMatch.Text);
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_F_in_the_active_Opcode_sheet_selects_its_field_and_Escape_clears_the_search_after_the_hand()
+    {
+        Click(_window, Right.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("tab") && border.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Opcode sheet")));
+        Render();
+        var sheet = Assert.Single(Right.GetVisualDescendants().OfType<OpcodeSheetView>());
+        var field = Field(sheet);
+        Assert.False(field.IsFocused);
+        Career.OpcodeSheet.Search.Text = "lda";
+        Render();
+
+        // The Opcode sheet is the active panel (its tab was clicked).
+        _window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+        Dispatcher.UIThread.RunJobs();
+        Render();
+        Assert.Same(field, Focused);
+        Assert.Equal("lda", field.SelectedText);
+
+        Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Equal("", field.Text);
+        Assert.Equal("", Career.OpcodeSheet.Search.Text);
     }
 }

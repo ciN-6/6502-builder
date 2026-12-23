@@ -57,6 +57,7 @@
   "core.ui.shop.empty": "Nothing for sale yet.",
   "core.ui.shop.no-match": "Nothing for sale matches \"{text}\".",
   "core.ui.inventory.no-match": "Nothing in the Inventory matches \"{text}\".",
+  "core.ui.opcode-sheet.no-match": "No instruction or opcode matches \"{text}\".",
   "core.ui.search.placeholder": "Search",
   "core.ui.search.clear": "Clear the search",
   "core.ui.panel.instruction": "Instruction",

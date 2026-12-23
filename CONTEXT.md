@@ -350,7 +350,7 @@ Where the player buys with money, a panel beside the inventory. It sells each pa
 _Avoid_: Store, market, catalogue
 
 **Search field**:
-The field under the title of the Shop and of the Inventory that filters their list as the player types. It looks at the name shown in the player's language, never at a part's id nor its Datasheet; case, accents and spaces of the name are ignored, and every word typed must be in the name, in any order, even in the middle of a word. The list keeps its order, and the Shop searches only what is for sale. Each panel keeps its own text until the career is closed; it is not saved, and a part in hand stays in hand when the filter hides its line. It is hidden while the unfiltered list is empty, and never takes the focus by itself.
+The field under the title of the Shop, of the Inventory and of the Opcode sheet that filters what they show as the player types. Case, accents and spaces are ignored, and every word typed must be there, in any order, even in the middle of a word. In the Shop and the Inventory it looks at the name shown in the player's language, never at a part's id nor its Datasheet. In the Opcode sheet it looks at the mnemonic, the description in the player's language and the opcode in hexadecimal, never at the addressing mode, its notation nor the flags: by mnemonic an instruction stays whole or goes, and in the grid the cells that do not match are dimmed, never removed. The list keeps its order, and the Shop searches only what is for sale. Each panel keeps its own text until the career is closed; it is not saved, and a part in hand stays in hand when the filter hides its line. It is hidden while there is nothing to search, and never takes the focus by itself.
 _Avoid_: Filter box, find
 
 **Active panel**:
