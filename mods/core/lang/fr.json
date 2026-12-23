@@ -215,6 +215,7 @@
   "core.ui.opcode-sheet.mode.relative": "Relatif",
   "core.ui.opcode-sheet.mode.zero-page-relative": "Page zéro, relatif",
   "core.ui.opcode-sheet.mode.stack": "Pile",
+  "core.part.as6c62256": "RAM AS6C62256, 32 Kio",
   "core.part.lcd-8x1": "Écran LCD 8×1",
   "core.part.lcd-8x2": "Écran LCD 8×2",
   "core.element.lcd-8x2-backlight": "Rétroéclairage du LCD 8×2",

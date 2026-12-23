@@ -86,6 +86,14 @@ public sealed class At28C256Part : IPartClass
     public IPartDrawing? Drawing => At28C256.Data.Drawing;
 }
 
+/// <summary>The class of <c>core.as6c62256</c>: its chip and its silkscreen.</summary>
+public sealed class As6c62256Part : IPartClass
+{
+    public IChip? CreateChip() => new As6c62256();
+
+    public IPartDrawing? Drawing => As6c62256.Data.Drawing;
+}
+
 /// <summary>The class of <c>core.programmer</c>: its drawing. Its socket is in its data file; it has no chip.</summary>
 public sealed class ProgrammerPart : IPartClass
 {
