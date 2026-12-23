@@ -191,7 +191,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _nextPlacedId = Math.Max(_nextPlacedId, wire.Wire.Id + 1);
         _topology = topology;
         Layout = WorkbenchLayout.Of(topology);
-        Highlights = HighlightsOf(Highlighted);
+        Highlights = CurrentHighlights();
         if (Selected is { } selected && !Exists(selected))
             Selected = null;
         if (_firstEnd is { } first && Layout.PointOf(first.Point) is null)
@@ -233,8 +233,28 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     public void Highlight(ReferenceTarget? target)
     {
         Highlighted = target;
-        Highlights = HighlightsOf(target);
+        Highlights = CurrentHighlights();
         Inventory.Highlight(target?.PartId);
+    }
+
+    private int? _highlightedPlacedId;
+
+    /// <summary>
+    /// A section of the Control panel pointed at, or left: highlights that one placed part on the workbench, the same
+    /// way a reference of an explanation does. <see langword="null"/> leaves none.
+    /// </summary>
+    public void HighlightPlaced(int? placedId)
+    {
+        _highlightedPlacedId = placedId;
+        Highlights = CurrentHighlights();
+    }
+
+    private WorkbenchHighlights CurrentHighlights()
+    {
+        var reference = HighlightsOf(Highlighted);
+        if (_highlightedPlacedId is not { } placedId || Layout.Part(placedId) is not { } part)
+            return reference;
+        return new WorkbenchHighlights([.. reference.Parts, part.Bounds], reference.Pins, reference.Labels);
     }
 
     private WorkbenchHighlights HighlightsOf(ReferenceTarget? target)

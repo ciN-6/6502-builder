@@ -34,7 +34,7 @@ public sealed class DrawerTests
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
         Assert.True(drawers.Bottom.IsOpen);
 
-        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
         Assert.False(drawers.Top.IsOpen);
     }
 
@@ -227,7 +227,7 @@ public sealed class DrawerTests
         Assert.False(drawers.Right.IsOpen);
         Assert.Equal(500, drawers.Right.Size);
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
-        Assert.Equal([CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
+        Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace, CorePanels.ProgrammerFace], TabIds(drawers.Top));
         Assert.DoesNotContain(drawers.ToLayout().Drawers, drawer => drawer.Groups[0].Panels.Contains("some-mod.retired"));
     }
 
@@ -267,12 +267,13 @@ public sealed class DrawerTests
         drawers.OpenPanel(CorePanels.ArduinoMegaFace);
         drawers.HidePanel(CorePanels.ArduinoMegaFace);
 
-        Assert.Equal(CorePanels.ProgrammerFace, drawers.Top.ActiveTab?.Id);
+        Assert.Equal(CorePanels.ControlPanel, drawers.Top.ActiveTab?.Id);
         var top = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Top);
-        Assert.Equal(CorePanels.ProgrammerFace, top.Groups[0].ActivePanel);
+        Assert.Equal(CorePanels.ControlPanel, top.Groups[0].ActivePanel);
 
         drawers.HidePanel(CorePanels.ProgrammerFace);
         drawers.HidePanel(CorePanels.ProgrammerFace);
+        drawers.HidePanel(CorePanels.ControlPanel);
 
         Assert.Empty(drawers.Top.Tabs);
         Assert.Null(drawers.Top.ActiveTab);
