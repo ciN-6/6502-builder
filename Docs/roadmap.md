@@ -104,13 +104,11 @@ M2 and M3 are done; the rest is sketched only. Each milestone lists the decision
 
 ### Faults (systems milestone)
 
-**Delivers.** What happens to a wrong build, shown to the player:
+**Delivers.** What happens to a wrong build, shown to the player. No GitHub Milestone: sub-issues of [#393](https://github.com/ciN-6/6502-builder/issues/393). Decisions: [map #373](https://github.com/ciN-6/6502-builder/issues/373).
 
-- **Bus contention**: two parts drive a line to opposite levels; they heat and one may burn out. Planned for M3, not built.
-- **Short circuits on screen** ([#273](https://github.com/ciN-6/6502-builder/issues/273)): the simulation already reports them and the player sees nothing, so a part that burns out from one would look arbitrary.
+- **Bus contention**: two drivers take a line to opposite levels; a chip heats, is damaged and may burn out (#389, #390, #391, and #392 for the tech that shows it). Not built.
+- **Short circuits on screen** ([#273](https://github.com/ciN-6/6502-builder/issues/273)): the pins in contention flash, so that a chip that burns out does not look arbitrary.
 - **Power supplies burn out on a short circuit** ([#291](https://github.com/ciN-6/6502-builder/issues/291)).
-
-**Decide before cutting.** Which part burns out in a contention, given that only the part over its limit does (`Docs/architecture.md`). The heat model ADR-0002 put off.
 
 ### Blueprints (systems milestone)
 

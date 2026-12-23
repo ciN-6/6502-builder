@@ -273,7 +273,7 @@ The element shines too bright while its overload builds up.
 _Avoid_: Heat, wear, damage
 
 **Heat**:
-How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out: it drives none of its pins and does nothing more. Of chips that would burn out at the same instant for the same contention, only one does, drawn from the **Seed**. What the heat has damaged stays damaged once it has fallen (**Damaged chip**).
+How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. Only a part in a DIP package with outputs has any: a module, an LCD or an instrument in contention heats the chip it fights, never itself. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out: it drives none of its pins and does nothing more. Of chips that would burn out at the same instant for the same contention, only one does, drawn from the **Seed**. What the heat has damaged stays damaged once it has fallen (**Damaged chip**).
 _Avoid_: Overload, temperature, wear
 
 **Damaged chip**:
