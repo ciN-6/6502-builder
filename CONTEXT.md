@@ -144,6 +144,10 @@ _Avoid_: Dock, sidebar, pane, tray
 The menu of the top bar that lists every panel of the desktop the career has, apart from Datasheets, ticking those open. Choosing a ticked one highlights it; choosing another reopens it where it was. The player closes a panel from its tab, and a closed panel stays closed until they reopen it or an action needs it.
 _Avoid_: Panel list, window menu
 
+**Datasheet menu**:
+The menu of the top bar, next to the View menu, that lists the Datasheets of the parts the player knows, ticking those open. Choosing a ticked one highlights its Datasheet; choosing another opens it. Greyed when the player knows no part.
+_Avoid_: Part list, Datasheet picker
+
 **Section**:
 A part of an explanation under its own heading, which the player opens and closes. Which Sections of each tech are open is part of the career.
 _Avoid_: Drawer
