@@ -14,7 +14,7 @@ namespace RetroComputer.View.Workbenches;
 /// The workbench on screen. The window's frame loop hands its layers each snapshot and moves its effects on;
 /// it turns the pointer and the keyboard into the view model's gestures: click to place the part in hand, drag
 /// from hole to hole, click a wire then drag it to bend it, drag a part placed by its body to move it (a programmable chip to the programmer and back), click to
-/// select, right click or Delete to remove, wheel to zoom, middle button or space and drag to pan.
+/// select, Shift and right click or Delete to remove, right click on a part for its menu, wheel to zoom, middle button or space and drag to pan.
 /// </summary>
 public sealed partial class WorkbenchView : UserControl, IFrameTarget
 {
@@ -246,21 +246,23 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             e.Handled = true;
             return;
         }
-        else if (point.Properties.IsRightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-        {
-            // Shift and a right click on a part open its context menu, where a right click alone removes it.
-            OpenPartMenu(workbench, at);
-            e.Handled = true;
-            return;
-        }
         else if (point.Properties.IsRightButtonPressed)
         {
-            // With a part in hand, the career screen empties it, and nothing is removed.
+            // With a part in hand, the career screen empties it: nothing is removed and no menu opens.
             if (workbench.Inventory.InHand is not null)
                 return;
-            // On a Bend of the wire selected, it takes the Bend off; elsewhere it removes what is there.
-            if (!workbench.RemoveBendAt(workbench.ToWorkbench(at.X, at.Y)))
-                workbench.RemoveAt(workbench.ToWorkbench(at.X, at.Y));
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                // Shift and a right click remove: a Bend of the wire selected (the wire stays), else the part or wire there.
+                var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
+                if (!workbench.RemoveBendAt(onWorkbench))
+                    workbench.RemoveAt(onWorkbench);
+            }
+            else
+            {
+                // A right click alone destroys nothing: on a part, it opens the part's menu.
+                OpenPartMenu(workbench, at);
+            }
             e.Handled = true;
             return;
         }
@@ -303,11 +305,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         UpdateNetTrace();
     }
 
-    /// <summary>The context menu of the part under a point of the viewport: "Datasheet", which opens the part's Datasheet. None where no part is.</summary>
+    /// <summary>The context menu of the part under a point of the viewport: "Datasheet", which opens the part's Datasheet. None where no part is, nor where a wire is drawn over it.</summary>
     private void OpenPartMenu(WorkbenchViewModel workbench, Point at)
     {
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
-        if (workbench.Layout.PartAt(onWorkbench) is null)
+        // A wire or a Bend of the wire selected comes before the part under it, and a right click alone does nothing to it.
+        if (workbench.IsBendAt(onWorkbench) || workbench.Layout.ItemAt(onWorkbench) is not { IsWire: false })
             return;
         var item = new MenuItem { Header = (Application.Current as App)?.Localizer["core.ui.part.datasheet"] ?? "Datasheet", Classes = { "datasheet" } };
         item.Click += (_, _) => workbench.RequestDatasheetAt(onWorkbench);
@@ -334,6 +337,16 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     {
         if (_workbench is not { } workbench)
             return;
+
+        // A button pressed while another is held comes as a move, not as a press: a right click, with or without Shift,
+        // cancels the move or the bend in progress there too, and opens no menu.
+        if (e.GetCurrentPoint(Viewport).Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending))
+        {
+            workbench.CancelMove();
+            workbench.CancelBend();
+            EndGesture();
+            return;
+        }
 
         var at = e.GetPosition(Viewport);
         var onWorkbench = workbench.ToWorkbench(at.X, at.Y);

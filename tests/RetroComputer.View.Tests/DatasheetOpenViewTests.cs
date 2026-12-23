@@ -113,7 +113,7 @@ public sealed class DatasheetOpenViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void On_the_workbench_Shift_and_a_right_click_on_a_part_open_a_Datasheet_menu_where_a_right_click_alone_removes_it()
+    public void On_the_workbench_a_right_click_on_a_part_opens_a_Datasheet_menu_where_Shift_and_a_right_click_remove_it()
     {
         var workbench = Career.Workbench;
         workbench.DropPart(Breadboard, new PaintPoint(3100, 850));
@@ -128,8 +128,8 @@ public sealed class DatasheetOpenViewTests : IDisposable
             new Point(workbench.PanX + board.Bounds.Centre.X * workbench.Zoom * WorkbenchViewModel.PixelsPerMil, workbench.PanY + board.Bounds.Centre.Y * workbench.Zoom * WorkbenchViewModel.PixelsPerMil),
             _window)!.Value;
 
-        _window.MouseDown(onScreen, MouseButton.Right, RawInputModifiers.Shift);
-        _window.MouseUp(onScreen, MouseButton.Right, RawInputModifiers.Shift);
+        _window.MouseDown(onScreen, MouseButton.Right);
+        _window.MouseUp(onScreen, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
         Invoke(view.PartMenu!);
 

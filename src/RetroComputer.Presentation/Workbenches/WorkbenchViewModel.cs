@@ -713,8 +713,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         RefreshPreview();
     }
 
-    /// <summary>A right click: on a Bend of the wire selected, removes that Bend and keeps the wire.</summary>
-    /// <returns>Whether a Bend was there; otherwise the right click removes what is under the pointer, as before.</returns>
+    /// <summary>Shift and a right click: on a Bend of the wire selected, removes that Bend and keeps the wire.</summary>
+    /// <returns>Whether a Bend was there; otherwise the Shift and right click removes what is under the pointer.</returns>
     public bool RemoveBendAt(PaintPoint at)
     {
         if (SelectedWire() is not { } wire)
@@ -726,6 +726,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         SendBends(wire, bends);
         return true;
     }
+
+    /// <summary>Whether a Bend of the wire selected is within reach of <paramref name="at"/>.</summary>
+    public bool IsBendAt(PaintPoint at) => SelectedWire() is { } wire && BendAt(wire.Bends.ToList(), at) is not null;
 
     /// <summary>The Bend within reach of <paramref name="at"/>, the first along the wire.</summary>
     private static int? BendAt(IReadOnlyList<BendHandle> bends, PaintPoint at)
@@ -1197,7 +1200,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Selected = Layout.ItemAt(at);
     }
 
-    /// <summary>A right click: removes the part or wire under the pointer, back to the Inventory.</summary>
+    /// <summary>Shift and a right click: removes the part or wire under the pointer, back to the Inventory.</summary>
     public void RemoveAt(PaintPoint at)
     {
         if (Layout.ItemAt(at) is { } item)
