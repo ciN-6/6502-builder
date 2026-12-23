@@ -71,6 +71,17 @@ public sealed class DatasheetMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_Datasheet_menu_opens_on_a_click()
+    {
+        Assert.True(Menu.IsEffectivelyEnabled);
+
+        Click(_window, Menu);
+        Render();
+
+        Assert.True(Menu.IsSubMenuOpen);
+    }
+
+    [AvaloniaFact]
     public void Datasheet_is_no_longer_a_line_of_the_View_menu()
     {
         Assert.DoesNotContain(Career.Drawers.ViewMenu, item => item.Id.StartsWith(CorePanels.DatasheetPrefix, StringComparison.Ordinal));
