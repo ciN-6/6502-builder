@@ -64,6 +64,8 @@
   "core.ui.console.clear": "Effacer",
   "core.rejected.id-used": "L'id {id} a déjà été donné sur cette Workbench.",
   "core.grade.standard": "Standard",
+  "core.ui.face.arduino-mega.pins": "Broches",
+  "core.ui.face.arduino-mega.sketch": "Sketch (lecture seule)",
   "core.ui.panel.calculator": "Calculatrice",
   "core.ui.calculator.width": "Largeur",
   "core.ui.calculator.signed": "Signé",
