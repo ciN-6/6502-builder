@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE #375 : montrer les pannes</title>
+<style>
+  body{margin:0;background:#1d2126;color:#e6e6e6;font:14px system-ui,sans-serif;padding:16px 16px 90px}
+  h1{font-size:16px;margin:0 0 4px} p{margin:4px 0;color:#aab}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  button{background:#333a44;color:#eee;border:1px solid #556;border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.on{background:#3d6fb4;border-color:#8bf}
+  svg{width:100%;max-width:900px;background:#d9d6c8;border-radius:8px;display:block}
+  #bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;color:#111;border-radius:30px;padding:6px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px #000a;white-space:nowrap}
+  #bar button{background:#111;border:0}
+  pre{background:#14171a;padding:8px;border-radius:6px;max-width:884px;white-space:pre-wrap}
+  .blink{animation:b .35s steps(2) infinite} @keyframes b{50%{opacity:.25}}
+</style>
+</head>
+<body>
+<h1>PROTOTYPE jetable : montrer un court-circuit et une puce qui chauffe (#375)</h1>
+<p>Cas de l'étape 13 : CE tenu à 0, l'EEPROM met $EA sur le bus pendant que le processeur écrit $42. D3, D5 et D7 sont en conflit. La simulation ne signale qu'<b>une</b> des deux puces.</p>
+<p>Seuils et durées sont inventés : le modèle de chaleur se décide dans #376, la mort de la puce dans #377.</p>
+<div class="row" id="scen"></div>
+<svg id="board" viewBox="0 0 900 420"></svg>
+<p id="desc"></p>
+<pre id="state"></pre>
+<div id="bar"><button id="prev">◀</button><b id="vname"></b><button id="next">▶</button></div>
+<script>
+const V={
+ A:{n:"A : la patte seule",d:"Étincelle sur la patte signalée, pendant le conflit seulement. Aucun message pendant le conflit. Les mots viennent au survol de la marque. La puce ne change pas avant de griller."},
+ B:{n:"B : la puce chauffe",d:"La patte en conflit flashe en rouge, sur les deux puces. Les deux puces rougissent avec l'énergie accumulée puis refroidissent. Une annonce seulement quand l'une grille."},
+ C:{n:"C : annonce une fois, marque qui reste",d:"Une annonce par puce et par mise sous tension. La patte garde une marque après un conflit bref, jusqu'à la coupure. La puce fume quand le conflit dure."}
+};
+const S={off:"Hors tension",brief:"Une écriture parasite",loop:"Programme en boucle",hold:"Conflit qui dure"};
+let variant=new URLSearchParams(location.search).get('variant'); if(!V[variant])variant='A';
+let scen='off', t=0, heat=0, burnt=false, events=0, conflict=false, marked=false, announced=false, banner=null, bannerLeft=0, flash=0;
+function reset(s){scen=s;t=0;events=0;conflict=false;flash=0;if(s==='off'){heat=0;burnt=false;marked=false;announced=false;banner=null}draw()}
+function say(x){banner=x;bannerLeft=4}
+function step(dt){
+  let c=false;
+  if(scen!=='off'){t+=dt;
+    if(scen==='brief')c=t>0.5&&t<0.8;
+    if(scen==='loop')c=(t%1.2)<0.25;
+    if(scen==='hold')c=true;
+  }
+  c=c&&!burnt;
+  if(c&&!conflict){events+=3;marked=true;
+    if(variant==='C'&&!announced){announced=true;say("Court-circuit : EEPROM, patte 15 (D3)")}}
+  conflict=c;
+  flash=burnt?0:c?0.4:Math.max(0,flash-dt);
+  if(scen!=='off'){heat=Math.max(0,heat+(c?dt/6:-dt/10));
+    if(heat>=1&&!burnt){burnt=true;conflict=false;say("EEPROM grillée : sorties en conflit")}}
+  bannerLeft-=dt;if(bannerLeft<=0)banner=null;
+  draw();
+}
+const el=(n,a,txt)=>`<${n} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${txt??''}</${n}>`;
+function chip(x,name,fill,extra){
+  let s='';for(let i=0;i<14;i++){s+=el('rect',{x:x+8+i*17,y:148,width:8,height:14,fill:'#999'})+el('rect',{x:x+8+i*17,y:258,width:8,height:14,fill:'#999'})}
+  return s+el('rect',{x,y:162,width:246,height:96,rx:6,fill})+el('text',{x:x+123,y:215,fill:'#ddd','text-anchor':'middle','font-size':18},name)+(extra||'')
+}
+function draw(){
+  let s='';
+  for(let x=20;x<890;x+=17)for(let y of [40,57,110,127,144,276,293,310,365,382])s+=el('circle',{cx:x,cy:y,r:2.5,fill:'#8a877b'});
+  // data bus
+  for(const [i,y] of [[0,300],[1,318],[2,336]]) s+=el('path',{d:`M${80+i*34} 272 V${y+20} H${560+i*34} V272`,stroke:['#c80','#27a','#383'][i],'stroke-width':4,fill:'none'});
+  const red=variant==='B'&&!burnt?Math.min(heat,1):0;
+  const fill=burnt?'#171310':`rgb(${40+red*190},${42+red*10},${46-red*20})`;
+  const hot=`rgb(${40+red*190},${42+red*10},${46-red*20})`;
+  if(red>0.35)s+=el('rect',{x:30,y:152,width:266,height:116,rx:14,fill:'#f52',opacity:(red-0.35)*0.5});
+  s+=chip(40,'65C02',hot)+chip(320,'Arduino (lit le bus)','#1f4f63');
+  if(red>0.35)s+=el('rect',{x:590,y:152,width:266,height:116,rx:14,fill:'#f52',opacity:(red-0.35)*0.5});
+  s+=chip(600,'EEPROM',fill);
+  const px=648,py=265; // signalled leg
+  if(variant==='B'&&flash>0)for(const x of [88,px])s+=el('rect',{x:x-7,y:256,width:14,height:18,rx:3,fill:'#f11',stroke:'#fff'});
+  if(variant==='A'&&conflict)s+=el('g',{class:'blink'},el('path',{d:`M${px} ${py-16}l5 11 12-3-8 9 8 9-12-3-5 11-5-11-12 3 8-9-8-9 12 3z`,fill:'#ffd400',stroke:'#c30'},el('title',{},'Court-circuit : cette patte et une autre sortie imposent des niveaux opposés')));
+  if(variant==='C'&&marked&&!burnt)s+=el('circle',{cx:px,cy:py,r:10,fill:'none',stroke:'#e22','stroke-width':3,class:conflict?'blink':''})+el('text',{x:px,y:py+5,'text-anchor':'middle',fill:'#e22','font-weight':'bold'},'!');
+  if(variant==='C'&&!burnt&&heat>0.4)for(let i=0;i<4;i++){const p=(performance.now()/900+i/4)%1;s+=el('circle',{cx:660+i*38,cy:165-p*60,r:4+p*10,fill:'#777',opacity:(1-p)*heat*0.8})}
+  if(burnt)s+=el('path',{d:'M700 180q30-15 55 5t40 0q-5 40-45 35t-55 10q-10-35 5-50z',fill:'#000',opacity:.6})+el('text',{x:723,y:247,fill:'#c96','text-anchor':'middle'},'marque de brûlure');
+  if(banner)s+=el('rect',{x:250,y:10,width:400,height:36,rx:8,fill:'#222'})+el('text',{x:450,y:34,'text-anchor':'middle',fill:'#fff','font-size':16},banner);
+  board.innerHTML=s;
+  desc.textContent=V[variant].d;vname.textContent=V[variant].n;
+  state.textContent=`situation : ${S[scen]}   t=${t.toFixed(1)} s\nconflit en cours : ${conflict?'oui':'non'}   événements ShortCircuit émis : ${events}\nchaleur : ${Math.round(Math.min(heat,1)*100)} %   EEPROM grillée : ${burnt?'oui':'non'}`;
+  for(const b of scenBtns)b.classList.toggle('on',b.dataset.s===scen);
+}
+const scenBtns=Object.entries(S).map(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.s=k;b.onclick=()=>reset(k);document.getElementById('scen').append(b);return b});
+function cycle(d){const k=Object.keys(V);variant=k[(k.indexOf(variant)+d+k.length)%k.length];try{history.replaceState(null,'','?variant='+variant)}catch{}reset('off')}
+prev.onclick=()=>cycle(-1);next.onclick=()=>cycle(1);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cycle(-1);if(e.key==='ArrowRight')cycle(1)});
+setInterval(()=>step(0.05),50);draw();
+</script>
+</body>
+</html>
