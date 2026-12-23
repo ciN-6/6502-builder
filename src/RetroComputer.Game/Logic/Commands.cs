@@ -194,6 +194,18 @@ public sealed record AssembleEditorSource(long Id) : Command(Id);
 public sealed record MoveChipToProgrammer(long Id, int ChipId, int ProgrammerId) : Command(Id);
 
 /// <summary>
+/// Puts a programmable chip, taken from the inventory, straight into the programmer's socket, apart from the circuit: a new
+/// part of the build with erased bytes, one change to the build, one undo step. It is refused for a part with no
+/// non-volatile memory, one that does not fit the socket and a socket that already holds a chip, as
+/// <see cref="MoveChipToProgrammer"/> is, and for a part the inventory does not hold.
+/// </summary>
+/// <param name="PlacedId">The chip's id in the build, not yet taken by a part or a wire.</param>
+/// <param name="PartId">The id of the chip's part: <c>core.at28c256</c>.</param>
+/// <param name="Grade">Its grade's id; <see langword="null"/> for a part without grades.</param>
+/// <param name="ProgrammerId">The programmer's id in the build.</param>
+public sealed record PlaceChipInProgrammer(long Id, int PlacedId, string PartId, string? Grade, int ProgrammerId) : Command(Id);
+
+/// <summary>
 /// "Read chip → Editor": copies the bytes of the chip in the programmer's socket into the Editor's image, from chip
 /// address <c>$0000</c>, and the source it was written with, if any, into the Editor's source. Refused when the socket
 /// is empty.
