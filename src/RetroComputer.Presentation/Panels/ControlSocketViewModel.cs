@@ -24,6 +24,7 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
         _inventory = inventory;
         _nextPlacedId = nextPlacedId;
         ProgrammerId = programmerId;
+        Status = new MessageText(localizer, new Message("core.ui.controls.socket.empty"));
     }
 
     /// <summary>The id of the placed part whose socket this is.</summary>
@@ -37,6 +38,10 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
     /// <summary>The name of the chip in the socket, translated; <see langword="null"/> while it is empty.</summary>
     [ObservableProperty]
     public partial MessageText? ChipName { get; private set; }
+
+    /// <summary>What the socket holds: the chip's name, or that it is empty.</summary>
+    [ObservableProperty]
+    public partial MessageText Status { get; private set; }
 
     private string? _chipNameKey;
 
@@ -61,22 +66,26 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
         if (nameKey == _chipNameKey)
             return;
         _chipNameKey = nameKey;
-        var previous = ChipName;
+        var (previousName, previousStatus) = (ChipName, Status);
         ChipName = nameKey is null ? null : new MessageText(_localizer, new Message(nameKey));
-        previous?.Dispose();
+        Status = new MessageText(_localizer, new Message(nameKey ?? "core.ui.controls.socket.empty"));
+        previousName?.Dispose();
+        previousStatus.Dispose();
     }
 
     /// <summary>
     /// A click on the socket, or a drag from the Inventory let go on it, with a part in hand: puts it in the socket, out of the
     /// circuit, and empties the hand. Nothing happens with the hand empty or holding a wire or a part with two leads.
     /// </summary>
-    public void PlaceInHand()
+    /// <returns>Whether a part was put there, which the logic thread may still refuse.</returns>
+    public bool PlaceInHand()
     {
         if (_inventory.InHand is not { Gesture: PartGesture.Whole } item)
-            return;
+            return false;
         var (partId, grade, placedId) = (item.PartId, item.Grade, _nextPlacedId());
         _channels.Send(id => new PlaceChipInProgrammer(id, placedId, partId, grade, ProgrammerId));
         _inventory.EmptyHand();
+        return true;
     }
 
     /// <summary>"Read chip → Editor": the chip's bytes into the Editor's image.</summary>
@@ -87,5 +96,9 @@ public sealed partial class ControlSocketViewModel : ObservableObject, IDisposab
     [RelayCommand]
     private void WriteChip() => _channels.Send(id => new WriteChipFromEditor(id, ProgrammerId));
 
-    public void Dispose() => ChipName?.Dispose();
+    public void Dispose()
+    {
+        Status.Dispose();
+        ChipName?.Dispose();
+    }
 }
