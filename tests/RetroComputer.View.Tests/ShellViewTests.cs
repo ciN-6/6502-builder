@@ -31,12 +31,12 @@ public sealed class ShellViewTests
         CurrentApp.Localizer.AddTable("fr", """{ "core.ui.menu.new-career": "Nouvelle carrière" }""");
         var window = OpenMainWindow();
         var newCareer = Find<Button>(window, "NewCareerButton");
-        Assert.Equal("New career", newCareer.Content);
+        Assert.Contains("New career", Texts(newCareer));
 
         CurrentApp.Localizer.Language = "fr";
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("Nouvelle carrière", newCareer.Content);
+        Assert.Contains("Nouvelle carrière", Texts(newCareer));
     }
 
     [AvaloniaFact]
@@ -49,4 +49,7 @@ public sealed class ShellViewTests
 
         Assert.Empty(screens.Except(templated));
     }
+
+    private static string Texts(Avalonia.Controls.Control root) =>
+        string.Join(' ', root.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(text => text.Text));
 }

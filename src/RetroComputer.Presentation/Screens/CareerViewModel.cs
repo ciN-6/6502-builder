@@ -67,8 +67,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
         MoneyText = MoneyMessage(Money);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Announcement.Hidden += (_, _) => ShowNextAnnouncement();
-        Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3));
-        UndoNotice = new Notice(localizer, time, TimeSpan.FromSeconds(2));
+        Announcement.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Notice.Text))
+                OnPropertyChanged(nameof(AnnouncementOpensTech));
+        };
+        Refusal = new Notice(localizer, time, TimeSpan.FromSeconds(3), NoticeKind.Trouble);
+        UndoNotice = new Notice(localizer, time, TimeSpan.FromSeconds(2), NoticeKind.Undone);
         UndoTip = TipOf(null, undo: true);
         RedoTip = TipOf(null, undo: false);
         parts ??= new PartRegistry();
@@ -187,6 +192,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     /// unlocked when it names both.
     /// </summary>
     public Notice Announcement { get; }
+
+    /// <summary>Whether a click on the announcement shown opens a tech: not for a part burnt out. The view draws it as a link.</summary>
+    public bool AnnouncementOpensTech => Announcement.IsShown && _announcedTech is not null;
 
     /// <summary>Why a command was refused, briefly.</summary>
     public Notice Refusal { get; }
@@ -422,13 +430,13 @@ public sealed partial class CareerViewModel : ScreenViewModel
                     OpcodeSheet.Restore(opcodeSheet);
                 break;
             case Undone undone:
-                UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))));
+                UndoNotice.Show(new Message("core.ui.career.undone", MessageArgument.Message("step", StepMessage(undone.Step))), NoticeKind.Undone);
                 break;
             case CopyNeeded needed:
                 OpenCopyPopup(needed);
                 break;
             case Redone redone:
-                UndoNotice.Show(new Message("core.ui.career.redone", MessageArgument.Message("step", StepMessage(redone.Step))));
+                UndoNotice.Show(new Message("core.ui.career.redone", MessageArgument.Message("step", StepMessage(redone.Step))), NoticeKind.Redone);
                 break;
             case SaveFailed failed:
                 Refusal.Show(new Message(failed.MessageKey, [.. failed.Arguments.Select(WorkbenchViewModel.ToMessageArgument)]));
@@ -542,7 +550,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         if (!_announcements.TryDequeue(out var next))
             return;
         _announcedTech = next.TechId;
-        Announcement.Show(next.Message);
+        Announcement.Show(next.Message, next.TechId is null ? NoticeKind.Trouble : NoticeKind.News);
     }
 
     /// <summary>The tech announced opens in the Instruction panel, as if chosen in the Tech tree, and the announcement goes.</summary>

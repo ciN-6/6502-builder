@@ -33,8 +33,9 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
         _refuse = refuse;
         var step = new Message(needed.Step.Key, [.. needed.Step.Arguments.Select(Workbenches.WorkbenchViewModel.ToMessageArgument)]);
         var undo = needed.Direction == UndoDirection.Undo;
-        Title = new MessageText(localizer, new Message(
-            undo ? "core.ui.copy-needed.undo-title" : "core.ui.copy-needed.redo-title", MessageArgument.Message("step", step)));
+        Title = new MessageText(localizer, new Message("core.ui.copy-needed.title"));
+        Sentence = new MessageText(localizer, new Message(
+            undo ? "core.ui.copy-needed.undo-sentence" : "core.ui.copy-needed.redo-sentence", MessageArgument.Message("step", step)));
         Prompt = new MessageText(localizer, new Message("core.ui.copy-needed.message"));
         var partName = MessageArgument.Key("part", part?.NameKey ?? needed.PartId);
         Part = new MessageText(localizer, new Message(part?.NameKey ?? needed.PartId));
@@ -63,8 +64,11 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
     /// <summary>What the logic thread told.</summary>
     public CopyNeeded Needed { get; }
 
-    /// <summary>The title: what could not be undone or redone.</summary>
+    /// <summary>The title, short enough for one line of the frame: the same for an undo and a redo.</summary>
     public MessageText Title { get; }
+
+    /// <summary>The sentence under the title: what could not be undone or redone.</summary>
+    public MessageText Sentence { get; }
 
     /// <summary>What is wrong, in a sentence.</summary>
     public MessageText Prompt { get; }
@@ -116,6 +120,7 @@ public sealed partial class CopyNeededViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Title.Dispose();
+        Sentence.Dispose();
         Prompt.Dispose();
         Part.Dispose();
         Grade?.Dispose();

@@ -1,3 +1,4 @@
+using RetroComputer.View.Look;
 using System.Collections.Immutable;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -44,8 +45,8 @@ public sealed class FoldableExplanationViewTests
         Assert.Equal(["heading1", "paragraph"], view.Blocks.Take(2).Select(b => b.Classes.Single()));
         var bodies = Bodies(view).ToList();
         Assert.Equal([true, false], bodies.Select(b => b.IsVisible));
-        var marks = Toggles(view).Select(b => b.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("mark")).Text);
-        Assert.Equal(["▾", "▸"], marks);
+        var marks = Toggles(view).Select(b => b.GetVisualDescendants().OfType<Icon>().Single(t => t.Classes.Contains("mark")).IsOn);
+        Assert.Equal([true, false], marks);
         Assert.Equal(["First", "Second"], Toggles(view).Select(b => b.GetVisualDescendants().OfType<ExplanationTextBlock>().Single().PlainText));
     }
 
@@ -105,8 +106,8 @@ public sealed class FoldableExplanationViewTests
         Assert.Equal([false, true], Bodies(view).Select(b => b.IsVisible));
     }
 
-    private static IEnumerable<string?> Marks(ExplanationView view) =>
-        Toggles(view).Select(b => b.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("mark")).Text);
+    private static IEnumerable<bool> Marks(ExplanationView view) =>
+        Toggles(view).Select(b => b.GetVisualDescendants().OfType<Icon>().Single(t => t.Classes.Contains("mark")).IsOn);
 
     [AvaloniaFact]
     public void Changing_OpenSections_keeps_the_same_controls_and_updates_visibility_and_marks()
@@ -123,7 +124,7 @@ public sealed class FoldableExplanationViewTests
         Assert.Equal(toggles, Toggles(view).ToList());
         Assert.Equal(blocks, view.Blocks.ToList());
         Assert.Equal([false, true], bodies.Select(b => b.IsVisible));
-        Assert.Equal(["▸", "▾"], Marks(view));
+        Assert.Equal([false, true], Marks(view));
     }
 
     [AvaloniaFact]
@@ -132,10 +133,10 @@ public sealed class FoldableExplanationViewTests
         var (window, view) = Show(true, open: [0]);
 
         Click(window, Toggles(view).ElementAt(0));
-        Assert.Equal(["▸", "▸"], Marks(view));
+        Assert.Equal([false, false], Marks(view));
 
         Click(window, Toggles(view).ElementAt(1));
-        Assert.Equal(["▸", "▾"], Marks(view));
+        Assert.Equal([false, true], Marks(view));
     }
 
     [AvaloniaFact]

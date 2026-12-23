@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Avalonia;
+using RetroComputer.View.Look;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -125,8 +126,10 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
         // The trial, then the seven parts, the programmer's line complete.
         var counts = Counts();
         Assert.Equal(["0/8", "1/2", "0/1", "0/2", "0/1", "0/8", "0/8", "1/1"], counts.Select(count => count.Text));
-        var mark = Progress.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("mark") && text.IsVisible);
-        Assert.All([.. counts, mark], text =>
+        var mark = Progress.GetVisualDescendants().OfType<Icon>().Single(icon => icon.Classes.Contains("mark") && icon.IsVisible);
+        var markAt = Within(mark, Progress);
+        Assert.True(markAt.Left >= 0 && markAt.Right <= Progress.Bounds.Width, $"The mark is at {markAt} in {Progress.Bounds.Width}.");
+        Assert.All(counts, text =>
         {
             var at = Within(text, Progress);
             Assert.True(at.Left >= 0 && at.Right <= Progress.Bounds.Width, $"{text.Text} is at {at} in {Progress.Bounds.Width}.");

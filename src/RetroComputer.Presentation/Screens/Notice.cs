@@ -3,6 +3,22 @@ using RetroComputer.Presentation.Localization;
 
 namespace RetroComputer.Presentation.Screens;
 
+/// <summary>What a <see cref="Notice"/> tells: the view turns it into colours and a mark.</summary>
+public enum NoticeKind
+{
+    /// <summary>Good news, such as a tech unlocked or succeeded.</summary>
+    News,
+
+    /// <summary>Trouble: a refused command, a part burnt out.</summary>
+    Trouble,
+
+    /// <summary>A step taken back by an undo.</summary>
+    Undone,
+
+    /// <summary>A step made again by a redo.</summary>
+    Redone,
+}
+
 /// <summary>
 /// A message shown for a while, then gone on its own, such as "tech unlocked" or a refused command. A new
 /// message replaces the one shown and gets its full time.
@@ -12,11 +28,15 @@ public sealed partial class Notice : ObservableObject
     private readonly Localizer _localizer;
     private readonly TimeProvider _time;
     private readonly TimeSpan _duration;
+    private readonly NoticeKind _defaultKind;
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
     private ITimer? _timer;
 
-    public Notice(Localizer localizer, TimeProvider time, TimeSpan duration)
+    /// <param name="defaultKind">The kind of a message shown without saying which.</param>
+    public Notice(Localizer localizer, TimeProvider time, TimeSpan duration, NoticeKind defaultKind = NoticeKind.News)
     {
+        _defaultKind = defaultKind;
+        Kind = defaultKind;
         _localizer = localizer;
         _time = time;
         _duration = duration;
@@ -32,8 +52,13 @@ public sealed partial class Notice : ObservableObject
 
     public bool IsShown => Text is not null;
 
-    public void Show(Message message)
+    /// <summary>The kind of the message shown, or of the last one shown.</summary>
+    [ObservableProperty]
+    public partial NoticeKind Kind { get; private set; }
+
+    public void Show(Message message, NoticeKind? kind = null)
     {
+        Kind = kind ?? _defaultKind;
         _timer?.Dispose();
         Text?.Dispose();
         Text = new MessageText(_localizer, message);

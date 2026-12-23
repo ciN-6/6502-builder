@@ -6,7 +6,7 @@
         x:DataType="screens:ShellViewModel"
         Title="{l:T core.ui.title}"
         Width="1280" Height="720" MinWidth="800" MinHeight="500"
-        Background="{StaticResource PanelBrush}">
+        Background="{StaticResource PanelBackgroundBrush}">
 
   <!-- The current screen, faded in over the previous one. -->
   <TransitioningContentControl x:Name="Screen" Content="{Binding CurrentScreen}">

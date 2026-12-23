@@ -156,6 +156,9 @@ _Avoid_: Scale, magnification, font size
 The set of colours of everything around the workbench: the main menu, the top bar, the drawers with their panels, the notices. The player picks one among the game's own; it changes colours alone, never shapes, places or how the workbench is drawn. It belongs to the player rather than to a career, so every career shows in the same one.
 _Avoid_: Theme, skin, colour scheme
 
+**Display**:
+How the game fills the screen, full screen or a window. Like the Palette it belongs to the player, set in the Options of the main menu; the window is the default.
+
 **Editor**:
 Where the player writes what the build will hold: a chip's assembly source, its bytes in hex, the sketch an Arduino runs. From it a program is assembled and written into a chip through the programmer. The bytes it holds for a chip are its **image**, 32 KiB in the first milestone, kept with the career; it has its own undo, apart from the build's.
 _Avoid_: IDE, code window

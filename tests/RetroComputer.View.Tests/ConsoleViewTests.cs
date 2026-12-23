@@ -90,12 +90,12 @@ public sealed class ConsoleViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void The_clear_button_empties_the_lines_and_the_view_follows_the_lines_that_come_after()
+    public void The_clear_command_empties_the_lines_and_the_view_follows_the_lines_that_come_after()
     {
         Print(40);
         Assert.NotEmpty(_console.Lines);
 
-        Click(_window, Find<Button>(_view, "ClearButton"));
+        _console.ClearCommand.Execute(null);
         Render();
 
         Assert.Empty(_console.Lines);

@@ -66,4 +66,41 @@ public sealed class ActivePanelTests
 
         Assert.Equal(before, System.Text.Json.JsonSerializer.Serialize(drawers.ToLayout()));
     }
+
+    [Fact]
+    public void The_active_panel_reports_each_change_to_the_view()
+    {
+        var drawers = AllCorePanelsShown();
+        var reported = new List<string?>();
+        drawers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DrawersViewModel.ActivePanel))
+                reported.Add(drawers.ActivePanel?.Id);
+        };
+
+        drawers.Activate(CorePanels.Inventory);
+        drawers.Activate(CorePanels.Inventory);
+        drawers.Activate(null);
+        drawers.Activate(CorePanels.Inventory);
+        drawers.OpenPanel(CorePanels.Shop);
+        drawers.OpenPanel(CorePanels.Inventory);
+        drawers.Left.IsOpen = false;
+
+        Assert.Equal([CorePanels.Inventory, null, CorePanels.Inventory, null, CorePanels.Inventory, null], reported);
+    }
+
+    [Fact]
+    public void Only_the_active_panel_knows_it_is_the_active_one()
+    {
+        var drawers = AllCorePanelsShown();
+
+        drawers.Activate(CorePanels.Inventory);
+        Assert.True(drawers.ActivePanel!.IsActivePanel);
+
+        var other = drawers.All.SelectMany(drawer => drawer.Groups).SelectMany(group => group.Tabs).Where(tab => tab.Id != CorePanels.Inventory);
+        Assert.All(other, tab => Assert.False(tab.IsActivePanel));
+
+        drawers.Activate(null);
+        Assert.All(drawers.All.SelectMany(drawer => drawer.Groups).SelectMany(group => group.Tabs), tab => Assert.False(tab.IsActivePanel));
+    }
 }

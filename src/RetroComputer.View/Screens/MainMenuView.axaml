@@ -1,46 +1,114 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
+             xmlns:views="using:RetroComputer.View.Screens"
              x:Class="RetroComputer.View.Screens.MainMenuView"
              x:DataType="screens:MainMenuViewModel"
-             Background="{StaticResource PanelBrush}">
+             Background="{StaticResource PanelBackgroundBrush}">
 
-  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-    <TextBlock Text="{l:T core.ui.title}" HorizontalAlignment="Center"
-               FontSize="48" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
-    <TextBlock Text="{l:T core.ui.menu.tagline}" HorizontalAlignment="Center"
-               FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,28" />
-    <Border x:Name="Refusal" IsVisible="{Binding IsRefused}" Width="420" Padding="12,8" CornerRadius="4"
-            Background="{StaticResource RefusalBrush}" BorderBrush="{StaticResource RefusalEdgeBrush}" BorderThickness="1">
-      <TextBlock Text="{Binding Refusal.Text, FallbackValue=''}" TextWrapping="Wrap" FontSize="14" />
-    </Border>
-    <Button x:Name="ContinueButton" Content="{l:T core.ui.menu.continue}" Command="{Binding ContinueCommand}"
-            IsVisible="{Binding HasCareers}" Classes="accent" Width="260" Height="40" FontSize="15"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="NewCareerButton" Content="{l:T core.ui.menu.new-career}" Command="{Binding NewCareerCommand}"
-            Width="260" Height="40" FontSize="15"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="OpenSaveFolderButton" Content="{l:T core.ui.menu.open-save-folder}" Command="{Binding OpenSaveFolderCommand}"
-            IsVisible="{Binding CanOpenSaveFolder}" Width="260" Height="40" FontSize="15"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <Button x:Name="QuitButton" Content="{l:T core.ui.menu.quit}" Command="{Binding QuitCommand}"
-            Width="260" Height="40" FontSize="15"
-            HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-    <StackPanel IsVisible="{Binding HasCareers}" Spacing="4" Margin="0,20,0,0" Width="420">
-      <TextBlock Text="{l:T core.ui.menu.careers}" FontSize="13" Foreground="{StaticResource MutedBrush}" />
-      <ScrollViewer MaxHeight="220">
-        <ItemsControl x:Name="Careers" ItemsSource="{Binding Careers}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="screens:SavedCareerViewModel">
-              <Button Classes="saved-career" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left" Background="Transparent" Padding="8,4">
-                <TextBlock Text="{Binding Text.Text}" FontSize="13" />
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+  <UserControl.Styles>
+    <!-- A row: bare text with the arrow in the margin; inverted when it has the arrow, whatever the pointer does. -->
+    <Style Selector="Button.menu-row">
+      <Setter Property="look:PixelFont.BaseSize" Value="32" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,2,12,2" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.menu-row.career">
+      <Setter Property="look:PixelFont.BaseSize" Value="NaN" />
+      <Setter Property="Padding" Value="0,1,12,1" />
+    </Style>
+    <Style Selector="Button.menu-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <Style Selector="Button.menu-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <Style Selector="Button.menu-row:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid Margin="48,32,24,24" RowDefinitions="Auto,Auto,*,Auto">
+    <!-- The heading of the page. -->
+    <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,20">
+      <StackPanel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:MenuPage.Main}}">
+        <TextBlock x:Name="Title" Text="{l:T core.ui.title}" FontFamily="{x:Static look:Fonts.PixelSmall}" FontSize="48"
+                   TextOptions.TextRenderingMode="Alias" Foreground="{StaticResource AccentBrush}" />
+        <TextBlock Text="{l:T core.ui.menu.tagline}" FontFamily="{x:Static look:Fonts.Reading}" FontSize="14"
+                   Foreground="{StaticResource SecondaryTextBrush}" />
+      </StackPanel>
+      <TextBlock x:Name="CareersTitle" Text="{l:T core.ui.menu.careers}" look:PixelFont.BaseSize="64"
+                 Foreground="{StaticResource AccentBrush}"
+                 IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:MenuPage.Careers}}" />
+      <TextBlock x:Name="OptionsTitle" Text="{l:T core.ui.menu.options}" look:PixelFont.BaseSize="64"
+                 Foreground="{StaticResource AccentBrush}"
+                 IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static screens:MenuPage.Options}}" />
     </StackPanel>
-  </StackPanel>
+
+    <!-- Why a career could not be opened: the colours and the mark of the other refusals. -->
+    <Border x:Name="Refusal" Grid.Row="1" IsVisible="{Binding IsRefused}" HorizontalAlignment="Left" MaxWidth="560" Margin="0,0,0,16"
+            Padding="10,6" Background="{StaticResource TroubleBackgroundBrush}" BorderBrush="{StaticResource TroubleFrameBrush}"
+            BorderThickness="2">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <look:Icon Kind="Alert" Foreground="{StaticResource TroubleTextBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+        <TextBlock Text="{Binding Refusal.Text, FallbackValue=''}" TextWrapping="Wrap" FontFamily="{x:Static look:Fonts.Reading}"
+                   FontSize="14" Foreground="{StaticResource TroubleTextBrush}" />
+      </StackPanel>
+    </Border>
+
+    <!-- The rows that scroll: the careers. -->
+    <ScrollViewer Grid.Row="2" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,12">
+      <ItemsControl x:Name="Careers" ItemsSource="{Binding ListRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="screens:MenuRowViewModel">
+            <views:MenuRowButton Classes="menu-row career" Classes.selected="{Binding IsSelected}" IsEnabled="{Binding IsEnabled}">
+              <Grid ColumnDefinitions="32,*">
+                <look:Icon Kind="Hand" IsVisible="{Binding IsSelected}" HorizontalAlignment="Left" />
+                <TextBlock Grid.Column="1" Text="{Binding Label.Text}" FontFamily="{x:Static look:Fonts.Reading}" FontSize="14" />
+              </Grid>
+            </views:MenuRowButton>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- The rows that stay in place. -->
+    <ItemsControl x:Name="Rows" Grid.Row="3" ItemsSource="{Binding ActionRows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="screens:MenuRowViewModel">
+          <views:MenuRowButton Classes="menu-row" Classes.selected="{Binding IsSelected}" IsEnabled="{Binding IsEnabled}">
+            <Grid ColumnDefinitions="32,Auto">
+              <look:Icon Kind="Hand" IsVisible="{Binding IsSelected}" HorizontalAlignment="Left" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                <TextBlock Text="{Binding Label.Text}" />
+                <TextBlock Text="{Binding Value.Text}" IsVisible="{Binding Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ItemsControl ItemsSource="{Binding PaletteId, Converter={x:Static views:MainMenuView.Swatches}}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="IBrush">
+                      <Border Classes="swatch" Width="16" Height="16" Background="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Grid>
+          </views:MenuRowButton>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
 </UserControl>

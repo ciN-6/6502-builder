@@ -492,7 +492,7 @@ public sealed class DataFolder
             zoom => zoom.Key,
             zoom => Math.Clamp(zoom.Value, GameSettings.MinimumZoomPercent, GameSettings.MaximumZoomPercent),
             StringComparer.Ordinal);
-        return new GameSettings(string.IsNullOrWhiteSpace(file.Language) ? GameSettings.Default.Language : file.Language, interval, zooms);
+        return new GameSettings(string.IsNullOrWhiteSpace(file.Language) ? GameSettings.Default.Language : file.Language, interval, zooms, file.Palette, file.Display);
     }
 
     /// <summary>Saves the player's settings, unless the file there is newer than the game.</summary>
@@ -509,6 +509,8 @@ public sealed class DataFolder
                     Language = settings.Language,
                     SaveIntervalMinutes = settings.SaveIntervalMinutes,
                     PanelZooms = settings.PanelZooms.Count == 0 ? null : new Dictionary<string, int>(settings.PanelZooms, StringComparer.Ordinal),
+                    Palette = settings.Palette,
+                    Display = settings.Display,
                 },
                 Schemas.Settings,
                 SaveFilesContext.Default.SettingsFile);

@@ -104,10 +104,10 @@ public sealed partial class DrawerView : UserControl
 
         Frame.BorderThickness = inner switch
         {
-            Dock.Right => new Thickness(0, 0, 1, 0),
-            Dock.Left => new Thickness(1, 0, 0, 0),
-            Dock.Bottom => new Thickness(0, 0, 0, 1),
-            _ => new Thickness(0, 1, 0, 0),
+            Dock.Right => new Thickness(0, 0, 2, 0),
+            Dock.Left => new Thickness(2, 0, 0, 0),
+            Dock.Bottom => new Thickness(0, 0, 0, 2),
+            _ => new Thickness(0, 2, 0, 0),
         };
 
         var along = side is DrawerSide.Left or DrawerSide.Right;

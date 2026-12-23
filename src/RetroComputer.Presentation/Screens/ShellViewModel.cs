@@ -7,6 +7,7 @@ using RetroComputer.Presentation.Explanations;
 using RetroComputer.Presentation.Instruments;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Presentation.Localization;
+using RetroComputer.Presentation.Look;
 using RetroComputer.Presentation.Workbenches;
 
 namespace RetroComputer.Presentation.Screens;
@@ -26,6 +27,8 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly PartDatasheets? _datasheets;
     private readonly DataFolder? _data;
     private readonly PanelZooms _zooms;
+    private readonly PaletteSetting _palette;
+    private readonly DisplaySetting _display;
     private readonly TechTree? _techs;
     private readonly Sketches? _sketches;
     private readonly Action<string>? _openFolder;
@@ -64,13 +67,24 @@ public sealed partial class ShellViewModel : ObservableObject
         _explanations = explanations;
         _data = data;
         _zooms = new PanelZooms(data?.LoadSettings().PanelZooms);
+        var settings = data?.LoadSettings();
+        _palette = new PaletteSetting(settings?.Palette);
+        _display = new DisplaySetting(settings?.Display);
         if (data is not null)
         {
             // The language is saved elsewhere with the same file: read the settings as they are now, change only the zooms.
             _zooms.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { PanelZooms = _zooms.ToDictionary() });
+            _palette.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { Palette = _palette.Current.Id });
+            _display.Changed += (_, _) => data.SaveSettings(data.LoadSettings() with { Display = _display.Current.Id });
         }
         CurrentScreen = MainMenu();
     }
+
+    /// <summary>The player's Palette: the list, the one shown and the next; the main menu's Options offer it.</summary>
+    public PaletteSetting Palette => _palette;
+
+    /// <summary>The player's Display, full screen or a window; the main menu's Options offer it and the window follows it.</summary>
+    public DisplaySetting Display => _display;
 
     /// <summary>The screen the window shows.</summary>
     [ObservableProperty]
@@ -129,7 +143,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>The main menu, listing the careers saved, and saying why the last one asked for was refused, if it was.</summary>
     private MainMenuViewModel MainMenu(Message? refusal = null) =>
         new(NewCareer, _quit, _localizer, _data?.ListCareers() ?? [], OpenCareer, refusal,
-            _data is not null && _openFolder is not null ? OpenSaveFolder : null);
+            _data is not null && _openFolder is not null ? OpenSaveFolder : null, _palette, _display);
 
     /// <summary>Opens the folder of saved careers, made first for a player who has saved none yet.</summary>
     private void OpenSaveFolder()

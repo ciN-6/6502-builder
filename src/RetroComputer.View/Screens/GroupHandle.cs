@@ -19,11 +19,6 @@ public sealed class GroupHandle : Border
     private double _startPosition;
     private double _startPointer;
 
-    public GroupHandle()
-    {
-        Background = Brushes.Transparent;
-    }
-
     private GroupsPanel? Host => this.FindAncestorOfType<GroupsPanel>();
 
     private DrawerViewModel? Drawer => Host?.DataContext as DrawerViewModel;

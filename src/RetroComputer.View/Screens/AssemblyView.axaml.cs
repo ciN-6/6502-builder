@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using AvaloniaEdit.Search;
 using RetroComputer.Presentation.Panels;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View.Screens;
 
@@ -19,6 +20,7 @@ public sealed partial class AssemblyView : UserControl, IPanelSearch
     public AssemblyView()
     {
         InitializeComponent();
+        Roles.RedrawOnChange(Source);
         Source.TextArea.TextView.LineTransformers.Add(_colorizer);
         _search = SearchPanel.Install(Source);
         Source.TextChanged += (_, _) =>
