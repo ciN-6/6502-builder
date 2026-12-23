@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -85,7 +86,7 @@ public sealed class PoweredBreadboardViewTests : IDisposable
         workbench.DropPart(Led.Data.Id, Hole(powered, "a40") + led.Centre);
         Until(() => workbench.Layout.Parts.Count == 6);
 
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Settle(0.5);
 
         Click(window, Find<Button>(window, "ZoomToFitButton"));
