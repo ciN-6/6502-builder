@@ -148,7 +148,7 @@ public sealed class ReadingFontViewTests
     [AvaloniaFact]
     public void Every_text_of_the_menu_and_of_the_panels_is_in_one_of_the_two_fonts()
     {
-        using var logic = CurrentApp.StartLogicThread();
+        using var logic = new SteppedLogic();
         var window = CurrentApp.CreateMainWindow(logic);
         window.Width = 1400;
         window.Height = 900;

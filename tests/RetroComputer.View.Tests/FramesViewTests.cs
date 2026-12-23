@@ -145,7 +145,7 @@ public sealed class FramesViewTests
 
     private sealed class Career : IDisposable
     {
-        private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+        private readonly SteppedLogic _logic = new();
 
         public Career()
         {
