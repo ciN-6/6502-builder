@@ -21,72 +21,58 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- The Datasheet: above, the choice of the part among those the player knows; under it what the game generates for any part
-       (name, price, pinout figure, pin list, grades and what sets them apart), then the text the part's mod wrote, drawn by the
-       same renderer as an explanation. -->
-  <Grid RowDefinitions="Auto,*">
-    <ComboBox x:Name="PartChoice" Margin="0,0,8,10" HorizontalAlignment="Stretch" PlaceholderText="{l:T core.ui.datasheet.choose}"
-              ItemsSource="{Binding Choices}" SelectedItem="{Binding Shown, Mode=TwoWay}">
-      <ComboBox.ItemTemplate>
-        <DataTemplate x:DataType="panels:DatasheetChoice">
-          <TextBlock Text="{Binding Name}" />
-        </DataTemplate>
-      </ComboBox.ItemTemplate>
-    </ComboBox>
-    <TextBlock Grid.Row="1" x:Name="NoPart" Text="{l:T core.ui.datasheet.none}" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"
-               IsVisible="{Binding Generated, Converter={x:Static ObjectConverters.IsNull}}" />
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
-                  IsVisible="{Binding Generated, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <StackPanel Margin="0,0,8,12" Spacing="12">
-        <StackPanel DataContext="{Binding Generated}" x:DataType="panels:DatasheetGenerated" Spacing="10">
-          <TextBlock x:Name="PartName" Classes="heading" Text="{Binding Name}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="muted" Text="{l:T core.ui.datasheet.price}" />
-            <TextBlock x:Name="PartPrice" Classes="muted" Text="{Binding Price}" />
-          </StackPanel>
-          <e:ExplanationView x:Name="Pinout" Document="{Binding Pinout}" />
-          <look:SectionTitle Title="{l:T core.ui.datasheet.pins}" />
-          <Border Classes="table-header">
-            <Grid ColumnDefinitions="32,70,*">
-              <TextBlock Text="{l:T core.ui.datasheet.pin}" />
-              <TextBlock Grid.Column="1" Text="{l:T core.ui.datasheet.pin-name}" />
-              <TextBlock Grid.Column="2" Text="{l:T core.ui.datasheet.pin-direction}" />
-            </Grid>
-          </Border>
-          <ItemsControl x:Name="Pins" ItemsSource="{Binding Pins}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="panels:DatasheetPin">
-                <Grid ColumnDefinitions="32,70,*" Margin="0,1">
-                  <TextBlock Classes="pin" Text="{Binding Number}" Foreground="{StaticResource SecondaryTextBrush}" />
-                  <TextBlock Grid.Column="1" Classes="pin" Text="{Binding Name}" />
-                  <TextBlock Grid.Column="2" Classes="pin" Text="{Binding Direction}" TextWrapping="Wrap" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <look:SectionTitle Title="{l:T core.ui.datasheet.grades}" IsVisible="{Binding Grades.Count}" />
-          <ItemsControl x:Name="Grades" ItemsSource="{Binding Grades}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="panels:DatasheetGrade">
-                <StackPanel Margin="0,0,0,6">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock Classes="muted" Text="{Binding Price}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <ItemsControl ItemsSource="{Binding Differences}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <TextBlock Classes="muted" Text="{Binding}" TextWrapping="Wrap" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+  <!-- The Datasheet of one part, which the tab names: what the game generates for any part (name, price, pinout figure, pin list,
+       grades and what sets them apart), then the text the part's mod wrote, drawn by the same renderer as an explanation. -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="0,0,8,12" Spacing="12">
+      <StackPanel DataContext="{Binding Generated}" x:DataType="panels:DatasheetGenerated" Spacing="10">
+        <TextBlock x:Name="PartName" Classes="heading" Text="{Binding Name}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="muted" Text="{l:T core.ui.datasheet.price}" />
+          <TextBlock x:Name="PartPrice" Classes="muted" Text="{Binding Price}" />
         </StackPanel>
-        <e:ExplanationView x:Name="Written" Document="{Binding Document}" />
+        <e:ExplanationView x:Name="Pinout" Document="{Binding Pinout}" />
+        <look:SectionTitle Title="{l:T core.ui.datasheet.pins}" />
+        <Border Classes="table-header">
+          <Grid ColumnDefinitions="32,70,*">
+            <TextBlock Text="{l:T core.ui.datasheet.pin}" />
+            <TextBlock Grid.Column="1" Text="{l:T core.ui.datasheet.pin-name}" />
+            <TextBlock Grid.Column="2" Text="{l:T core.ui.datasheet.pin-direction}" />
+          </Grid>
+        </Border>
+        <ItemsControl x:Name="Pins" ItemsSource="{Binding Pins}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="panels:DatasheetPin">
+              <Grid ColumnDefinitions="32,70,*" Margin="0,1">
+                <TextBlock Classes="pin" Text="{Binding Number}" Foreground="{StaticResource SecondaryTextBrush}" />
+                <TextBlock Grid.Column="1" Classes="pin" Text="{Binding Name}" />
+                <TextBlock Grid.Column="2" Classes="pin" Text="{Binding Direction}" TextWrapping="Wrap" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <look:SectionTitle Title="{l:T core.ui.datasheet.grades}" IsVisible="{Binding Grades.Count}" />
+        <ItemsControl x:Name="Grades" ItemsSource="{Binding Grades}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="panels:DatasheetGrade">
+              <StackPanel Margin="0,0,0,6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Name}" Foreground="{StaticResource AccentBrush}" />
+                  <TextBlock Classes="muted" Text="{Binding Price}" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Differences}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="muted" Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
-    </ScrollViewer>
-  </Grid>
+      <e:ExplanationView x:Name="Written" Document="{Binding Document}" />
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

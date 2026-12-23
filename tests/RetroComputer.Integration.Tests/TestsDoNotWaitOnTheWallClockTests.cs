@@ -24,6 +24,12 @@ public sealed partial class TestsDoNotWaitOnTheWallClockTests
         @"Thread\.Sleep|Task\.Delay|DateTime\.(Now|UtcNow|Today)\b|DateTimeOffset\.(Now|UtcNow)\b|\bStopwatch\b|Environment\.TickCount|TimeProvider\.System\b")]
     private static partial Regex Banned();
 
+    /// <summary>The view tests step the logic with <c>new SteppedLogic()</c>: a real logic thread runs on the wall clock, which <c>Ui.Until</c> cannot wait for.</summary>
+    [GeneratedRegex(@"StartLogicThread\(")]
+    private static partial Regex RealLogicThread();
+
+    private const string ViewTests = "tests/RetroComputer.View.Tests/";
+
     [Fact]
     public void No_test_waits_on_the_wall_clock()
     {
@@ -47,6 +53,18 @@ public sealed partial class TestsDoNotWaitOnTheWallClockTests
         Assert.Empty(ignored);
     }
 
+    [Fact]
+    public void The_scanner_flags_a_real_logic_thread_in_a_view_test_only()
+    {
+        string[] lines = ["    private readonly LogicThread _logic = CurrentApp.StartLogicThread();"];
+
+        var flagged = Scan([("tests/RetroComputer.View.Tests/SomeViewTests.cs", lines)]);
+        var ignored = Scan([("tests/RetroComputer.Integration.Tests/SomeTests.cs", lines)]);
+
+        Assert.Equal(["tests/RetroComputer.View.Tests/SomeViewTests.cs:1"], flagged);
+        Assert.Empty(ignored);
+    }
+
     private static List<string> Scan(IEnumerable<(string Relative, string[] Lines)> files)
     {
         var hits = new List<string>();
@@ -55,7 +73,8 @@ public sealed partial class TestsDoNotWaitOnTheWallClockTests
             if (IsSkipped(relative)) continue;
             for (var index = 0; index < lines.Length; index++)
             {
-                if (Banned().IsMatch(lines[index]))
+                if (Banned().IsMatch(lines[index])
+                    || (relative.StartsWith(ViewTests, StringComparison.Ordinal) && RealLogicThread().IsMatch(lines[index])))
                     hits.Add($"{relative}:{index + 1}");
             }
         }

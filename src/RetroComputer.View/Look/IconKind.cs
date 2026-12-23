@@ -12,6 +12,8 @@ public enum IconKind
     Power,
     Plus,
     Minus,
+    /// <summary>The "×" that closes a tab.</summary>
+    Close,
     Fit,
     Check,
     Box,

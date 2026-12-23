@@ -233,7 +233,7 @@ public sealed class InstructionPanelViewTests : IDisposable
     public void The_context_menu_of_a_reference_opens_the_Datasheet_of_its_part_and_elsewhere_in_the_text_has_no_Datasheet()
     {
         var paragraph = Block<ExplanationTextBlock>(1);
-        Assert.NotEqual(CorePanels.Datasheet, Career.Drawers.Right.ActiveTab?.Id);
+        Assert.Empty(Career.Drawers.OpenDatasheets);
 
         // Off a reference: the text's own menu, with no Datasheet in it.
         var elsewhere = OnScreen(paragraph, "paragraph");
@@ -241,7 +241,7 @@ public sealed class InstructionPanelViewTests : IDisposable
         _window.MouseUp(elsewhere, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
         Assert.DoesNotContain(paragraph.ContextMenu?.Items.OfType<MenuItem>() ?? [], item => item.Classes.Contains("datasheet"));
-        Assert.Null(Career.Datasheet.PartId);
+        Assert.Empty(Career.Drawers.OpenDatasheets);
         paragraph.ContextFlyout?.Hide();
         paragraph.ContextMenu?.Close();
         Dispatcher.UIThread.RunJobs();
@@ -256,9 +256,9 @@ public sealed class InstructionPanelViewTests : IDisposable
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(Cpu, Career.Datasheet.PartId);
+        Assert.Equal([Cpu], Career.Drawers.OpenDatasheets);
         Assert.True(Career.Drawers.Right.IsOpen);
-        Assert.Equal(CorePanels.Datasheet, Career.Drawers.Right.ActiveTab?.Id);
+        Assert.Equal(CorePanels.DatasheetOf(Cpu), Career.Drawers.Right.ActiveTab?.Id);
     }
 
     /// <summary>The middle of the first letter after the start of <paramref name="word"/> in a block of text, in the window.</summary>

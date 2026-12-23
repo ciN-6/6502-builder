@@ -15,7 +15,7 @@ namespace RetroComputer.View.Tests;
 /// <summary>The grid of the Opcode sheet in its drawer: its 16 columns stay in sight whatever the panel's Zoom and width.</summary>
 public sealed class OpcodeGridZoomViewTests : IDisposable
 {
-    private readonly Game.Logic.LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new();
     private readonly MainWindow _window;
 
     public OpcodeGridZoomViewTests()

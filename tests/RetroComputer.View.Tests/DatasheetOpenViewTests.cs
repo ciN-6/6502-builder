@@ -20,7 +20,7 @@ namespace RetroComputer.View.Tests;
 /// <summary>
 /// The context menu "Datasheet" of a part, in the real window with the core mod and the real logic thread, wherever a part
 /// appears: in the Inventory, in the Shop, placed on the workbench. (In a reference of an Explanation:
-/// <see cref="InstructionPanelViewTests"/>.) Each opens the Datasheet panel on the part, its drawer expanded and its tab active.
+/// <see cref="InstructionPanelViewTests"/>.) Each opens the part's Datasheet panel, its drawer expanded and its tab active.
 /// </summary>
 public sealed class DatasheetOpenViewTests : IDisposable
 {
@@ -53,14 +53,15 @@ public sealed class DatasheetOpenViewTests : IDisposable
     {
         Career.Drawers.OpenPanel(CorePanels.TechTree);
         Career.Drawers.Right.IsOpen = false;
-        Assert.Null(Career.Datasheet.PartId);
+        Assert.Empty(Career.Drawers.OpenDatasheets);
     }
 
     private void AssertDatasheetOpenOn(string partId)
     {
-        Assert.Equal(partId, Career.Datasheet.PartId);
+        Assert.Equal([partId], Career.Drawers.OpenDatasheets);
         Assert.True(Career.Drawers.Right.IsOpen);
-        Assert.Equal(CorePanels.Datasheet, Career.Drawers.Right.ActiveTab?.Id);
+        Assert.Equal(CorePanels.DatasheetOf(partId), Career.Drawers.Right.ActiveTab?.Id);
+        Assert.Equal(partId, Assert.IsType<DatasheetViewModel>(Career.Drawers.Right.ActiveTab!.Content).PartId);
     }
 
     /// <summary>Right clicks the control and invokes the "Datasheet" item of the menu it opens.</summary>

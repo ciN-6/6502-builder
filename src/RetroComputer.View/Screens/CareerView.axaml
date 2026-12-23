@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:drawers="using:RetroComputer.Presentation.Drawers"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
              xmlns:look="using:RetroComputer.View.Look"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              xmlns:views="using:RetroComputer.View.Screens"
@@ -117,6 +119,31 @@
             <Button x:Name="MainMenuButton" Content="{l:T core.ui.career.main-menu}" Command="{Binding MainMenuCommand}" />
             <TextBlock x:Name="WorkbenchName" Text="{Binding WorkbenchName.Text}" VerticalAlignment="Center"
                        look:PixelFont.BaseSize="16" Foreground="{StaticResource AccentBrush}" />
+            <!-- The View menu: every available panel, ticked while open; a ticked one is highlighted, another reopened. -->
+            <Menu VerticalAlignment="Center">
+              <MenuItem x:Name="ViewMenu" Header="{l:T core.ui.career.view-menu}" ItemsSource="{Binding Drawers.ViewMenu}">
+                <MenuItem.Styles>
+                  <Style Selector="MenuItem" x:DataType="drawers:ViewMenuItem">
+                    <Setter Property="Header" Value="{Binding Title.Text}" />
+                    <Setter Property="Command" Value="{Binding ChooseCommand}" />
+                    <Setter Property="ToggleType" Value="CheckBox" />
+                    <Setter Property="IsChecked" Value="{Binding IsOpen, Mode=OneWay}" />
+                  </Style>
+                </MenuItem.Styles>
+              </MenuItem>
+              <!-- The Datasheet menu: the parts the player knows, ticked while their Datasheet is open; greyed while none is known. -->
+              <MenuItem x:Name="DatasheetMenu" Header="{l:T core.ui.career.datasheet-menu}" ItemsSource="{Binding Datasheets.Menu}"
+                        IsEnabled="{Binding Datasheets.HasParts}">
+                <MenuItem.Styles>
+                  <Style Selector="MenuItem" x:DataType="panels:DatasheetMenuItem">
+                    <Setter Property="Header" Value="{Binding Name}" />
+                    <Setter Property="Command" Value="{Binding ChooseCommand}" />
+                    <Setter Property="ToggleType" Value="CheckBox" />
+                    <Setter Property="IsChecked" Value="{Binding IsOpen, Mode=OneWay}" />
+                  </Style>
+                </MenuItem.Styles>
+              </MenuItem>
+            </Menu>
             <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
               <Button x:Name="UndoButton" Command="{Binding UndoCommand}"

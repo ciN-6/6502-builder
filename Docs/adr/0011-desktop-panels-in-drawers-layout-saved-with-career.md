@@ -18,5 +18,5 @@ The layout (each panel's drawer, the active tab, folded or open, sizes) is part 
 
 - `career.json` carries the layout: panels need stable ids, and renaming or removing a panel ships with a migration like any change to the save format (ADR-0005).
 - A panel id the game no longer knows (a mod removed, a panel retired) is dropped on load and the default arrangement fills the gap; it never stops a career from loading.
-- A panel appears only once a tech opens it or a part makes it useful, in its default drawer unless the player has already moved it there or elsewhere.
+- A panel appears only once a tech opens it or a part makes it useful, in its default drawer unless the player has already moved it there or elsewhere. It appears on its own the first time only: the player can close it from its tab and reopen it from the View menu, and the career keeps the panels closed (in `career.json`, with no migration: a file without them closes none).
 - The `ShellViewModel` no longer swaps a Workbench screen and a Desktop screen; the drawers' state is a plain view model in `RetroComputer.Presentation`, tested without a window.

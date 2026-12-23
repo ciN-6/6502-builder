@@ -182,12 +182,12 @@ public sealed class ActivePanelViewTests : IDisposable
         Find();
         AssertUntouched(field, "jump");
 
-        // The Datasheet has nothing to search.
-        Career.Drawers.OpenPanel(CorePanels.Datasheet);
+        // The Calculator has nothing to search.
+        Career.Drawers.OpenPanel(CorePanels.Calculator);
         Render();
         var right = Find<DrawerView>(_window, "RightDrawer");
         Click(_window, right.TranslatePoint(new Point(right.Bounds.Width / 2, right.Bounds.Height - 20), _window)!.Value);
-        Assert.Equal(CorePanels.Datasheet, Career.Drawers.ActivePanel?.Id);
+        Assert.Equal(CorePanels.Calculator, Career.Drawers.ActivePanel?.Id);
         field.SelectionStart = field.SelectionEnd = 2;
         Find();
         Assert.Equal(2, field.SelectionStart);
