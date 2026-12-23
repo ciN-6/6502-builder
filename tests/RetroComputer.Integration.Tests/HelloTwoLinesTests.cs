@@ -34,6 +34,9 @@ public sealed class HelloTwoLinesTests : IDisposable
 
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.hello-two-lines");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>Subroutines and the stack</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.subroutines-and-stack", "core.tech.subroutines-and-stack", Succeeded);
+
     [Fact]
     public void It_unlocks_once_the_message_scrolled_on_one_line_pays_10_and_puts_the_LCD_and_the_resistor_on_sale_at_once()
     {
@@ -98,7 +101,7 @@ public sealed class HelloTwoLinesTests : IDisposable
         var first = screens.FindIndex(screen => screen.Text == "Hello, w\n");
         Assert.Equal(["ello, wo\n", "llo, wor\n", "lo, worl\n"], screens.Skip(first + 1).Take(3).Select(screen => screen.Text));
         Assert.InRange(SecondsAfterReset(screens[first + 1]), 44, 46);
-        Assert.Empty(events.OfType<TechSucceeded>());
+        Assert.Empty(events.OfType<TechUnlocked>());
         Assert.False(career.RecordsOf(TechId).ContainsKey(WholeRecord));
     }
 
@@ -121,7 +124,7 @@ public sealed class HelloTwoLinesTests : IDisposable
             ["\n", "H\n", "He\n", "Hel\n", "Hell\n", "Hello\n", "Hello,\n", "Hello,\nw", "Hello,\nwo", "Hello,\nwor", "Hello,\nworl", "Hello,\nworld", "Hello,\nworld!"],
             screens.Select(screen => screen.Text));
         Assert.InRange(SecondsAfterReset(screens[^1]), 44, 46);
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
         Assert.True(career.RecordsOf(TechId)[WholeRecord] > 0);
         Assert.False(career.MainWorkbench.Build.IsBurnt(LcdOnTheBuild.Eight2.PlacedId));
     }
@@ -140,7 +143,7 @@ public sealed class HelloTwoLinesTests : IDisposable
         Assert.Equal((LcdOnTheBuild.Eight2.PlacedId, "core.element.lcd-8x2-backlight"), (burnt.PlacedId, burnt.ElementNameKey));
         Assert.InRange(burnt.Time, 0, 1000 * Millisecond);
         Assert.Equal("Hello,\nworld!", screens[^1].Text);
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
         Assert.True(career.MainWorkbench.Build.IsBurnt(LcdOnTheBuild.Eight2.PlacedId));
     }
 
@@ -195,7 +198,7 @@ public sealed class HelloTwoLinesTests : IDisposable
         // Step 4: the old program, as it is.
         var (screens, old) = Watch(loop, clock, LcdOnTheBuild.Eight2, seconds: 50);
         Assert.Contains("ello, wo\n", screens.Select(screen => screen.Text));
-        Assert.Empty(old.OfType<TechSucceeded>());
+        Assert.Empty(old.OfType<TechUnlocked>());
 
         // Steps 5 to 8: the new program, written in the programmer.
         var holes = career.MainWorkbench.Build.Parts.Single(part => part.Id == Rom).PlantedPins;
@@ -211,7 +214,7 @@ public sealed class HelloTwoLinesTests : IDisposable
         (screens, events) = Watch(loop, clock, LcdOnTheBuild.Eight2, seconds: 50);
 
         Assert.Equal("Hello,\nworld!", screens[^1].Text);
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
         Assert.True(career.RecordsOf(OneLineTech)[new RecordId(_oneLine.Tech.SuccessConditions[0].ValidationKey, "work-units-per-second")] > 0);
         Assert.True(career.RecordsOf(TechId)[WholeRecord] > 0);
     }

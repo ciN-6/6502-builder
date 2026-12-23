@@ -1,0 +1,31 @@
+{
+  "id": "core.ram-for-stack",
+  "nameKey": "core.tech.ram-for-stack",
+  "unlockConditions": [ { "succeeded": "core.subroutines-and-stack" } ],
+  "money": 20,
+  "unlockedParts": [ { "part": "core.as6c62256", "sale": "unlock" } ],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [
+    { "validation": "core.subroutines", "metric": "work-units-per-second", "threshold": 0 },
+    { "validation": "core.whole-message", "message": "Hello, \nworld!", "metric": "work-units-per-second", "threshold": 0 }
+  ],
+  "hints": [
+    "core.tech.ram-for-stack.hint.1",
+    "core.tech.ram-for-stack.hint.2",
+    "core.tech.ram-for-stack.hint.3",
+    "core.tech.ram-for-stack.hint.4",
+    "core.tech.ram-for-stack.hint.5"
+  ],
+  "partsToPlace": [ { "part": "core.as6c62256", "count": 1 } ],
+  "expectedConnections": {
+    "rails": {"plus": "core.power-module/1", "minus": "core.power-module/2"},
+    "pins": [
+      {"pin": "core.as6c62256/28", "all": [{"to": ["+"]}]},
+      {"pin": "core.as6c62256/14", "all": [{"to": ["-"]}]},
+      {"pin": "core.as6c62256/27", "all": [{"to": ["core.w65c02s/34"]}]},
+      {"pin": "core.as6c62256/1", "all": [{"to": ["core.w65c02s/24"]}]},
+      {"pin": "core.as6c62256/22", "all": [{"to": ["core.w65c02s/24"]}]},
+      {"pin": "core.as6c62256/20", "all": [{"to": ["core.74hc1g00/4", "core.74hc00/3", "core.74hc00/6", "core.74hc00/8", "core.74hc00/11"]}]}
+    ]
+  }
+}

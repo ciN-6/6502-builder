@@ -10,7 +10,7 @@
     <ProjectReference Include="..\..\mods\core\RetroComputer.Mods.Core.csproj" />
   </ItemGroup>
 
-  <!-- The reference builds of A ROM full of instructions, Assembly and the two Hello, world!, shared with the integration tests. -->
+  <!-- The reference builds of A ROM full of instructions, Assembly and the two Hello, world! and Subroutines and the stack and RAM for the stack, shared with the integration tests. -->
   <ItemGroup>
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\rom-full-of-instructions\**\*.json"
           LinkBase="ReferenceBuilds\rom-full-of-instructions" CopyToOutputDirectory="PreserveNewest" />
@@ -20,6 +20,10 @@
           LinkBase="ReferenceBuilds\hello-one-line" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\hello-two-lines\**\*.json"
           LinkBase="ReferenceBuilds\hello-two-lines" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\subroutines-and-stack\**\*.json"
+          LinkBase="ReferenceBuilds\subroutines-and-stack" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\ram-for-stack\**\*.json"
+          LinkBase="ReferenceBuilds\ram-for-stack" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, as the application loads it at startup. -->

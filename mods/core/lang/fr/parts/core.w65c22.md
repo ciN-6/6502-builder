@@ -63,5 +63,18 @@ les lignes de contrôle. [IRQB](pin:core.w65c22/21) est la demande d'interruptio
 processeur avec un rappel au haut. Ces lignes viennent avec les techs d'interruptions : ici, elles sont dessinées et pas
 encore simulées.
 
+## Le bus de données quand personne ne le pilote
+
+Quand aucune puce ne pilote le bus de données, celle-ci ne le lâche pas : alimentée, elle maintient chaque ligne de
+[D0](pin:core.w65c22/33) à [D7](pin:core.w65c22/26) au dernier niveau qu'elle y a vu, sélectionnée ou non, aussi
+longtemps que dure l'attente et même horloge arrêtée. Toute puce qui pilote la ligne l'emporte, et la ligne garde alors
+le niveau qu'elle y a laissé. Une résistance sur la ligne l'emporte aussi, car le maintien est faible. Les autres
+broches ne retiennent rien : un [RESB](pin:core.w65c22/34) ou un [CS2B](pin:core.w65c22/23) laissé en l'air reste
+instable.
+
+Ne comptez pas sur cet octet : c'est seulement ce que le dernier cycle a laissé, pas une donnée. Le processeur qui lit
+une mémoire qui ne répond pas reçoit cet octet, rien de plus. À la mise sous tension, chaque ligne prend un niveau au
+hasard, gardé jusqu'à ce que quelque chose la pilote.
+
 À la mise sous tension, les registres ont des valeurs aléatoires jusqu'au premier reset : réinitialisez la puce avant de
 vous fier à un port.

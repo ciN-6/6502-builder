@@ -78,8 +78,8 @@ public sealed class NopJudge : IJudge
         SecondCycle,
     }
 
+    private readonly ArduinoCycles _cycles = new();
     private State _state;
-    private long _seen;
     private int _vector;
     private int _fetch;
 
@@ -87,38 +87,28 @@ public sealed class NopJudge : IJudge
     public void Begin(IJudgeContext context)
     {
         _state = State.WaitingForReset;
-        _seen = Count(context);
+        _cycles.Begin(context.Reading);
     }
 
     /// <inheritdoc/>
     public void Observe(IJudgeContext context)
     {
-        var count = Count(context);
-        if (count < _seen)
-        {
-            // The Arduino started again from nothing: a new run of the sketch.
-            Begin(context);
-            return;
-        }
-        if (count - _seen > ArduinoMega.RingLength)
-        {
-            context.Break(new Gap(MissedGap, ArduinoMega.RingLength, count - _seen));
-            _state = State.WaitingForReset;
-            _seen = count - ArduinoMega.RingLength;
-        }
-
         var reading = context.Reading;
-        for (var cycle = _seen; cycle < count; cycle++)
+        switch (_cycles.Update(reading, out var missed))
         {
-            var slot = (int)(cycle % ArduinoMega.RingLength);
-            Cycle(context, (int)reading[ArduinoMega.AddressOffset + slot], (int)reading[ArduinoMega.DataOffset + slot],
-                reading[ArduinoMega.ReadWriteOffset + slot] == 1);
+            case CycleUpdate.Restarted:
+                // The Arduino started again from nothing: a new run of the sketch.
+                Begin(context);
+                return;
+            case CycleUpdate.Missed:
+                context.Break(new Gap(MissedGap, ArduinoMega.RingLength, missed));
+                _state = State.WaitingForReset;
+                break;
         }
-        _seen = count;
-    }
 
-    private static long Count(IJudgeContext context) =>
-        context.Reading.Length > ArduinoMega.CountOffset ? (long)context.Reading[ArduinoMega.CountOffset] : 0;
+        while (_cycles.TryNext(reading, out var cycle))
+            Cycle(context, cycle.Address, cycle.Data, cycle.IsRead);
+    }
 
     /// <summary>One cycle the Arduino logged, in order.</summary>
     private void Cycle(IJudgeContext context, int address, int data, bool read)
