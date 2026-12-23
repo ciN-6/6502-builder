@@ -11,8 +11,8 @@ Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://gith
 - **An instrument or a grade arrives with the first stage that uses it.**
 - **Vertical slices, not layers.** Inside a milestone, a part is one issue that crosses every layer: data and class in `core`, engine if needed, rules, view model, view, persistence, integration test. Too big for one session, it splits into "logic" then "view", the view blocked by the logic. Ticket: [Ordre des tranches et pistes de M1](https://github.com/ciN-6/6502-builder/issues/49).
 - **One GitHub Milestone per milestone.** Its issues are written in French, labelled `ready-for-agent`, test-first (`tdd`), and linked by native dependencies.
-- **Commitment.** The order is firm through M4 (Blueprints, then M4); after that the list is indicative and reviewed at the end of each milestone.
-- **Releases.** M1 publishes builds but no tag. The first `v*` tag opens early access; it was to close M2 and is not placed yet (see *Left over from M1 to M3*). From it on, every save format change ships with a migration (`AGENTS.md`, ADR-0005).
+- **Commitment.** The order is firm through M4 (Faults, Blueprints, then M4); after that the list is indicative and reviewed at the end of each milestone.
+- **Releases.** M1 publishes builds but no tag. The first `v*` tag opens early access; it was to close M2 and is not placed yet (see *Later, unplaced*). From it on, every save format change ships with a migration (`AGENTS.md`, ADR-0005).
 
 ## M1 — From the bare processor to assembly (stages 1 to 3) — done
 
@@ -102,14 +102,15 @@ M2 and M3 are done; the rest is sketched only. Each milestone lists the decision
 
 **Delivers.** The 62256 RAM and address decoding. [Milestone M3](https://github.com/ciN-6/6502-builder/milestone/3); sub-issues of [tech RAM #330](https://github.com/ciN-6/6502-builder/issues/330): #331 the 65C22 holds the last byte of the data bus, #332 the RAM `core.as6c62256` and its Datasheet, #333 the `core.stack` validation, #334 the tech `core.subroutines-and-stack` (*built: the explanation and its five Hints in English and French, the reference build, the end of `core.hello-two-lines` without the paragraph that gave the failure away*), #335 the `core.subroutines` validation, #336 the tech `core.ram-for-stack` (*built: the explanation and its five Hints in English and French, its expected connections for the RAM, the reference build with a third 74HC1G00 and a third breadboard, money 20*).
 
-### Left over from M1 to M3
+### Faults (systems milestone)
 
-Planned for M2 or M3, not built, and not placed in a milestone yet:
+**Delivers.** What happens to a wrong build, shown to the player:
 
-- **Orders and customers**: the product workbench, delivery and verdict; the first order asks for a display that shows a given message.
-- **First sounds** (crackle, hum).
-- **Early access and the first `v*` tag**; save migrations are owed from that tag on. **Decide before:** the distribution channel and updates, an open point of [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42).
-- **Bus contention**: heating and a part that burns out from it.
+- **Bus contention**: two parts drive a line to opposite levels; they heat and one may burn out. Planned for M3, not built.
+- **Short circuits on screen** ([#273](https://github.com/ciN-6/6502-builder/issues/273)): the simulation already reports them and the player sees nothing, so a part that burns out from one would look arbitrary.
+- **Power supplies burn out on a short circuit** ([#291](https://github.com/ciN-6/6502-builder/issues/291)).
+
+**Decide before cutting.** Which part burns out in a contention, given that only the part over its limit does (`Docs/architecture.md`). The heat model ADR-0002 put off.
 
 ### Blueprints (systems milestone)
 
@@ -176,3 +177,9 @@ A small Sandbox milestone; **1.0** is all 22 stages, Modding and Sandbox include
 ### Later, unplaced
 
 Arduino sketches written by the player, the signal generator, the power supply.
+
+Planned for M2, not built:
+
+- **Orders and customers**: the product workbench, delivery and verdict; the first order asks for a display that shows a given message.
+- **First sounds** (crackle, hum).
+- **Early access and the first `v*` tag**; save migrations are owed from that tag on. **Decide before:** the distribution channel and updates, an open point of [Points laissés ouverts par la carte d'architecture](https://github.com/ciN-6/6502-builder/issues/42).
