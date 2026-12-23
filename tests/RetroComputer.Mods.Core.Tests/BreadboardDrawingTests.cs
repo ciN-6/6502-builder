@@ -58,6 +58,19 @@ public sealed class BreadboardDrawingTests
     }
 
     [Fact]
+    public void The_rail_names_are_printed_on_the_board_before_the_first_and_after_the_last_hole_of_their_rail()
+    {
+        var holes = Breadboard.Data.HolesAt(Breadboard.PoweredGradeId);
+        var texts = DrawnPowered().Calls.OfType<TextCall>().Where(text => text.Text.Text is "+5V" or "GND").ToList();
+        var (railFirst, railLast) = (holes.Where(hole => hole.Name.StartsWith("tp", StringComparison.Ordinal)).Min(hole => hole.XMils), holes.Where(hole => hole.Name.StartsWith("tp", StringComparison.Ordinal)).Max(hole => hole.XMils));
+
+        Assert.Equal(8, texts.Count);
+        Assert.All(texts, text => Assert.InRange(text.At.X, 0, (Breadboard.Columns - 1) * Package.PinPitchMils));
+        Assert.All(texts.Where(text => text.At.X < 3000), text => Assert.True(text.At.X + 60 < railFirst));
+        Assert.All(texts.Where(text => text.At.X > 3000), text => Assert.True(text.At.X - 60 > railLast));
+    }
+
+    [Fact]
     public void The_powered_grade_draws_no_led_and_the_standard_names_no_rail_level()
     {
         Assert.DoesNotContain(DrawnPowered().Calls, call => call is EllipseCall);

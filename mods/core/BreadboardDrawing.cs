@@ -29,7 +29,7 @@ public sealed class BreadboardDrawing : IPartDrawing
         RailLine(painter, left, right, bottomRail - 0.6 * Pitch, PlusRail);
         RailLine(painter, left, right, bottomRail + 1.6 * Pitch, MinusRail);
 
-        // The powered board says what its rails are held at, at both ends of each.
+        // The powered board says what its rails are held at, at both ends of each, on the board between its edge and the first hole.
         if (powered)
         {
             RailName(painter, left, right, 0, "+5V", PlusRail);
@@ -66,8 +66,8 @@ public sealed class BreadboardDrawing : IPartDrawing
     private static void RailName(IPainter painter, double left, double right, double y, string name, PaintColor colour)
     {
         var text = PaintText.Raw(name);
-        painter.Text(text, new PaintPoint(left - 2.2 * Pitch, y), TextSize, colour, TextAlignment.Centre);
-        painter.Text(text, new PaintPoint(right + 2.2 * Pitch, y), TextSize, colour, TextAlignment.Centre);
+        painter.Text(text, new PaintPoint(left + Pitch, y), TextSize, colour, TextAlignment.Centre);
+        painter.Text(text, new PaintPoint(right - Pitch, y), TextSize, colour, TextAlignment.Centre);
     }
 
     private static void RailLine(IPainter painter, double left, double right, double y, PaintColor colour) =>
