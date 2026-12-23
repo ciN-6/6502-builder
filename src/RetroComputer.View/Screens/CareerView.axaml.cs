@@ -243,7 +243,8 @@ public sealed partial class CareerView : UserControl
             return;
         }
 
-        if (TabAt(e.Source) is not { } tab)
+        // The "×" of a tab is a button of its own: it closes the panel, it neither selects nor drags the tab.
+        if (TabAt(e.Source) is not { } tab || IsInCloseButton(e.Source))
             return;
 
         _pressedTab = (PanelViewModel)tab.DataContext!;
@@ -417,6 +418,19 @@ public sealed partial class CareerView : UserControl
         }
 
         return null;
+    }
+
+    private static bool IsInCloseButton(object? source)
+    {
+        for (var element = source as Visual; element is not null; element = element.GetVisualParent())
+        {
+            if (element is Control control && control.Classes.Contains("tab-close"))
+                return true;
+            if (element is DrawerView)
+                return false;
+        }
+
+        return false;
     }
 
     private static Control? TabAt(object? source)

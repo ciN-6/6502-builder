@@ -93,9 +93,6 @@ public sealed class Career
     /// <summary>What its Instruction panel shows; <see langword="null"/> until the view says.</summary>
     public InstructionPanelState? InstructionPanel { get; set; }
 
-    /// <summary>What its Datasheet shows; <see langword="null"/> until the view says.</summary>
-    public DatasheetPanelState? DatasheetPanel { get; set; }
-
     /// <summary>What its Opcode sheet shows; <see langword="null"/> until the view says.</summary>
     public OpcodeSheetPanelState? OpcodeSheetPanel { get; set; }
 

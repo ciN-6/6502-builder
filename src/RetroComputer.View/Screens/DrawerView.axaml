@@ -20,6 +20,35 @@
       <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
       <Setter Property="look:PixelFont.BaseSize" Value="16" />
     </Style>
+    <Style Selector="Button.tab-close">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.tab-close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border#Frame.expanded Border.tab.active Button.tab-close">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
+    <!-- A panel highlighted from the View menu: its tab blinks briefly. -->
+    <Style Selector="Border.tab.blink">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="1">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+          <KeyFrame Cue="17%"><Setter Property="Opacity" Value="0.15" /></KeyFrame>
+          <KeyFrame Cue="33%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+          <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.15" /></KeyFrame>
+          <KeyFrame Cue="67%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+          <KeyFrame Cue="83%"><Setter Property="Opacity" Value="0.15" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
     <Style Selector="Border.tab:pointerover">
       <Setter Property="Background" Value="{StaticResource SubtleBorderBrush}" />
     </Style>
@@ -81,9 +110,15 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="drawers:PanelViewModel">
-                        <Border Classes="tab" Classes.active="{Binding IsActive}">
-                          <TextBlock Text="{Binding Title.Text}" />
-                        </Border>
+                        <views:PanelTab Classes="tab" Classes.active="{Binding IsActive}" BlinkCount="{Binding BlinkCount}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Title.Text}" VerticalAlignment="Center" />
+                            <!-- The "×": closes the panel; the View menu of the top bar reopens it. -->
+                            <Button Classes="tab-close" Command="{Binding CloseCommand}" ToolTip.Tip="{l:T core.ui.panel.close}">
+                              <look:Icon Kind="Close" />
+                            </Button>
+                          </StackPanel>
+                        </views:PanelTab>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

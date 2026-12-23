@@ -125,6 +125,20 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
+    public void The_closed_panels_make_the_round_trip_with_the_layout_and_are_omitted_when_there_are_none()
+    {
+        var layout = new DrawerLayout([DrawerState.Single(DrawerSide.Left, ["core.shop"], null, true, 300)]) { ClosedPanels = ["core.shop", "core.console"] };
+        _data.SaveCareer("career-1", new Career { DrawerLayout = layout }, TestParts.Registry(), Noon);
+
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout!;
+        Assert.Equal(["core.shop", "core.console"], loaded.ClosedPanels);
+
+        _data.SaveCareer("career-2", new Career { DrawerLayout = layout with { ClosedPanels = [] } }, TestParts.Registry(), Noon);
+        Assert.DoesNotContain("closedPanels", File.ReadAllText(_data.CareerFile("career-2")));
+        Assert.Empty(_data.LoadCareer("career-2", TestParts.Registry()).DrawerLayout!.ClosedPanels);
+    }
+
+    [Fact]
     public void A_drawer_with_several_tab_groups_makes_the_round_trip_with_their_order_and_shares()
     {
         var groups = new[]
@@ -179,14 +193,15 @@ public sealed class SaveFileTests : IDisposable
     }
 
     [Fact]
-    public void The_Datasheet_s_part_makes_the_round_trip_in_career_json_even_when_no_mod_gives_it_any_more()
+    public void The_Datasheets_open_and_their_place_make_the_round_trip_in_the_drawer_layout_even_when_no_mod_gives_a_part_any_more()
     {
-        var career = new Career { DatasheetPanel = new DatasheetPanelState("some-mod.retired") };
+        var layout = new DrawerLayout([
+            DrawerState.Single(DrawerSide.Right, ["core.datasheet:core.w65c02s", "core.datasheet:some-mod.retired"], "core.datasheet:some-mod.retired", true, 400)]);
 
-        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+        _data.SaveCareer("career-1", new Career { DrawerLayout = layout }, TestParts.Registry(), Noon);
 
-        Assert.Contains("datasheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
-        Assert.Equal("some-mod.retired", _data.LoadCareer("career-1", TestParts.Registry()).DatasheetPanel?.ShownPart);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).DrawerLayout!;
+        Assert.Equal(["core.datasheet:core.w65c02s", "core.datasheet:some-mod.retired"], loaded.Drawers.Single(drawer => drawer.Side == DrawerSide.Right).Groups[0].Panels);
     }
 
     [Fact]
@@ -209,15 +224,6 @@ public sealed class SaveFileTests : IDisposable
 
         Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).OpcodeSheetPanel);
         Assert.DoesNotContain("opcodeSheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
-    }
-
-    [Fact]
-    public void A_career_whose_Datasheet_was_never_sent_keeps_nothing_of_it()
-    {
-        _data.SaveCareer("career-1", new Career(), TestParts.Registry(), Noon);
-
-        Assert.Null(_data.LoadCareer("career-1", TestParts.Registry()).DatasheetPanel);
-        Assert.DoesNotContain("datasheetPanel", File.ReadAllText(_data.CareerFile("career-1")));
     }
 
     [Fact]

@@ -7,6 +7,12 @@ namespace RetroComputer.Game.Drawers;
 /// </summary>
 public sealed record DrawerLayout(IReadOnlyList<DrawerState> Drawers)
 {
+    /// <summary>
+    /// The ids of the panels the player closed from their tab: they stay closed, after the career is loaded again too, until
+    /// the player reopens them or an action needs them. The layout keeps their place in their drawer.
+    /// </summary>
+    public IReadOnlyList<string> ClosedPanels { get; init; } = [];
+
     /// <summary>The narrowest a drawer's open body gets, in device-independent pixels.</summary>
     public const double MinimumSize = 120;
 

@@ -141,4 +141,54 @@ public sealed class InstrumentPanelTests
         var face = Assert.Single(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
         Assert.Same(_career.ArduinoFace, face.Content);
     }
+
+    [Fact]
+    public void A_face_the_player_closed_stays_closed_when_its_instrument_is_removed_and_placed_again()
+    {
+        Drop(Breadboard.Data.Id, new PaintPoint(3100, 850));
+        Drop(TestParts.Chip.Id, Hole("f10") + new PaintPoint(300, -150));
+        Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
+        Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && item.IsOpen);
+
+        _career.Drawers.ClosePanel(CorePanels.ArduinoMegaFace);
+        Assert.DoesNotContain(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
+        Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && !item.IsOpen);
+
+        Workbench.Select(Placed(ArduinoMega.Data.Id).Bounds.Centre);
+        Workbench.RemoveSelected();
+        Frame();
+        Frame();
+        Assert.DoesNotContain(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace);
+
+        Drop(ArduinoMega.Data.Id, new PaintPoint(3000, -2500));
+        Assert.DoesNotContain(_career.Drawers.Top.Tabs, tab => tab.Id == CorePanels.ArduinoMegaFace);
+        Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.ArduinoMegaFace && !item.IsOpen);
+    }
+
+    [Fact]
+    public void A_panel_a_tech_opened_and_the_player_closed_stays_closed_after_the_career_is_opened_again()
+    {
+        _career.Drawers.ClosePanel(CorePanels.Console);
+        var layout = _career.Drawers.ToLayout();
+
+        _career.OnCareerOpened(layout);
+        Frame();
+
+        Assert.Empty(_career.Drawers.Bottom.Tabs);
+        Assert.Equal([CorePanels.Console], _career.Drawers.ClosedPanels);
+        Assert.Contains(_career.Drawers.ViewMenu, item => item.Id == CorePanels.Console && !item.IsOpen);
+    }
+
+    [Fact]
+    public void Choosing_a_tech_reopens_the_Instruction_panel_the_player_closed()
+    {
+        var instruction = _career.Drawers.Right.Tabs.Single(tab => tab.Id == CorePanels.Instruction);
+        instruction.CloseCommand.Execute(null);
+        Assert.DoesNotContain(_career.Drawers.Right.Tabs, tab => tab.Id == CorePanels.Instruction);
+
+        _career.TechTree.Techs.Single(tech => tech.TechId == BusMonitor).ChooseCommand.Execute(null);
+
+        Assert.Contains(_career.Drawers.Right.Tabs, tab => tab.Id == CorePanels.Instruction);
+        Assert.Empty(_career.Drawers.ClosedPanels);
+    }
 }

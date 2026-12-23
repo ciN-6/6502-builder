@@ -27,7 +27,7 @@ public sealed class DrawerTests
         Assert.Equal(CorePanels.Inventory, drawers.Left.ActiveTab?.Id);
         Assert.True(drawers.Left.IsOpen);
 
-        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], TabIds(drawers.Right));
+        Assert.Equal([CorePanels.Instruction, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.OpcodeSheet], TabIds(drawers.Right));
         Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
         Assert.True(drawers.Right.IsOpen);
 
@@ -49,7 +49,7 @@ public sealed class DrawerTests
         Assert.Equal(CorePanels.Instruction, drawers.Left.ActiveTab?.Id);
         Assert.True(drawers.Left.ActiveTab!.IsActive);
         Assert.False(drawers.Left.Tabs[0].IsActive);
-        Assert.Equal([CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], TabIds(drawers.Right));
+        Assert.Equal([CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.OpcodeSheet], TabIds(drawers.Right));
         Assert.Equal(CorePanels.TechTree, drawers.Right.ActiveTab?.Id);
     }
 
@@ -237,7 +237,7 @@ public sealed class DrawerTests
 
         Assert.Equal([CorePanels.Instruction, CorePanels.Inventory], TabIds(drawers.Left));
         Assert.Equal(CorePanels.Instruction, drawers.Left.ActiveTab?.Id);
-        Assert.Equal([CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], TabIds(drawers.Right));
+        Assert.Equal([CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.OpcodeSheet], TabIds(drawers.Right));
         Assert.False(drawers.Right.IsOpen);
         Assert.Equal(500, drawers.Right.Size);
         Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
@@ -398,7 +398,7 @@ public sealed class DrawerTests
         var drawers = AllCorePanelsShown(reloaded);
 
         var right = drawers.ToLayout().Drawers.Single(drawer => drawer.Side == DrawerSide.Right);
-        Assert.Equal([[CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], [CorePanels.Instruction]], right.Groups.Select(group => group.Panels));
+        Assert.Equal([[CorePanels.Shop, CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.OpcodeSheet], [CorePanels.Instruction]], right.Groups.Select(group => group.Panels));
         Assert.Equal([CorePanels.TechTree, CorePanels.Instruction], right.Groups.Select(group => group.ActivePanel));
         Assert.Equal([0.6, 0.4], right.Groups.Select(group => group.Share));
     }
@@ -511,7 +511,7 @@ public sealed class DrawerTests
 
         Assert.Equal([CorePanels.Inventory, CorePanels.Shop, CorePanels.Instruction], TabIds(drawers.Left));
         Assert.Equal(CorePanels.Instruction, drawers.Left.Groups[0].ActiveTab?.Id);
-        Assert.Equal([CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.Datasheet, CorePanels.OpcodeSheet], TabIds(drawers.Right));
+        Assert.Equal([CorePanels.TechTree, CorePanels.Editor, CorePanels.Calculator, CorePanels.OpcodeSheet], TabIds(drawers.Right));
     }
 
     [Fact]
@@ -539,7 +539,6 @@ public sealed class DrawerTests
         drawers.MovePanel(CorePanels.TechTree, drawers.Right.Groups[0]);
         drawers.MovePanel(CorePanels.Editor, drawers.Right.Groups[0]);
         drawers.MovePanel(CorePanels.Calculator, drawers.Right.Groups[0]);
-        drawers.MovePanel(CorePanels.Datasheet, drawers.Right.Groups[0]);
         drawers.MovePanel(CorePanels.OpcodeSheet, drawers.Right.Groups[0]);
 
         Assert.Equal(2, drawers.Right.Groups.Count);
