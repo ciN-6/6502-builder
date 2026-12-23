@@ -40,6 +40,13 @@
     <Style Selector="Button.cell.undefined TextBlock">
       <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
     </Style>
+    <Style Selector="Button.cell TextBlock.mode">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <!-- Under the pointer or pressed the cell is inverted: all its text with it, greyed or not. -->
+    <Style Selector="Button.cell:pointerover TextBlock, Button.cell:pressed TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+    </Style>
     <!-- A cell the search does not match: dimmed to another opacity than the greyed undefined ones; it stays in its place and
          clickable. -->
     <Style Selector="Button.cell.dimmed">
@@ -174,8 +181,8 @@
                         <Button Classes="cell" Classes.undefined="{Binding IsUndefined}" Classes.dimmed="{Binding IsDimmed}" Click="OnCellClick" ToolTip.Tip="{Binding OpcodeText}">
                           <StackPanel>
                             <TextBlock Text="{Binding Mnemonic}" FontFamily="{StaticResource ReadingFont}" FontSize="10" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding ModeText}" FontFamily="{StaticResource ReadingFont}" FontSize="8"
-                                       Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Classes="mode" Text="{Binding ModeText}" FontFamily="{StaticResource ReadingFont}" FontSize="8"
+                                       HorizontalAlignment="Center" />
                           </StackPanel>
                         </Button>
                       </DataTemplate>
