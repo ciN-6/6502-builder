@@ -94,6 +94,49 @@ public sealed class OpcodeGridZoomViewTests : IDisposable
         Assert.Equal(zoom, Career.Drawers.Right.ActiveTab!.Zoom);
     }
 
+    /// <summary>The cells whose frame a clipping ancestor cuts, at any of its four sides.</summary>
+    private IEnumerable<string> CutCells(string at)
+    {
+        // The first and the last row, whole: every column, and the top and bottom of the grid.
+        var cells = Cells;
+        foreach (var index in Enumerable.Range(0, 16).Concat(Enumerable.Range(240, 16)))
+        {
+            var frame = InWindow(cells[index]);
+            var scrolled = false;
+            foreach (var clip in cells[index].GetVisualAncestors().OfType<Control>().Where(ancestor => ancestor.ClipToBounds))
+            {
+                // Top and bottom count only inside the scroll viewer: what is above it is only scrolled out of sight.
+                scrolled |= clip is ScrollViewer or Avalonia.Controls.Presenters.ScrollContentPresenter;
+                var room = InWindow(clip);
+                if (frame.Left < room.Left - 0.01 || frame.Right > room.Right + 0.01
+                    || !scrolled && (frame.Top < room.Top - 0.01 || frame.Bottom > room.Bottom + 0.01))
+                {
+                    yield return $"{at}: cell {index:X2} {frame} cut by {clip.GetType().Name} {room}";
+                    break;
+                }
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    public void No_frame_of_a_cell_is_cut_at_any_Zoom_step_or_width_of_the_drawer(double screen)
+    {
+        _window.SetRenderScaling(screen);
+        var cut = new List<string>();
+        foreach (var width in new double[] { 300, 420, 500, 610, 700, 900 })
+        {
+            for (var zoom = Zoom.Minimum; zoom <= Zoom.Maximum; zoom += Zoom.Step)
+            {
+                Set(zoom, width);
+                cut.AddRange(CutCells($"Zoom {zoom}, drawer {width}"));
+            }
+        }
+
+        Assert.True(cut.Count == 0, $"{cut.Count} frames cut, first:{Environment.NewLine}{string.Join(Environment.NewLine, cut.Take(10))}");
+    }
+
     /// <summary>How high a mnemonic of the grid is seen: the size the grid is drawn at.</summary>
     private double MnemonicHeight => InWindow(Cells[0].GetVisualDescendants().OfType<TextBlock>().First()).Height;
 

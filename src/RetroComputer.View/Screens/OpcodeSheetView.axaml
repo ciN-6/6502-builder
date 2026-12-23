@@ -152,7 +152,8 @@
       <StackPanel Margin="0,0,8,12" Spacing="10">
         <!-- All 16 columns always show: a panel too narrow for them, or a Zoom too large, shrinks them. -->
         <local:ShrinkToWidth DesignWidth="640">
-          <StackPanel>
+          <!-- No layout rounding: it widens each of the 16 cells to a whole pixel, and a row then cuts its last frame. -->
+          <StackPanel UseLayoutRounding="False">
             <Grid ColumnDefinitions="22,*">
               <ItemsControl Grid.Column="1" ItemsSource="{Binding ColumnLabels}">
                 <ItemsControl.ItemsPanel>
