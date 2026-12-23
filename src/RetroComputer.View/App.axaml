@@ -55,6 +55,8 @@
     <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
     <x:Double x:Key="ScrollBarSize">8</x:Double>
     <FontFamily x:Key="ReadingFont">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
+    <!-- The theme's own font is Inter: windows, popups and fields read in JetBrains Mono unless told otherwise. -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">avares://RetroComputer.View/Assets/Fonts/JetBrainsMono#JetBrains Mono</FontFamily>
   </Application.Resources>
 
   <Application.Styles>
@@ -177,6 +179,10 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
       <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
+    </Style>
+    <!-- A menu is clicked: the pixel font, as a button. -->
+    <Style Selector="MenuItem">
+      <Setter Property="look:PixelFont.BaseSize" Value="16" />
     </Style>
     <!-- The button that answers first, such as Buy in the popup: the accent while it can be pressed. -->
     <Style Selector="Button.primary:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">

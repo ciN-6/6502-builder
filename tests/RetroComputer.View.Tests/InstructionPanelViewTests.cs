@@ -146,7 +146,8 @@ public sealed class InstructionPanelViewTests : IDisposable
             [new ReferenceTarget(Cpu), new ReferenceTarget(Cpu, 40)],
             paragraph.References.Select(reference => reference.Target));
         Assert.Equal("Every block", Block<ExplanationTextBlock>(0).PlainText);
-        Assert.True(Block<ExplanationTextBlock>(0).FontSize > Explanation.Blocks[2].GetVisualDescendants().OfType<ExplanationTextBlock>().Single().FontSize);
+        Assert.Equal(16, Block<ExplanationTextBlock>(0).FontSize);
+        Assert.Equal(16, Explanation.Blocks[2].GetVisualDescendants().OfType<ExplanationTextBlock>().Single().FontSize);
 
         // Lists: a marker beside each item.
         var bullets = Block<Grid>(3);

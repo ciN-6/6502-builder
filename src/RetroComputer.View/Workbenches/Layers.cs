@@ -8,6 +8,7 @@ using RetroComputer.Modding;
 using RetroComputer.Presentation;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Workbenches;
+using RetroComputer.View.Look;
 
 namespace RetroComputer.View.Workbenches;
 
@@ -105,7 +106,7 @@ public sealed class BuildLayer : WorkbenchLayer
     protected override void Draw(DrawingContext context)
     {
         // A part's drawing that threw may have drawn half: draw again, that part as its package alone.
-        if (_painter.Draw(new DrawingContextPainter(context, Localizer), _layout, Zoom))
+        if (_painter.Draw(new DrawingContextPainter(context, Localizer, Fonts.Workbench), _layout, Zoom))
             Dispatcher.UIThread.Post(InvalidateVisual);
     }
 
@@ -179,7 +180,7 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     }
 
     protected override void Draw(DrawingContext context) =>
-        _painter.Draw(new DrawingContextPainter(context, Localizer), _seconds, Zoom * WorkbenchViewModel.PixelsPerMil);
+        _painter.Draw(new DrawingContextPainter(context, Localizer, Fonts.Workbench), _seconds, Zoom * WorkbenchViewModel.PixelsPerMil);
 }
 
 /// <summary>The placement preview, if any. Drawn again only when what it shows changes.</summary>
@@ -228,7 +229,7 @@ public sealed class PreviewLayer : WorkbenchLayer
     protected override void Draw(DrawingContext context)
     {
         // A part's drawing that threw may have drawn half: draw again, the part as its package alone.
-        if (Preview is { } preview && _painter.Draw(new DrawingContextPainter(context, Localizer), preview, Zoom))
+        if (Preview is { } preview && _painter.Draw(new DrawingContextPainter(context, Localizer, Fonts.Workbench), preview, Zoom))
             Dispatcher.UIThread.Post(InvalidateVisual);
     }
 }
@@ -271,7 +272,7 @@ public sealed class EffectsLayer : WorkbenchLayer
 
     protected override void Draw(DrawingContext context)
     {
-        var painter = new DrawingContextPainter(context, Localizer);
+        var painter = new DrawingContextPainter(context, Localizer, Fonts.Workbench);
         if (Selection is { Count: > 1 } selection)
         {
             var builder = new PaintPathBuilder(selection[0]);
