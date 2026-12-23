@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RetroComputer.Game.Logic;
 using RetroComputer.Modding;
 using RetroComputer.Presentation.Localization;
@@ -53,6 +54,9 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
     /// <summary>How many values the player can set: a selector's open positions at its part's Grade, a knob's positions, two otherwise.</summary>
     public int OpenValues { get; }
 
+    /// <summary>The value at a knob's far stop.</summary>
+    public int LastValue => Math.Max(OpenValues - 1, 1);
+
     /// <summary>A selector's open positions, in order; empty for the other kinds.</summary>
     public IReadOnlyList<ControlPosition> Positions { get; } = [];
 
@@ -69,8 +73,16 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Whether a switch is on, or a push-button held.</summary>
-    public bool IsOn => Value == 1;
+    /// <summary>Whether a switch is on, or a push-button held. Setting a switch's flips it.</summary>
+    public bool IsOn
+    {
+        get => Value == 1;
+        set
+        {
+            if (IsSwitch && value != IsOn)
+                Flip();
+        }
+    }
 
     /// <summary>Takes the value a snapshot says, unless a command sent since is still on its way.</summary>
     internal void OnSnapshot(Snapshot snapshot, int value)
@@ -95,6 +107,7 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A push-button pressed; it stays on until <see cref="Release"/>.</summary>
+    [RelayCommand]
     public void Press()
     {
         if (!IsPushButton || _isHeld)
@@ -107,6 +120,7 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
     /// A push-button let go, whatever the way: the pointer released, the pointer's capture lost, or the panel gone from
     /// screen while it was held. Does nothing when it is not held.
     /// </summary>
+    [RelayCommand]
     public void Release()
     {
         if (!_isHeld)
@@ -140,6 +154,8 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        // Its part is gone: nothing is left to let go of.
+        _isHeld = false;
         Name.Dispose();
         foreach (var position in Positions)
             position.Name.Dispose();
@@ -147,14 +163,33 @@ public sealed partial class ControlViewModel : ObservableObject, IDisposable
 }
 
 /// <summary>One open position of a selector.</summary>
-/// <param name="Owner">The selector.</param>
-/// <param name="Index">Its value.</param>
-/// <param name="Name">Its translated name.</param>
-public sealed record ControlPosition(ControlViewModel Owner, int Index, MessageText Name)
+public sealed partial class ControlPosition : ObservableObject
 {
+    internal ControlPosition(ControlViewModel owner, int index, MessageText name)
+    {
+        Owner = owner;
+        Index = index;
+        Name = name;
+        owner.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ControlViewModel.Value))
+                OnPropertyChanged(nameof(IsSelected));
+        };
+    }
+
+    /// <summary>The selector.</summary>
+    public ControlViewModel Owner { get; }
+
+    /// <summary>Its value.</summary>
+    public int Index { get; }
+
+    /// <summary>Its translated name.</summary>
+    public MessageText Name { get; }
+
     /// <summary>Whether the selector is set to it.</summary>
     public bool IsSelected => Owner.Value == Index;
 
     /// <summary>Sets the selector to it.</summary>
+    [RelayCommand]
     public void Choose() => Owner.Select(Index);
 }

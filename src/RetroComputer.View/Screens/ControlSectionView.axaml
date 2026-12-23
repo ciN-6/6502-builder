@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:look="using:RetroComputer.View.Look"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:views="using:RetroComputer.View.Screens"
+             x:Class="RetroComputer.View.Screens.ControlSectionView"
+             x:DataType="panels:ControlSectionViewModel"
+             Background="Transparent">
+
+  <!-- The section of one placed part: its name in the frame's top line, then one widget per control, the same for every part:
+       a list of positions, a switch with its off and on, a button that is active while held, a dial. -->
+  <look:TitledFrame Title="{Binding Title.Text}" Margin="0,0,8,8" Padding="8,6">
+    <ItemsControl ItemsSource="{Binding Controls}">
+      <ItemsControl.ItemTemplate>
+          <views:ControlWidgets>
+            <views:ControlWidgets.Selector>
+              <DataTemplate x:DataType="panels:ControlViewModel">
+                <StackPanel Spacing="4" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding Name.Text}" look:PixelFont.BaseSize="16" Foreground="{StaticResource SecondaryTextBrush}" />
+                  <ItemsControl ItemsSource="{Binding Positions}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="panels:ControlPosition">
+                        <RadioButton Classes="position" Margin="0,0,8,0" Content="{Binding Name.Text}"
+                                     IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                                     look:PixelFont.BaseSize="16" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </views:ControlWidgets.Selector>
+            <views:ControlWidgets.Switch>
+              <DataTemplate x:DataType="panels:ControlViewModel">
+                <StackPanel Spacing="4" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding Name.Text}" look:PixelFont.BaseSize="16" Foreground="{StaticResource SecondaryTextBrush}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{l:T core.ui.controls.off}" VerticalAlignment="Center" look:PixelFont.BaseSize="16" />
+                    <ToggleButton Classes="flip" IsChecked="{Binding IsOn}" VerticalAlignment="Center">
+                      <look:Icon Kind="Box" IsOn="{Binding IsOn}" />
+                    </ToggleButton>
+                    <TextBlock Text="{l:T core.ui.controls.on}" VerticalAlignment="Center" look:PixelFont.BaseSize="16" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </views:ControlWidgets.Switch>
+            <views:ControlWidgets.PushButton>
+              <DataTemplate x:DataType="panels:ControlViewModel">
+                <look:HoldButton Classes="hold" HorizontalAlignment="Left" Margin="0,0,0,6"
+                                 PressCommand="{Binding PressCommand}" ReleaseCommand="{Binding ReleaseCommand}"
+                                 Content="{Binding Name.Text}" />
+              </DataTemplate>
+            </views:ControlWidgets.PushButton>
+            <views:ControlWidgets.Knob>
+              <DataTemplate x:DataType="panels:ControlViewModel">
+                <StackPanel Spacing="4" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding Name.Text}" look:PixelFont.BaseSize="16" Foreground="{StaticResource SecondaryTextBrush}" />
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <look:KnobDial Classes="dial" Value="{Binding Value}" Last="{Binding LastValue}" />
+                    <TextBlock Classes="knob-value" Text="{Binding Value}" VerticalAlignment="Center" look:PixelFont.BaseSize="16" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </views:ControlWidgets.Knob>
+          </views:ControlWidgets>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </look:TitledFrame>
+</UserControl>

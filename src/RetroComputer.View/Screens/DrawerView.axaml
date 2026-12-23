@@ -155,6 +155,9 @@
                         <DataTemplate DataType="panels:ConsoleViewModel">
                           <views:ConsoleView />
                         </DataTemplate>
+                        <DataTemplate DataType="panels:ControlPanelViewModel">
+                          <views:ControlPanelView />
+                        </DataTemplate>
                         <DataTemplate DataType="panels:ArduinoFaceViewModel">
                           <views:ArduinoFaceView />
                         </DataTemplate>
