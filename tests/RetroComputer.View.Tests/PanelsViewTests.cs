@@ -265,6 +265,7 @@ public sealed class PanelsInWindowViewTests : IDisposable
     [InlineData("atelier", "#121314", "#8FD08A")]
     [InlineData("c64", "#100F22", "#9AE29B")]
     [InlineData("amber", "#0B0905", "#FFB000")]
+    [InlineData("green", "#050B06", "#33FF66")]
     public void The_Console_wears_the_colours_of_the_palette(string palette, string background, string text)
     {
         Career.Drawers.OpenPanel(CorePanels.Console);

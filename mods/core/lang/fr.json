@@ -2,6 +2,7 @@
   "core.ui.palette.atelier": "Atelier",
   "core.ui.palette.c64": "C64",
   "core.ui.palette.amber": "Ambre",
+  "core.ui.palette.green": "Vert",
   "core.ui.title": "6502 Builder",
   "core.ui.menu.tagline": "Construisez un ordinateur, une puce à la fois.",
   "core.ui.menu.continue": "Continuer",
