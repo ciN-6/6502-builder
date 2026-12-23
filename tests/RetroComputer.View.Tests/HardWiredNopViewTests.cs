@@ -30,7 +30,7 @@ public sealed class HardWiredNopViewTests : IDisposable
     // row b. A wire goes from the free end of a pin's strip (row j or a) to a rail.
     private const int Column = 10;
 
-    private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new();
     private readonly MainWindow _window;
     private readonly SnapshotRecorder _received = new();
 

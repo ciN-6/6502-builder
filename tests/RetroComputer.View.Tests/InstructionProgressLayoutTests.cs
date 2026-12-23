@@ -38,14 +38,14 @@ public sealed partial class InstructionProgressLayoutTests : IDisposable
         """;
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
-    private readonly LogicThread _logic;
+    private readonly SteppedLogic _logic;
     private readonly MainWindow _window;
 
     public InstructionProgressLayoutTests()
     {
         var data = new DataFolder(_folder);
         SaveCareer(data);
-        _logic = CurrentApp.StartLogicThread(data);
+        _logic = new SteppedLogic(data);
         _window = CurrentApp.CreateMainWindow(_logic, data);
         _window.Show();
         Click(_window, Find<Button>(_window, "ContinueButton"));

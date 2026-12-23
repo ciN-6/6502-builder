@@ -26,7 +26,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
     private const string Cpu = "core.w65c02s", Board = "core.breadboard", Clock = "core.clock-module";
     private const string Button = "core.push-button", Arduino = "core.arduino-mega";
 
-    private readonly LogicThread _logic = CurrentApp.StartLogicThread();
+    private readonly SteppedLogic _logic = new SteppedLogic();
     private readonly MainWindow _window;
 
     public HintsAndTechTreeViewTests()
@@ -118,7 +118,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         {
             var data = new DataFolder(folder);
             SaveCareerWithNopRecord(data);
-            using var logic = CurrentApp.StartLogicThread(data);
+            using var logic = new SteppedLogic(data);
             var window = CurrentApp.CreateMainWindow(logic, data);
             window.Width = 1600;
             window.Height = 1000;
