@@ -280,7 +280,7 @@ public sealed class DataFolder
                 Id = part.Id,
                 Part = part.PartId,
                 Grade = part.Grade,
-                Shape = ShapeOf(part.PartId),
+                Shape = ShapeOf(part.PartId, part.Grade),
                 X = part.Position.XMils,
                 Y = part.Position.YMils,
                 Pins = part.PlantedPins.Count > 0
@@ -298,7 +298,7 @@ public sealed class DataFolder
                 Id = wire.Id,
                 Part = wire.PartId,
                 Grade = wire.Grade,
-                Shape = ShapeOf(wire.PartId),
+                Shape = ShapeOf(wire.PartId, wire.Grade),
                 From = ToFile(wire.From),
                 To = ToFile(wire.To),
                 Bends = wire.Bends.Count > 0 ? [.. wire.Bends.Select(bend => new PointFile { X = bend.XMils, Y = bend.YMils, Corner = bend.Corner })] : null,
@@ -309,9 +309,9 @@ public sealed class DataFolder
                 .Select(control => new ControlValueFile { Part = control.Key.PartId, Control = control.Key.ControlId, Value = control.Value })],
         };
 
-        string ShapeOf(string partId) =>
+        string ShapeOf(string partId, string? grade) =>
             registry.TryGet(partId, out var registered)
-                ? ShapeFingerprint.Of(registered.Data)
+                ? ShapeFingerprint.Of(registered.Data, grade)
                 : throw new InvalidOperationException($"The part '{partId}' is in the build but not in the registry.");
     }
 
@@ -434,13 +434,13 @@ public sealed class DataFolder
     {
         if (!registry.TryGet(partId, out var registered))
             throw new SaveRefusedException(RejectionKeys.SaveUnknownPart, [EventArgument.Raw("part", partId)], path);
-        if (ShapeFingerprint.Of(registered.Data) != shape || (grade is not null && !registered.HasGrade(grade)))
+        if (ShapeFingerprint.Of(registered.Data, grade) != shape || (grade is not null && !registered.HasGrade(grade)))
             throw new SaveRefusedException(RejectionKeys.SaveChangedPart, [EventArgument.Key("part", registered.Data.NameKey)], path);
         return registered.Data;
     }
 
     private static bool HasHole(Build build, PartRegistry registry, int holderId, string hole) =>
-        build.TryGetPart(holderId, out var holder) && registry.TryGet(holder.PartId, out var registered) && registered.HasHole(hole);
+        build.TryGetPart(holderId, out var holder) && registry.TryGet(holder.PartId, out var registered) && registered.HasHole(hole, holder.Grade);
 
     private static WireEnd ToEnd(WireEndFile end, Build build, PartRegistry registry, string path)
     {

@@ -283,7 +283,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         foreach (var report in engine.Reports)
         {
             if (report.Kind == SimulationReportKind.ShortCircuit)
-                _events.Enqueue(new ShortCircuit(report.Time, report.PartId, report.Pin));
+                _events.Enqueue(new ShortCircuit(report.Time, report.PartId, report.Pin, report.Hole));
             else if (report.Kind == SimulationReportKind.BurnOut)
                 BurnOut(report);
             else if (report.Fault is not null)
@@ -718,7 +718,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
 
         var orientation = data.Package is TwoLeadPackage ? Orientation.None : command.Orientation;
-        if (orientation != part.Orientation && (data.Holes.Count > 0 || data.Socket is not null) && !IsEmptyCarrier(part.Id))
+        if (orientation != part.Orientation && (data.HolesAt(part.Grade).Count > 0 || data.Socket is not null) && !IsEmptyCarrier(part.Id))
         {
             Reject(command, RejectionKeys.PartNotFree, EventArgument.Key("part", data.NameKey));
             return;
@@ -803,7 +803,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private bool IsEmptyCarrier(int partId)
     {
         if (Build.TryGetSocketed(partId, out _)) return false;
-        foreach (var hole in Data(Build.TryGetPart(partId, out var part) ? part.PartId : "").Holes)
+        foreach (var hole in Data(Build.TryGetPart(partId, out var part) ? part.PartId : "").HolesAt(part?.Grade))
         {
             if (!Build.IsFree(partId, hole.Name)) return false;
         }
@@ -1242,7 +1242,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private (double X, double Y) At(PlantedPin pin)
     {
         Build.TryGetPart(pin.HolderId, out var holder);
-        var hole = Data(holder!.PartId).Holes.First(each => each.Name == pin.Hole);
+        var hole = Data(holder!.PartId).HolesAt(holder.Grade).First(each => each.Name == pin.Hole);
         var (x, y) = holder.Orientation.Rotate(hole.XMils, hole.YMils);
         return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
@@ -1337,7 +1337,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         (double X, double Y) offset;
         if (plug.Hole is not null)
         {
-            var hole = data.Holes.First(each => each.Name == plug.Hole);
+            var hole = data.HolesAt(holder.Grade).First(each => each.Name == plug.Hole);
             offset = (hole.XMils, hole.YMils);
         }
         else if (holder.PlantedPins.FirstOrDefault(each => each.Pin == plug.Pin) is { Hole: not null } planted)
@@ -1378,7 +1378,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", holderId));
             return false;
         }
-        if (!registered.HasHole(hole))
+        if (!registered.HasHole(hole, holder.Grade))
         {
             Reject(command, RejectionKeys.NoSuchHole, EventArgument.Raw("hole", hole));
             return false;

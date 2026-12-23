@@ -16,6 +16,24 @@ internal static class TestParts
         ],
         holeGroups: [new(["a1", "a2", "a3", "a4"]), new(["b1", "b2", "b3", "b4"])]);
 
+    /// <summary>
+    /// A board with two grades: standard keeps <see cref="Board"/>'s style of strip <c>a1</c> to <c>a2</c>; powered replaces the holes with a
+    /// strip <c>a1</c> to <c>a3</c>, a + rail <c>p1</c>, <c>p2</c> held at 5 V and a - rail <c>n1</c>, <c>n2</c> held at ground.
+    /// </summary>
+    public static readonly PartData PoweredBoard = new(
+        "test.powered-board", "test.part.powered-board", [], new BoardPackage(), new Money(500),
+        grades:
+        [
+            new GradeData("standard", "test.grade.standard", new Money(500)),
+            new GradeData("powered", "test.grade.powered", new Money(1200))
+            {
+                Holes = [new("a1", 0, 0), new("a2", 100, 0), new("a3", 200, 0), new("p1", 0, 300), new("p2", 100, 300), new("n1", 0, 400), new("n2", 100, 400)],
+                HoleGroups = [new(["a1", "a2", "a3"]), new(["p1", "p2"]) { Level = HoleLevel.FiveVolts }, new(["n1", "n2"]) { Level = HoleLevel.Ground }],
+            },
+        ],
+        holes: [new("a1", 0, 0), new("a2", 100, 0)],
+        holeGroups: [new(["a1", "a2"])]);
+
     /// <summary>A wire: no pins of its own; its ends plug into holes or onto pins. The contract has no wire package yet.</summary>
     public static readonly PartData Wire = new("test.wire", "test.part.wire", [], new BoardPackage(), new Money(10));
 
@@ -150,6 +168,7 @@ internal static class TestParts
     {
         var registry = new PartRegistry();
         registry.Register(Board);
+        registry.Register(PoweredBoard);
         registry.Register(Wire);
         registry.Register(Cable);
         registry.Register(High, () => new Tie(NetValue.Strong1));
@@ -178,6 +197,8 @@ internal static class TestParts
     {
         var career = new Career(new Money(10_000));
         career.Inventory.Add(Board.Id, 2);
+        career.Inventory.Add(PoweredBoard.Id, "standard", 1);
+        career.Inventory.Add(PoweredBoard.Id, "powered", 2);
         career.Inventory.Add(Wire.Id, 10);
         career.Inventory.Add(High.Id, 2);
         career.Inventory.Add(Low.Id, 2);

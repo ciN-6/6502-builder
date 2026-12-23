@@ -35,20 +35,20 @@ public sealed class WorkbenchLayout
             // Parts with holes first: they hold the others, which are drawn over them.
             foreach (var part in topology.Parts)
             {
-                if (part.Data.Holes.Count > 0)
+                if (part.Data.HolesAt(part.Part.Grade).Count > 0)
                     parts.Add(LayHolder(part, holes));
             }
 
             foreach (var part in topology.Parts)
             {
-                if (part.Data.Holes.Count == 0 && !part.Part.IsInSocket)
+                if (part.Data.HolesAt(part.Part.Grade).Count == 0 && !part.Part.IsInSocket)
                     parts.Add(LayPart(part));
             }
 
             // Chips in a socket last: they lie on the programmer that holds them.
             foreach (var part in topology.Parts)
             {
-                if (part.Data.Holes.Count == 0 && part.Part.IsInSocket)
+                if (part.Data.HolesAt(part.Part.Grade).Count == 0 && part.Part.IsInSocket)
                     parts.Add(LayPart(part));
             }
         }
@@ -247,7 +247,7 @@ public sealed class WorkbenchLayout
             return null;
         if (point.Hole is null)
             return point.Pin <= part.Pins.Count ? part.Pins[point.Pin - 1] : null;
-        var hole = part.Part.Data.Holes.FirstOrDefault(each => each.Name == point.Hole);
+        var hole = part.Part.Data.HolesAt(part.Part.Part.Grade).FirstOrDefault(each => each.Name == point.Hole);
         return hole is null ? null : part.Origin + part.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
     }
 
@@ -321,14 +321,15 @@ public sealed class WorkbenchLayout
     {
         var laid = LayPart(part);
         var groupOf = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var group = 0; group < part.Data.HoleGroups.Count; group++)
+        var holeGroups = part.Data.HoleGroupsAt(part.Part.Grade);
+        for (var group = 0; group < holeGroups.Count; group++)
         {
-            foreach (var name in part.Data.HoleGroups[group].Holes)
+            foreach (var name in holeGroups[group].Holes)
                 groupOf[name] = group;
         }
 
-        var ungrouped = part.Data.HoleGroups.Count;
-        foreach (var hole in part.Data.Holes)
+        var ungrouped = holeGroups.Count;
+        foreach (var hole in part.Data.HolesAt(part.Part.Grade))
         {
             var group = groupOf.TryGetValue(hole.Name, out var found) ? found : ungrouped++;
             var at = laid.Origin + part.Part.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
@@ -358,7 +359,7 @@ public sealed class WorkbenchLayout
         {
             if (pin.Pin < 1 || pin.Pin > pins.Length || !_partsById.TryGetValue(pin.HolderId, out var holder))
                 continue;
-            var hole = holder.Part.Data.Holes.FirstOrDefault(each => each.Name == pin.Hole);
+            var hole = holder.Part.Data.HolesAt(holder.Part.Part.Grade).FirstOrDefault(each => each.Name == pin.Hole);
             if (hole is null)
                 continue;
             pins[pin.Pin - 1] = holder.Origin + holder.Orientation.Rotate(new PaintPoint(hole.XMils, hole.YMils));
@@ -369,7 +370,7 @@ public sealed class WorkbenchLayout
         var local = new PaintPoint[pins.Length];
         for (var i = 0; i < pins.Length; i++)
             local[i] = orientation.Unrotate(pins[i] - origin);
-        var body = orientation.Rotate(PackageGeometry.Body(part.Data, local));
+        var body = orientation.Rotate(PackageGeometry.Body(part.Data, local, part.Part.Grade));
         var bounds = new PaintRectangle(origin.X + body.X, origin.Y + body.Y, body.Width, body.Height);
         var laid = new LaidPart(part, origin, pins, planted, bounds);
         // Holders are laid before the parts planted in them, so a part finds its holder here.

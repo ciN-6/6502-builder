@@ -450,7 +450,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private PlacementPreview PreviewWhole(PartData data, PaintPoint at)
     {
         var orientation = HandOrientation;
-        var (position, planted) = PlaceOf(data, at, orientation);
+        var (position, planted) = PlaceOf(data, at, orientation, GradeOf(data));
         var origin = new PaintPoint(position.XMils, position.YMils);
         var pins = PackageGeometry.PinOffsets(data);
         for (var i = 0; i < pins.Length; i++)
@@ -593,7 +593,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         if (!_parts.TryGet(partId, out var part))
             return;
 
-        var (position, planted) = PlaceOf(part.Data, at, orientation);
+        var (position, planted) = PlaceOf(part.Data, at, orientation, grade ?? GradeOf(part.Data));
         Send(id => new PlacePart(id, NextPlacedId(), partId, grade ?? GradeOf(part.Data), position, planted, orientation));
     }
 
@@ -601,9 +601,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// Where a part held by the middle of its body, turned to <paramref name="orientation"/>, goes: its position, and the
     /// holes its pins are planted in if any.
     /// </summary>
-    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins) PlaceOf(PartData data, PaintPoint at, Orientation orientation)
+    private (WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins) PlaceOf(PartData data, PaintPoint at, Orientation orientation, string? grade)
     {
-        var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data));
+        var body = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data), grade);
         var origin = at - orientation.Rotate(body.Centre);
         if (data.Package is DipPackage or ModulePackage or PinPatternPackage && Layout.SnapPins(data, origin, orientation) is { } placement)
             return (placement.Position, placement.PlantedPins);
@@ -944,7 +944,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         // A part planted turns around the middle of its pins; one whose pins are not in a row, around the middle of the box that
         // holds them, which stays on the pin pitch's half steps.
         var local = !planted
-            ? PackageGeometry.Body(data, offsets).Centre
+            ? PackageGeometry.Body(data, offsets, placed.Grade).Centre
             : data.Package is PinPatternPackage
                 ? new PaintPoint((offsets.Min(pin => pin.X) + offsets.Max(pin => pin.X)) / 2, (offsets.Min(pin => pin.Y) + offsets.Max(pin => pin.Y)) / 2)
                 : new PaintPoint(offsets.Average(pin => pin.X), offsets.Average(pin => pin.Y));
@@ -1007,7 +1007,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         else
         {
             // The middle of its body follows the pointer, and it turns around it.
-            var centre = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data)).Centre;
+            var centre = PackageGeometry.Body(data, PackageGeometry.PinOffsets(data), placed.Grade).Centre;
             var origin = laid.Origin + laid.Orientation.Rotate(centre) + delta - orientation.Rotate(centre);
             if (data.Package is DipPackage or ModulePackage or PinPatternPackage && Layout.SnapPins(data, origin, orientation) is { } placement)
                 (position, planted) = (placement.Position, placement.PlantedPins);
@@ -1039,7 +1039,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     {
         var carried = new List<PlacementPreview>();
         var carrierId = carrier.Part.Part.Id;
-        if (carrier.Part.Data.Holes.Count == 0 && carrier.Part.Data.Socket is null)
+        if (carrier.Part.Data.HolesAt(carrier.Part.Part.Grade).Count == 0 && carrier.Part.Data.Socket is null)
             return carried;
 
         foreach (var part in Layout.Parts)

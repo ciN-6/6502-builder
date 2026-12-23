@@ -6,11 +6,12 @@ namespace RetroComputer.Simulation;
 /// </summary>
 /// <param name="Kind">What happened.</param>
 /// <param name="Time">When, in simulated nanoseconds since power-on.</param>
-/// <param name="PartId">For a short circuit, a part driving the net strongly; for an exception, the part that threw; for a burn-out, the part that burnt.</param>
-/// <param name="Pin">For a short circuit, the pin of that part on the net; 0 otherwise.</param>
+/// <param name="PartId">For a short circuit, a part driving the net strongly (by a pin, or by a hole group a grade holds at a level); for an exception, the part that threw; for a burn-out, the part that burnt.</param>
+/// <param name="Pin">For a short circuit, the pin of that part on the net, 0 when it is a held hole group; 0 otherwise.</param>
 /// <param name="Fault">For an exception, what threw it and what it was; <see langword="null"/> otherwise.</param>
 /// <param name="Element">For a burn-out, the number of the element that burnt (<see cref="RetroComputer.Modding.PartData.ElementCount"/>); 0 otherwise.</param>
-public readonly record struct SimulationReport(SimulationReportKind Kind, long Time, int PartId, int Pin, PartFault? Fault, int Element = 0);
+/// <param name="Hole">For a short circuit a held hole group drives, the name of its first hole; <see langword="null"/> otherwise.</param>
+public readonly record struct SimulationReport(SimulationReportKind Kind, long Time, int PartId, int Pin, PartFault? Fault, int Element = 0, string? Hole = null);
 
 /// <summary>What a <see cref="SimulationReport"/> is about.</summary>
 public enum SimulationReportKind

@@ -48,7 +48,7 @@ public static class PackageGeometry
     /// The rectangle the part's body covers, from its origin; for a part with two leads, around the leads
     /// at <paramref name="pins"/>, where they are planted.
     /// </summary>
-    public static PaintRectangle Body(PartData data, IReadOnlyList<PaintPoint> pins)
+    public static PaintRectangle Body(PartData data, IReadOnlyList<PaintPoint> pins, string? grade = null)
     {
         switch (data.Package)
         {
@@ -68,11 +68,12 @@ public static class PackageGeometry
                 return PaintRectangle.Between(pins[0], pins[1]).Inflate(60);
         }
 
-        if (data.Holes.Count == 0)
+        var holes = data.HolesAt(grade);
+        if (holes.Count == 0)
             return new PaintRectangle(-Pitch, -Pitch, 2 * Pitch, 2 * Pitch);
 
         double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
-        foreach (var hole in data.Holes)
+        foreach (var hole in holes)
         {
             left = Math.Min(left, hole.XMils);
             top = Math.Min(top, hole.YMils);
