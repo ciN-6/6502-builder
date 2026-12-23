@@ -71,7 +71,7 @@ public sealed class ClockViewTests : IDisposable
         Assert.Equal(Hole("j40"), clock.Pins[0]);
 
         WireTheBuild(clock);
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.SimulatedTime > 0);
 
         // Step mode, by a click on the switch; then the step button, held down and let go.

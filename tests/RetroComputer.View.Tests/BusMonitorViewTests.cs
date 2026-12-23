@@ -82,7 +82,7 @@ public sealed class BusMonitorViewTests : IDisposable
 
         WireTheBuild();
         WireTheArduino(arduino);
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.Cycles >= 2, seconds: 10);
         Assert.False(Career.Refusal.IsShown);
 

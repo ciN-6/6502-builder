@@ -46,12 +46,12 @@ public sealed class ExplanationView : UserControl
     private readonly List<FigureControl> _figures = [];
 
     /// <summary>The body and the mark of a Section's header, kept to show it open or closed without building again.</summary>
-    private sealed record SectionParts(StackPanel Body, TextBlock Mark)
+    private sealed record SectionParts(StackPanel Body, Icon Mark)
     {
         public void Set(bool open)
         {
             Body.IsVisible = open;
-            Mark.Text = open ? "▾" : "▸";
+            Mark.IsOn = open;
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class ExplanationView : UserControl
     /// <summary>The header of a Section: a button, so that the click, Enter and Space toggle it, with a mark and the heading.</summary>
     private Button SectionHeader(Heading heading, int rank, StackPanel body)
     {
-        var mark = new TextBlock { Text = body.IsVisible ? "▾" : "▸", VerticalAlignment = VerticalAlignment.Center, Classes = { "mark" } };
+        var mark = new Icon { Kind = IconKind.Section, IsOn = body.IsVisible, VerticalAlignment = VerticalAlignment.Center, Classes = { "mark" } };
         _sections.Add(new SectionParts(body, mark));
         var title = Text(heading.Inlines, "heading2");
         title.IsHitTestVisible = false;

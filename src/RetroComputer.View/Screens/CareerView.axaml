@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:look="using:RetroComputer.View.Look"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              xmlns:views="using:RetroComputer.View.Screens"
              xmlns:w="using:RetroComputer.View.Workbenches"
@@ -8,24 +9,11 @@
              x:DataType="screens:CareerViewModel">
 
   <UserControl.Styles>
-    <!-- A drawer's toggle: a small frame with the drawer's edge filled in. -->
+    <!-- A drawer's toggle: its icon, a solid edge when the drawer is open and a single line when it is closed. -->
     <Style Selector="ToggleButton.drawer-toggle">
       <Setter Property="Padding" Value="6" />
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Height" Value="28" />
-    </Style>
-    <Style Selector="ToggleButton.drawer-toggle Border.frame">
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="13" />
-      <Setter Property="BorderThickness" Value="1.5" />
-      <Setter Property="BorderBrush" Value="{StaticResource SecondaryTextBrush}" />
-      <Setter Property="CornerRadius" Value="2" />
-    </Style>
-    <Style Selector="ToggleButton.drawer-toggle Border.edge">
-      <Setter Property="Background" Value="{StaticResource SecondaryTextBrush}" />
-    </Style>
-    <Style Selector="ToggleButton.drawer-toggle:checked Border.edge">
-      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <!-- The money in the top bar, red below zero. -->
     <Style Selector="TextBlock#Money">
@@ -65,15 +53,16 @@
                        FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
             <!-- Undo and redo of the workbench's build, greyed while there is nothing to take back. -->
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-              <Button x:Name="UndoButton" Content="↶" Command="{Binding UndoCommand}"
-                      ToolTip.Tip="{Binding UndoTip.Text}" ToolTip.ShowOnDisabled="True" />
-              <Button x:Name="RedoButton" Content="↷" Command="{Binding RedoCommand}"
-                      ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True" />
+              <Button x:Name="UndoButton" Command="{Binding UndoCommand}"
+                      ToolTip.Tip="{Binding UndoTip.Text}" ToolTip.ShowOnDisabled="True"><look:Icon Kind="Undo" /></Button>
+              <Button x:Name="RedoButton" Command="{Binding RedoCommand}"
+                      ToolTip.Tip="{Binding RedoTip.Text}" ToolTip.ShowOnDisabled="True"><look:Icon Kind="Redo" /></Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Text="{l:T core.ui.career.power}" VerticalAlignment="Center" />
-              <ToggleSwitch x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" OnContent="" OffContent=""
-                            MinWidth="0" VerticalAlignment="Center" />
+              <ToggleButton x:Name="PowerSwitch" IsChecked="{Binding IsPowered}" VerticalAlignment="Center">
+                <look:Icon Kind="Power" />
+              </ToggleButton>
               <!-- Powers the workbench up again with the last run's seed. -->
               <Button x:Name="ReplaySameSeedButton" Content="{l:T core.ui.career.replay-same-seed}"
                       Command="{Binding ReplaySameSeedCommand}" />
@@ -85,19 +74,19 @@
             <StackPanel Orientation="Horizontal" Spacing="2">
               <ToggleButton x:Name="LeftDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Left.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.left}">
-                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Left" /></Border>
+                <look:Icon Kind="DrawerLeft" IsOn="{Binding Drawers.Left.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="TopDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Top.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.top}">
-                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Top" /></Border>
+                <look:Icon Kind="DrawerTop" IsOn="{Binding Drawers.Top.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="BottomDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Bottom.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.bottom}">
-                <Border Classes="frame"><Border Classes="edge" Height="4" VerticalAlignment="Bottom" /></Border>
+                <look:Icon Kind="DrawerBottom" IsOn="{Binding Drawers.Bottom.IsOpen}" />
               </ToggleButton>
               <ToggleButton x:Name="RightDrawerToggle" Classes="drawer-toggle" IsChecked="{Binding Drawers.Right.IsOpen}"
                             ToolTip.Tip="{l:T core.ui.career.drawer.right}">
-                <Border Classes="frame"><Border Classes="edge" Width="4" HorizontalAlignment="Right" /></Border>
+                <look:Icon Kind="DrawerRight" IsOn="{Binding Drawers.Right.IsOpen}" />
               </ToggleButton>
             </StackPanel>
           </StackPanel>
@@ -137,14 +126,13 @@
 
           <StackPanel x:Name="ZoomControls" Spacing="4" Margin="10"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom">
-            <Button x:Name="ZoomInButton" Content="+" Command="{Binding Workbench.ZoomInCommand}"
-                    ToolTip.Tip="{l:T core.ui.career.zoom-in}" />
-            <Button x:Name="ZoomOutButton" Content="−" Command="{Binding Workbench.ZoomOutCommand}"
-                    ToolTip.Tip="{l:T core.ui.career.zoom-out}" />
+            <Button x:Name="ZoomInButton" Command="{Binding Workbench.ZoomInCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-in}"><look:Icon Kind="Plus" /></Button>
+            <Button x:Name="ZoomOutButton" Command="{Binding Workbench.ZoomOutCommand}"
+                    ToolTip.Tip="{l:T core.ui.career.zoom-out}"><look:Icon Kind="Minus" /></Button>
             <Button x:Name="ZoomToFitButton" Command="{Binding Workbench.ZoomToFitCommand}"
                     ToolTip.Tip="{l:T core.ui.career.zoom-to-fit}">
-              <Path Data="M0,4 L0,0 L4,0 M8,0 L12,0 L12,4 M12,8 L12,12 L8,12 M4,12 L0,12 L0,8"
-                    Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.5" />
+              <look:Icon Kind="Fit" />
             </Button>
           </StackPanel>
         </Panel>

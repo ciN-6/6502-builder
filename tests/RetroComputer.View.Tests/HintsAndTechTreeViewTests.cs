@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -240,7 +241,7 @@ public sealed class HintsAndTechTreeViewTests : IDisposable
         Drop(Button, Hole("f6") + PackageGeometry.Body(PushButton.Data, PackageGeometry.PinOffsets(PushButton.Data)).Centre);
         Buy(Career, Arduino);
         Drop(Arduino, new PaintPoint(3100, -1700));
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         // The seed comes with the first snapshot of the running build, its judges made.
         Until(() => Career.IsPowered && Career.CanReplaySameSeed, seconds: 10);
     }

@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -102,7 +103,7 @@ public sealed class RotationViewTests : IDisposable
         Assert.Equal("3 / 3", Find<TextBlock>(panel, "PointerCount").Text);
 
         // Switched on and reset, at 500 Hz: two turns of the LEDs complete a trial and set the record.
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(() => _received.SimulatedTime > 0);
         var button = workbench.Layout.Part(Button)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));

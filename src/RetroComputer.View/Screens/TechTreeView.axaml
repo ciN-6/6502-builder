@@ -43,9 +43,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
-    <Style Selector="TextBlock.succeeded">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+    <Style Selector="look|Icon.succeeded">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
@@ -77,7 +75,7 @@
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                   <Button Classes="tech-name" Content="{Binding Name}" Command="{Binding ChooseCommand}" HorizontalAlignment="Left" />
-                  <TextBlock Grid.Column="1" Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
+                  <look:Icon Grid.Column="1" Classes="succeeded check" IsVisible="{Binding IsSucceeded}" />
                   <TextBlock Grid.Column="2" Classes="new" Text="{l:T core.ui.tech.new}" IsVisible="{Binding IsNew}" />
                   <TextBlock Grid.Column="3" Classes="state" Text="{Binding State}" />
                 </Grid>

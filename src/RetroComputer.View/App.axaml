@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:screens="using:RetroComputer.Presentation.Screens"
              xmlns:views="using:RetroComputer.View.Screens"
+             xmlns:look="using:RetroComputer.View.Look"
              x:Class="RetroComputer.View.App"
              RequestedThemeVariant="Dark">
 
@@ -60,10 +61,43 @@
       <Setter Property="Background" Value="{StaticResource FrameStrokeBrush}" />
     </Style>
     <!-- The check that marks a succeeded validation or tech, in the list, the progress area and the Tech tree. -->
-    <Style Selector="TextBlock.check">
-      <Setter Property="Text" Value="✓" />
+    <Style Selector="look|Icon.check">
+      <Setter Property="Kind" Value="Check" />
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Boxes and round buttons are the common icon next to the content, in the text colour of the control. -->
+    <Style Selector="CheckBox">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="2">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <look:Icon Kind="Box" IsOn="{TemplateBinding IsChecked}" VerticalAlignment="Center" />
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                RecognizesAccessKey="True" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" Padding="2">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <look:Icon Kind="Radio" IsOn="{TemplateBinding IsChecked}" VerticalAlignment="Center" />
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                RecognizesAccessKey="True" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- The triangle of a list: the shape of IconKind.Down, as pixels of 2. -->
+    <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
+      <Setter Property="Data" Value="M0,4 H16 V6 H14 V8 H12 V10 H10 V12 H6 V10 H4 V8 H2 V6 H0 Z" />
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
     </Style>
     <!-- The header of a foldable Section of an explanation: a plain row, not a button. -->
     <Style Selector="Button.section-toggle">
@@ -71,7 +105,7 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0,2" />
     </Style>
-    <Style Selector="Button.section-toggle TextBlock.mark">
+    <Style Selector="Button.section-toggle look|Icon.mark">
       <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
     <Style Selector="Button.section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">

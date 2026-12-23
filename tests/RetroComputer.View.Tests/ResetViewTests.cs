@@ -78,7 +78,7 @@ public sealed class ResetViewTests : IDisposable
         Assert.Equal([Hole("f6"), Hole("f7"), Hole("e7"), Hole("e6")], button.Pins);
 
         WireTheBuild();
-        Click(_window, Find<ToggleSwitch>(_window, "PowerSwitch"));
+        Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
         Until(() => _received.LastCommandId == Workbench.LastCommandId && _received.SimulatedTime > 0 && _received.Resb == NetValue.Weak1);
 
         // Held down: pressed, RESB at 0. Let go: released, RESB back to the pull-up's 1.

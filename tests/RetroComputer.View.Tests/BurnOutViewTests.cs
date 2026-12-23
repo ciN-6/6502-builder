@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -61,7 +62,7 @@ public sealed class BurnOutViewTests : IDisposable
         var viewport = Find<Control>(window, "Viewport").Bounds;
         workbench.PanBy(viewport.Width / 2 - x, viewport.Height / 2 - y);
 
-        Click(window, Find<ToggleSwitch>(window, "PowerSwitch"));
+        Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         Until(() => _received.SimulatedTime > 0, seconds: 30);
         var button = workbench.Layout.Part(Button)!;
         Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
