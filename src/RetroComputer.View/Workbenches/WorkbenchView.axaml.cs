@@ -562,6 +562,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         var (x, y) = workbench.ToViewport(new PaintPoint(part.Bounds.Centre.X, part.Bounds.Bottom));
         RenameBox.Margin = new Thickness(Math.Max(0, x - RenameBox.Width / 2), y + 4, 0, 0);
+        RenameBox.MaxLength = renaming.MaxLength;
         RenameBox.Text = renaming.Text;
         RenameBox.IsVisible = true;
         // After the menu that began it has closed and given the focus back, which would end the field at once.

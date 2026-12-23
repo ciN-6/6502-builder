@@ -419,6 +419,58 @@ public sealed class WorkbenchViewTests
     }
 
     [AvaloniaFact]
+    public void A_right_click_alone_on_a_cable_removes_nothing_and_Shift_and_a_right_click_on_a_cable_remove_it()
+    {
+        PlaceBoard();
+        Click(_window, InventoryLine(TestParts.Cable.Id));
+        Click(_window, OnScreen(Hole("a5")));
+        Click(_window, OnScreen(Hole("a23")));
+        Settle();
+        var cable = Assert.Single(Workbench.Layout.Wires);
+        Assert.Equal(TestParts.Cable.Id, cable.Wire.Wire.PartId);
+        var onCable = OnScreen(cable.Curve.Samples[cable.Curve.Samples.Count / 2].At);
+        var sent = _channels.Sent.Count;
+
+        RightClick(onCable);
+        Settle();
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Single(Workbench.Layout.Wires);
+
+        ShiftRightClick(onCable);
+        Settle();
+        Assert.IsType<RemoveWire>(_channels.Sent[^1]);
+        Assert.Empty(Workbench.Layout.Wires);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void A_right_click_during_a_bend_cancels_it_and_opens_no_menu(RawInputModifiers shift)
+    {
+        PlaceBoard();
+        Drag(_window, OnScreen(Hole("a5")), OnScreen(Hole("a20")));
+        Settle();
+        var onCurve = OnScreen(Workbench.Layout.Wires.Single().Curve.Samples[8].At);
+        Click(_window, onCurve);
+        var sent = _channels.Sent.Count;
+        var to = OnScreen(new PaintPoint(1250, 1250));
+
+        _window.MouseDown(onCurve, MouseButton.Left);
+        _window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Workbench.IsBending);
+        _window.MouseDown(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Right, RawInputModifiers.LeftMouseButton | shift);
+        _window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Workbench.IsBending);
+        Assert.Equal(sent, _channels.Sent.Count);
+        Assert.Empty(Assert.Single(Workbench.Layout.Wires).Wire.Wire.Bends);
+        Assert.NotEqual(true, WorkbenchControl.PartMenu?.IsOpen);
+    }
+
+    [AvaloniaFact]
     public void With_a_part_in_hand_Shift_and_a_right_click_remove_nothing_open_no_menu_and_empty_the_hand()
     {
         PlaceBoard();

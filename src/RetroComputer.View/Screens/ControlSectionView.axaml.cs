@@ -83,6 +83,7 @@ public sealed partial class ControlSectionView : UserControl
             return;
         }
 
+        RenameBox.MaxLength = renaming.MaxLength;
         RenameBox.Text = renaming.Text;
         RenameBox.IsVisible = true;
         Dispatcher.UIThread.Post(() =>

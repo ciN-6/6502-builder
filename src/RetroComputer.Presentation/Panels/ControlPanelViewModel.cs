@@ -105,7 +105,6 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
             else if (Sections.IndexOf(existing) != i)
                 Sections.Move(Sections.IndexOf(existing), i);
         }
-
     }
 
     /// <summary>

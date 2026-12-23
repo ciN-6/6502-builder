@@ -77,7 +77,7 @@
    </StackPanel>
   </look:TitledFrame>
   <!-- The field the part's Name is typed in, where its title is, after a double click on the title. -->
-  <TextBox x:Name="RenameBox" IsVisible="False" MaxLength="24" HorizontalAlignment="Left" VerticalAlignment="Top"
+  <TextBox x:Name="RenameBox" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
            Margin="6,0,0,0" MinHeight="0" MinWidth="160" Padding="4,2" look:PixelFont.BaseSize="16" />
   </Panel>
 </UserControl>
