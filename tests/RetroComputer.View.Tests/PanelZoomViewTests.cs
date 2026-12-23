@@ -13,7 +13,7 @@ using static RetroComputer.View.Tests.Ui;
 
 namespace RetroComputer.View.Tests;
 
-/// <summary>The Zoom of a panel on screen: the wheel, the keys and the control in the tab strip, with no display.</summary>
+/// <summary>The Zoom of a panel on screen: the wheel and the keys, with no display.</summary>
 public sealed class PanelZoomViewTests
 {
     private static (MainWindow Window, CareerViewModel Career) OpenCareer()
@@ -28,13 +28,6 @@ public sealed class PanelZoomViewTests
     }
 
     private static Control Host(DrawerView drawer) => drawer.GetVisualDescendants().OfType<ZoomHost>().First(host => host.IsEffectivelyVisible);
-
-    private static Control Tab(DrawerView drawer, string id) =>
-        drawer.GetVisualDescendants().OfType<Control>()
-            .First(control => control.Classes.Contains("tab") && control.DataContext is PanelViewModel panel && panel.Id == id);
-
-    private static Button StripButton(DrawerView drawer, string name) =>
-        drawer.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains(name) && button.IsEffectivelyVisible);
 
     private static void Wheel(MainWindow window, Control over, double delta, RawInputModifiers modifiers)
     {
@@ -139,86 +132,6 @@ public sealed class PanelZoomViewTests
     }
 
     [AvaloniaFact]
-    public void The_strip_control_acts_on_the_displayed_tab_follows_tab_changes_and_resets_on_the_percentage()
-    {
-        var (window, career) = OpenCareer();
-        var right = Find<DrawerView>(window, "RightDrawer");
-        var first = Active(career.Drawers.Right);
-        Assert.Equal("100%", StripButton(right, "zoom-reset").Content);
-
-        Click(window, StripButton(right, "zoom-in"));
-        Assert.True(first.Zoom > 100);
-        Assert.Equal(first.ZoomText, StripButton(right, "zoom-reset").Content);
-        Click(window, StripButton(right, "zoom-out"));
-        Assert.Equal(100, first.Zoom);
-
-        Click(window, StripButton(right, "zoom-in"));
-        Click(window, StripButton(right, "zoom-in"));
-        var second = career.Drawers.Right.Tabs.First(tab => tab != first);
-        Click(window, Tab(right, second.Id));
-        Assert.Equal(second, career.Drawers.Right.ActiveTab);
-        Assert.Equal("100%", StripButton(right, "zoom-reset").Content);
-        Click(window, StripButton(right, "zoom-in"));
-        Assert.True(second.Zoom > 100);
-
-        Click(window, Tab(right, first.Id));
-        Assert.Equal(first.ZoomText, StripButton(right, "zoom-reset").Content);
-        Click(window, StripButton(right, "zoom-reset"));
-        Assert.Equal(100, first.Zoom);
-    }
-
-    [AvaloniaFact]
-    public void The_strip_buttons_are_disabled_at_the_bounds()
-    {
-        var (window, career) = OpenCareer();
-        var right = Find<DrawerView>(window, "RightDrawer");
-        var panel = Active(career.Drawers.Right);
-
-        while (panel.CanZoomIn)
-            panel.ZoomIn();
-        Render();
-        Assert.False(StripButton(right, "zoom-in").IsEnabled);
-        Assert.True(StripButton(right, "zoom-out").IsEnabled);
-
-        while (panel.CanZoomOut)
-            panel.ZoomOut();
-        Render();
-        Assert.False(StripButton(right, "zoom-out").IsEnabled);
-        Assert.True(StripButton(right, "zoom-in").IsEnabled);
-    }
-
-    [AvaloniaFact]
-    public void The_strip_control_is_hidden_when_the_drawer_is_folded()
-    {
-        var (window, career) = OpenCareer();
-        var right = Find<DrawerView>(window, "RightDrawer");
-        Assert.Contains(right.GetVisualDescendants().OfType<Button>(), button => button.Classes.Contains("zoom-in") && button.IsEffectivelyVisible);
-
-        career.Drawers.Right.IsOpen = false;
-        Render();
-
-        Assert.DoesNotContain(right.GetVisualDescendants().OfType<Button>(), button => button.Classes.Contains("zoom-in") && button.IsEffectivelyVisible);
-    }
-
-    [AvaloniaFact]
-    public void The_strip_control_works_in_a_horizontal_drawer()
-    {
-        var (window, career) = OpenCareer();
-        var panelId = Active(career.Drawers.Left).Id;
-        career.Drawers.MovePanel(panelId, DrawerSide.Bottom);
-        career.Drawers.OpenPanel(panelId);
-        Render();
-        var bottom = Find<DrawerView>(window, "BottomDrawer");
-        var panel = career.Drawers.Bottom.Tabs.Single(tab => tab.Id == panelId);
-
-        Click(window, StripButton(bottom, "zoom-in"));
-
-        Assert.True(panel.Zoom > 100);
-        Wheel(window, Host(bottom), 1, RawInputModifiers.Control);
-        Assert.True(panel.Zoom > 100);
-    }
-
-    [AvaloniaFact]
     public void Zooming_a_panel_changes_neither_its_drawer_nor_its_groups()
     {
         var (window, career) = OpenCareer();
@@ -226,7 +139,7 @@ public sealed class PanelZoomViewTests
         var panel = Active(career.Drawers.Right);
         var before = (right.Bounds, Host(right).Bounds, career.Drawers.Right.Size, career.Drawers.Right.Groups.Select(group => group.Share).ToArray());
 
-        while (panel.CanZoomIn)
+        while (panel.Zoom < Zoom.Maximum)
         {
             panel.ZoomIn();
             Render();
