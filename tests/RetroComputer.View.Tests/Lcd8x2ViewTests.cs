@@ -103,8 +103,7 @@ public sealed class Lcd8x2ViewTests : IDisposable
 
         Until(() => career.Announcement.Text?.Text.EndsWith("burnt out: too much current", StringComparison.Ordinal) == true, seconds: 60);
         Assert.Equal("8×2 LCD backlight burnt out: too much current", career.Announcement.Text!.Text);
-        Until(() => _screen.IsBurnt);
-        Assert.Equal(0, _screen.Brightness, 3);
+        Until(() => _screen is { IsBurnt: true, Brightness: 0 });
 
         // Still obeying: the program writes its two rows on the burnt module.
         Run(career.Workbench);
@@ -133,7 +132,7 @@ public sealed class Lcd8x2ViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         Build(data, backlight);
-        var logic = CurrentApp.StartLogicThread(data);
+        var logic = new SteppedLogic(data);
         _logic = logic;
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
@@ -184,11 +183,6 @@ public sealed class Lcd8x2ViewTests : IDisposable
         Screenshots.Save(window, name);
     }
 
-    private static void Settle(double seconds)
-    {
-        var clock = Stopwatch.StartNew();
-        Until(() => clock.Elapsed.TotalSeconds > seconds, seconds: seconds + 5);
-    }
 
     /// <summary>
     /// The reference build with an 8×2 LCD on port B and port A, a potentiometer on two wires at the ideal contrast, the hello

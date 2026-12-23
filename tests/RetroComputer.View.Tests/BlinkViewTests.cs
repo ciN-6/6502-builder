@@ -39,7 +39,7 @@ public sealed class BlinkViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         CopyReference(data);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -111,7 +111,7 @@ public sealed class BlinkViewTests : IDisposable
         var data = new DataFolder(_folder);
         // The first four lines of port B, PB0 to PB3, go through 1 kΩ in place of 220 Ω: the two resistors are twins.
         CopyReference(data, swapped: [450, 451, 452, 453]);
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;

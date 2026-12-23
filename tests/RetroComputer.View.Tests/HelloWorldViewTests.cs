@@ -39,7 +39,7 @@ public sealed class HelloWorldViewTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(careerId, "main"))!);
         File.Copy(Path.Combine(source, "career.json"), data.CareerFile(careerId));
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(careerId, "main"));
-        using var logic = CurrentApp.StartLogicThread(data);
+        using var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;

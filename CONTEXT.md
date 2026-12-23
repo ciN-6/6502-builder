@@ -189,7 +189,7 @@ A knob, switch or button on a part that the player operates by hand while the bu
 _Avoid_: Setting, knob, input, widget
 
 **Control panel**:
-A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one framed section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. Copies of the same part are told apart by a number, and pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
+A panel of the desktop, there from the start of a career, that gathers what the player operates by hand on the workbench on screen: its power switch first, then one titled section per part placed that has a control or a socket, in the order they were placed. A section shows every control of its part, or the programmer's socket with its read and write buttons. A part gets its section by what its data declares, a mod's part included. Copies of the same part are told apart by a number, and pointing at a section highlights its part on the workbench. It is a second place to operate a control, never the only one: the part on the workbench and its section always show the same value.
 _Avoid_: Control window, dashboard, console
 
 **Equipment**:
