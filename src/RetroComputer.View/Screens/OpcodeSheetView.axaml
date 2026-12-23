@@ -121,7 +121,7 @@
     </ComboBox>
     <local:SearchBox Grid.Row="1" x:Name="Search" DataContext="{Binding Search}" Margin="0,0,8,0" />
     <TextBlock Grid.Row="2" x:Name="NoMatch" Text="{Binding Search.NoMatch.Text}" TextWrapping="Wrap" Margin="0,0,0,8"
-               Foreground="{StaticResource MutedBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
+               Foreground="{StaticResource SecondaryTextBrush}" IsVisible="{Binding Search.IsNoMatchShown}" />
     <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding HasProcessor}">
       <RadioButton x:Name="ByMnemonicChoice" GroupName="OpcodeSheetMode" Content="{l:T core.ui.opcode-sheet.by-mnemonic}"
                    IsChecked="{Binding IsByMnemonic, Mode=TwoWay}" />

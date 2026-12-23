@@ -101,7 +101,7 @@ public sealed class OpcodeSheetViewTests : IDisposable
 
     private List<string> VisibleCards() =>
         [.. Find<ItemsControl>(_view, "Cards").GetVisualDescendants().OfType<TextBlock>()
-            .Where(text => text.Classes.Contains("heading")).Select(text => text.Text!)];
+            .Where(text => text.Classes.Contains("mnemonic")).Select(text => text.Text!)];
 
     private List<Button> GridCells() =>
         [.. Find<ItemsControl>(_view, "GridRows").GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("cell"))];

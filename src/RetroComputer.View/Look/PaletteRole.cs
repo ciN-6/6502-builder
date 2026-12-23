@@ -3,87 +3,87 @@ namespace RetroComputer.View.Look;
 /// <summary>What a colour is for. Every view paints with a role, never with a colour; each Palette gives each role a value.</summary>
 public enum PaletteRole
 {
-    /// <summary>Fond de panneau.</summary>
+    /// <summary>Panel background.</summary>
     PanelBackground,
 
-    /// <summary>Fond des onglets.</summary>
+    /// <summary>Tab background.</summary>
     TabBackground,
 
-    /// <summary>Fond de saisie, code, Console.</summary>
+    /// <summary>Input, code and Console background.</summary>
     InputBackground,
 
-    /// <summary>Bord discret.</summary>
+    /// <summary>Subtle border.</summary>
     SubtleBorder,
 
-    /// <summary>Trait des cadres.</summary>
+    /// <summary>Frame line.</summary>
     FrameStroke,
 
     /// <summary>Accent.</summary>
     Accent,
 
-    /// <summary>Texte.</summary>
+    /// <summary>Text.</summary>
     Text,
 
-    /// <summary>Texte secondaire.</summary>
+    /// <summary>Secondary text.</summary>
     SecondaryText,
 
-    /// <summary>Texte sur accent ou trait.</summary>
+    /// <summary>Text on accent or line.</summary>
     OnAccent,
 
-    /// <summary>Ennui : fond.</summary>
+    /// <summary>Trouble: background.</summary>
     TroubleBackground,
 
-    /// <summary>Ennui : cadre.</summary>
+    /// <summary>Trouble: frame.</summary>
     TroubleFrame,
 
-    /// <summary>Ennui : texte (dette, erreur).</summary>
+    /// <summary>Trouble: text (debt, error).</summary>
     TroubleText,
 
-    /// <summary>Nouvelle : fond.</summary>
+    /// <summary>News: background.</summary>
     NewBackground,
 
-    /// <summary>Nouvelle : cadre, nouveau.</summary>
+    /// <summary>News: frame, "new".</summary>
     NewFrame,
 
-    /// <summary>Lien.</summary>
+    /// <summary>Link.</summary>
     Link,
 
-    /// <summary>Réussite.</summary>
+    /// <summary>Success.</summary>
     Success,
 
-    /// <summary>Surbrillance, image périmée.</summary>
+    /// <summary>Highlight, stale picture.</summary>
     Highlight,
 
-    /// <summary>Image périmée : fond.</summary>
+    /// <summary>Stale picture: background.</summary>
     StaleBackground,
 
-    /// <summary>Sélection.</summary>
+    /// <summary>Selection.</summary>
     Selection,
 
-    /// <summary>Désactivé : texte.</summary>
+    /// <summary>Disabled: text.</summary>
     DisabledText,
 
-    /// <summary>Console : texte.</summary>
+    /// <summary>Console: text.</summary>
     ConsoleText,
 
-    /// <summary>Code : mnémonique.</summary>
+    /// <summary>Code: mnemonic.</summary>
     CodeMnemonic,
 
-    /// <summary>Code : opérande.</summary>
+    /// <summary>Code: operand.</summary>
     CodeOperand,
 
-    /// <summary>Code : étiquette.</summary>
+    /// <summary>Code: label.</summary>
     CodeLabel,
 
-    /// <summary>Code : directive.</summary>
+    /// <summary>Code: directive.</summary>
     CodeDirective,
 
-    /// <summary>Code : nombre.</summary>
+    /// <summary>Code: number.</summary>
     CodeNumber,
 
-    /// <summary>Code : chaîne.</summary>
+    /// <summary>Code: string.</summary>
     CodeString,
 
-    /// <summary>Code : commentaire.</summary>
+    /// <summary>Code: comment.</summary>
     CodeComment,
 }
