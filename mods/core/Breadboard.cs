@@ -51,7 +51,7 @@ public static class Breadboard
             new Money(500),
             grades:
             [
-                new GradeData("standard", "core.part.breadboard", new Money(500)),
+                new GradeData(PartData.StandardGradeId, "core.part.breadboard", new Money(500)),
                 new GradeData(PoweredGradeId, "core.part.breadboard.grade.powered", new Money(1200))
                 {
                     Holes = poweredHoles,

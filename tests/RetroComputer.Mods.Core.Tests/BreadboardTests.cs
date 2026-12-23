@@ -80,12 +80,12 @@ public sealed class BreadboardTests
     [Fact]
     public void The_breadboard_has_a_standard_grade_at_5_and_a_powered_one_at_12()
     {
-        Assert.Equal(["standard", "powered"], Board.Grades.Select(grade => grade.Id));
-        Assert.Equal(new Money(500), Board.Grade("standard")!.Price);
+        Assert.Equal([PartData.StandardGradeId, "powered"], Board.Grades.Select(grade => grade.Id));
+        Assert.Equal(new Money(500), Board.Grade(PartData.StandardGradeId)!.Price);
         Assert.Equal(new Money(1200), Board.Grade("powered")!.Price);
         Assert.Equal("core.part.breadboard.grade.powered", Board.Grade("powered")!.NameKey);
-        Assert.Null(Board.Grade("standard")!.Holes);
-        Assert.Same(Board.Holes, Board.HolesAt("standard"));
+        Assert.Null(Board.Grade(PartData.StandardGradeId)!.Holes);
+        Assert.Same(Board.Holes, Board.HolesAt(PartData.StandardGradeId));
     }
 
     [Fact]

@@ -66,7 +66,7 @@ public sealed class PoweredBreadboardViewTests : IDisposable
         var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
         var workbench = career.Workbench;
 
-        workbench.DropPart("core.breadboard", new PaintPoint(3100, 850), grade: "standard");
+        workbench.DropPart("core.breadboard", new PaintPoint(3100, 850), grade: PartData.StandardGradeId);
         Until(() => workbench.Layout.Parts.Count == 1);
         var standard = workbench.Layout.Parts.Single();
         workbench.DropPart("core.breadboard", new PaintPoint(3100, 3100), grade: Breadboard.PoweredGradeId);

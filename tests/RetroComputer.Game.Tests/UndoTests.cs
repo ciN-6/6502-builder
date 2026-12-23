@@ -178,6 +178,39 @@ public sealed class UndoTests : IDisposable
     }
 
     [Fact]
+    public void Undo_and_redo_of_placing_removing_and_moving_a_powered_board_keep_its_grade()
+    {
+        var driver = new LoopDriver();
+        var powered = TestParts.PoweredBoard.Id;
+        string? GradeOfBoard() => driver.Slice().Topology.Parts.SingleOrDefault(part => part.Part.Id == Board)?.Part.Grade;
+        void Step<T>(Func<long, T> command) where T : Command { driver.Send(id => command(id)); driver.Slice(); }
+
+        Step(id => new PlacePart(id, Board, powered, "powered", new WorkbenchPoint(0, 0)));
+        Assert.Equal("powered", GradeOfBoard());
+        Step(id => new Undo(id));
+        Assert.Null(GradeOfBoard());
+        Assert.Equal(2, driver.Slice().Career.Copies(powered, "powered"));
+        Step(id => new Redo(id));
+        Assert.Equal("powered", GradeOfBoard());
+
+        Step(id => new MovePart(id, Board, new WorkbenchPoint(50, 60)));
+        Step(id => new Undo(id));
+        Assert.Equal("powered", GradeOfBoard());
+        Step(id => new Redo(id));
+        Assert.Equal("powered", GradeOfBoard());
+
+        Step(id => new RemovePart(id, Board));
+        Assert.Null(GradeOfBoard());
+        Step(id => new Undo(id));
+        Assert.Equal("powered", GradeOfBoard());
+        Assert.Equal(1, driver.Slice().Career.Copies(powered, "powered"));
+        Step(id => new Redo(id));
+        Assert.Null(GradeOfBoard());
+        Step(id => new Undo(id));
+        Assert.Equal("powered", GradeOfBoard());
+    }
+
+    [Fact]
     public void A_refused_command_or_one_that_changes_nothing_takes_no_step_and_keeps_the_redo()
     {
         var driver = new LoopDriver();

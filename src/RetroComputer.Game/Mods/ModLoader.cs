@@ -250,19 +250,11 @@ public static class ModLoader
         }
     }
 
-    private static List<HoleData>? GradeHoles(string file, GradeFile grade, IPartClass? partClass)
-    {
-        var fromFile = grade.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList();
-        if (partClass?.HolesAt(grade.Id) is not { } fromClass) return fromFile;
-        return fromFile is null ? [.. fromClass] : throw new ModLoadException(file, $"the holes of its grade '{grade.Id}' are both in the file and given by its class.");
-    }
-
-    private static List<HoleGroupData>? GradeHoleGroups(string file, GradeFile grade, IPartClass? partClass)
-    {
-        var fromFile = grade.HoleGroups?.Select(group => HoleGroup(file, group)).ToList();
-        if (partClass?.HoleGroupsAt(grade.Id) is not { } fromClass) return fromFile;
-        return fromFile is null ? [.. fromClass] : throw new ModLoadException(file, $"the hole groups of its grade '{grade.Id}' are both in the file and given by its class.");
-    }
+    /// <summary>What a grade replaces: the list of its file or of its class, never both; <see langword="null"/> when neither gives one.</summary>
+    private static List<T>? GradeItems<T>(string file, string gradeId, string what, List<T>? fromFile, IReadOnlyList<T>? fromClass) =>
+        fromClass is null ? fromFile
+        : fromFile is null ? [.. fromClass]
+        : throw new ModLoadException(file, $"the {what} of its grade '{gradeId}' are both in the file and given by its class.");
 
     private static (PartData Data, Func<IChip>? CreateChip) ReadPart(string file, Assembly? assembly)
     {
@@ -292,8 +284,10 @@ public static class ModLoader
                 {
                     Quantities = [.. (grade.Quantities ?? []).Select(quantity => new GradeQuantity(quantity.Id, quantity.Value, quantity.Unit))],
                     SelectorLimits = [.. (grade.SelectorLimits ?? []).Select(limit => new SelectorLimit(limit.Control, limit.Positions))],
-                    Holes = GradeHoles(file, grade, partClass),
-                    HoleGroups = GradeHoleGroups(file, grade, partClass),
+                    Holes = GradeItems(
+                        file, grade.Id, "holes", grade.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList(), partClass?.HolesAt(grade.Id)),
+                    HoleGroups = GradeItems(
+                        file, grade.Id, "hole groups", grade.HoleGroups?.Select(group => HoleGroup(file, group)).ToList(), partClass?.HoleGroupsAt(grade.Id)),
                 }).ToList(),
                 read.Controls?.Select(control => new ControlData(
                     control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,

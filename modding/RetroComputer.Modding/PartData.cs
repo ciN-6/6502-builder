@@ -259,9 +259,11 @@ public sealed class PartData
 
     /// <summary>
     /// Whether this is the part's implicit standard grade, the only one of a part that declares none: it is the part
-    /// itself, with nothing to tell it apart by.
+    /// itself, with nothing to tell it apart by. A declared grade called <see cref="StandardGradeId"/> that bears the part's
+    /// own name key counts as one too.
     /// </summary>
-    public bool IsImplicitGrade(string? id) => HasImplicitGrade && id is (null or StandardGradeId);
+    public bool IsImplicitGrade(string? id) =>
+        id is (null or StandardGradeId) && (HasImplicitGrade || Grade(StandardGradeId)?.NameKey == NameKey);
 
     /// <summary>
     /// The holes of a copy of the part at a grade: the grade's own when it replaces them

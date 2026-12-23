@@ -237,12 +237,12 @@ public sealed class PoweredBreadboardTests : IDisposable
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, new HandClock(), () => 42, CoreMod.Loaded.Techs);
 
         loop.Send(new Buy(1, "core.breadboard", "powered", 1));
-        loop.Send(new Buy(2, "core.breadboard", "standard", 1));
+        loop.Send(new Buy(2, "core.breadboard", PartData.StandardGradeId, 1));
         loop.RunSlice();
 
         Assert.False(loop.TryTakeEvent(out var unexpected) && unexpected is Rejected, $"{unexpected}");
         Assert.Equal(1, career.Inventory.Count("core.breadboard", "powered"));
-        Assert.Equal(1, career.Inventory.Count("core.breadboard", "standard"));
+        Assert.Equal(1, career.Inventory.Count("core.breadboard", PartData.StandardGradeId));
         Assert.Equal(new Money(5000 - 1200 - 500), career.Money);
     }
 

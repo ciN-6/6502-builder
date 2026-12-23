@@ -169,6 +169,19 @@ public sealed class PartDataTests
     }
 
     [Fact]
+    public void A_declared_standard_grade_named_like_the_part_counts_as_unnamed()
+    {
+        var declared = Inverter(grades: [new("standard", "test.part.inverter", new Money(50)), new("powered", "test.grade.powered", new Money(90))]);
+
+        Assert.False(declared.HasImplicitGrade);
+        Assert.True(declared.IsImplicitGrade("standard"));
+        Assert.True(declared.IsImplicitGrade(null));
+        Assert.False(declared.IsImplicitGrade("powered"));
+        Assert.Equal("test.part.inverter", declared.NameKeyAt("standard"));
+        Assert.Equal("test.grade.powered", declared.NameKeyAt("powered"));
+    }
+
+    [Fact]
     public void Control_ids_are_unique_within_a_part()
     {
         ControlData[] controls = [new("run", "a", ControlKind.Switch), new("run", "b", ControlKind.PushButton)];
