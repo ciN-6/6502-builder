@@ -711,7 +711,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// A double click on the wire selected: on its soft Bend, makes it a Corner; on a Corner, a soft Bend again, one point
     /// either way; elsewhere on the wire, adds a Corner there, in its place along the wire. One <see cref="BendWire"/> each.
-    /// A wire not selected takes nothing.
+    /// A wire not selected takes nothing, nor does the end of a wire of one conductor: a Corner there could not be dragged,
+    /// the end being taken first.
     /// </summary>
     /// <returns>Whether the wire selected was there; otherwise the double click is another gesture.</returns>
     public bool DoubleClickAt(PaintPoint at)
@@ -724,7 +725,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var bends = wire.Bends.ToList();
         if (BendAt(bends, at) is { } i)
             bends[i] = bends[i] with { Corner = !bends[i].Corner };
-        else if (wire.Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils)
+        else if (wire.Curve.DistanceTo(at) <= WorkbenchLayout.WireReachMils && !(wire.Conductors == 1 && EndUnder(wire, at, pins: true) is not null))
             bends.Insert(wire.Curve.SegmentNearest(at), new BendHandle(new PaintPoint(Math.Round(at.X), Math.Round(at.Y)), Corner: true));
         else
             return false;
@@ -926,46 +927,56 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins, target.Orientation));
     }
 
-    // ---- Moving an end of a cable placed. ----
+    // ---- Moving an end of a wire placed. ----
 
-    /// <summary>Whether an end of a cable is held by one of its plugs, to move it.</summary>
+    /// <summary>Whether an end of a wire is held, by one of its plugs for a cable, to move it.</summary>
     public bool IsMovingEnd => _end is not null;
 
+    /// <summary>Whether the end held is a cable's, which a double click leaves alone.</summary>
+    public bool IsMovingCableEnd => _end is { Wire.Conductors: > 1 };
+
     /// <summary>
-    /// The pointer pressed on the workbench with the hand empty: takes the end of a cable by the plug under it, whether or
-    /// not the cable is selected; of several cables there, the one drawn last. Controls come first: the caller asks
+    /// The pointer pressed on the workbench with the hand empty: takes the end of a wire under it. An end in a hole, and a
+    /// cable's end by any of its plugs, are taken whether or not the wire is selected; the end of a wire of one conductor
+    /// on a pin only when it is selected, a drag from the pin drawing another wire otherwise. The wire of one conductor
+    /// selected comes first, then, of several wires there, the one drawn last. Controls come first: the caller asks
     /// <see cref="PressControl"/> before.
     /// </summary>
     /// <returns>Whether an end was taken; otherwise the press is another gesture.</returns>
     public bool GrabEnd(PaintPoint at)
     {
-        _end = null;
-        for (var i = Layout.Wires.Count - 1; i >= 0; i--)
+        var selected = SelectedWire() is { Conductors: 1 } wire ? wire : null;
+        _end = selected is null ? null : EndUnder(selected, at, pins: true);
+        for (var i = Layout.Wires.Count - 1; i >= 0 && _end is null; i--)
+            _end = EndUnder(Layout.Wires[i], at, pins: Layout.Wires[i].Conductors > 1);
+        return _end is not null;
+    }
+
+    /// <summary>
+    /// The end of <paramref name="wire"/> whose plug is nearest <paramref name="at"/>, within reach of it, or
+    /// <see langword="null"/>; an end on pins only when <paramref name="pins"/> says so.
+    /// </summary>
+    private static EndGesture? EndUnder(LaidWire wire, PaintPoint at, bool pins)
+    {
+        EndGesture? found = null;
+        var best = WorkbenchLayout.ReachMils;
+        foreach (var side in (ReadOnlySpan<WireEndSide>)[WireEndSide.From, WireEndSide.To])
         {
-            var wire = Layout.Wires[i];
-            if (wire.Conductors == 1)
+            var end = side == WireEndSide.From ? wire.Wire.Wire.From : wire.Wire.Wire.To;
+            if (!pins && end.First.Hole is null)
                 continue;
-
-            var best = WorkbenchLayout.ReachMils;
-            foreach (var side in (ReadOnlySpan<WireEndSide>)[WireEndSide.From, WireEndSide.To])
+            var plugs = (side == WireEndSide.From ? wire.FromPlugs : wire.ToPlugs) ?? [];
+            for (var plug = 0; plug < plugs.Count; plug++)
             {
-                var plugs = (side == WireEndSide.From ? wire.FromPlugs : wire.ToPlugs) ?? [];
-                for (var plug = 0; plug < plugs.Count; plug++)
-                {
-                    var distance = Distance(plugs[plug], at);
-                    if (distance > best)
-                        continue;
-                    best = distance;
-                    var end = side == WireEndSide.From ? wire.Wire.Wire.From : wire.Wire.Wire.To;
-                    _end = new EndGesture(wire, side, plug, end.Orientation, at);
-                }
+                var distance = Distance(plugs[plug], at);
+                if (distance > best)
+                    continue;
+                best = distance;
+                found = new EndGesture(wire, side, plug, end.Orientation, at);
             }
-
-            if (_end is not null)
-                return true;
         }
 
-        return false;
+        return found;
     }
 
     /// <summary>The plug grabbed follows the pointer to <paramref name="at"/>, its end with it: the preview shows where it would go.</summary>
@@ -980,7 +991,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// <summary>
     /// The end grabbed let go at <paramref name="at"/>: one <see cref="MoveWireEnd"/> for a full row, which the logic thread
     /// refuses if it is taken. Nothing is sent where there is no hole nor pin, or where the end was; a row that does not fit
-    /// is refused with its reason. An end never dragged was clicked: its cable is selected.
+    /// is refused with its reason. An end never dragged was clicked: its wire is selected.
     /// </summary>
     public void DropEnd(PaintPoint at)
     {
@@ -1010,7 +1021,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             Send(id => new MoveWireEnd(id, wire.Id, end.Side, moved));
     }
 
-    /// <summary>Escape or a right click while an end is moved: the cable stays as it was, and nothing is sent.</summary>
+    /// <summary>Escape or a right click while an end is moved: the wire stays as it was, and nothing is sent.</summary>
     public void CancelEnd()
     {
         if (_end is null)
@@ -1071,7 +1082,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     }
 
     /// <summary>
-    /// An end of a cable held: the cable, which end, the plug grabbed, the Orientation the end is turned to and where
+    /// An end of a wire held: the wire, which end, the plug grabbed, the Orientation the end is turned to and where
     /// the pointer is.
     /// </summary>
     private sealed record EndGesture(LaidWire Wire, WireEndSide Side, int Plug, Orientation Orientation, PaintPoint At, bool Dragged = false);
@@ -1090,8 +1101,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         var step = clockwise ? 1 : -1;
         if (_end is { } end)
         {
-            _end = end with { Orientation = end.Orientation.Turned(step) };
-            RefreshPreview();
+            // A wire of one conductor has no Orientation.
+            if (end.Wire.Conductors > 1)
+            {
+                _end = end with { Orientation = end.Orientation.Turned(step) };
+                RefreshPreview();
+            }
             return;
         }
 
