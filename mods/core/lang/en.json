@@ -440,5 +440,8 @@
   "core.validation.stack": "Stack",
   "core.stack.gap.address": "expected a `jsr` to write its return address at `${expected, hex, 4}` and the address below it, and saw it write at `${received, hex, 4}`.",
   "core.stack.gap.unreturned": "the return address written at `${expected, hex, 4}` was never read back by an `rts`: the processor started again, or called again, first.",
-  "core.stack.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps."
+  "core.stack.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps.",
+  "core.validation.subroutines": "Subroutines",
+  "core.subroutines.gap.address": "expected an `rts` to read back the return address `${expected, hex, 4}` a `jsr` wrote on the stack, and saw it read `${received, hex, 4}`.",
+  "core.subroutines.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps."
 }

@@ -389,6 +389,16 @@ public sealed class CoreModTests
     }
 
     [Fact]
+    public void The_core_mod_s_class_gives_the_Subroutines_validation_watching_the_Arduino_Mega_over_trials_of_8()
+    {
+        Assert.True(Loaded.Techs.TryGetValidation("core.subroutines", out var validation));
+
+        Assert.Equal("core.arduino-mega", validation.InterfacePart);
+        Assert.Equal(8, validation.TrialLength);
+        Assert.Equal(["work-units-per-second"], validation.Metrics.Select(metric => metric.Id));
+    }
+
+    [Fact]
     public void The_core_mod_s_class_gives_the_Blink_validation_reading_every_LED_over_trials_of_8()
     {
         Assert.True(Loaded.Techs.TryGetValidation("core.blink", out var validation));
@@ -605,6 +615,30 @@ public sealed class CoreModTests
     }
 
     [Theory]
+    [InlineData("core.subroutines.gap.address", 0x800E, 0x8D8D, "What the judge of Subroutines saw: expected an rts to read back the return address $800E a jsr wrote on the stack, and saw it read $8D8D.")]
+    [InlineData("core.subroutines.gap.missed", 64, 130, "What the judge of Subroutines saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
+    public void What_the_Subroutines_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
+    {
+        var seen = Hints().Seen(new WhatTheJudgeSaw("core.subroutines", "core.part.arduino-mega", true, false, new Gap(key, expected, received)));
+
+        Assert.Equal(text, TextOf([seen]));
+    }
+
+    [Theory]
+    [InlineData("en", "core.validation.subroutines", 0, 0, "Subroutines")]
+    [InlineData("fr", "core.validation.subroutines", 0, 0, "Sous-routines")]
+    [InlineData("fr", "core.subroutines.gap.address", 0x800E, 0x8D8D, "un `rts` devait relire l'adresse de retour `$800E` qu'un `jsr` avait écrite sur la pile ; l'adresse relue était `$8D8D`.")]
+    [InlineData("fr", "core.subroutines.gap.missed", 64, 130, "l'Arduino a noté 130 cycles entre deux lectures, plus que les 64 qu'il garde.")]
+    public void The_Subroutines_validation_speaks_in_both_languages(string language, string key, int expected, int received, string text)
+    {
+        var localizer = new Localizer();
+        localizer.AddModTables(CoreFolder);
+        localizer.Language = language;
+
+        Assert.Equal(text, localizer.Format(new Message(key, MessageArgument.Number("expected", expected), MessageArgument.Number("received", received))));
+    }
+
+    [Theory]
     [InlineData("core.blink.gap.leds", 8, 7, "What the judge of Blink saw: expected 8 LEDs on the build and found 7.")]
     [InlineData("core.blink.gap.pattern", 0xAA, 0xAB, "What the judge of Blink saw: expected the LEDs to show $AA and saw $AB, the first LED along the board as bit 0.")]
     public void What_the_Blink_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
@@ -641,6 +675,7 @@ public sealed class CoreModTests
             .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
             .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
             .Concat(["core.validation.stack", "core.stack.gap.address", "core.stack.gap.unreturned", "core.stack.gap.missed"])
+            .Concat(["core.validation.subroutines", "core.subroutines.gap.address", "core.subroutines.gap.missed"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
             .Concat(["core.validation.scrolling-message", "core.validation.whole-message", "core.lcd.gap.unreadable", "core.lcd.gap.character", "core.scrolling-message.gap.duration", "core.format.character.space"])
             .Concat(RejectionKeys.All)
