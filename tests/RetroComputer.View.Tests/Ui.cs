@@ -1,7 +1,11 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RetroComputer.Presentation.Drawers;
@@ -41,15 +45,14 @@ internal static class Ui
 
     public static void Click(Window window, Control control) => Click(window, Centre(window, control));
 
-    public static void Click(Window window, Point at)
+    public static void Click(Window window, Point at) => BetweenFrames(window, () =>
     {
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-    }
+    });
 
     /// <summary>Presses the left button on <paramref name="from"/>, moves in steps to <paramref name="to"/>, releases.</summary>
-    public static void Drag(Window window, Point from, Point to)
+    public static void Drag(Window window, Point from, Point to) => BetweenFrames(window, () =>
     {
         window.MouseDown(from, MouseButton.Left);
         for (var step = 1; step <= 10; step++)
@@ -59,7 +62,24 @@ internal static class Ui
         }
 
         window.MouseUp(to, MouseButton.Left);
+    });
+
+    /// <summary>
+    /// Hands the window input with its frame loop stopped, as a player's events arrive between two frames. Avalonia's
+    /// headless input helpers tick the render timer twenty times for each event: with the loop running, each tick was a
+    /// whole frame drawn again. The logic is not stepped meanwhile, so those frames had nothing new to show: one
+    /// frame follows the input instead.
+    /// </summary>
+    private static void BetweenFrames(Window window, Action input)
+    {
+        var loop = (window as MainWindow)?.FrameLoop;
+        loop?.Stop();
+        input();
         Dispatcher.UIThread.RunJobs();
+        if (window.IsVisible)
+            loop?.Start();
+        // The frame that follows the input: what the next steps find drawn and laid out, and the snapshot they are owed.
+        Render();
     }
 
     /// <summary>
@@ -115,6 +135,24 @@ internal static class Ui
         Buy(career, "core.power-module");
         Buy(career, "core.w65c02s");
         Buy(career, "core.wire", wires);
+    }
+
+    /// <summary>The colour of one pixel of a captured frame, whichever order the frame holds its bytes in.</summary>
+    public static Color ColourAt(Bitmap frame, int x, int y)
+    {
+        var pixel = new byte[4];
+        var pinned = GCHandle.Alloc(pixel, GCHandleType.Pinned);
+        try
+        {
+            frame.CopyPixels(new PixelRect(x, y, 1, 1), pinned.AddrOfPinnedObject(), 4, 4);
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
+        var bgra = frame.Format == PixelFormat.Bgra8888;
+        return Color.FromArgb(pixel[3], pixel[bgra ? 2 : 0], pixel[1], pixel[bgra ? 0 : 2]);
     }
 
     /// <summary>Lays out and renders what changed.</summary>
