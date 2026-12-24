@@ -172,6 +172,43 @@ public sealed class OscilloscopeTests
     }
 
     [Theory]
+    [InlineData(Us500, Ms1)]
+    [InlineData(Us1, Ms1)]
+    public void A_Single_armed_across_a_change_of_time_base_holds_only_what_the_probe_read(int from, int to)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", from);
+        bed.Wave(2_000_000, 1_000_000, 10, ClockModuleShape);
+        bed.Set("trigger-mode", Oscilloscope.Single);
+
+        bed.Set("timebase", to);
+        bed.Wave(2_000_000, 1_000_000, 20, ClockModuleShape);
+
+        // 2 ms before the trigger at column 100: the pulse before is there, high from column 0 to 50, then low.
+        Assert.Equal((double)Oscilloscope.Held, bed.Read("state"));
+        Assert.Equal((5.0, 0.0), (Math.Round(bed.Columns("ch1-min")[25], 2), Math.Round(bed.Columns("ch1-max")[75], 2)));
+    }
+
+    [Fact]
+    public void Auto_draws_nothing_older_than_the_time_base_just_chosen()
+    {
+        var bed = new Bed();
+        bed.Set("trigger-edge", 1);
+        bed.Set("timebase", Us500);
+        bed.Bench.Advance(48_000_000);
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, ClockModuleShape));
+        bed.Bench.Advance(1_000_000);
+        bed.Set("timebase", Ms1);
+
+        // The tick at 50 ms comes 1 ms after the change, its screen 10 ms long: nothing is drawn yet.
+        bed.Bench.Advance(2_000_000);
+        Assert.Equal(0, bed.Read("capture"));
+
+        bed.Bench.Advance(50_000_000);
+        Assert.Equal((1.0, 5.0), (bed.Read("capture"), Math.Round(bed.Columns("ch1-min")[0], 2)));
+    }
+
+    [Theory]
     [InlineData("rising", 0, 0.0, 5.0)]
     [InlineData("falling", 1, 5.0, 0.0)]
     public void The_trigger_takes_the_edge_of_the_slope_chosen(string slope, int value, double before, double after)

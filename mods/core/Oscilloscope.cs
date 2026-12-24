@@ -12,7 +12,8 @@ namespace RetroComputer.Mods.Core;
 /// A capture is <see cref="Columns"/> columns, a tenth of them a division, each keeping the lowest and highest voltage in it.
 /// It starts where the source channel crosses the trigger level in the chosen direction, the crossing placed where the
 /// trigger position says. Auto also captures with no crossing for <see cref="AutoNanoseconds"/>; Single holds its one capture
-/// until armed again. At least <see cref="HoldOffNanoseconds"/> pass between two captures.
+/// until armed again. At least <see cref="HoldOffNanoseconds"/> pass between two captures. A slow time base just chosen knows
+/// nothing of the time before: no capture starts before the change, so a crossing too soon after it is let pass.
 /// </para>
 /// <para>
 /// Its reading (<see cref="Reading"/>): <c>capture</c>, how many captures since power-on; <c>state</c>
@@ -136,6 +137,9 @@ public sealed class Oscilloscope : IChip
     private int _triggerColumn;
     private long _lastCapture;
 
+    /// <summary>How far back the channels can draw what their probes read: before it, a slow time base just chosen knows nothing.</summary>
+    private double _historyStart;
+
     private static double ColumnNanoseconds(IChipContext context) =>
         NanosecondsPerDivision[context.Control(TimeBase)] * (double)DivisionsAcross / Columns;
 
@@ -160,6 +164,8 @@ public sealed class Oscilloscope : IChip
         }
         _held = _pending = _armDown = false;
         _lastCapture = -HoldOffNanoseconds;
+        // It drew nothing before it was switched on: the screen's 0 V there is true.
+        _historyStart = double.MinValue;
         context.Reading[TriggerColumnOffset] = -1;
         UseTimeBase(context);
         context.Schedule(AutoNanoseconds, TickEvent);
@@ -244,8 +250,11 @@ public sealed class Oscilloscope : IChip
         if (!crosses) return;
 
         var column = ColumnNanoseconds(context);
-        _triggerColumn = context.Control(TriggerPosition) * Columns / 100;
-        _start = time + response.TimeTo((level - from) / (to - from)) - _triggerColumn * column;
+        var triggerColumn = context.Control(TriggerPosition) * Columns / 100;
+        var start = time + response.TimeTo((level - from) / (to - from)) - triggerColumn * column;
+        // A crossing too soon after a change of time base has no true picture before it: the next one.
+        if (start < _historyStart) return;
+        (_triggerColumn, _start) = (triggerColumn, start);
         _pending = true;
         var end = _start + Columns * column;
         context.Schedule(Math.Max(0, (long)Math.Ceiling(end - context.Now)), ++_capture);
@@ -259,8 +268,9 @@ public sealed class Oscilloscope : IChip
             context.Schedule(AutoNanoseconds, TickEvent);
             if (_held || _pending || context.Control(TriggerMode) != Auto || context.Now - _lastCapture < AutoNanoseconds) return;
             var column = ColumnNanoseconds(context);
-            _triggerColumn = -1;
-            _start = context.Now - Columns * column;
+            var start = context.Now - Columns * column;
+            if (start < _historyStart) return;
+            (_triggerColumn, _start) = (-1, start);
             Capture(context);
             return;
         }
@@ -317,6 +327,8 @@ public sealed class Oscilloscope : IChip
                 break;
             case TimeBase:
                 UseTimeBase(context);
+                // A fast time base draws from the edges kept, which are the true history; a slow one starts over.
+                _historyStart = context.Control(TimeBase) >= FirstSlowTimeBase ? context.Now : double.MinValue;
                 _pending = false;
                 break;
             case TriggerSource or TriggerEdge or TriggerLevel or TriggerPosition:
