@@ -6,7 +6,7 @@ namespace RetroComputer.Mods.Core;
 /// The Whole message validation, <c>core.whole-message</c>: the 8×2 LCD shows a message, each of its lines at the start of
 /// its own row, and the other cells empty. Its one parameter is <c>message</c>, whose <c>\n</c> (a line feed) separates the
 /// two lines, so another tech or mod asks for another message without C#. Its judge reads the LCD's reading, never its
-/// pins. A trial is the message's characters, spaces excluded: one work unit for each one that shows in its place.
+/// pins. A <c>█</c> in the message asks for the full block, the byte <c>$FF</c>. A trial is the message's characters, spaces excluded: one work unit for each one that shows in its place.
 /// </summary>
 /// <remarks>
 /// The validation as the mod's class lists it has no message yet; <see cref="Configure"/> gives the one a tech uses, and
@@ -61,12 +61,13 @@ public sealed class WholeMessageValidation : IValidation
                 throw new ArgumentException($"line {row + 1} has {line.Length} characters: a row of the screen shows {Lcd8x2.Columns}.");
             foreach (var character in line)
             {
-                if (!LcdJudging.Shows(character))
+                if (!LcdJudging.Shows(character) && character != LcdJudging.FullBlock)
                     throw new ArgumentException($"the screen cannot show the character U+{(int)character:X4}.");
                 if (character != ' ')
                     characters++;
             }
-            line.CopyTo(0, grid, row * Lcd8x2.Columns, line.Length);
+            // The screen holds bytes: the full block of the message is the one it shows for $FF.
+            line.Replace(LcdJudging.FullBlock, LcdJudging.FullBlockCode).CopyTo(0, grid, row * Lcd8x2.Columns, line.Length);
         }
         if (characters == 0)
             throw new ArgumentException("the message has no character to see.");

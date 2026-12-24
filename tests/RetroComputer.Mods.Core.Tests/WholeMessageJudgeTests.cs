@@ -63,6 +63,17 @@ public sealed class WholeMessageJudgeTests
     }
 
     [Fact]
+    public void A_full_block_of_the_message_is_the_byte_FF_on_the_screen()
+    {
+        var screen = new Screen(validation: Validation("\u2588Hi"));
+
+        screen.Set(0, '\u00FF');
+        screen.Write("Hi", 1);
+
+        Assert.Equal(["start", "unit", "unit", "unit"], screen.Said);
+    }
+
+    [Fact]
     public void A_space_is_not_a_work_unit_and_does_not_break_anything()
     {
         var screen = new Screen();
@@ -346,10 +357,11 @@ public sealed class WholeMessageJudgeTests
         /// <summary>The 16 cells the message expects: the first line, then the second.</summary>
         public const string Expected = "Hello,  world!  ";
 
-        private readonly IJudge _judge = Validation().CreateJudge();
+        private readonly IJudge _judge;
 
-        public Screen(double contrast = 4.4, bool on = true)
+        public Screen(double contrast = 4.4, bool on = true, IValidation? validation = null)
         {
+            _judge = (validation ?? Validation()).CreateJudge();
             Begin(contrast, on);
         }
 
