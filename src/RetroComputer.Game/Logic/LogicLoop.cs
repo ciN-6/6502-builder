@@ -389,6 +389,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             case MoveWireEnd end: Move(end); break;
             case SetPower power: SetPower(power); break;
             case SetControl control: Set(control); break;
+            case PlaceProbe probe: Place(probe); break;
             case RenamePart rename: Rename(rename); break;
             case SetDrawerLayout layout: SetDrawerLayout(layout); break;
             case SetInstructionPanel panel: SetInstructionPanel(panel); break;
@@ -422,6 +423,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         MoveWireEnd end => Step(UndoKeys.MoveWireEnd, PlacedName(end.PlacedId)),
         MoveChipToProgrammer move => Step(UndoKeys.MoveChipToProgrammer, PlacedName(move.ChipId)),
         PlaceChipInProgrammer place => Step(UndoKeys.MoveChipToProgrammer, PartName(place.PartId)),
+        PlaceProbe probe => Step(UndoKeys.PlaceProbe, PlacedName(probe.PlacedId)),
         WriteChipFromEditor write => Step(UndoKeys.WriteChipFromEditor, PlacedName(Build.TryGetSocketed(write.ProgrammerId, out var chip) ? chip.Id : write.ProgrammerId)),
         _ => null,
     };
@@ -559,6 +561,48 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         }
         if (_engine is not null)
             _chips[command.PlacedId] = registered.CreateChip();
+        _buildChanged = _careerChanged = true;
+    }
+
+    private void Place(PlaceProbe command)
+    {
+        if (!Build.TryGetPart(command.PlacedId, out var part) || !_registry.TryGet(part.PartId, out var registered))
+        {
+            Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", command.PlacedId));
+            return;
+        }
+        var data = registered.Data;
+        if ((uint)command.Probe >= (uint)data.Probes.Count)
+        {
+            Reject(command, RejectionKeys.NoSuchProbe, EventArgument.Key("part", data.NameKey));
+            return;
+        }
+
+        var probe = data.Probes[command.Probe];
+        var pins = part.PlantedPins.Where(pin => pin.Pin != probe.TipPin && pin.Pin != probe.GroundPin).ToList();
+        foreach (var (pin, end) in ((int, CircuitPoint?)[])[(probe.TipPin, command.Tip), (probe.GroundPin, command.Ground)])
+        {
+            if (end is not { } point) continue;
+            if (point.Hole is null)
+            {
+                Reject(command, RejectionKeys.ProbeNotInHole);
+                return;
+            }
+            // The holes this probe already takes count as free; the other probe's do not.
+            var own = part.PlantedPins.Any(planted => (planted.Pin == probe.TipPin || planted.Pin == probe.GroundPin)
+                && planted.HolderId == point.PartId && planted.Hole == point.Hole);
+            if (!own && !CheckFreeHole(command, point.PartId, point.Hole)) return;
+            if (pins.Any(planted => planted.HolderId == point.PartId && planted.Hole == point.Hole))
+            {
+                Reject(command, RejectionKeys.HoleOccupied, EventArgument.Raw("hole", point.Hole));
+                return;
+            }
+            pins.Add(new PlantedPin(pin, point.PartId, point.Hole));
+        }
+
+        pins.Sort((first, second) => first.Pin.CompareTo(second.Pin));
+        if (pins.SequenceEqual(part.PlantedPins)) return;
+        Build.Move(part with { PlantedPins = pins });
         _buildChanged = _careerChanged = true;
     }
 
@@ -771,9 +815,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
+        // An instrument moves without its probes, whose ends stay in their holes.
         var data = registered.Data;
-        var pins = command.PlantedPins ?? [];
-        if (!CheckPlantedPins(command, data, pins, movedId: part.Id)) return;
+        var keepsPins = data.Probes.Count > 0;
+        var pins = keepsPins ? part.PlantedPins : command.PlantedPins ?? [];
+        if (!keepsPins && !CheckPlantedPins(command, data, pins, movedId: part.Id)) return;
         if (data.Package is TwoLeadPackage { MaxSpan: { } maxSpan } && pins.Count == 2
             && Distance(pins[0], pins[1]) > maxSpan * Package.PinPitchMils)
         {
@@ -810,7 +856,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             }
 
             var held = other.PlantedPins.Count(pin => pin.HolderId == part.Id);
-            if (held == 0) continue;
+            // A probe's end stays in its hole and goes where the hole goes: the instrument is neither carried nor in the way.
+            if (held == 0 || Data(other.PartId).Probes.Count > 0) continue;
             if (held == other.PlantedPins.Count)
             {
                 carried.Add(other with { Position = Shifted(other.Position, dx, dy) });
@@ -887,6 +934,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             if (pin.Pin < 1 || pin.Pin > data.Pins.Count || !data.HasLeg(pin.Pin))
             {
                 Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
+                return false;
+            }
+            if (data.IsProbePin(pin.Pin))
+            {
+                Reject(command, RejectionKeys.ProbePin);
                 return false;
             }
             if (!planted.Add(pin.Pin))
@@ -1390,13 +1442,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     }
 
     /// <summary>Where a planted pin's hole is on the workbench, in thousandths of an inch.</summary>
-    private (double X, double Y) At(PlantedPin pin)
-    {
-        Build.TryGetPart(pin.HolderId, out var holder);
-        var hole = Data(holder!.PartId).HolesAt(holder.Grade).First(each => each.Name == pin.Hole);
-        var (x, y) = holder.Orientation.Rotate(hole.XMils, hole.YMils);
-        return (holder.Position.XMils + x, holder.Position.YMils + y);
-    }
+    private (double X, double Y) At(PlantedPin pin) => BuildGeometry.At(Build, Data, pin);
 
     /// <summary>How far apart two holes of the build are, in thousandths of an inch.</summary>
     private double Distance(PlantedPin first, PlantedPin second)
@@ -1480,29 +1526,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         return true;
     }
 
-    /// <summary>Where a plug is on the workbench, in thousandths of an inch: its hole, or its pin, planted or loose.</summary>
-    private (double X, double Y) PlugAt(CircuitPoint plug)
-    {
-        Build.TryGetPart(plug.PartId, out var holder);
-        var data = Data(holder!.PartId);
-        (double X, double Y) offset;
-        if (plug.Hole is not null)
-        {
-            var hole = data.HolesAt(holder.Grade).First(each => each.Name == plug.Hole);
-            offset = (hole.XMils, hole.YMils);
-        }
-        else if (holder.PlantedPins.FirstOrDefault(each => each.Pin == plug.Pin) is { Hole: not null } planted)
-        {
-            return At(planted);
-        }
-        else
-        {
-            var pin = PinLayout.Offsets(data)[plug.Pin - 1];
-            offset = (pin.X, pin.Y);
-        }
-        var (x, y) = holder.Orientation.Rotate(offset.X, offset.Y);
-        return (holder.Position.XMils + x, holder.Position.YMils + y);
-    }
+    private (double X, double Y) PlugAt(CircuitPoint plug) => BuildGeometry.PlugAt(Build, Data, plug);
 
     private bool CheckWireEnd(Command command, CircuitPoint end, int? ownWire)
     {
@@ -1517,6 +1541,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         if (end.Pin > registered.Data.Pins.Count || !registered.Data.HasLeg(end.Pin))
         {
             Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", end.Pin));
+            return false;
+        }
+        if (registered.Data.IsProbePin(end.Pin))
+        {
+            Reject(command, RejectionKeys.ProbePin);
             return false;
         }
         return true;
@@ -1940,12 +1969,15 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
             parts.Add(new CircuitPart(
                 part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
-                Burnt: build.IsWholeBurnt(part.Id), Damage: build.DamageStep(part.Id)));
+                Burnt: build.IsWholeBurnt(part.Id), Damage: build.DamageStep(part.Id))
+            {
+                PinPlaces = BuildGeometry.PinPlaces(build, Data, part),
+            });
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
         foreach (var wire in build.Wires)
-            wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends));
+            wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends) { LengthMils = BuildGeometry.LengthMils(build, Data, wire) });
         return new Circuit(parts, wires);
     }
 

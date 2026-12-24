@@ -77,7 +77,10 @@ public static class UndoKeys
     /// <summary>A chip written from the Editor: <c>{part}</c> (name key).</summary>
     public const string WriteChipFromEditor = "core.undo.step.write-chip-from-editor";
 
+    /// <summary>An end of a probe planted, moved or unplugged: <c>{part}</c> (name key).</summary>
+    public const string PlaceProbe = "core.undo.step.place-probe";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [PlacePart, RemovePart, MovePart, RotatePart, AddWire, BendWire, MoveWireEnd, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor];
+        [PlacePart, RemovePart, MovePart, RotatePart, AddWire, BendWire, MoveWireEnd, RemoveWire, MoveChipToProgrammer, WriteChipFromEditor, PlaceProbe];
 }
