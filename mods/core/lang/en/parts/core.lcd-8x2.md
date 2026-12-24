@@ -81,10 +81,10 @@ it).
 | 1 | `$00` to `$27` | The first line, 40 characters: the first row shows 8 of them |
 | 1 | `$40` to `$67` | The second line, 40 characters: the second row shows 8 of them |
 
-With N = 1 the address counter wraps inside its line: after `$27` comes `$00`, after `$67` comes `$40`. `$C0` (set the
-address to `$40`) places what follows on the second row. With N = 0 (`$30`) the second row stays blank, whatever you write. An address with no memory behind it reads `$FF` and
-takes no write. Shifting the display slides both rows
-along their lines together, and `Return home` brings them back.
+With N = 1 the address counter goes from one line to the other: after `$27` comes `$40`, after `$67` comes `$00`, and
+the reverse when it moves down. `$C0` (set the address to `$40`) places what follows on the second row. With N = 0
+(`$30`) the second row stays blank, whatever you write. An address with no memory behind it reads `$FF` and takes no
+write. Shifting the display slides both rows along their lines together, and `Return home` brings them back.
 
 The cursor lives at the address counter. If the counter is outside the cells shown, no cursor is drawn.
 

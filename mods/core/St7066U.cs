@@ -28,9 +28,12 @@ namespace RetroComputer.Mods.Core;
 /// power-up. A read of the busy flag never waits. A read of memory while busy gives <c>$FF</c> and changes nothing.
 /// </para>
 /// <para>
-/// Simplifications: the 5×11 font is accepted and drawn as 5×8; in two-line mode (N = 1) the address counter wraps within
-/// its line (<c>$27</c> to <c>$00</c>, <c>$67</c> to <c>$40</c>) where the real chip runs on through memory that does not
-/// exist; an address with no memory behind it reads <c>$FF</c> and takes no write; CGRAM holds 5 bits per row.
+/// In two-line mode (N = 1) the address counter goes from one line to the other: <c>$27</c> to <c>$40</c> and <c>$67</c>
+/// to <c>$00</c>, and the reverse when it moves down.
+/// </para>
+/// <para>
+/// Simplifications: the 5×11 font is accepted and drawn as 5×8; an address with no memory behind it reads <c>$FF</c> and
+/// takes no write; CGRAM holds 5 bits per row.
 /// </para>
 /// <para>
 /// Its reading (<see cref="Layout"/>): <c>chars</c>, the character code in each visible cell, row after row; <c>on</c>,
@@ -53,6 +56,9 @@ public sealed class St7066U
 
     /// <summary>How many characters one line holds in two-line mode.</summary>
     public const int LineSize = 40;
+
+    /// <summary>The DDRAM address the second line starts at in two-line mode.</summary>
+    private const int SecondLine = 0x40;
 
     /// <summary>How many rows of dots a cell has.</summary>
     public const int CellRows = CharacterRom.CellRows;
@@ -399,28 +405,21 @@ public sealed class St7066U
         if (!_twoLines)
             return address < DdramSize ? address : -1;
         if (address < LineSize) return address;
-        if (address >= 0x40 && address < 0x40 + LineSize) return address - 0x40 + LineSize;
+        if (address >= SecondLine && address < SecondLine + LineSize) return address - SecondLine + LineSize;
         return -1;
     }
 
-    /// <summary>The address counter one step on, wrapping in CGRAM at 64, in DDRAM at 80 characters or within the line in two-line mode.</summary>
+    /// <summary>
+    /// The address counter one step on, wrapping in CGRAM at 64 and in DDRAM at 80 characters; in two-line mode the end of
+    /// one line leads to the start of the other.
+    /// </summary>
     private int Step(int address, int direction)
     {
         if (_inCgram) return (address + direction) & 0x3F;
-        if (!_twoLines)
-        {
-            if (address < DdramSize)
-                return (address + direction + DdramSize) % DdramSize;
-        }
-        else if (address < LineSize)
-        {
-            return (address + direction + LineSize) % LineSize;
-        }
-        else if (address >= 0x40 && address < 0x40 + LineSize)
-        {
-            return 0x40 + (address - 0x40 + direction + LineSize) % LineSize;
-        }
-        return (address + direction) & 0x7F;
+        var cell = Cell(address);
+        if (cell < 0) return (address + direction) & 0x7F;
+        cell = (cell + direction + DdramSize) % DdramSize;
+        return _twoLines && cell >= LineSize ? cell - LineSize + SecondLine : cell;
     }
 
     private void ShiftDisplay(int direction)
