@@ -2,6 +2,7 @@ using RetroComputer.Game.Drawers;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
+using RetroComputer.Simulation;
 
 namespace RetroComputer.Game.Tests;
 
@@ -35,6 +36,27 @@ public sealed class CareerSavingTests : IDisposable
         driver.Slice(TimeSpan.FromSeconds(1));
         Assert.True(File.Exists(CareerFile));
         Assert.Equal(1, _data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build.PartCount);
+    }
+
+    [Fact]
+    public void A_chip_moved_to_a_board_placed_after_it_comes_back_planted_there()
+    {
+        const int Chip = 2, SecondBoard = 3;
+        var driver = new LoopDriver(data: _data, saveInterval: Interval);
+        driver.Send(id => new PlacePart(id, LoopDriver.Board, TestParts.Board.Id, null, default));
+        driver.Send(id => new PlacePart(id, Chip, TestParts.High.Id, null, default,
+            [new(1, LoopDriver.Board, "a1"), new(2, LoopDriver.Board, "c1")]));
+        driver.Send(id => new PlacePart(id, SecondBoard, TestParts.Board.Id, null, new WorkbenchPoint(1000, 0)));
+        driver.Send(id => new MovePart(id, Chip, new WorkbenchPoint(1000, 0), [new(1, SecondBoard, "a1"), new(2, SecondBoard, "c1")]));
+        driver.Slice();
+        Assert.Empty(driver.Events());
+
+        driver.Slice(Interval);
+        var loaded = _data.LoadCareer("career-1", TestParts.Registry()).MainWorkbench.Build;
+
+        Assert.True(loaded.TryGetPart(Chip, out var chip));
+        Assert.Equal([new PlantedPin(1, SecondBoard, "a1"), new PlantedPin(2, SecondBoard, "c1")], chip.PlantedPins);
+        Assert.Equal(Chip, loaded.Occupant(SecondBoard, "a1"));
     }
 
     [Fact]

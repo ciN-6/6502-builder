@@ -441,6 +441,22 @@ public sealed class SaveFileTests : IDisposable
         Assert.Equal(RejectionKeys.SaveUnreadable, refused.MessageKey);
     }
 
+    [Theory]
+    [InlineData(9, "a1")]
+    [InlineData(1, "z9")]
+    public void A_pin_planted_in_a_hole_the_build_does_not_have_refuses_the_career(int holder, string hole)
+    {
+        var career = TestParts.Career();
+        var build = career.MainWorkbench.Build;
+        build.Add(new PlacedPart(1, TestParts.Board.Id, null, default, []));
+        build.Add(new PlacedPart(2, TestParts.High.Id, null, default, [new(1, holder, hole)]));
+        _data.SaveCareer("career-1", career, TestParts.Registry(), Noon);
+
+        var refused = Assert.Throws<SaveRefusedException>(() => _data.LoadCareer("career-1", TestParts.Registry()));
+
+        Assert.Equal(RejectionKeys.SaveUnreadable, refused.MessageKey);
+    }
+
     [Fact]
     public void A_part_with_more_conductors_has_another_shape_and_a_wire_keeps_its_fingerprint()
     {
