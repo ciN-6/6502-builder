@@ -1956,6 +1956,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private Circuit CircuitOf(Build build, bool withChips)
     {
+        // Where pins lie and how long wires are only say something to a probe: without one, they are not worked out.
+        var measured = build.Parts.Any(part => Data(part.PartId).Probes.Count > 0);
         var parts = new List<CircuitPart>(build.PartCount);
         foreach (var part in build.Parts)
         {
@@ -1971,13 +1973,13 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
                 Burnt: build.IsWholeBurnt(part.Id), Damage: build.DamageStep(part.Id))
             {
-                PinPlaces = BuildGeometry.PinPlaces(build, Data, part),
+                PinPlaces = measured ? BuildGeometry.PinPlaces(build, Data, part) : null,
             });
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
         foreach (var wire in build.Wires)
-            wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends) { LengthMils = BuildGeometry.LengthMils(build, Data, wire) });
+            wires.Add(new CircuitWire(wire.Id, wire.From.Plugs, wire.To.Plugs, wire.Bends) { LengthMils = measured ? BuildGeometry.LengthMils(build, Data, wire) : 0 });
         return new Circuit(parts, wires);
     }
 

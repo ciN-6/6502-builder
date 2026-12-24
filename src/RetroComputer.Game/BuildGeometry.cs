@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
 
@@ -9,11 +10,20 @@ namespace RetroComputer.Game;
 /// </summary>
 internal static class BuildGeometry
 {
+    /// <summary>
+    /// The holes of each list of holes by name, made the first time one is asked for: every recompilation asks for the place
+    /// of every wire's end and planted pin, among a breadboard's 830 holes.
+    /// </summary>
+    private static readonly ConditionalWeakTable<IReadOnlyList<HoleData>, Dictionary<string, HoleData>> ByName = new();
+
+    private static HoleData Hole(PartData data, string? grade, string name) =>
+        ByName.GetValue(data.HolesAt(grade), static holes => holes.ToDictionary(hole => hole.Name, StringComparer.Ordinal))[name];
+
     /// <summary>Where a planted pin is: its hole.</summary>
     public static (double X, double Y) At(Build build, Func<string, PartData> data, PlantedPin pin)
     {
         build.TryGetPart(pin.HolderId, out var holder);
-        var hole = data(holder!.PartId).HolesAt(holder.Grade).First(each => each.Name == pin.Hole);
+        var hole = Hole(data(holder!.PartId), holder.Grade, pin.Hole);
         var (x, y) = holder.Orientation.Rotate(hole.XMils, hole.YMils);
         return (holder.Position.XMils + x, holder.Position.YMils + y);
     }
@@ -26,7 +36,7 @@ internal static class BuildGeometry
         (double X, double Y) offset;
         if (plug.Hole is not null)
         {
-            var hole = holderData.HolesAt(holder.Grade).First(each => each.Name == plug.Hole);
+            var hole = Hole(holderData, holder.Grade, plug.Hole);
             offset = (hole.XMils, hole.YMils);
         }
         else if (holder.PlantedPins.FirstOrDefault(each => each.Pin == plug.Pin) is { Hole: not null } planted)
