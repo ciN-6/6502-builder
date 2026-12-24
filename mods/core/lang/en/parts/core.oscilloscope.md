@@ -43,5 +43,9 @@ pulse far shorter than a column still shows as a spike.
 | TRIGGER | **Auto** draws even with no crossing, **Normal** only on a crossing, **Single** once, then holds |
 | ARM | Gets **Single** ready for its next capture |
 
+The oscilloscope's own tab shows the screen large. There a trace is dragged up or down, the **T** marks set the level and
+the place of the trigger, the wheel sets the time per division, **Auto** frames the signal by itself, and two cursors
+measure a time or a voltage.
+
 Under the traces it measures, for each channel: the frequency, the rise time (from 10 to 90 %), and the highest and
 lowest voltage on the screen.

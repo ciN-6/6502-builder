@@ -30,7 +30,7 @@ public sealed class Oscilloscope : IChip
 
     /// <summary>The controls, by index.</summary>
     public const int TimeBase = 0, Scale1 = 1, Scale2 = 2, TriggerSource = 3, TriggerEdge = 4, TriggerMode = 5,
-        Position1 = 6, Position2 = 7, TriggerLevel = 8, TriggerPosition = 9, Arm = 10;
+        Position1 = 6, Position2 = 7, TriggerLevel = 8, TriggerPosition = 9, Arm = 10, Shown1 = 11, Shown2 = 12;
 
     /// <summary>The trigger modes.</summary>
     public const int Auto = 0, Normal = 1, Single = 2;

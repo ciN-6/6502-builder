@@ -40,7 +40,9 @@
     {"id": "ch2-position", "nameKey": "core.part.oscilloscope.ch2-position", "kind": "knob", "knobPositions": 81, "initial": 10},
     {"id": "trigger-level", "nameKey": "core.part.oscilloscope.trigger-level", "kind": "knob", "knobPositions": 101, "initial": 50, "bounds": {"x": 3600, "y": 1940, "width": 650, "height": 320}},
     {"id": "trigger-position", "nameKey": "core.part.oscilloscope.trigger-position", "kind": "knob", "knobPositions": 101, "initial": 20},
-    {"id": "arm", "nameKey": "core.part.oscilloscope.arm", "kind": "push-button", "bounds": {"x": 3600, "y": 260, "width": 650, "height": 320}}
+    {"id": "arm", "nameKey": "core.part.oscilloscope.arm", "kind": "push-button", "bounds": {"x": 3600, "y": 260, "width": 650, "height": 320}},
+    {"id": "ch1-shown", "nameKey": "core.part.oscilloscope.ch1-shown", "kind": "switch", "initial": 1},
+    {"id": "ch2-shown", "nameKey": "core.part.oscilloscope.ch2-shown", "kind": "switch", "initial": 1}
   ],
   "reading": [
     {"id": "capture", "kind": "number", "length": 1},

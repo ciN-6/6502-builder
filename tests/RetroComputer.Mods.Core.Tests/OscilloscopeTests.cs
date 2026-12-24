@@ -81,6 +81,21 @@ public sealed class OscilloscopeTests
     }
 
     [Fact]
+    public void At_1_ms_a_division_every_column_that_holds_an_edge_is_where_the_clock_has_one_the_first_column_included()
+    {
+        var bed = new Bed();
+        bed.Set("timebase", Ms1);
+
+        bed.Wave(2_000_000, 1_000_000, 30, ClockModuleShape);
+
+        // The trigger at column 100, a period 100 columns long: the rising edge one period earlier is in column 0,
+        // on the left edge of the screen, and no column shows an edge the clock does not have.
+        var (min, max) = (bed.Columns("ch1-min"), bed.Columns("ch1-max"));
+        var edges = Enumerable.Range(0, Oscilloscope.Columns).Where(k => max[k] - min[k] > 4).ToArray();
+        Assert.Equal([0, 50, 100, 150, 200, 250, 300, 350, 400, 450], edges);
+    }
+
+    [Fact]
     public void A_fast_edge_is_drawn_slower_at_100_MHz_than_at_200_MHz()
     {
         double Rise(string grade)
