@@ -42,7 +42,7 @@ public sealed class StackValidationTests : IDisposable
         """;
 
     private static TechTree Techs() =>
-        new([.. CoreMod.Loaded.Techs.Techs, Stack], CoreMod.Loaded.Parts, CoreMod.Loaded.Techs.Validations.Select(instance => instance.Validation));
+        new([.. CoreMod.Loaded.Techs.Techs, Stack], CoreMod.Loaded.Parts, CoreMod.Validations);
 
     private (Career Career, List<GameEvent> Events) Run(string program, ulong seed)
     {

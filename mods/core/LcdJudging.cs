@@ -12,6 +12,9 @@ internal static class LcdJudging
     public static bool IsReadable(double on, double contrast) =>
         on >= 1 && contrast >= LcdContrast.PaleVolts && contrast <= LcdContrast.GhostVolts;
 
+    /// <summary>The full block, <c>█</c>, as a message writes it, and the byte the screen shows it for, <c>$FF</c>.</summary>
+    public const char FullBlock = '\u2588', FullBlockCode = '\u00FF';
+
     /// <summary>Whether the screen shows this character as itself: the ASCII block of its table but the yen sign at <c>5C</c> and the arrows after <c>7D</c>.</summary>
     public static bool Shows(char character) => character is >= (char)0x20 and <= (char)0x7D && character != '\\';
 }

@@ -74,6 +74,21 @@ public sealed class PinoutTests
         painter.Calls.OfType<TextCall>().Single(call => call.Text.Text == name).Colour;
 
     [Fact]
+    public void A_part_with_two_leads_is_drawn_too_its_first_lead_left_and_its_second_right()
+    {
+        var painter = new RecordingPainter();
+        var figure = Kind.Read("core.capacitor-100n highlight=1,2", id => id == Capacitor.Data.Id ? Capacitor.Data : null);
+
+        figure.Draw(painter, new Dictionary<int, PinState> { [1] = PinState.Right });
+
+        var numbers = painter.Calls.OfType<TextCall>().Where(call => call.Text.Text is "1" or "2").ToList();
+        Assert.Contains(numbers, call => call.Text.Text == "1" && call.Colour == PinoutFigure.RightColour);
+        Assert.Contains(numbers, call => call.Text.Text == "2" && call.Colour == PinoutFigure.Highlight);
+        Assert.True(numbers.Where(call => call.Text.Text == "1").Max(call => call.At.X) < numbers.Where(call => call.Text.Text == "2").Min(call => call.At.X));
+        Assert.Equal(Capacitor.Data.Id, figure.TrackedPartId);
+    }
+
+    [Fact]
     public void A_pinout_tells_which_part_and_pins_it_tracks()
     {
         var figure = Kind.Read("core.w65c02s highlight=40,8", Find);

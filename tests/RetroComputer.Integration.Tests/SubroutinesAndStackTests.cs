@@ -335,7 +335,7 @@ public sealed class SubroutinesAndStackTests : IDisposable
         var tech = new TechData("test.cycles", "test.tech.cycles", [], successConditions: [new SuccessCondition(recorder.Id, "work-units-per-second", 0)]);
         var techs = new TechTree(
             [.. CoreMod.Loaded.Techs.Techs, tech], CoreMod.Loaded.Parts,
-            CoreMod.Loaded.Techs.Validations.Select(instance => instance.Validation).Append(recorder));
+            CoreMod.Validations.Append(recorder));
         var clock = new HandClock();
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => seed, techs);
         var (screens, events) = Watch(loop, clock, LcdOnTheBuild.Eight2, seconds);
