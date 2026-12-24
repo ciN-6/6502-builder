@@ -24,6 +24,33 @@ public sealed class PowerModuleTests
     }
 
     [Fact]
+    public void It_is_a_supply_of_one_amp_carrying_three_when_shorted_named_by_a_key()
+    {
+        Assert.Equal(new SupplyData("core.supply.power-module", 1, 3), PowerModule.Data.Supply);
+    }
+
+    [Fact]
+    public void Joined_to_another_supply_the_wrong_way_it_burns_out_after_half_a_second_its_led_off_and_its_pins_released()
+    {
+        var bench = new PartTestBench(seed: 1);
+        var (plus, ground) = (bench.AddNet(), bench.AddNet());
+        var first = bench.Place(PowerModule.Data, new PowerModule());
+        var second = bench.Place(PowerModule.Data, new PowerModule());
+        bench.Connect(first, PowerModule.Plus, plus);
+        bench.Connect(first, PowerModule.Ground, ground);
+        bench.Connect(second, PowerModule.Plus, ground);
+        bench.Connect(second, PowerModule.Ground, plus);
+
+        bench.Advance(499_999_999);
+        Assert.False(bench.IsSupplyBurnt(first));
+        bench.Advance(1);
+
+        Assert.True(bench.IsSupplyBurnt(first) && bench.IsSupplyBurnt(second));
+        Assert.Equal(0, bench.Visual(first, "power"));
+        Assert.Equal((NetValue.Z, NetValue.Z), (bench.Read(plus), bench.Read(ground)));
+    }
+
+    [Fact]
     public void Switched_on_it_drives_its_5_V_pin_strongly_high_and_its_ground_pin_strongly_low_and_shows_its_power()
     {
         var bench = new PartTestBench(seed: 1);

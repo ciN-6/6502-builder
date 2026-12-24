@@ -19,3 +19,11 @@ sous tension : la LED de la carte s'allume tant qu'elle alimente le montage.
 Toute puce qui a besoin d'alimentation la prend sur ces rails : le processeur sur [VDD](pin:core.w65c02s/8) et
 [VSS](pin:core.w65c02s/21), la mémoire sur [VCC](pin:core.at28c256/28) et [GND](pin:core.at28c256/14). Une puce dont
 l'alimentation n'est pas reliée ne fonctionne pas, et ses sorties lâchent.
+
+## Ce qui le grille
+
+Le module tient 1 A. Relier sa broche +5V, directement ou par un rail, à la masse d'une alimentation (sa propre broche
+GND, ou les rails **−** d'une [plaque d'essai](part:core.breadboard) alimentée) le court-circuite : il débite 3 A et
+**grille au bout d'une demi-seconde**, quelle que soit l'alimentation en face ; les deux grillent quand les deux tiennent
+la ligne. Pendant ce temps, les puces de cette ligne perdent leur alimentation. Un module grillé ne pilote plus rien et
+sa LED s'éteint ; il compte comme grillé, donc il est marqué et perdu si vous le retirez.

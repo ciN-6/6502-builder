@@ -286,6 +286,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 _events.Enqueue(new ShortCircuit(report.Time, report.PartId, report.Pin, report.Hole));
             else if (report.Kind == SimulationReportKind.BurnOut)
                 BurnOut(report);
+            else if (report.Kind == SimulationReportKind.ChipBurnOut)
+                BurnChip(report);
+            else if (report.Kind == SimulationReportKind.SupplyBurnOut)
+                BurnSupply(report);
+            else if (report.Kind == SimulationReportKind.ChipDamaged)
+                DamageChip(report.PartId, report.Element);
             else if (report.Fault is not null)
                 fault = report.Fault;
         }
@@ -699,6 +705,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.PartNotFree, PlacedArguments(chip));
             return;
         }
+        if (Build.IsWholeBurnt(chip.Id))
+        {
+            // A chip burnt out cannot be written, read or kept: its program went with it.
+            Reject(command, RejectionKeys.ChipBurnt, name);
+            return;
+        }
 
         Build.TryGetPart(command.ProgrammerId, out var programmer);
         // The chip takes the programmer's Orientation, its socket turned with it.
@@ -1077,11 +1089,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
-        var burnt = Build.IsBurnt(part.Id);
+        var lost = Build.IsBurnt(part.Id) || Build.IsDamaged(part.Id);
         Build.RemovePart(part.Id);
         _chips.Remove(part.Id);
-        // An intact part goes back to the inventory, at its grade; a burnt-out one is lost.
-        if (!burnt)
+        // An intact part goes back to the inventory, at its grade; a burnt-out one, or a damaged chip, is lost.
+        if (!lost)
             PlayedCareer.Inventory.Add(part.PartId, part.Grade);
         _buildChanged = _careerChanged = true;
     }
@@ -1096,6 +1108,54 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _events.Enqueue(new PartBurntOut(
             report.Time, part.Id, part.PartId, data.NameKey, report.Element,
             report.Element < data.AnalogElements.Count ? data.AnalogElements[report.Element].NameKey : null, part.Name));
+    }
+
+    /// <summary>The engine burnt a chip out from heat: the build keeps it, and the view is told, the cause a short circuit.</summary>
+    private void BurnChip(in SimulationReport report)
+    {
+        if (!Build.TryGetPart(report.PartId, out var part)) return;
+        BurnWhole(report.PartId);
+        _events.Enqueue(new PartBurntOut(
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.WholeBurnElement, null, part.Name, BurnOutCause.ShortCircuit));
+    }
+
+    /// <summary>
+    /// The engine burnt a supply out: the build keeps it as a burnt part, as a chip is, and the view is told, the cause a short
+    /// circuit and the supply's name the element's.
+    /// </summary>
+    private void BurnSupply(in SimulationReport report)
+    {
+        if (!Build.TryGetPart(report.PartId, out var part)) return;
+        BurnWhole(report.PartId);
+        var supply = Data(part.PartId).SupplyAt(part.Grade);
+        _events.Enqueue(new PartBurntOut(
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.WholeBurnElement, supply?.NameKey, part.Name, BurnOutCause.SupplyShortCircuit));
+    }
+
+    /// <summary>
+    /// Keeps in the build that a part burnt out as a whole (a chip from heat, a supply from a short circuit), as <see cref="BurnOut(int, int)"/> does an element: outside the
+    /// journal, no undo step, no undo repairs it, and the trial runs on.
+    /// </summary>
+    internal void BurnWhole(int placedId)
+    {
+        if (!Build.TryGetPart(placedId, out _) || Build.IsWholeBurnt(placedId))
+            return;
+        Build.Burn(placedId, Build.WholeBurnElement);
+        _unsaved = true;
+        SetTopologyPart(placedId, part => part with { IsWholeBurnt = true });
+    }
+
+    /// <summary>
+    /// Keeps in the build that a chip reached a step of damage from heat: outside the journal, no undo step and no undo repairs it,
+    /// the trial runs on, and nothing is announced.
+    /// </summary>
+    internal void DamageChip(int placedId, int step)
+    {
+        if (!Build.TryGetPart(placedId, out _) || step <= Build.DamageStep(placedId))
+            return;
+        Build.Damage(placedId, step);
+        _unsaved = true;
+        SetTopologyPart(placedId, part => part with { DamageStep = step });
     }
 
     /// <summary>
@@ -1810,6 +1870,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var visualOffset = 0;
         var readingOffset = 0;
         var elementOffset = 0;
+        var pinOffset = 0;
         foreach (var part in Build.Parts)
         {
             var data = Data(part.PartId);
@@ -1823,11 +1884,15 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             parts.Add(new TopologyPart(part, data, [.. netOfPin], [.. controls], visualOffset, readingOffset)
             {
                 ElementOffset = elementOffset,
+                PinOffset = pinOffset,
                 BurntElements = [.. BurntElements(Build, part.Id, data)],
+                IsWholeBurnt = Build.IsWholeBurnt(part.Id),
+                DamageStep = Build.DamageStep(part.Id),
             });
             visualOffset += data.VisualChannels.Count;
             readingOffset += data.Reading?.Size ?? 0;
             elementOffset += data.ElementCount;
+            pinOffset += netOfPin.Length;
         }
 
         var wires = ImmutableArray.CreateBuilder<TopologyWire>(Build.WireCount);
@@ -1873,7 +1938,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data)));
+            parts.Add(new CircuitPart(
+                part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
+                Burnt: build.IsWholeBurnt(part.Id), Damage: build.DamageStep(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
@@ -2075,6 +2142,25 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 for (var e = 0; e < part.Data.ElementCount; e++)
                     overloads[part.ElementOffset + e] = (float)overloaded.Overload(part.Part.Id, e);
             }
+        }
+
+        // The Heat of each chip, 1 for a burnt one.
+        var heats = snapshot.WritableHeats;
+        heats.Clear();
+        if (_engine is { } heating)
+        {
+            var parts = _topology.Parts;
+            for (var p = 0; p < parts.Length; p++)
+                heats[p] = (float)heating.Heat(parts[p].Part.Id);
+        }
+
+        // Every pin that was in conflict since the previous snapshot, the conflict going on now included.
+        var conflicts = snapshot.WritablePinConflicts;
+        conflicts.Clear();
+        if (_engine is { } conflicting)
+        {
+            foreach (var part in _topology.Parts)
+                conflicting.TakePinConflicts(part.Part.Id, conflicts.Slice(part.PinOffset, part.NetOfPin.Length));
         }
 
         _snapshots.Publish();

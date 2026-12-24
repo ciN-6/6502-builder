@@ -17,10 +17,10 @@ internal sealed class SteppedLogic : ILogicChannels, IDisposable
 
     private readonly LogicLoop _loop;
 
-    public SteppedLogic(DataFolder? data = null, TimeSpan? saveInterval = null)
+    public SteppedLogic(DataFolder? data = null, TimeSpan? saveInterval = null, Func<ulong>? newSeed = null)
     {
         var mods = Ui.CurrentApp.Mods;
-        _loop = new LogicLoop(mods.Parts, career: null, Ui.Clock, techs: mods.Techs, data: data, saveInterval: saveInterval);
+        _loop = new LogicLoop(mods.Parts, career: null, Ui.Clock, newSeed, techs: mods.Techs, data: data, saveInterval: saveInterval);
         Running.Add(this);
     }
 

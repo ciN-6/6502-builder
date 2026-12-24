@@ -45,6 +45,14 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         Array.Fill(_visualSince, engine.Now);
         _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
+        Conflicting = new bool[Drives.Length];
+        WholeBurnt = part.Burnt;
+        Damage = Math.Clamp(part.Damage, 0, ChipDamage.Steps);
+        Asked = new NetValue[part.Data.Pins.Count];
+        CanHeat = ChipHeat.Heats(part.Data, part.Chip);
+        ConflictSeen = new bool[Drives.Length];
+        ConflictSince = new long[Drives.Length];
+        ConflictTotal = new long[Drives.Length];
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
 
@@ -90,6 +98,37 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
         _powerPins = [.. power];
         _groundPins = [.. ground];
+
+        Supply = part.Data.SupplyAt(part.Grade?.Id);
+        if (Supply is not null)
+            SupplyOverload = new ElementOverload(Supply.MaxAmperes);
+    }
+
+    /// <summary>What the part is when it is a supply at its grade (<see cref="PartData.SupplyAt"/>); <see langword="null"/> for one that is not.</summary>
+    public SupplyData? Supply { get; }
+
+    /// <summary>How far a supply has come towards burning out from a short, the current it carries following <see cref="SupplyShorted"/>.</summary>
+    public ElementOverload? SupplyOverload { get; private set; }
+
+    /// <summary>The net of each hole group it holds at a level, as a supply; the engine sets them at each compilation.</summary>
+    public int[] HeldNets { get; set; } = [];
+
+    /// <summary>For each of <see cref="HeldNets"/>, whether it is held high (5 V) rather than low.</summary>
+    public bool[] HeldHigh { get; set; } = [];
+
+    /// <summary>Whether the supply carries its short-circuit current now: a net it holds is held at the other level by a supply.</summary>
+    public bool SupplyShorted { get; set; }
+
+    /// <summary>
+    /// Burns the supply out: it holds and drives nothing from now on, a part burnt as a whole (<see cref="BurnWhole"/>), and what
+    /// it shows (a power LED) goes out.
+    /// </summary>
+    public void BurnSupply()
+    {
+        BurnWhole();
+        SupplyShorted = false;
+        for (var channel = 0; channel < _visuals.Length; channel++)
+            SetVisual(channel, 0);
     }
 
     public int Id { get; }
@@ -109,6 +148,148 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
+
+    /// <summary>Whether each pin drives strongly a net whose strong drivers disagree, now; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public bool[] Conflicting { get; }
+
+    /// <summary>Whether each pin was in conflict at some time since its conflicts were last taken, now included.</summary>
+    public bool[] ConflictSeen { get; }
+
+    /// <summary>When each pin's conflict going on now started, in simulated nanoseconds.</summary>
+    public long[] ConflictSince { get; }
+
+    /// <summary>How long each pin was in conflict before the one going on now, in simulated nanoseconds.</summary>
+    public long[] ConflictTotal { get; }
+
+    /// <summary>Puts a pin in conflict or ends its conflict, at the simulated time <paramref name="now"/>.</summary>
+    public void SetConflict(int index, bool on, long now)
+    {
+        if (on)
+        {
+            ConflictSeen[index] = true;
+            if (Conflicting[index]) return;
+            // The Heat so far was made with the pins in conflict until now.
+            FoldHeat(now);
+            Conflicting[index] = true;
+            ConflictSince[index] = now;
+            ConflictCount++;
+        }
+        else if (Conflicting[index])
+        {
+            FoldHeat(now);
+            Conflicting[index] = false;
+            ConflictTotal[index] += now - ConflictSince[index];
+            ConflictCount--;
+        }
+        else
+        {
+            return;
+        }
+        FollowHeat(now);
+    }
+
+    /// <summary>Whether the part is a chip that heats: a DIP with outputs, with a chip of its own.</summary>
+    public bool CanHeat { get; }
+
+    /// <summary>Whether the part burnt out as a whole (a chip from heat, a supply from a short circuit): all its outputs at <c>Z</c>, deaf to its inputs, heating no more.</summary>
+    public bool WholeBurnt { get; set; }
+
+    /// <summary>How many of its pins are in conflict now.</summary>
+    public int ConflictCount { get; private set; }
+
+    /// <summary>The instant its Heat reaches 1 if its pins in conflict stay as they are; <see cref="ChipHeat.Never"/> otherwise.</summary>
+    public long HeatBurnsAt { get; private set; } = ChipHeat.Never;
+
+    private double _heat;
+    private long _heatSince;
+
+    /// <summary>Its Heat at an instant no earlier than the last change, from 0 to 1; 1 once burnt.</summary>
+    public double HeatAt(long now)
+    {
+        if (WholeBurnt) return 1;
+        if (!CanHeat) return 0;
+        var target = ChipHeat.TargetPerPin * ConflictCount;
+        return Math.Clamp(target + (_heat - target) * Math.Exp(-(now - _heatSince) / ChipHeat.TimeConstantNanoseconds), 0, 1);
+    }
+
+    /// <summary>Takes the Heat as it is at <paramref name="now"/> as the point the gauge goes on from, before the pins in conflict change.</summary>
+    private void FoldHeat(long now)
+    {
+        if (!CanHeat || WholeBurnt) return;
+        _heat = HeatAt(now);
+        _heatSince = now;
+        RaiseDamage(ChipDamage.StepOf(_heat));
+    }
+
+    /// <summary>The pins in conflict changed at <paramref name="now"/>: the Heat goes on from where it is, towards another target.</summary>
+    private void FollowHeat(long now)
+    {
+        if (!CanHeat || WholeBurnt) return;
+        Retarget(now);
+    }
+
+    /// <summary>Works out when the Heat next reaches a step of damage and when it burns the chip out, from the Heat as it stands.</summary>
+    private void Retarget(long now)
+    {
+        RaiseDamage(ChipDamage.StepOf(_heat));
+        HeatBurnsAt = ChipHeat.BurnsAt(_heat, ConflictCount, now);
+        NextDamageAt = Damage < ChipDamage.Steps ? ChipHeat.ReachesAt(ChipDamage.HeatOfStep(Damage + 1), _heat, ConflictCount, now) : ChipHeat.Never;
+        _engine.HeatMoved();
+    }
+
+    /// <summary>The power went: the Heat is gone.</summary>
+    public void ResetHeat(long now)
+    {
+        if (!CanHeat || WholeBurnt) return;
+        // What it reached since the last change of its pins counts, though the Heat is gone: the damage is not.
+        FoldHeat(now);
+        RaiseDamage(ChipDamage.StepOf(_heat));
+        _heat = 0;
+        _heatSince = now;
+        Retarget(now);
+    }
+
+    /// <summary>
+    /// The step of damage the chip reached, 0 to <see cref="ChipDamage.Steps"/>: it only goes up, and is kept when the Heat falls
+    /// and when the power is cut.
+    /// </summary>
+    public int Damage { get; private set; }
+
+    /// <summary>The instant its Heat reaches the next step of damage if its pins in conflict stay as they are; <see cref="ChipHeat.Never"/> otherwise.</summary>
+    public long NextDamageAt { get; private set; } = ChipHeat.Never;
+
+    /// <summary>What it last asked of each pin, before damage inverted it; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    private NetValue[] Asked { get; }
+
+    /// <summary>Goes up to a step of damage, if it is above the one it has: told once, as it happens.</summary>
+    public void RaiseDamage(int step, bool tell = true)
+    {
+        if (step <= Damage || step > ChipDamage.Steps || WholeBurnt) return;
+        Damage = step;
+        if (tell)
+            _engine.ChipDamaged(this, step);
+    }
+
+    /// <summary>The Heat reached the next step at <see cref="NextDamageAt"/>.</summary>
+    public void DamageDue(long now)
+    {
+        var due = Damage + 1;
+        FoldHeat(now);
+        RaiseDamage(due);
+        Retarget(now);
+    }
+
+    /// <summary>Burns the part out as a whole, a chip from heat or a supply (see <see cref="BurnSupply"/>): its Heat is 1 for good, and it heats no more.</summary>
+    public void BurnWhole()
+    {
+        WholeBurnt = true;
+        HeatBurnsAt = ChipHeat.Never;
+        NextDamageAt = ChipHeat.Never;
+        IsOn = false;
+        Generation++;
+        ReleaseAll();
+        _engine.HeatMoved();
+    }
 
     /// <summary>The internal resistance of each pin's output, 0 for a perfect one; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public double[] OutputOhms { get; }
@@ -140,6 +321,11 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Takes over what a part with no chip went through under another circuit: the overload of its elements that did not burn.</summary>
     public void TakeOverloadsOf(PartSlot before)
     {
+        if (Supply is not null && before.Supply == Supply && before.SupplyOverload is not null)
+        {
+            SupplyOverload = before.SupplyOverload;
+            SupplyShorted = before.SupplyShorted;
+        }
         for (var e = 0; e < Overloads.Length; e++)
         {
             if (!before.Burnt[e])
@@ -308,12 +494,33 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     public void Drive(int pin, NetValue value)
     {
         CheckPin(pin);
+        if (Asked[pin - 1] == value) return;
+
+        // A change of the level it asks for: a damaged chip draws whether the inverse comes out instead, until the next change.
+        Asked[pin - 1] = value;
+        if (Damage > 0)
+            value = Flawed(value);
         if (Drives[pin - 1] == value) return;
 
         Drives[pin - 1] = value;
         var net = NetOfPin[pin - 1];
         if (net != Unwired)
             _engine.MarkDirty(net);
+    }
+
+    /// <summary>What comes out of an output asked for <paramref name="value"/> by a damaged chip: the inverse level at the rate of its step, a draw each time.</summary>
+    private NetValue Flawed(NetValue value)
+    {
+        if (value is NetValue.Z or NetValue.X) return value;
+        if (_engine.Random.NextInt32(100) >= ChipDamage.Percent(Damage)) return value;
+        return value switch
+        {
+            NetValue.Strong0 => NetValue.Strong1,
+            NetValue.Strong1 => NetValue.Strong0,
+            NetValue.Weak0 => NetValue.Weak1,
+            NetValue.Weak1 => NetValue.Weak0,
+            _ => value,
+        };
     }
 
     public void Schedule(long delayNanoseconds, int eventId)

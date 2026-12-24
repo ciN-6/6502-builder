@@ -25,3 +25,13 @@ et g. Relier un rail **+** à un rail **−** court-circuite l'alimentation, sur
 vente une fois {core.hard-wired-nop.name} terminée, quand vous aurez câblé une alimentation à la main.
 
 Les deux comptent comme une plaque d'essai partout où une tech en demande une.
+
+## Ce qui grille l'alimentation
+
+L'alimentation de la plaque alimentée tient 1 A. Relier un de ses rails **+** à un rail **−** de la même plaque, ou à la
+masse d'une autre alimentation comme un [module d'alimentation](part:core.power-module), la court-circuite : elle débite
+alors 3 A et **grille au bout d'une demi-seconde**. Pendant ce temps, les puces de ces rails perdent leur alimentation,
+sans être abîmées. Une alimentation grillée ne tient plus ses rails à aucun niveau : la plaque devient une plaque
+ordinaire, toujours câblée de la même façon à l'intérieur, qu'un module d'alimentation peut alimenter. Elle compte quand
+même comme grillée : elle est marquée, et perdue si vous la retirez. Deux plaques alimentées reliées **+** à **+** et
+**−** à **−** ne risquent rien.

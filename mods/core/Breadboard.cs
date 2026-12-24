@@ -7,7 +7,8 @@ namespace RetroComputer.Mods.Core;
 /// above the centre groove and another (rows f to j) below it, and four continuous rails of 50 holes,
 /// a + and a − rail along each long edge. A DIP straddles the groove, its pins in rows e and f.
 /// Its second grade, the powered breadboard, has six holes a strip (rows a to f above the groove, g to l below,
-/// two rows taller) and holds its + rails at 5 V and its − rails at ground while the workbench is on.
+/// two rows taller) and holds its + rails at 5 V and its − rails at ground while the workbench is on. That is a supply: it burns
+/// out when a net it holds is held at the other level too, and then it is an ordinary breadboard.
 /// </summary>
 /// <remarks>
 /// Holes are named by row and column from 1, as printed on the board (<c>a1</c>, <c>j63</c>; <c>l63</c> at the
@@ -56,6 +57,7 @@ public static class Breadboard
                 {
                     Holes = poweredHoles,
                     HoleGroups = poweredGroups,
+                    Supply = new SupplyData("core.supply.powered-breadboard", PowerModule.MaxAmperes, PowerModule.ShortCircuitAmperes),
                 },
             ],
             holes: holes,

@@ -293,6 +293,7 @@ public sealed class DataFolder
                 Source = build.Source(part.Id)?.Text,
                 SourceOutOfDate = build.Source(part.Id) is { IsOutOfDate: true } ? true : null,
                 Burnt = build.IsBurnt(part.Id) ? [.. build.BurntElements(part.Id)] : null,
+                Damage = build.IsDamaged(part.Id) ? build.DamageStep(part.Id) : null,
                 Name = part.Name,
             })],
             Wires = [.. build.Wires.Select(wire => new PlacedWireFile
@@ -355,6 +356,12 @@ public sealed class DataFolder
                     if (element < 0)
                         throw Unreadable(path);
                     build.Burn(part.Id, element);
+                }
+                if (part.Damage is { } damage)
+                {
+                    if (damage is < 1 or > ChipDamage.Steps)
+                        throw Unreadable(path);
+                    build.Damage(part.Id, damage);
                 }
                 if (part.Content is not null)
                     build.SetContent(part.Id, ContentOf(part.Content, data, path));

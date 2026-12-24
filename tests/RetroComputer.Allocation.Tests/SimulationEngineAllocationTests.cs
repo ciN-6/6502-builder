@@ -6,6 +6,9 @@ namespace RetroComputer.Allocation.Tests;
 
 public sealed class SimulationEngineAllocationTests
 {
+    /// <summary>The ids of the part driving the clock that short circuits at each edge, and of the one holding it low, in the first test.</summary>
+    private const int Shorted = 8, HeldLow = 7;
+
     private static readonly PartData SupplyData = new(
         "test.supply", "test.part.supply",
         [new(1, "+5V", PinKind.PushPull), new(2, "GND", PinKind.PushPull)],
@@ -38,7 +41,7 @@ public sealed class SimulationEngineAllocationTests
     [Fact]
     public void Simulation_events_do_not_allocate()
     {
-        const int board = 1, supply = 2, clock = 3, flipFlop = 4, inverter = 5, probe = 6, low = 7, shorted = 8;
+        const int board = 1, supply = 2, clock = 3, flipFlop = 4, inverter = 5, probe = 6, low = HeldLow, shorted = Shorted;
         var circuit = new Circuit(
             [
                 new CircuitPart(board, Breadboard.Data, null),
@@ -78,6 +81,90 @@ public sealed class SimulationEngineAllocationTests
         Assert.True(engine.EventCount - eventsBefore > 10_000, $"{engine.EventCount - eventsBefore} events");
         Assert.True(shorts > 100, $"{shorts} short circuits");
         Assert.False(engine.IsStopped);
+        Assert.Equal(0, after - before);
+    }
+
+    private static readonly PartData HotChipData = new(
+        "test.hot-chip", "test.part.hot-chip",
+        [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected)],
+        new DipPackage(2, DipWidth.Narrow), new Money(1));
+
+    /// <summary>
+    /// The Heat of a chip allocates nothing while nothing burns out: a chip in a DIP drives a strong 1 at each edge of its clock
+    /// against a module holding the net low, so its pin goes in and out of conflict thousands of times and its Heat rises
+    /// and falls, read at each slice, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void The_heat_of_a_chip_does_not_allocate_while_nothing_burns_out()
+    {
+        const int chip = 2, low = 3;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(1, Breadboard.Data, null),
+                new CircuitPart(chip, HotChipData, new Clock()),
+                new CircuitPart(low, ModuleData, new Low()),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(chip, 1), Hole(1, "a7")),
+                Wire(2, CircuitPoint.AtPin(low, 1), Hole(1, "e7")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.Advance(10_000);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var heat = 0.0;
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.Advance(10_000);
+            heat = engine.Heat(chip);
+            _ = engine.IsWholeBurnt(chip);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(heat > 0, $"heat {heat}");
+        Assert.False(engine.IsWholeBurnt(chip));
+        Assert.Equal(0, after - before);
+    }
+
+    /// <summary>
+    /// A damaged chip allocates nothing either: a chip damaged at its third step drives a strong 1 at each edge of its clock
+    /// against a module holding the net low, so each change of level it asks for draws from the seed whether the inverse comes out,
+    /// thousands of times, with its Heat and step read at each slice, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void A_damaged_chip_drawing_its_errors_from_the_seed_does_not_allocate()
+    {
+        const int chip = 2, low = 3;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(1, Breadboard.Data, null),
+                new CircuitPart(chip, HotChipData, new Clock(), Damage: 3),
+                new CircuitPart(low, ModuleData, new Low()),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(chip, 1), Hole(1, "a7")),
+                Wire(2, CircuitPoint.AtPin(low, 1), Hole(1, "e7")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.Advance(10_000);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var step = 0;
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.Advance(10_000);
+            step = engine.Damage(chip);
+            _ = engine.Heat(chip);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(3, step);
         Assert.Equal(0, after - before);
     }
 
@@ -136,6 +223,56 @@ public sealed class SimulationEngineAllocationTests
         Assert.Equal(0, after - before);
     }
 
+    /// <summary>
+    /// Supplies allocate nothing while nothing burns out: a powered breadboard and a power module hold the rails the right way,
+    /// and a push-button short circuits them for one slice and releases them for the next, each time the short starts and ends
+    /// the supplies follow the current they carry, and their overload is read, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void Supplies_following_a_short_do_not_allocate_while_nothing_burns_out()
+    {
+        const int board = 1, module = 2, button = 3;
+        var powered = Breadboard.Data.Grade(Breadboard.PoweredGradeId);
+        var circuit = new Circuit(
+            [
+                new CircuitPart(board, Breadboard.Data, null, Grade: powered),
+                new CircuitPart(module, PowerModule.Data, new PowerModule()),
+                new CircuitPart(button, ButtonData, null),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(module, 1), Hole(board, "bp1")),
+                Wire(2, CircuitPoint.AtPin(module, 2), Hole(board, "bn1")),
+                Wire(3, CircuitPoint.AtPin(button, 1), Hole(board, "tp3")),
+                Wire(4, CircuitPoint.AtPin(button, 2), Hole(board, "tn3")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.SetControl(button, 0, 1);
+        engine.Advance(10_000);
+        engine.SetControl(button, 0, 0);
+        engine.Advance(10_000);
+
+        var overload = 0.0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.SetControl(button, 0, 1);
+            engine.Advance(10_000);
+            overload = engine.SupplyOverload(board);
+            engine.SetControl(button, 0, 0);
+            engine.Advance(10_000);
+            _ = engine.SupplyOverload(module);
+            _ = engine.IsWholeBurnt(board);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(overload > 0, $"overload {overload}");
+        Assert.False(engine.IsWholeBurnt(board) || engine.IsWholeBurnt(module));
+        Assert.Equal(0, after - before);
+    }
+
     /// <summary>A slice with the button pressed, then one with it released.</summary>
     private static void Press(SimulationEngine engine, int button)
     {
@@ -154,6 +291,14 @@ public sealed class SimulationEngineAllocationTests
         engine.Advance(10_000);
         _ = engine.Read(Hole(1, "b22"));
         _ = engine.StateFingerprint();
+        // The pins in conflict, as the logic loop takes them for each snapshot: both sides of the short at each edge.
+        Span<bool> conflicts = stackalloc bool[1];
+        for (var part = HeldLow; part <= Shorted; part++)
+        {
+            _ = engine.TakePinConflicts(part, conflicts);
+            _ = engine.IsInConflict(part, 1);
+            _ = engine.ConflictNanoseconds(part, 1);
+        }
         var shorts = 0;
         foreach (var report in engine.Reports)
         {

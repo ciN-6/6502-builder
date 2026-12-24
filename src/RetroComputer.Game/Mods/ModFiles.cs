@@ -65,6 +65,19 @@ internal sealed class PartFile
     public ContentFile? Content { get; init; }
 
     public SocketFile? Socket { get; init; }
+
+    /// <summary>What it is when it is a supply.</summary>
+    public SupplyFile? Supply { get; init; }
+}
+
+/// <summary>A supply: a name, the most current it stands and the current it carries shorted.</summary>
+internal sealed class SupplyFile
+{
+    public required string NameKey { get; init; }
+
+    public required double MaxAmperes { get; init; }
+
+    public required double ShortCircuitAmperes { get; init; }
 }
 
 internal sealed class SocketFile
@@ -214,6 +227,9 @@ internal sealed class GradeFile
 
     /// <summary>The hole groups of the part at this grade, replacing its own.</summary>
     public List<HoleGroupFile>? HoleGroups { get; init; }
+
+    /// <summary>What the part is at this grade when it is a supply.</summary>
+    public SupplyFile? Supply { get; init; }
 }
 
 /// <summary>

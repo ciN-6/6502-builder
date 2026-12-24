@@ -19,3 +19,11 @@ must be switched on: the power LED of the board lights up while it powers the bu
 Every chip that needs power takes it from these rails: the processor on [VDD](pin:core.w65c02s/8) and
 [VSS](pin:core.w65c02s/21), the memory on [VCC](pin:core.at28c256/28) and [GND](pin:core.at28c256/14). A chip
 whose power is not wired does not work, and its outputs let go.
+
+## What burns it
+
+The module is rated 1 A. Joining its +5V pin, directly or through a rail, to the ground of a supply (its own GND pin
+included, or the **−** rails of a powered [breadboard](part:core.breadboard)) short-circuits it: it carries 3 A and
+**burns out after half a second**, whichever supply it is wired against; both burn when both hold the line. Meanwhile
+the chips on that line lose their power. A burnt module drives nothing and its LED goes out; it counts as burnt out, so
+it is marked and lost when you remove it.

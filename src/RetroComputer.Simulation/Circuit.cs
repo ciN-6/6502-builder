@@ -64,6 +64,15 @@ public sealed class Circuit
 /// The numbers of its elements that burnt out (<see cref="PartData.ElementCount"/>); none by default. A part that stays in
 /// place also keeps those that burnt while the engine ran.
 /// </param>
+/// <param name="Burnt">
+/// Whether the part burnt out as a whole: a chip from heat (<see cref="SimulationEngine.Heat"/>) or a supply from a short circuit. Inert from the start, a chip with all its outputs at <c>Z</c>, a supply holding and driving nothing. False by
+/// default. A part that stays in place also keeps having burnt while the engine ran.
+/// </param>
+/// <param name="Damage">
+/// The step of damage the chip reached from heat, 0 (healthy) to <see cref="ChipDamage.Steps"/> (<see cref="SimulationEngine.Damage"/>):
+/// some of the levels its outputs take come out inverted from the start. 0 by default. A part that stays in place keeps the
+/// highest of this and what it reached while the engine ran.
+/// </param>
 public sealed record CircuitPart(
     int Id,
     PartData Data,
@@ -72,7 +81,9 @@ public sealed record CircuitPart(
     GradeData? Grade = null,
     IReadOnlyList<int>? Controls = null,
     ReadOnlyMemory<byte> Content = default,
-    IReadOnlyList<int>? BurntElements = null);
+    IReadOnlyList<int>? BurntElements = null,
+    bool Burnt = false,
+    int Damage = 0);
 
 /// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
 /// <param name="Pin">The pin's number, from 1.</param>

@@ -24,3 +24,12 @@ short-circuits the supply, on either grade. The powered breadboard goes on sale 
 by which time you will have wired a supply by hand.
 
 Both count as a breadboard wherever a tech asks for one.
+
+## What burns the supply
+
+The supply of the powered breadboard is rated 1 A. Joining one of its **+** rails to a **−** rail of the same board, or
+to the ground of another supply such as a [power module](part:core.power-module), short-circuits it: it then carries
+3 A, and **burns out after half a second**. Meanwhile the chips on those rails lose their power, and none of them is
+damaged. A burnt supply holds its rails at nothing any more: the board is an ordinary breadboard, still wired inside
+as before, which a power module can power. It still counts as burnt out: it is marked, and lost when you remove it.
+Two powered breadboards joined **+** to **+** and **−** to **−** are fine.

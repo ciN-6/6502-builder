@@ -103,6 +103,9 @@ bus while the processor puts `$42` there. Where the two bytes differ, one chip p
 and the Arduino reads anything. The cure is for the EEPROM to keep quiet when the address is not for it. A15 is 1 for
 the program and 0 at `$6000`.
 
+The pins in conflict flash red. A short circuit that is over in a blink, like this one, harms nothing. A chip whose
+conflict lasts heats up, turns red, cracks, makes errors, then burns out; the damage is permanent.
+
 ## Decode the address
 
 A15 is the top bit of the address. Nobody flips it: it follows the address. This one wire cuts the addresses in two

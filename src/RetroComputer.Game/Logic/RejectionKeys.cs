@@ -125,6 +125,9 @@ public static class RejectionKeys
     /// <summary>The chip has no non-volatile memory for the programmer to write: <c>{part}</c> (name key).</summary>
     public const string ChipNotProgrammable = "core.rejected.chip-not-programmable";
 
+    /// <summary>The chip burnt out, so the programmer takes it no more and the program it held is lost: <c>{part}</c> (name key).</summary>
+    public const string ChipBurnt = "core.rejected.chip-burnt";
+
     /// <summary>The chip's package does not fit the socket: <c>{part}</c> (name key).</summary>
     public const string ChipDoesNotFit = "core.rejected.chip-does-not-fit";
 
@@ -139,6 +142,6 @@ public static class RejectionKeys
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, OutsideEditorImage,
         CableWrongPlugCount, CableEndMixed, CableEndStraddles, CableEndNotARow,
-        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipDoesNotFit, NoAssembler,
+        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipBurnt, ChipDoesNotFit, NoAssembler,
     ];
 }

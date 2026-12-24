@@ -56,6 +56,14 @@ internal sealed class CircuitBuilder
         return id;
     }
 
+    /// <summary>Plants a part's pins in the named holes of a board, pin 1 first, and returns its id.</summary>
+    public int AddPlanted(PartData data, IChip? chip, int board, IReadOnlyList<string> holes)
+    {
+        var id = _nextId++;
+        _parts.Add(new CircuitPart(id, data, chip, [.. holes.Select((hole, index) => new PlantedPin(index + 1, board, hole))]));
+        return id;
+    }
+
     /// <summary>Plants a part with two leads and no chip, such as a resistor, from one hole to another, and returns its id.</summary>
     public int AddLeads(PartData data, int board, string first, string second)
     {
@@ -79,6 +87,26 @@ internal sealed class CircuitBuilder
         _wires.Add(new CircuitWire(id, from, to));
         return id;
     }
+
+    /// <summary>Gives a part placed the damage step it comes into the circuit with.</summary>
+    public void Damage(int id, int step)
+    {
+        var index = _parts.FindIndex(part => part.Id == id);
+        _parts[index] = _parts[index] with { Damage = step };
+    }
+
+    /// <summary>Gives a part placed as burnt out: a supply or a chip that burnt in an earlier run, as the rules layer's build tells it.</summary>
+    public void Burn(int id)
+    {
+        var index = _parts.FindIndex(part => part.Id == id);
+        _parts[index] = _parts[index] with { Burnt = true };
+    }
+
+    /// <summary>Adds a powered breadboard (<c>core.breadboard</c> at its <c>powered</c> grade) and returns its id.</summary>
+    public int AddPoweredBreadboard() => AddBoard(Breadboard.Data, Breadboard.Data.Grade(Breadboard.PoweredGradeId)!);
+
+    /// <summary>Adds a power module and returns its id: its pin 1 is +5 V and its pin 2 ground.</summary>
+    public int AddPowerModule() => AddModule(PowerModule.Data, new PowerModule());
 
     /// <summary>Takes a wire out.</summary>
     public void RemoveWire(int id) => _wires.RemoveAll(wire => wire.Id == id);

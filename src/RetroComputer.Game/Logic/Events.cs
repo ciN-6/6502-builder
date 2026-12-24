@@ -53,7 +53,23 @@ public sealed record ShortCircuit(long Time, int PlacedId, int Pin, string? Hole
 /// <param name="Element">The number of the element in the part (<see cref="PartData.ElementCount"/>).</param>
 /// <param name="ElementNameKey">The key of the element's translated name, such as a backlight's; <see langword="null"/> when the part's name says enough.</param>
 /// <param name="Name">The part's Name, raw, beside its model's <paramref name="PartNameKey"/>; <see langword="null"/> when it has none.</param>
-public sealed record PartBurntOut(long Time, int PlacedId, string PartId, string PartNameKey, int Element, string? ElementNameKey, string? Name = null) : GameEvent;
+/// <param name="Cause">Why: too much current through an element, or a short circuit that heated a chip to 100 %.</param>
+public sealed record PartBurntOut(
+    long Time, int PlacedId, string PartId, string PartNameKey, int Element, string? ElementNameKey, string? Name = null,
+    BurnOutCause Cause = BurnOutCause.Overcurrent) : GameEvent;
+
+/// <summary>Why a part burnt out.</summary>
+public enum BurnOutCause
+{
+    /// <summary>An element carried more current than its limit allows for too long.</summary>
+    Overcurrent,
+
+    /// <summary>A chip in conflict with another driver, or a rail, reached 100 % of Heat: the whole chip burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.WholeBurnElement"/>).</summary>
+    ShortCircuit,
+
+    /// <summary>A supply carried its short-circuit current for too long: the whole part burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.WholeBurnElement"/>), and <see cref="PartBurntOut.ElementNameKey"/> is the supply's name.</summary>
+    SupplyShortCircuit,
+}
 
 /// <summary>
 /// The simulation fell behind the simulation speed asked for: the time it could not catch up is dropped.

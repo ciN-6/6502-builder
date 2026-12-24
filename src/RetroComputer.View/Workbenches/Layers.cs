@@ -123,6 +123,7 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     private double _seconds;
     private WorkbenchLayout _layout = WorkbenchLayout.Empty;
     private VisualsPainter _painter = new(new ViewLog());
+    private readonly ShortCircuitFlashes _flashes = new();
 
     /// <summary>The view's log, where a part's drawing that throws is written.</summary>
     public ViewLog Log
@@ -148,7 +149,17 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     } = 1;
 
     /// <summary>Whether the layer is drawn again at each frame: a part with a reading is shown, or a part's smoke is under way.</summary>
-    public bool IsAnimated => _painter.IsAnimated;
+    public bool IsAnimated => _painter.IsAnimated || _flashes.IsAnimated;
+
+    /// <summary>How long a red flash lasts, in seconds of the view's clock; the game's value unless a test asks for another.</summary>
+    public double FlashSeconds
+    {
+        get => _flashes.Duration;
+        set => _flashes.Duration = value;
+    }
+
+    /// <summary>Whether a red flash of a short circuit is under way.</summary>
+    public bool IsFlashing => _flashes.IsAnimated;
 
     /// <summary>The time of the view's clock, in seconds: what the real time of the frames adds up to.</summary>
     public double Seconds => _seconds;
@@ -161,6 +172,7 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
             _layout = WorkbenchLayout.Of(snapshot.Topology);
         }
         _painter.Take(snapshot, _layout);
+        _flashes.Take(snapshot, _layout, _seconds);
         InvalidateVisual();
     }
 
@@ -175,12 +187,16 @@ public sealed class ElectricalStateLayer : WorkbenchLayer
     public void Advance(TimeSpan elapsed)
     {
         _seconds += elapsed.TotalSeconds;
-        if (_painter.IsAnimated)
+        if (_painter.IsAnimated || _flashes.IsAnimated)
             InvalidateVisual();
     }
 
-    protected override void Draw(DrawingContext context) =>
-        _painter.Draw(new DrawingContextPainter(context, Localizer, Fonts.Workbench), _seconds, Zoom * WorkbenchViewModel.PixelsPerMil);
+    protected override void Draw(DrawingContext context)
+    {
+        var painter = new DrawingContextPainter(context, Localizer, Fonts.Workbench);
+        _painter.Draw(painter, _seconds, Zoom * WorkbenchViewModel.PixelsPerMil);
+        _flashes.Draw(painter, _seconds);
+    }
 }
 
 /// <summary>The placement preview, if any. Drawn again only when what it shows changes.</summary>
