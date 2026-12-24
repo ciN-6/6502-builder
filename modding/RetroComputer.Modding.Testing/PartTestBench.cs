@@ -255,6 +255,8 @@ public sealed class PartTestBench
     {
         var placed = _parts[part.Index];
         placed.CheckPin(pin);
+        if (!placed.Data.HasLeg(pin))
+            throw new ArgumentException($"Pin {pin} of '{placed.Data.Id}' has no leg to wire.", nameof(pin));
         var state = _nets[net.Index];
         if (placed.NetOfPin[pin - 1] != Unwired)
             throw new InvalidOperationException($"Pin {pin} of '{placed.Data.Id}' is already wired.");

@@ -13,7 +13,7 @@ namespace RetroComputer.Presentation.Panels;
 /// <param name="Name">Its name.</param>
 /// <param name="Price">The price of its lowest grade, written for the language.</param>
 /// <param name="Pinout">The pinout figure, as a document of one figure; <see langword="null"/> for a part that has none (not a DIP part, or no mod declares the kind).</param>
-/// <param name="Pins">Its pins, in the order of their numbers.</param>
+/// <param name="Pins">Its pins that have a leg, in the order of their numbers.</param>
 /// <param name="Grades">Its grades, from the lowest; empty for a part with only the standard one.</param>
 public sealed record DatasheetGenerated(
     string PartId, string Name, string Price, ExplanationDocument? Pinout, IReadOnlyList<DatasheetPin> Pins, IReadOnlyList<DatasheetGrade> Grades)
@@ -44,6 +44,7 @@ public sealed record DatasheetGenerated(
         ArgumentNullException.ThrowIfNull(context);
         var localizer = context.Localizer;
         var pins = part.Pins
+            .Where(pin => part.HasLeg(pin.Number))
             .OrderBy(pin => pin.Number)
             .Select(pin => new DatasheetPin(pin.Number, pin.Name, pin.Kind, localizer[DirectionKey(pin.Kind)]))
             .ToList();

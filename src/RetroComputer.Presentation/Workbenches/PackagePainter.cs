@@ -222,9 +222,12 @@ public static class PackagePainter
     private static bool Dip(IPainter painter, PartData data, DipPackage dip, PaintRectangle body, bool marked, string? name, double zoom)
     {
         var rows = dip.Width.RowSpacingMils();
-        foreach (var pin in painter.Pins)
+        for (var number = 1; number <= painter.Pins.Count; number++)
         {
+            if (!dip.HasLeg(number))
+                continue;
             // Each leg runs from the body's edge into its hole.
+            var pin = painter.Pins[number - 1];
             var bottom = pin.Y > -rows / 2.0;
             var legTop = bottom ? body.Bottom - 5 : pin.Y - 14;
             var legBottom = bottom ? pin.Y + 14 : body.Y + 5;

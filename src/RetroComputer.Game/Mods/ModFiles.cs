@@ -160,6 +160,9 @@ internal sealed class PackageFile
 
     public string? Width { get; init; }
 
+    /// <summary>For a DIP that lacks some legs, the pins that have one.</summary>
+    public List<int>? Legs { get; init; }
+
     /// <summary>For two leads, how many pin pitches apart they reach at most.</summary>
     public int? MaxSpan { get; init; }
 
@@ -208,6 +211,9 @@ internal sealed class PinFile
 
     /// <summary>For an output, its internal resistance; 0, the default, for a perfect one.</summary>
     public double OutputOhms { get; init; }
+
+    /// <summary>For an output, how long its edges last; 0, the default, when the part says nothing of it.</summary>
+    public double EdgeNanoseconds { get; init; }
 }
 
 internal sealed class GradeFile

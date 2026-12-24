@@ -23,7 +23,8 @@ public static class ShapeFingerprint
         var shape = new StringBuilder();
         shape.Append(part.Package switch
         {
-            DipPackage dip => string.Create(CultureInfo.InvariantCulture, $"dip {dip.PinCount} {dip.Width}"),
+            DipPackage dip => string.Create(CultureInfo.InvariantCulture, $"dip {dip.PinCount} {dip.Width}")
+                + (dip.Legs is { } legs ? $" legs {string.Join(' ', legs)}" : ""),
             PinPatternPackage pattern => string.Create(CultureInfo.InvariantCulture, $"PinPatternPackage {pattern.PinCount} {string.Join(' ', pattern.Offsets.Select(offset => $"{offset.X},{offset.Y}"))} {pattern.Body}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{part.Package.GetType().Name} {part.Package.PinCount}"),
         });

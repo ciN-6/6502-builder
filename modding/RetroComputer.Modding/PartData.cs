@@ -83,6 +83,14 @@ public sealed class PartData
         if (package.PinCount != pins.Count)
             throw new ArgumentException($"The package of '{id}' has {package.PinCount} pins, the part {pins.Count}.", nameof(package));
 
+        foreach (var pin in pins)
+        {
+            if (!(pin.EdgeNanoseconds >= 0) || !double.IsFinite(pin.EdgeNanoseconds))
+                throw new ArgumentException($"The edges of the pin {pin.Number} of '{id}' last {pin.EdgeNanoseconds} ns: 0 or more, and finite.", nameof(pins));
+            if (package is DipPackage dip && !dip.HasLeg(pin.Number) && pin.Kind != PinKind.NotConnected)
+                throw new ArgumentException($"The pin {pin.Number} of '{id}' has no leg, so it is not connected.", nameof(pins));
+        }
+
         HasImplicitGrade = grades is not { Count: > 0 };
         grades = HasImplicitGrade ? [new GradeData(StandardGradeId, StandardGradeNameKey, price)] : grades!;
         controls ??= [];
@@ -154,6 +162,9 @@ public sealed class PartData
 
     /// <summary>The package.</summary>
     public Package Package { get; }
+
+    /// <summary>Whether a pin, by its number from 1, has a leg: every pin, but those a DIP lacks (<see cref="DipPackage.Legs"/>).</summary>
+    public bool HasLeg(int pin) => Package is not DipPackage dip || dip.HasLeg(pin);
 
     /// <summary>The price of the part's first grade.</summary>
     public Money Price { get; }
@@ -420,6 +431,13 @@ public sealed record PinData(int Number, string Name, PinKind Kind)
     /// one that no load moves, such as a supply's.
     /// </summary>
     public double OutputOhms { get; init; }
+
+    /// <summary>
+    /// For an output, how long one of its edges lasts, rising or falling, in nanoseconds: what a part that shows the signal or
+    /// works out what a long wire does to it reads. 0, the default, when the part says nothing of it. The levels and the
+    /// times of the simulation do not change with it.
+    /// </summary>
+    public double EdgeNanoseconds { get; init; }
 }
 
 /// <summary>What a pin does electrically.</summary>

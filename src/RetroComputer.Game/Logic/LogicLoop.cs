@@ -884,7 +884,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var holes = new HashSet<(int, string)>();
         foreach (var pin in pins)
         {
-            if (pin.Pin < 1 || pin.Pin > data.Pins.Count)
+            if (pin.Pin < 1 || pin.Pin > data.Pins.Count || !data.HasLeg(pin.Pin))
             {
                 Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", pin.Pin));
                 return false;
@@ -1514,7 +1514,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.NoSuchPart, EventArgument.Integer("id", end.PartId));
             return false;
         }
-        if (end.Pin > registered.Data.Pins.Count)
+        if (end.Pin > registered.Data.Pins.Count || !registered.Data.HasLeg(end.Pin))
         {
             Reject(command, RejectionKeys.NoSuchPin, EventArgument.Integer("pin", end.Pin));
             return false;
