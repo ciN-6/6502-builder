@@ -68,6 +68,8 @@ internal sealed class PartFile
 
     /// <summary>What it is when it is a supply.</summary>
     public SupplyFile? Supply { get; init; }
+
+    public List<ProbeFile>? Probes { get; init; }
 }
 
 /// <summary>A supply: a name, the most current it stands and the current it carries shorted.</summary>
@@ -201,6 +203,18 @@ internal sealed class HeaderFile
     public required string Direction { get; init; }
 
     public required List<int> Pins { get; init; }
+}
+
+internal sealed class ProbeFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    /// <summary>The number of the pin that is its tip.</summary>
+    public required int Tip { get; init; }
+
+    public required int Ground { get; init; }
 }
 
 internal sealed class PinFile

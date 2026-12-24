@@ -79,6 +79,19 @@ public interface IChipContext
     /// <exception cref="ArgumentOutOfRangeException">The part has no such control.</exception>
     int Control(int index) => throw new ArgumentOutOfRangeException(nameof(index), index, "This context has no controls.");
 
+    /// <summary>
+    /// How far apart the two ends of a probe are planted, in thousandths of an inch, straight across the workbench; −1 while an
+    /// end is planted nowhere. 0 where nothing places them.
+    /// </summary>
+    /// <param name="probe">The probe's index, in the order the part's data declares them.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such probe.</exception>
+    double ProbeSpanMils(int probe) => 0;
+
+    /// <summary>Whether the ground end of a probe is on a net held at 0 now; false while it is planted nowhere.</summary>
+    /// <param name="probe">The probe's index, in the order the part's data declares them.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such probe.</exception>
+    bool ProbeIsGrounded(int probe) => false;
+
     /// <summary>The grade the part is placed at, or <see langword="null"/> for a part without grades.</summary>
     GradeData? Grade => null;
 

@@ -341,7 +341,7 @@ public sealed class DataFolder
                 var pins = (part.Pins ?? []).Select(pin => new PlantedPin(pin.Pin, pin.Holder, pin.Hole)).ToList();
                 foreach (var pin in pins)
                 {
-                    if (pin.Pin < 1 || pin.Pin > data.Pins.Count || !HasHole(build, registry, pin.HolderId, pin.Hole))
+                    if (pin.Pin < 1 || pin.Pin > data.Pins.Count)
                         throw Unreadable(path);
                 }
                 if (part.Socket is not null && (pins.Count > 0 || data.Content is null))
@@ -372,6 +372,9 @@ public sealed class DataFolder
                     build.SetSource(part.Id, new ChipSource(part.Source, part.SourceOutOfDate ?? false));
                 }
             }
+            // A pin may be in a hole of a part saved after its own, such as a probe's in a breadboard placed after the instrument.
+            if (build.Parts.SelectMany(part => part.PlantedPins).Any(pin => !HasHole(build, registry, pin.HolderId, pin.Hole)))
+                throw Unreadable(path);
             // A socket may hold a chip saved before it: each holds one chip at most, which fits it.
             var sockets = new HashSet<int>();
             foreach (var part in build.Parts)

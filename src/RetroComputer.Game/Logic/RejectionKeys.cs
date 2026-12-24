@@ -134,6 +134,15 @@ public static class RejectionKeys
     /// <summary>No part placed on the main build has an assembler to assemble the Editor's source with: no processor.</summary>
     public const string NoAssembler = "core.rejected.no-assembler";
 
+    /// <summary>The part has no probe of that number: <c>{part}</c> (name key).</summary>
+    public const string NoSuchProbe = "core.rejected.no-such-probe";
+
+    /// <summary>A probe's end goes into a hole, nowhere else.</summary>
+    public const string ProbeNotInHole = "core.rejected.probe-not-in-hole";
+
+    /// <summary>A pin that is an end of a probe takes no wire and is planted only as a probe.</summary>
+    public const string ProbePin = "core.rejected.probe-pin";
+
     /// <summary>Every key above.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -142,6 +151,6 @@ public static class RejectionKeys
         NoSuchControlValue, NoCareer, NoSuchCareer, SaveNewer, SaveUnreadable, SaveUnknownPart, SaveChangedPart,
         NoSuchTech, PartNotAvailable, GradeNotAvailable, QuantityOutOfRange, MoneyNotPositive, OutsideEditorImage,
         CableWrongPlugCount, CableEndMixed, CableEndStraddles, CableEndNotARow,
-        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipBurnt, ChipDoesNotFit, NoAssembler,
+        NoSocket, SocketEmpty, SocketOccupied, ChipNotProgrammable, ChipBurnt, ChipDoesNotFit, NoAssembler, NoSuchProbe, ProbeNotInHole, ProbePin,
     ];
 }

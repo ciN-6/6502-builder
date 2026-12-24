@@ -58,10 +58,14 @@ public class ReferenceBuildBenchmark
     [Params(ReferenceBuildRig.Assembly, ReferenceBuildRig.RamForStack)]
     public string Build { get; set; } = null!;
 
+    /// <summary>Whether an oscilloscope listens on two probes.</summary>
+    [Params(false, true)]
+    public bool Probed { get; set; }
+
     [GlobalSetup]
     public void Setup()
     {
-        _rig = new ReferenceBuildRig(Build);
+        _rig = new ReferenceBuildRig(Build, Probed);
         if (!_rig.RanItsProgram)
             throw new InvalidOperationException($"The reference build {Build} did not succeed its validation while warming up: it is not running its program.");
     }

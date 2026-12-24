@@ -1,4 +1,5 @@
 using RetroComputer.Game.Logic;
+using RetroComputer.Mods.Core;
 using RetroComputer.Testing.Shared;
 
 namespace RetroComputer.Allocation.Tests;
@@ -30,6 +31,40 @@ public sealed class ReferenceBuildRigTests
         using var rig = new ReferenceBuildRig(build);
 
         Assert.True(rig.RanItsProgram);
+    }
+
+    /// <summary>Probes only listen: the build does the same with them as without, and the oscilloscope captures meanwhile.</summary>
+    [Theory]
+    [InlineData(ReferenceBuildRig.Assembly)]
+    [InlineData(ReferenceBuildRig.RamForStack)]
+    public void Probes_planted_one_of_them_with_a_far_ground_leave_the_build_doing_the_same(string build)
+    {
+        using var bare = new ReferenceBuildRig(build);
+        using var probed = new ReferenceBuildRig(build, probed: true);
+        Assert.True(probed.RanItsProgram);
+
+        for (var frame = 0; frame < 10; frame++)
+        {
+            var (without, with) = (bare.Slice(snapshot: true)!, probed.Slice(snapshot: true)!);
+
+            foreach (var part in without.Topology.Parts)
+            {
+                var other = with.Topology.Parts.Single(each => each.Part.Id == part.Part.Id);
+                Assert.Equal(
+                    without.PartVisuals.Slice(part.VisualOffset, part.Data.VisualChannels.Count).ToArray(),
+                    with.PartVisuals.Slice(other.VisualOffset, other.Data.VisualChannels.Count).ToArray());
+                var size = part.Data.Reading?.Size ?? 0;
+                Assert.Equal(without.Readings.Slice(part.ReadingOffset, size).ToArray(), with.Readings.Slice(other.ReadingOffset, size).ToArray());
+            }
+        }
+
+        var last = probed.Slice(snapshot: true)!;
+        var scope = last.Topology.Parts.Single(part => part.Part.Id == ReferenceBuildRig.ScopeId);
+        double Read(string field) => last.Readings[scope.ReadingOffset + Oscilloscope.Reading.Offset(field)];
+        Assert.True(Read("capture") > 0);
+        Assert.Equal(1_000_000, Read("ch1-frequency"), 1.0);
+        Assert.Equal((1.0, 1.0), (Read("ch1-grounded"), Read("ch2-grounded")));
+        Assert.True(Read("ch2-span") > 787, $"{Read("ch2-span")} mils");
     }
 
     [Fact]

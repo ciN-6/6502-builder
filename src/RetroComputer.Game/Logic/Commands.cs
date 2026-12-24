@@ -116,6 +116,17 @@ public sealed record MoveWireEnd(long Id, int PlacedId, WireEndSide Side, WireEn
 /// <param name="PlacedId">Its id in the build.</param>
 public sealed record RemoveWire(long Id, int PlacedId) : Command(Id);
 
+/// <summary>
+/// Plants the two ends of one of a part's probes (<see cref="RetroComputer.Modding.PartData.Probes"/>), or takes them out:
+/// what is given is where each end is from now on. Holes only, free but for the probe's own; an end with none is unplugged.
+/// Applied whole or refused with nothing changed. It is a change to the build: an undo takes it back.
+/// </summary>
+/// <param name="PlacedId">The part's id in the build.</param>
+/// <param name="Probe">The probe's index, in the order the part's data declares them.</param>
+/// <param name="Tip">The hole of its tip; <see langword="null"/> to leave it unplugged.</param>
+/// <param name="Ground">The hole of its ground; <see langword="null"/> to leave it unplugged.</param>
+public sealed record PlaceProbe(long Id, int PlacedId, int Probe, CircuitPoint? Tip, CircuitPoint? Ground) : Command(Id);
+
 /// <summary>Switches the workbench's power on or off.</summary>
 /// <param name="On">On or off.</param>
 /// <param name="ReplaySameSeed">Switching on, take the seed of the last power-on again, to replay the same run; otherwise a new one.</param>

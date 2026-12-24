@@ -183,6 +183,13 @@ internal static class TestParts
     public static readonly PartData Processor = new(
         "test.processor", "test.part.processor", [], new BoardPackage(), new Money(100), assembler: new HexAssembler());
 
+    /// <summary>An instrument with two probes, its four ends the pins 1 to 4: tip and ground, twice.</summary>
+    public static readonly PartData Analyser = new(
+        "test.analyser", "test.part.analyser",
+        [new(1, "TIP1", PinKind.Passive), new(2, "GND1", PinKind.Passive), new(3, "TIP2", PinKind.Passive), new(4, "GND2", PinKind.Passive)],
+        new HeaderPackage(1000, 600, [new PinHeader(100, 500, HeaderDirection.Across, [1, 2, 3, 4])]), new Money(100),
+        probes: [new ProbeData("one", "test.probe.one", 1, 2), new ProbeData("two", "test.probe.two", 3, 4)]);
+
     public static PartRegistry Registry()
     {
         var registry = new PartRegistry();
@@ -209,6 +216,7 @@ internal static class TestParts
         registry.Register(Flag, () => new FlagChip());
         registry.Register(Gauge, () => new GaugeChip());
         registry.Register(Processor);
+        registry.Register(Analyser, () => new Tie(NetValue.Z));
         return registry;
     }
 
@@ -230,6 +238,7 @@ internal static class TestParts
         career.Inventory.Add(Resistor.Id, 2);
         career.Inventory.Add(Trimmer.Id, 3);
         career.Inventory.Add(Lights.Id, 2);
+        career.Inventory.Add(Analyser.Id, 1);
         return career;
     }
 }

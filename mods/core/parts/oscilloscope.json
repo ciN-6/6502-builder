@@ -1,0 +1,73 @@
+{
+  "id": "core.oscilloscope",
+  "nameKey": "core.part.oscilloscope",
+  "class": "RetroComputer.Mods.Core.OscilloscopePart",
+  "price": 100.00,
+  "equipment": true,
+  "package": {
+    "kind": "headers",
+    "widthMils": 4400,
+    "heightMils": 2600,
+    "headers": [
+      { "xMils": 300, "yMils": 2400, "direction": "across", "pins": [1] },
+      { "xMils": 700, "yMils": 2400, "direction": "across", "pins": [2] },
+      { "xMils": 1400, "yMils": 2400, "direction": "across", "pins": [3] },
+      { "xMils": 1800, "yMils": 2400, "direction": "across", "pins": [4] }
+    ]
+  },
+  "pins": [
+    { "name": "CH1", "kind": "passive" },
+    { "name": "GND1", "kind": "passive" },
+    { "name": "CH2", "kind": "passive" },
+    { "name": "GND2", "kind": "passive" }
+  ],
+  "probes": [
+    { "id": "ch1", "nameKey": "core.part.oscilloscope.probe-1", "tip": 1, "ground": 2 },
+    { "id": "ch2", "nameKey": "core.part.oscilloscope.probe-2", "tip": 3, "ground": 4 }
+  ],
+  "grades": [
+    { "id": "100-mhz", "nameKey": "core.part.oscilloscope.grade.100-mhz", "price": 100.00, "quantities": [ { "id": "bandwidth", "value": 100, "unit": "MHz" } ] },
+    { "id": "200-mhz", "nameKey": "core.part.oscilloscope.grade.200-mhz", "price": 250.00, "quantities": [ { "id": "bandwidth", "value": 200, "unit": "MHz" } ] }
+  ],
+  "controls": [
+    {"id": "timebase", "nameKey": "core.part.oscilloscope.timebase", "kind": "selector", "positions": ["core.part.oscilloscope.timebase.1ns", "core.part.oscilloscope.timebase.2ns", "core.part.oscilloscope.timebase.5ns", "core.part.oscilloscope.timebase.10ns", "core.part.oscilloscope.timebase.20ns", "core.part.oscilloscope.timebase.50ns", "core.part.oscilloscope.timebase.100ns", "core.part.oscilloscope.timebase.200ns", "core.part.oscilloscope.timebase.500ns", "core.part.oscilloscope.timebase.1us", "core.part.oscilloscope.timebase.2us", "core.part.oscilloscope.timebase.5us", "core.part.oscilloscope.timebase.10us", "core.part.oscilloscope.timebase.20us", "core.part.oscilloscope.timebase.50us", "core.part.oscilloscope.timebase.100us", "core.part.oscilloscope.timebase.200us", "core.part.oscilloscope.timebase.500us", "core.part.oscilloscope.timebase.1ms", "core.part.oscilloscope.timebase.2ms", "core.part.oscilloscope.timebase.5ms"], "initial": 18, "bounds": {"x": 2850, "y": 260, "width": 650, "height": 320}},
+    {"id": "ch1-scale", "nameKey": "core.part.oscilloscope.ch1-scale", "kind": "selector", "positions": ["core.part.oscilloscope.scale.500mv", "core.part.oscilloscope.scale.1v", "core.part.oscilloscope.scale.2v", "core.part.oscilloscope.scale.5v"], "initial": 2, "bounds": {"x": 2850, "y": 820, "width": 650, "height": 320}},
+    {"id": "ch2-scale", "nameKey": "core.part.oscilloscope.ch2-scale", "kind": "selector", "positions": ["core.part.oscilloscope.scale.500mv", "core.part.oscilloscope.scale.1v", "core.part.oscilloscope.scale.2v", "core.part.oscilloscope.scale.5v"], "initial": 2, "bounds": {"x": 3600, "y": 820, "width": 650, "height": 320}},
+    {"id": "trigger-source", "nameKey": "core.part.oscilloscope.trigger-source", "kind": "selector", "positions": ["core.part.oscilloscope.trigger-source.ch1", "core.part.oscilloscope.trigger-source.ch2"], "initial": 0, "bounds": {"x": 2850, "y": 1380, "width": 650, "height": 320}},
+    {"id": "trigger-edge", "nameKey": "core.part.oscilloscope.trigger-edge", "kind": "selector", "positions": ["core.part.oscilloscope.trigger-edge.rising", "core.part.oscilloscope.trigger-edge.falling"], "initial": 0, "bounds": {"x": 3600, "y": 1380, "width": 650, "height": 320}},
+    {"id": "trigger-mode", "nameKey": "core.part.oscilloscope.trigger-mode", "kind": "selector", "positions": ["core.part.oscilloscope.trigger-mode.auto", "core.part.oscilloscope.trigger-mode.normal", "core.part.oscilloscope.trigger-mode.single"], "initial": 0, "bounds": {"x": 2850, "y": 1940, "width": 650, "height": 320}},
+    {"id": "ch1-position", "nameKey": "core.part.oscilloscope.ch1-position", "kind": "knob", "knobPositions": 81, "initial": 45},
+    {"id": "ch2-position", "nameKey": "core.part.oscilloscope.ch2-position", "kind": "knob", "knobPositions": 81, "initial": 10},
+    {"id": "trigger-level", "nameKey": "core.part.oscilloscope.trigger-level", "kind": "knob", "knobPositions": 101, "initial": 50, "bounds": {"x": 3600, "y": 1940, "width": 650, "height": 320}},
+    {"id": "trigger-position", "nameKey": "core.part.oscilloscope.trigger-position", "kind": "knob", "knobPositions": 101, "initial": 20},
+    {"id": "arm", "nameKey": "core.part.oscilloscope.arm", "kind": "push-button", "bounds": {"x": 3600, "y": 260, "width": 650, "height": 320}}
+  ],
+  "reading": [
+    {"id": "capture", "kind": "number", "length": 1},
+    {"id": "state", "kind": "number", "length": 1},
+    {"id": "column-ns", "kind": "number", "length": 1},
+    {"id": "trigger-column", "kind": "number", "length": 1},
+    {"id": "ch1-min", "kind": "number", "length": 500},
+    {"id": "ch1-max", "kind": "number", "length": 500},
+    {"id": "ch1-frequency", "kind": "number", "length": 1},
+    {"id": "ch1-rise", "kind": "number", "length": 1},
+    {"id": "ch1-highest", "kind": "number", "length": 1},
+    {"id": "ch1-lowest", "kind": "number", "length": 1},
+    {"id": "ch1-rises", "kind": "number", "length": 1},
+    {"id": "ch1-period", "kind": "number", "length": 1},
+    {"id": "ch1-dip", "kind": "number", "length": 1},
+    {"id": "ch1-span", "kind": "number", "length": 1},
+    {"id": "ch1-grounded", "kind": "number", "length": 1},
+    {"id": "ch2-min", "kind": "number", "length": 500},
+    {"id": "ch2-max", "kind": "number", "length": 500},
+    {"id": "ch2-frequency", "kind": "number", "length": 1},
+    {"id": "ch2-rise", "kind": "number", "length": 1},
+    {"id": "ch2-highest", "kind": "number", "length": 1},
+    {"id": "ch2-lowest", "kind": "number", "length": 1},
+    {"id": "ch2-rises", "kind": "number", "length": 1},
+    {"id": "ch2-period", "kind": "number", "length": 1},
+    {"id": "ch2-dip", "kind": "number", "length": 1},
+    {"id": "ch2-span", "kind": "number", "length": 1},
+    {"id": "ch2-grounded", "kind": "number", "length": 1}
+  ]
+}

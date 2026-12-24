@@ -67,6 +67,9 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
     /// <summary>The cable's end being moved, while it is.</summary>
     private EndGesture? _end;
+
+    /// <summary>The probe's end held, while it is.</summary>
+    private ProbeGesture? _probe;
     private long _topologyVersion = -1;
     private Topology _topology = null!;
     private PaintPoint? _tracedAt;
@@ -207,6 +210,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             _bend = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == bend.Wire.Wire.Wire.Id) is { } wire ? bend with { Wire = wire } : null;
         if (_end is { } end)
             _end = Layout.Wires.FirstOrDefault(wire => wire.Wire.Wire.Id == end.Wire.Wire.Wire.Id) is { } cable ? end with { Wire = cable } : null;
+        if (_probe is { } probe)
+            _probe = Layout.Part(probe.Part.Part.Part.Id) is { } held ? probe with { Part = held } : null;
         RefreshPreview();
         RefreshNetTrace();
     }
@@ -927,7 +932,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             return;
         }
 
-        if (target is not { CanGo: true } || target.IsWherePartIs(placed))
+        if (target is not { CanGo: true } || target.IsWherePartIs(placed, move.Part.Part.Data.Probes.Count > 0))
             return;
         Send(id => new MovePart(id, placed.Id, target.Position, target.PlantedPins, target.Orientation));
     }
@@ -1092,6 +1097,106 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     /// </summary>
     private sealed record EndGesture(LaidWire Wire, WireEndSide Side, int Plug, Orientation Orientation, PaintPoint At, bool Dragged = false);
 
+    // ---- Planting a probe's end. ----
+
+    /// <summary>The probe's end held, once dragged, where it is now; <see langword="null"/> while none is.</summary>
+    [ObservableProperty]
+    public partial ProbeInHand? ProbeInHand { get; private set; }
+
+    /// <summary>Whether an end of a probe is held.</summary>
+    public bool IsMovingProbe => _probe is not null;
+
+    /// <summary>
+    /// The pointer pressed on the workbench with the hand empty: takes the end of a probe under it, the tip or the ground,
+    /// in its hole or resting on its instrument. Controls come first: the caller asks <see cref="PressControl"/> before.
+    /// </summary>
+    /// <returns>Whether an end was taken; otherwise the press is another gesture.</returns>
+    public bool GrabProbe(PaintPoint at)
+    {
+        _probe = null;
+        var best = WorkbenchLayout.ReachMils;
+        foreach (var part in Layout.Parts)
+        {
+            var probes = part.Part.Data.Probes;
+            for (var probe = 0; probe < probes.Count; probe++)
+            {
+                foreach (var isTip in (ReadOnlySpan<bool>)[true, false])
+                {
+                    var pin = isTip ? probes[probe].TipPin : probes[probe].GroundPin;
+                    var distance = Distance(part.Pins[pin - 1], at);
+                    if (distance > best)
+                        continue;
+                    best = distance;
+                    _probe = new ProbeGesture(part, probe, isTip, at);
+                }
+            }
+        }
+
+        return _probe is not null;
+    }
+
+    /// <summary>The probe's end held follows the pointer to <paramref name="at"/>.</summary>
+    public void DragProbeTo(PaintPoint at)
+    {
+        if (_probe is not { } probe)
+            return;
+        _probe = probe with { At = at, Dragged = true };
+        var hole = Layout.HoleAt(at);
+        var blocked = hole is not null && CircuitPoint.AtHole(hole.HolderId, hole.Name) != probe.Held && Layout.IsTaken(hole.HolderId, hole.Name);
+        ProbeInHand = new ProbeInHand(probe.Part.Part.Part.Id, probe.Probe, probe.IsTip, probe.Part.Pins[probe.Pin - 1], hole?.At ?? at, blocked);
+    }
+
+    /// <summary>
+    /// The probe's end let go at <paramref name="at"/>: one <see cref="PlaceProbe"/> plants it in the hole there, or unplugs it
+    /// where there is none; the logic thread refuses a taken hole. An end never dragged was clicked: its instrument is selected.
+    /// </summary>
+    public void DropProbe(PaintPoint at)
+    {
+        if (_probe is not { } probe)
+            return;
+        CancelProbe();
+        var placed = probe.Part.Part.Part;
+        if (!probe.Dragged)
+        {
+            Selected = new WorkbenchItem(placed.Id, IsWire: false);
+            return;
+        }
+
+        CircuitPoint? target = Layout.HoleAt(at) is { } hole ? CircuitPoint.AtHole(hole.HolderId, hole.Name) : null;
+        if (target == probe.Held)
+            return;
+        var data = probe.Part.Part.Data.Probes[probe.Probe];
+        var other = ProbeGesture.HoleOf(placed, probe.IsTip ? data.GroundPin : data.TipPin);
+        Send(id => new PlaceProbe(id, placed.Id, probe.Probe, probe.IsTip ? target : other, probe.IsTip ? other : target));
+    }
+
+    /// <summary>Escape or a right click while a probe's end is held: it stays where it was, and nothing is sent.</summary>
+    public void CancelProbe()
+    {
+        _probe = null;
+        ProbeInHand = null;
+    }
+
+    /// <summary>A probe's end held: the instrument, which probe and which of its ends, and where the pointer is.</summary>
+    private sealed record ProbeGesture(LaidPart Part, int Probe, bool IsTip, PaintPoint At, bool Dragged = false)
+    {
+        public int Pin => IsTip ? Part.Part.Data.Probes[Probe].TipPin : Part.Part.Data.Probes[Probe].GroundPin;
+
+        /// <summary>The hole the end is planted in, if it is.</summary>
+        public CircuitPoint? Held => HoleOf(Part.Part.Part, Pin);
+
+        public static CircuitPoint? HoleOf(PlacedPart part, int pin)
+        {
+            foreach (var planted in part.PlantedPins)
+            {
+                if (planted.Pin == pin)
+                    return CircuitPoint.AtHole(planted.HolderId, planted.Hole);
+            }
+
+            return null;
+        }
+    }
+
     // ---- Turning. ----
 
     /// <summary>
@@ -1186,7 +1291,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
 
         var orientation = part.Orientation.Turned(quarterTurns);
         var offsets = PackageGeometry.PinOffsets(data);
-        var planted = placed.PlantedPins.Count > 0;
+        // An instrument with probes lies on the workbench: what is planted of it are their ends, which stay where they are.
+        var planted = data.Probes.Count == 0 && placed.PlantedPins.Count > 0;
         // A part planted turns around the middle of its pins; one whose pins are not in a row, around the middle of the box that
         // holds them, which stays on the pin pitch's half steps.
         var local = !planted
@@ -1262,6 +1368,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             pins = PackageGeometry.PinOffsets(data);
             for (var i = 0; i < pins.Length; i++)
                 pins[i] = new PaintPoint(position.XMils, position.YMils) + orientation.Rotate(pins[i]);
+            // The ends of its probes stay in their holes.
+            if (data.Probes.Count > 0)
+            {
+                foreach (var pin in placed.PlantedPins)
+                    pins[pin.Pin - 1] = laid.Pins[pin.Pin - 1];
+            }
             foreach (var pin in planted ?? [])
                 pins[pin.Pin - 1] = Layout.PointOf(CircuitPoint.AtHole(pin.HolderId, pin.Hole)) ?? pins[pin.Pin - 1];
         }
@@ -1291,7 +1403,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         foreach (var part in Layout.Parts)
         {
             var placed = part.Part.Part;
-            if (placed.Id == carrierId)
+            // A probe's end planted in a board stays in its hole, and its instrument where it is.
+            if (placed.Id == carrierId || part.Part.Data.Probes.Count > 0)
                 continue;
             var held = placed.PlantedPins.Count(pin => pin.HolderId == carrierId);
             if (placed.Socket != carrierId && held == 0)
@@ -1337,9 +1450,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     private sealed record MoveTarget(
         WorkbenchPoint Position, IReadOnlyList<PlantedPin>? PlantedPins, Orientation Orientation, bool CanGo, PlacementPreview Preview)
     {
-        /// <summary>Whether it would land exactly where the part is: same position, same pins planted, same Orientation, out of any socket.</summary>
-        public bool IsWherePartIs(PlacedPart part) =>
-            part.Socket is null && part.Position == Position && part.Orientation == Orientation && part.PlantedPins.SequenceEqual(PlantedPins ?? []);
+        /// <summary>
+        /// Whether it would land exactly where the part is: same position, same pins planted, same Orientation, out of any socket.
+        /// The planted pins of a part with probes are their ends, which a move leaves alone.
+        /// </summary>
+        public bool IsWherePartIs(PlacedPart part, bool hasProbes) =>
+            part.Socket is null && part.Position == Position && part.Orientation == Orientation && (hasProbes || part.PlantedPins.SequenceEqual(PlantedPins ?? []));
     }
 
     /// <summary>How many degrees a knob turns for each pixel of the pointer's travel, whatever the Zoom.</summary>
@@ -1522,6 +1638,11 @@ public sealed partial class WorkbenchViewModel : ObservableObject
             CancelMove();
             return;
         }
+        if (_probe is not null)
+        {
+            CancelProbe();
+            return;
+        }
         Inventory.EmptyHand();
         Selected = null;
     }
@@ -1617,7 +1738,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject
     }
 
     /// <summary>Whether a part is being moved, a Bend or a cable's end dragged, or a wire started: what an undo cancels instead of undoing.</summary>
-    public bool IsGestureUnderway => _move is not null || _bend is not null || _end is not null || _firstEnd is not null;
+    public bool IsGestureUnderway => _move is not null || _bend is not null || _end is not null || _probe is not null || _firstEnd is not null;
 
     /// <summary>The player asks to redo the last change undone: a <see cref="Game.Logic.Redo"/> goes to the logic thread.</summary>
     public void Redo(bool buyMissing = false)
@@ -1659,6 +1780,15 @@ public sealed partial class WorkbenchViewModel : ObservableObject
         _ => MessageArgument.Raw(argument.Name, argument.Text),
     };
 }
+
+/// <summary>A probe's end held and dragged, in thousandths of an inch.</summary>
+/// <param name="PlacedId">The instrument's id in the build.</param>
+/// <param name="Probe">The probe's index, in the order the instrument's data declares them.</param>
+/// <param name="IsTip">Whether it is the tip; otherwise the ground.</param>
+/// <param name="From">Where the end was when taken.</param>
+/// <param name="At">Where it is now: the hole under the pointer, or the pointer.</param>
+/// <param name="IsBlocked">Whether the hole there is taken.</param>
+public sealed record ProbeInHand(int PlacedId, int Probe, bool IsTip, PaintPoint From, PaintPoint At, bool IsBlocked);
 
 /// <summary>What the workbench highlights for a reference hovered, in thousandths of an inch.</summary>
 /// <param name="Parts">The bounds of each part highlighted.</param>

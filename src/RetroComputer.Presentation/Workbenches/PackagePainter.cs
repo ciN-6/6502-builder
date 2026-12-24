@@ -57,7 +57,7 @@ public static class PackagePainter
             case ModulePackage: return Module(painter, data, body, marked, name, zoom);
             case TwoLeadPackage: TwoLeads(painter, painter.Pins); break;
             case PinPatternPackage: Pattern(painter, body); break;
-            case HeaderPackage headers: Headers(painter, headers, body); break;
+            case HeaderPackage headers: Headers(painter, data, headers, body); break;
             default: Holder(painter, data.HolesAt(painter.Grade?.Id), body); break;
         }
         return false;
@@ -285,17 +285,24 @@ public static class PackagePainter
     }
 
     /// <summary>An instrument's board, each header a black strip with a socket for each pin, where wires plug in.</summary>
-    private static void Headers(IPainter painter, HeaderPackage package, PaintRectangle body)
+    private static void Headers(IPainter painter, PartData data, HeaderPackage package, PaintRectangle body)
     {
         painter.Rectangle(body, InstrumentBody, new PaintStroke(Darker(InstrumentBody), 10), cornerRadius: 40);
         foreach (var header in package.Headers)
         {
+            // A probe's ends are no header: its drawing shows its socket, and its lead where the end is.
+            if (header.Pins.All(data.IsProbePin))
+                continue;
             var first = header.PinAt(0);
             var last = header.PinAt(header.Pins.Count - 1);
             painter.Rectangle(PaintRectangle.Between(first, last).Inflate(48), HeaderBody);
         }
-        foreach (var pin in painter.Pins)
-            painter.Rectangle(new PaintRectangle(pin.X - 22, pin.Y - 22, 44, 44), Darker(HeaderBody), new PaintStroke(Metal, 4));
+        for (var i = 0; i < painter.Pins.Count; i++)
+        {
+            var pin = painter.Pins[i];
+            if (!data.IsProbePin(i + 1))
+                painter.Rectangle(new PaintRectangle(pin.X - 22, pin.Y - 22, 44, 44), Darker(HeaderBody), new PaintStroke(Metal, 4));
+        }
     }
 
     private static void TwoLeads(IPainter painter, IReadOnlyList<PaintPoint> pins)

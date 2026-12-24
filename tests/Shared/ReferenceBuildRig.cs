@@ -52,8 +52,17 @@ internal sealed class ReferenceBuildRig : IDisposable
     private long _commandId;
     private int _wireId = RewiredId, _nextWireId = FirstNewWireId;
 
+    /// <summary>The oscilloscope <see cref="ReferenceBuildRig(string, bool)"/> plants its probes from, by its id in the build.</summary>
+    public const int ScopeId = 900_000;
+
+    private const string Oscilloscope = "core.oscilloscope";
+
     /// <param name="build"><see cref="Assembly"/> or <see cref="RamForStack"/>.</param>
-    public ReferenceBuildRig(string build = Assembly)
+    /// <param name="probed">
+    /// Whether an oscilloscope is added with both probes planted: CH1 on the clock with its ground beside it, CH2 on a line
+    /// of the CPU with its ground far off on the rail.
+    /// </param>
+    public ReferenceBuildRig(string build = Assembly, bool probed = false)
     {
         _build = build;
         var mods = Mods.Value;
@@ -73,8 +82,16 @@ internal sealed class ReferenceBuildRig : IDisposable
         File.Copy(Path.Combine(source, "career.json"), data.CareerFile(build));
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(build, "main"));
         Career = data.LoadCareer(build, registry);
+        if (probed)
+            Career.Inventory.Add(Oscilloscope, "100-mhz");
         Loop = new LogicLoop(registry, Career, _clock, () => 42, mods.Techs);
 
+        if (probed)
+        {
+            Loop.Send(new PlacePart(++_commandId, ScopeId, Oscilloscope, "100-mhz", new WorkbenchPoint(0, 6000), null));
+            Loop.Send(new PlaceProbe(++_commandId, ScopeId, 0, Hole("g42"), Hole("g40")));
+            Loop.Send(new PlaceProbe(++_commandId, ScopeId, 1, Hole("j18"), Hole("bn2")));
+        }
         Loop.Send(new SetPower(++_commandId, On: true));
         Slice();
         Loop.Send(new SetControl(++_commandId, Button, "press", 1));
@@ -140,6 +157,8 @@ internal sealed class ReferenceBuildRig : IDisposable
         Loop.RunSlice();
         ThrowIfRefused();
     }
+
+    private static CircuitPoint Hole(string name) => CircuitPoint.AtHole(Breadboard, name);
 
     private void ThrowIfRefused()
     {
