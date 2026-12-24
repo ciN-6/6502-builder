@@ -80,6 +80,13 @@ internal sealed class CircuitBuilder
         return id;
     }
 
+    /// <summary>Gives a part placed the damage step it comes into the circuit with.</summary>
+    public void Damage(int id, int step)
+    {
+        var index = _parts.FindIndex(part => part.Id == id);
+        _parts[index] = _parts[index] with { Damage = step };
+    }
+
     /// <summary>Takes a wire out.</summary>
     public void RemoveWire(int id) => _wires.RemoveAll(wire => wire.Id == id);
 

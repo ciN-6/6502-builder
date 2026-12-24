@@ -112,7 +112,8 @@ public sealed class ChipBurnOutViewTests : IDisposable
     {
         var data = new DataFolder(_folder);
         CopyReference(data, burnt, wires);
-        var logic = new SteppedLogic(data);
+        // A seed of the test's own: how fast the processor heats depends on the noise it powers up with.
+        var logic = new SteppedLogic(data, newSeed: () => 7);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;

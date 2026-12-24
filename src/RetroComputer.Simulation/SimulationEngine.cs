@@ -153,6 +153,7 @@ public sealed class SimulationEngine
                     slot.Burnt[element] = true;
                 if (part.Burnt && !slot.ChipBurnt)
                     slot.BurnChip();
+                slot.RaiseDamage(Math.Min(part.Damage, ChipDamage.Steps), tell: false);
                 kept.Add(slot);
                 slots[p] = slot;
             }
@@ -306,7 +307,10 @@ public sealed class SimulationEngine
                     if (_nextBurn <= Now)
                         BurnOutDue();
                     if (_nextHeat <= Now)
+                    {
+                        DamageDue();
                         BurnOneChip();
+                    }
                     Settle();
                     continue;
                 }
@@ -520,6 +524,11 @@ public sealed class SimulationEngine
             if (heat > 0)
                 hash = Mix(Mix(hash, (ulong)(uint)slot.Id << 32 | 0xFFFFFFFFUL), (ulong)BitConverter.DoubleToInt64Bits(heat));
         }
+        foreach (var slot in _heated)
+        {
+            if (slot.Damage > 0)
+                hash = Mix(Mix(hash, (ulong)(uint)slot.Id << 32 | 0xFFFFFFFEUL), (ulong)slot.Damage);
+        }
         return hash;
     }
 
@@ -616,9 +625,29 @@ public sealed class SimulationEngine
         foreach (var slot in _heated)
         {
             if (!slot.ChipBurnt)
-                _nextHeat = Math.Min(_nextHeat, slot.HeatBurnsAt);
+                _nextHeat = Math.Min(_nextHeat, Math.Min(slot.HeatBurnsAt, slot.NextDamageAt));
         }
     }
+
+    /// <summary>Takes every chip whose Heat reached its next step of damage at this instant up to it.</summary>
+    private void DamageDue()
+    {
+        foreach (var slot in _heated)
+        {
+            if (!slot.ChipBurnt && slot.NextDamageAt <= Now)
+                slot.DamageDue(Now);
+        }
+    }
+
+    internal void ChipDamaged(PartSlot slot, int step) =>
+        Report(new SimulationReport(SimulationReportKind.ChipDamaged, Now, slot.Id, 0, null, step));
+
+    /// <summary>
+    /// The step of damage a chip reached from heat, 0 (healthy) to <see cref="ChipDamage.Steps"/>: some of the levels its outputs
+    /// take come out inverted, drawn from the seed, at 1 % from the first step, 5 % from the second and 15 % from the third. It
+    /// only goes up, and stays when the Heat falls and the power is cut; 0 for a part that does not heat and for no part with that id.
+    /// </summary>
+    public int Damage(int partId) => _slotById.TryGetValue(partId, out var slot) ? slot.Damage : 0;
 
     /// <summary>
     /// Burns out one chip whose Heat reached 1 at this instant: drawn from the seed when several did. The nets settle after

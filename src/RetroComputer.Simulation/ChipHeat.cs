@@ -38,13 +38,39 @@ public static class ChipHeat
     }
 
     /// <summary>When a chip at <paramref name="heat"/> at <paramref name="now"/> burns out with <paramref name="pins"/> in conflict from now on.</summary>
-    public static long BurnsAt(double heat, int pins, long now)
+    public static long BurnsAt(double heat, int pins, long now) => ReachesAt(1, heat, pins, now);
+
+    /// <summary>
+    /// When a chip at <paramref name="heat"/> at <paramref name="now"/> reaches the Heat <paramref name="level"/> (from 0 to 1) with
+    /// <paramref name="pins"/> in conflict from now on; <see cref="Never"/> when it tends to less than that, or to it only.
+    /// </summary>
+    public static long ReachesAt(double level, double heat, int pins, long now)
     {
         var target = TargetPerPin * pins;
-        if (pins == 0 || target <= 1) return Never;
-        if (heat >= 1) return now;
+        if (pins == 0 || target <= level) return Never;
+        if (heat >= level) return now;
 
-        var left = Math.Max(0, Math.Ceiling(TimeConstantNanoseconds * Math.Log((target - heat) / (target - 1)) - Rounding));
+        var left = Math.Max(0, Math.Ceiling(TimeConstantNanoseconds * Math.Log((target - heat) / (target - level)) - Rounding));
         return left < Never - now ? now + (long)left : Never;
     }
+}
+
+/// <summary>
+/// What the Heat a chip reached leaves it with, the same for every chip, a mod's included: a step from 0 (healthy) to
+/// <see cref="Steps"/>, which only goes up, and at each step the share of the changes of level its outputs are given
+/// that come out inverted.
+/// </summary>
+public static class ChipDamage
+{
+    /// <summary>The highest step: the one a chip that survived a burn-out keeps.</summary>
+    public const int Steps = 3;
+
+    /// <summary>The Heat that makes a chip go up to a step: 25, 50 and 75 %.</summary>
+    public static double HeatOfStep(int step) => 0.25 * step;
+
+    /// <summary>The step a chip that reached <paramref name="heat"/> is at, 0 under 25 %.</summary>
+    public static int StepOf(double heat) => heat >= 0.75 ? 3 : heat >= 0.5 ? 2 : heat >= 0.25 ? 1 : 0;
+
+    /// <summary>The share of the changes of level that come out inverted at a step, in percent: 0, 1, 5 and 15.</summary>
+    public static int Percent(int step) => step switch { 1 => 1, 2 => 5, 3 => 15, _ => 0 };
 }

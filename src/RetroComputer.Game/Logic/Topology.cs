@@ -100,6 +100,12 @@ public sealed record TopologyPart(
     /// <summary>Whether the chip burnt out from heat: inert, drawn with the mark of a burnt part.</summary>
     public bool IsChipBurnt { get; init; }
 
+    /// <summary>
+    /// The step of damage the chip reached from heat, 0 (healthy) to 3, for the view to draw a crack that grows with it; it says
+    /// nothing in words. A chip burnt out has the burn mark in its place.
+    /// </summary>
+    public int DamageStep { get; init; }
+
     /// <summary>Whether the part counts as burnt out: one of its elements did, or the chip did.</summary>
     public bool IsBurnt => !BurntElements.IsEmpty || IsChipBurnt;
 }

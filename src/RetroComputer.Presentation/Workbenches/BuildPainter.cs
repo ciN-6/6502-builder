@@ -75,6 +75,9 @@ public sealed class BuildPainter(ViewLog log)
                 if (!replaced)
                     BurnOutPainter.DrawMark(workbench, part.Bounds);
             }
+            else if (part.Part.DamageStep > 0)
+                // A damaged chip shows its crack, which the mark of a burnt-out one replaces; its own drawing has none to give.
+                ChipCrackPainter.Draw(workbench, part.Bounds, part.Part.DamageStep);
 
             if (PinLabels.Has(part.Part))
                 PinLabels.Draw(workbench, data, part.Origin, part.Pins, part.Orientation, zoom);

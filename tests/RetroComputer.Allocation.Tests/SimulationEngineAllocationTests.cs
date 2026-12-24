@@ -129,6 +129,45 @@ public sealed class SimulationEngineAllocationTests
         Assert.Equal(0, after - before);
     }
 
+    /// <summary>
+    /// A damaged chip allocates nothing either: a chip damaged at its third step drives a strong 1 at each edge of its clock
+    /// against a module holding the net low, so each change of level it asks for draws from the seed whether the inverse comes out,
+    /// thousands of times, with its Heat and step read at each slice, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void A_damaged_chip_drawing_its_errors_from_the_seed_does_not_allocate()
+    {
+        const int chip = 2, low = 3;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(1, Breadboard.Data, null),
+                new CircuitPart(chip, HotChipData, new Clock(), Damage: 3),
+                new CircuitPart(low, ModuleData, new Low()),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(chip, 1), Hole(1, "a7")),
+                Wire(2, CircuitPoint.AtPin(low, 1), Hole(1, "e7")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.Advance(10_000);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var step = 0;
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.Advance(10_000);
+            step = engine.Damage(chip);
+            _ = engine.Heat(chip);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(3, step);
+        Assert.Equal(0, after - before);
+    }
+
     private static readonly PartData ResistorData = new(
         "test.resistor", "test.part.resistor",
         [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],

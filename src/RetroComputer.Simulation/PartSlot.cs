@@ -47,6 +47,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         Drives = new NetValue[part.Data.Pins.Count];
         Conflicting = new bool[Drives.Length];
         ChipBurnt = part.Burnt;
+        Damage = Math.Clamp(part.Damage, 0, ChipDamage.Steps);
+        Asked = new NetValue[part.Data.Pins.Count];
         CanHeat = ChipHeat.Heats(part.Data, part.Chip);
         ConflictSeen = new bool[Drives.Length];
         ConflictSince = new long[Drives.Length];
@@ -185,13 +187,22 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         if (!CanHeat || ChipBurnt) return;
         _heat = HeatAt(now);
         _heatSince = now;
+        RaiseDamage(ChipDamage.StepOf(_heat));
     }
 
     /// <summary>The pins in conflict changed at <paramref name="now"/>: the Heat goes on from where it is, towards another target.</summary>
     private void FollowHeat(long now)
     {
         if (!CanHeat || ChipBurnt) return;
+        Retarget(now);
+    }
+
+    /// <summary>Works out when the Heat next reaches a step of damage and when it burns the chip out, from the Heat as it stands.</summary>
+    private void Retarget(long now)
+    {
+        RaiseDamage(ChipDamage.StepOf(_heat));
         HeatBurnsAt = ChipHeat.BurnsAt(_heat, ConflictCount, now);
+        NextDamageAt = Damage < ChipDamage.Steps ? ChipHeat.ReachesAt(ChipDamage.HeatOfStep(Damage + 1), _heat, ConflictCount, now) : ChipHeat.Never;
         _engine.HeatMoved();
     }
 
@@ -199,10 +210,42 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     public void ResetHeat(long now)
     {
         if (!CanHeat || ChipBurnt) return;
+        // What it reached since the last change of its pins counts, though the Heat is gone: the damage is not.
+        FoldHeat(now);
+        RaiseDamage(ChipDamage.StepOf(_heat));
         _heat = 0;
         _heatSince = now;
-        HeatBurnsAt = ChipHeat.BurnsAt(0, ConflictCount, now);
-        _engine.HeatMoved();
+        Retarget(now);
+    }
+
+    /// <summary>
+    /// The step of damage the chip reached, 0 to <see cref="ChipDamage.Steps"/>: it only goes up, and is kept when the Heat falls
+    /// and when the power is cut.
+    /// </summary>
+    public int Damage { get; private set; }
+
+    /// <summary>The instant its Heat reaches the next step of damage if its pins in conflict stay as they are; <see cref="ChipHeat.Never"/> otherwise.</summary>
+    public long NextDamageAt { get; private set; } = ChipHeat.Never;
+
+    /// <summary>What it last asked of each pin, before damage inverted it; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    private NetValue[] Asked { get; }
+
+    /// <summary>Goes up to a step of damage, if it is above the one it has: told once, as it happens.</summary>
+    public void RaiseDamage(int step, bool tell = true)
+    {
+        if (step <= Damage || step > ChipDamage.Steps || ChipBurnt) return;
+        Damage = step;
+        if (tell)
+            _engine.ChipDamaged(this, step);
+    }
+
+    /// <summary>The Heat reached the next step at <see cref="NextDamageAt"/>.</summary>
+    public void DamageDue(long now)
+    {
+        var due = Damage + 1;
+        FoldHeat(now);
+        RaiseDamage(due);
+        Retarget(now);
     }
 
     /// <summary>Burns the chip out: its Heat is 1 for good, and it heats no more.</summary>
@@ -210,6 +253,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     {
         ChipBurnt = true;
         HeatBurnsAt = ChipHeat.Never;
+        NextDamageAt = ChipHeat.Never;
         IsOn = false;
         Generation++;
         ReleaseAll();
@@ -414,12 +458,32 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     public void Drive(int pin, NetValue value)
     {
         CheckPin(pin);
+        if (Asked[pin - 1] == value) return;
+
+        // A change of the level it asks for: a damaged chip draws whether the inverse comes out instead, until the next change.
+        Asked[pin - 1] = value;
+        if (Damage > 0)
+            value = Flawed(value);
         if (Drives[pin - 1] == value) return;
 
         Drives[pin - 1] = value;
         var net = NetOfPin[pin - 1];
         if (net != Unwired)
             _engine.MarkDirty(net);
+    }
+
+    /// <summary>What comes out of an output asked for <paramref name="value"/> by a damaged chip: the inverse level at the rate of its step, a draw each time.</summary>
+    private NetValue Flawed(NetValue value)
+    {
+        if (value is NetValue.Z or NetValue.X) return value;
+        if (_engine.Random.NextInt32(100) >= ChipDamage.Percent(Damage)) return value;
+        return value switch
+        {
+            NetValue.Strong0 => NetValue.Strong1,
+            NetValue.Strong1 => NetValue.Strong0,
+            NetValue.Weak0 => NetValue.Weak1,
+            _ => NetValue.Weak0,
+        };
     }
 
     public void Schedule(long delayNanoseconds, int eventId)

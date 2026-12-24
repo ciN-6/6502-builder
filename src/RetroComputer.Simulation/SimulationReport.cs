@@ -9,7 +9,7 @@ namespace RetroComputer.Simulation;
 /// <param name="PartId">For a short circuit, a part driving the net strongly (by a pin, or by a hole group a grade holds at a level); for an exception, the part that threw; for a burn-out, the part that burnt.</param>
 /// <param name="Pin">For a short circuit, the pin of that part on the net, 0 when it is a held hole group; 0 otherwise.</param>
 /// <param name="Fault">For an exception, what threw it and what it was; <see langword="null"/> otherwise.</param>
-/// <param name="Element">For a burn-out, the number of the element that burnt (<see cref="RetroComputer.Modding.PartData.ElementCount"/>); 0 otherwise.</param>
+/// <param name="Element">For a burn-out, the number of the element that burnt (<see cref="RetroComputer.Modding.PartData.ElementCount"/>); for a chip damaged, the step it reached; 0 otherwise.</param>
 /// <param name="Hole">For a short circuit a held hole group drives, the name of its first hole; <see langword="null"/> otherwise.</param>
 public readonly record struct SimulationReport(SimulationReportKind Kind, long Time, int PartId, int Pin, PartFault? Fault, int Element = 0, string? Hole = null);
 
@@ -27,6 +27,9 @@ public enum SimulationReportKind
 
     /// <summary>A chip's Heat reached 100 %: it burnt out from a short circuit, its outputs at <c>Z</c> from now on.</summary>
     ChipBurnOut,
+
+    /// <summary>A chip's Heat reached the next step of damage (25, 50 or 75 %): <see cref="SimulationReport.Element"/> is the step, 1 to 3.</summary>
+    ChipDamaged,
 }
 
 /// <summary>An exception a part threw, and which part it was.</summary>

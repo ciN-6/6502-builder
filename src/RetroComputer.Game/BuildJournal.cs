@@ -68,6 +68,29 @@ public sealed partial class Build
         _burnt[partId] = _burnt.GetValueOrDefault(partId, []).Add(element);
     }
 
+    // ---- Damage from heat: a change to the build the journal never notes either. ----
+
+    /// <summary>The step of damage a chip reached from heat (1 to <see cref="RetroComputer.Simulation.ChipDamage.Steps"/>), by part id; a healthy part has no entry.</summary>
+    private readonly Dictionary<int, int> _damage = [];
+
+    /// <summary>The step of damage a chip placed reached from heat: 0 for a healthy part, up to <see cref="RetroComputer.Simulation.ChipDamage.Steps"/>.</summary>
+    public int DamageStep(int partId) => _damage.GetValueOrDefault(partId);
+
+    /// <summary>Whether a chip placed is damaged: some of the levels its outputs take come out inverted. It stays so for good.</summary>
+    public bool IsDamaged(int partId) => _damage.ContainsKey(partId);
+
+    /// <summary>
+    /// Takes a chip up to a step of damage if that is above the one it has. Outside the journal: it is no undo step, and no undo
+    /// repairs it; it goes with the chip into the programmer and back, and is lost with it when it leaves the build.
+    /// </summary>
+    internal void Damage(int partId, int step)
+    {
+        if (!_parts.ContainsKey(partId))
+            throw new ArgumentException($"No part has the id {partId}.", nameof(partId));
+        if (step > DamageStep(partId))
+            _damage[partId] = step;
+    }
+
     // ---- Changes as they are played, never noted. ----
 
     private void PutPart(PlacedPart part)
@@ -97,6 +120,7 @@ public sealed partial class Build
         _contents.Remove(id);
         _sources.Remove(id);
         _burnt.Remove(id);
+        _damage.Remove(id);
     }
 
     private void PutWire(PlacedWire wire)
@@ -165,7 +189,7 @@ public sealed partial class Build
         }
         return new PartBelongings(
             controls ?? [], _contents.GetValueOrDefault(partId), _sources.GetValueOrDefault(partId), _burnt.GetValueOrDefault(partId, []),
-            _parts[partId].Name);
+            _parts[partId].Name, DamageStep(partId));
     }
 
     private void Restore(int partId, PartBelongings belongings)
@@ -178,12 +202,15 @@ public sealed partial class Build
 
     /// <summary>What goes with a part when it leaves the build, kept by reference: bytes are never changed in place.</summary>
     private sealed record PartBelongings(
-        IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, ImmutableSortedSet<int> BurntElements, string? Name = null)
+        IReadOnlyList<KeyValuePair<string, int>> Controls, byte[]? Content, ChipSource? Source, ImmutableSortedSet<int> BurntElements, string? Name = null, int Damage = 0)
     {
         public static PartBelongings None { get; } = new([], null, null, []);
 
         /// <summary>Whether the part was burnt out.</summary>
         public bool Burnt => !BurntElements.IsEmpty;
+
+        /// <summary>Whether the part was lost to the player when it left: burnt out, or a chip damaged.</summary>
+        public bool Lost => Burnt || Damage > 0;
     }
 
     // ---- The entries. ----
@@ -233,12 +260,12 @@ public sealed partial class Build
             else Take(build);
         }
 
-        // Removing a burnt part returned no copy, so undoing that removal takes none: the part comes back burnt.
+        // Removing a burnt or damaged part returned no copy, so undoing that removal takes none: the part comes back burnt.
         public override PartAtGrade? CopyTaken(bool forward) =>
-            forward == added && (added || !_belongings.Burnt) ? new PartAtGrade(part.PartId, part.Grade) : null;
+            forward == added && (added || !_belongings.Lost) ? new PartAtGrade(part.PartId, part.Grade) : null;
 
         public override PartAtGrade? CopyReturned(bool forward, Build? build = null) =>
-            forward != added && !(build?.IsBurnt(part.Id) ?? false) ? new PartAtGrade(part.PartId, part.Grade) : null;
+            forward != added && !((build?.IsBurnt(part.Id) ?? false) || (build?.IsDamaged(part.Id) ?? false)) ? new PartAtGrade(part.PartId, part.Grade) : null;
 
         private void Put(Build build)
         {
@@ -247,6 +274,8 @@ public sealed partial class Build
             build.Restore(part.Id, _belongings);
             if (!added && _belongings.Burnt)
                 build._burnt[part.Id] = _belongings.BurntElements;
+            if (!added && _belongings.Damage > 0)
+                build._damage[part.Id] = _belongings.Damage;
         }
 
         private void Take(Build build)

@@ -288,6 +288,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 BurnOut(report);
             else if (report.Kind == SimulationReportKind.ChipBurnOut)
                 BurnChip(report);
+            else if (report.Kind == SimulationReportKind.ChipDamaged)
+                DamageChip(report.PartId, report.Element);
             else if (report.Fault is not null)
                 fault = report.Fault;
         }
@@ -1085,11 +1087,11 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             return;
         }
 
-        var burnt = Build.IsBurnt(part.Id);
+        var lost = Build.IsBurnt(part.Id) || Build.IsDamaged(part.Id);
         Build.RemovePart(part.Id);
         _chips.Remove(part.Id);
-        // An intact part goes back to the inventory, at its grade; a burnt-out one is lost.
-        if (!burnt)
+        // An intact part goes back to the inventory, at its grade; a burnt-out one, or a damaged chip, is lost.
+        if (!lost)
             PlayedCareer.Inventory.Add(part.PartId, part.Grade);
         _buildChanged = _careerChanged = true;
     }
@@ -1126,6 +1128,19 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         Build.Burn(placedId, Build.ChipElement);
         _unsaved = true;
         SetTopologyPart(placedId, part => part with { IsChipBurnt = true });
+    }
+
+    /// <summary>
+    /// Keeps in the build that a chip reached a step of damage from heat: outside the journal, no undo step and no undo repairs it,
+    /// the trial runs on, and nothing is announced.
+    /// </summary>
+    internal void DamageChip(int placedId, int step)
+    {
+        if (!Build.TryGetPart(placedId, out _) || step <= Build.DamageStep(placedId))
+            return;
+        Build.Damage(placedId, step);
+        _unsaved = true;
+        SetTopologyPart(placedId, part => part with { DamageStep = step });
     }
 
     /// <summary>
@@ -1857,6 +1872,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 PinOffset = pinOffset,
                 BurntElements = [.. BurntElements(Build, part.Id, data)],
                 IsChipBurnt = Build.IsChipBurnt(part.Id),
+                DamageStep = Build.DamageStep(part.Id),
             });
             visualOffset += data.VisualChannels.Count;
             readingOffset += data.Reading?.Size ?? 0;
@@ -1909,7 +1925,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
             parts.Add(new CircuitPart(
                 part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
-                Burnt: build.IsChipBurnt(part.Id)));
+                Burnt: build.IsChipBurnt(part.Id), Damage: build.DamageStep(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
