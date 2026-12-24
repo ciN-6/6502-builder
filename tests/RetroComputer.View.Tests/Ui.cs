@@ -20,6 +20,11 @@ internal static class Ui
     /// <summary>The clock of the tests, set as the game's own; the frames move it.</summary>
     public static HandClock Clock { get; } = new();
 
+    /// <summary>The last window shown, by whichever test: the way in to Avalonia's animation frames, which all windows share.</summary>
+    private static TopLevel? _lastShown;
+
+    static Ui() => Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => _lastShown = window);
+
     public static App CurrentApp => (App)Application.Current!;
 
     public static MainWindow OpenMainWindow()
@@ -109,7 +114,19 @@ internal static class Ui
     public static void Frame()
     {
         SteppedLogic.StepAll();
+        Tick();
+    }
+
+    /// <summary>
+    /// Runs one frame without moving the clock: what waits for a frame is called back, then what changed is laid out and
+    /// handed to the renderer. The render timer's tick is not enough for that. It completes the previous frame, which brings
+    /// on the next only if that one changed something on screen; after a frame that changed nothing, Avalonia waits 16 ms
+    /// of the machine's clock instead (<c>MediaContext._animationsTimer</c>). Asking for an animation frame schedules it now.
+    /// </summary>
+    public static void Tick()
+    {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        _lastShown?.RequestAnimationFrame(_ => { });
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -159,7 +176,6 @@ internal static class Ui
     public static void Render()
     {
         Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        Tick();
     }
 }

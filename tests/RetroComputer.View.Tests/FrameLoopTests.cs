@@ -1,7 +1,5 @@
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using RetroComputer.Game.Logic;
 using RetroComputer.Presentation.Screens;
 using static RetroComputer.View.Tests.Ui;
@@ -28,10 +26,7 @@ public sealed class FrameLoopTests
     private static void Frames(int count)
     {
         for (var i = 0; i < count; i++)
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-        }
+            Frame();
     }
 
     [AvaloniaFact]

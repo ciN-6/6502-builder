@@ -36,15 +36,13 @@ public sealed class UndoGestureViewTests
             && !_window.GetVisualDescendants().OfType<MainMenuView>().Any());
         for (var i = 0; i < 3; i++)
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
+            Tick();
         }
 
         _career.Workbench.DropPart(Breadboard.Data.Id, new PaintPoint(3100, 850));
         Until(() =>
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
+            Tick();
             return _career.Workbench.Layout.Part(1) is not null;
         });
         _channels.Sent.Clear();
@@ -102,8 +100,7 @@ public sealed class UndoGestureViewTests
         Workbench.DropPart(TestParts.Chip.Id, chipAt);
         Until(() =>
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
+            Tick();
             return Workbench.Layout.Parts.Count == 2;
         });
         _channels.Sent.Clear();
@@ -165,8 +162,7 @@ public sealed class UndoGestureViewTests
         Workbench.DropPart(TestParts.Chip.Id, chipAt);
         Until(() =>
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
+            Tick();
             return Workbench.Layout.Parts.Count == 2;
         });
         _channels.Sent.Clear();
