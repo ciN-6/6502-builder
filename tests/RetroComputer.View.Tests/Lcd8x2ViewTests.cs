@@ -158,6 +158,13 @@ public sealed class Lcd8x2ViewTests : IDisposable
         workbench.PanBy(viewport.Width / 2 - x, viewport.Height / 2 - y);
 
         Click(window, Find<ToggleButton>(window, "PowerSwitch"));
+        if (!run)
+        {
+            // Without a program yet, the processor stays in reset: left to itself from random contents it would drive the port at
+            // random, against the module that drives its data lines back, and a chip in lasting conflict heats and burns out.
+            Assert.True(workbench.PressControl(workbench.Layout.Part(ResetButton)!.Origin + PushButtonDrawing.ActuatorBounds.Centre));
+            _holdingReset = true;
+        }
         Until(stopAt ?? (() => _screen.SimulatedTime > 0), seconds: 60);
         if (run)
             Run(workbench);
@@ -168,7 +175,9 @@ public sealed class Lcd8x2ViewTests : IDisposable
     private void Run(Presentation.Workbenches.WorkbenchViewModel workbench)
     {
         var button = workbench.Layout.Part(ResetButton)!;
-        Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
+        if (!_holdingReset)
+            Assert.True(workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
+        _holdingReset = false;
         var pressedAt = _screen.SimulatedTime;
         Until(() => _screen.SimulatedTime > pressedAt + 300_000_000, seconds: 10);
         workbench.ReleaseControl();
@@ -176,6 +185,8 @@ public sealed class Lcd8x2ViewTests : IDisposable
     }
 
     private IDisposable? _logic;
+
+    private bool _holdingReset;
 
     /// <summary>Lets every dot have the time to fade, then saves the frame for review.</summary>
     private static void Capture(MainWindow window, string name)
