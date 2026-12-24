@@ -64,6 +64,8 @@ public sealed class OscilloscopeDrawing : IPartDrawing
         Knob("trigger-level", LevelAt, 101, 50),
         Knob("trigger-position", null, 101, 20),
         new ControlData("arm", Key("arm"), ControlKind.PushButton, bounds: ArmAt),
+        new ControlData("ch1-shown", Key("ch1-shown"), ControlKind.Switch, initialValue: 1),
+        new ControlData("ch2-shown", Key("ch2-shown"), ControlKind.Switch, initialValue: 1),
     ];
 
     private static string Key(string name) => $"core.part.oscilloscope.{name}";
@@ -153,12 +155,18 @@ public sealed class OscilloscopeDrawing : IPartDrawing
         {
             var name = channel == 0 ? "ch1" : "ch2";
             var colour = channel == 0 ? Channel1 : Channel2;
+            var shown = Oscilloscope.Shown1 + channel;
+            if (shown < painter.Controls.Count && painter.Controls[shown] == 0) continue;
             var volts = Oscilloscope.VoltsPerDivision[painter.Controls[Oscilloscope.Scale1 + channel]];
             var zero = Screen.Bottom - painter.Controls[Oscilloscope.Position1 + channel] * Oscilloscope.DivisionsPerPositionStep * Up;
             double Height(double value) => Math.Clamp(zero - value / volts * Up, Screen.Y, Screen.Bottom);
 
-            // Where its 0 V is.
-            painter.Line(new PaintPoint(Screen.X, Height(0)), new PaintPoint(Screen.X + 60, Height(0)), new PaintStroke(colour, 16));
+            // Where its 0 V is: a pointer beside the screen, where it cannot be taken for a part of a trace.
+            var ground = Height(0);
+            painter.Path(
+                new PaintPathBuilder(new PaintPoint(Screen.X - 90, ground - 45)).LineTo(new PaintPoint(Screen.X, ground))
+                    .LineTo(new PaintPoint(Screen.X - 90, ground + 45)).Close().Build(),
+                colour);
             if (!captured) continue;
 
             Trace(painter, reading, layout.Offset($"{name}-min"), layout.Offset($"{name}-max"), colour, Height);
@@ -196,7 +204,10 @@ public sealed class OscilloscopeDrawing : IPartDrawing
             new PaintPoint(Screen.Right - 40, Screen.Y + 70), 80, Marker, TextAlignment.Right);
     }
 
-    /// <summary>A line through every column, from its lowest to its highest, from the end nearest where the last one left off.</summary>
+    /// <summary>
+    /// A line through every column, from its lowest to its highest, from the end nearest where the last one left off; the
+    /// first, with none before it, ends at the end nearest the second.
+    /// </summary>
     private static void Trace(IPainter painter, IReadOnlyList<double> reading, int low, int high, PaintColor colour, Func<double, double> height)
     {
         var wide = Screen.Width / Oscilloscope.Columns;
@@ -206,7 +217,10 @@ public sealed class OscilloscopeDrawing : IPartDrawing
         {
             var x = Screen.X + (k + 0.5) * wide;
             var (first, second) = (height(reading[low + k]), height(reading[high + k]));
-            if (Math.Abs(second - last) < Math.Abs(first - last))
+            var turned = k == 0
+                ? Math.Abs(first - Middle(1)) < Math.Abs(second - Middle(1))
+                : Math.Abs(second - last) < Math.Abs(first - last);
+            if (turned)
                 (first, second) = (second, first);
             if (path is null)
                 path = new PaintPathBuilder(new PaintPoint(x, first));
@@ -216,6 +230,8 @@ public sealed class OscilloscopeDrawing : IPartDrawing
             path.LineTo(new PaintPoint(x, second));
             last = second;
         }
-        painter.Path(path!.Build(), null, new PaintStroke(colour, 14));
+        painter.Path(path!.Build(), null, new PaintStroke(colour, 22));
+
+        double Middle(int k) => (height(reading[low + k]) + height(reading[high + k])) / 2;
     }
 }

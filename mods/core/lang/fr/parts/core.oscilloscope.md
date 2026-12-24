@@ -44,5 +44,9 @@ haute qu'elle a vues : une impulsion bien plus courte qu'une colonne reste visib
 | TRIGGER | **Auto** dessine même sans franchissement, **Normal** seulement sur un franchissement, **Monocoup** une fois puis garde l'image |
 | ARM | Réarme le **Monocoup** pour la capture suivante |
 
+L'onglet de l'oscilloscope montre l'écran en grand. On y fait glisser une trace vers le haut ou le bas, les repères **T**
+règlent le niveau et la place du déclenchement, la molette règle le temps par division, **Auto** cadre le signal tout
+seul, et deux curseurs mesurent une durée ou une tension.
+
 Sous les traces, il mesure pour chaque voie la fréquence, le temps de montée (de 10 à 90 %), et la tension la plus haute
 et la plus basse de l'écran.
