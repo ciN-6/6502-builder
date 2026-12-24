@@ -571,5 +571,14 @@
   "core.ui.face.oscilloscope.state.waiting": "WAIT",
   "core.ui.face.oscilloscope.state.triggered": "TRIG'D",
   "core.ui.face.oscilloscope.state.auto": "AUTO",
-  "core.ui.face.oscilloscope.state.held": "STOP"
+  "core.ui.face.oscilloscope.state.held": "STOP",
+  "core.validation.ringing-clock": "Ringing clock",
+  "core.validation.clean-clock": "Clean clock",
+  "core.clock.gap.probe": "no probe tip is on the row of `PHI2`, pin {expected} of the processor.",
+  "core.clock.gap.ground": "the probe on `PHI2` has no ground: its ground clip must be on `0 V`.",
+  "core.clock.gap.ground-far": "the probe's ground is {received} mm from its tip: more than {expected} mm apart, the lead distorts what is measured.",
+  "core.clock.gap.no-clock": "no clock: `PHI2` stayed without a rising edge for more than {expected} ms.",
+  "core.clock.gap.frequency": "expected a clock of {expected} Hz and measured {received} Hz.",
+  "core.clock.gap.ringing": "expected every high state to stay at {expected} mV or more, and saw one fall to {received} mV.",
+  "core.clock.gap.no-dip": "expected every high state to dip under {expected} mV, and saw one stay at {received} mV."
 }

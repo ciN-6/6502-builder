@@ -96,37 +96,10 @@ public sealed class RingingTests : IDisposable
     private static CircuitPoint Hole(string name) => CircuitPoint.AtHole(Board, name);
 
     /// <summary>A wire drawn between two holes, with one Bend that makes it the length asked for, if one is.</summary>
-    private void Draw(LogicLoop loop, int id, CircuitPoint from, CircuitPoint to, int? mils)
-    {
-        WorkbenchPoint[]? bends = mils is { } length ? [Bend(At(from), At(to), length)] : null;
-        loop.Send(new AddWire(++_command, id, Wire, null, from, to, bends));
-    }
+    private void Draw(LogicLoop loop, int id, CircuitPoint from, CircuitPoint to, int? mils) =>
+        loop.Send(new AddWire(++_command, id, Wire, null, from, to, BentWires.Bends(from, to, mils, OtherBoard)));
 
-    private static (double X, double Y) At(CircuitPoint point)
-    {
-        var board = CoreMod.Loaded.Parts.TryGet("core.breadboard", out var part) ? part.Data : throw new InvalidOperationException();
-        var hole = board.HolesAt(null).Single(each => each.Name == point.Hole);
-        return (hole.XMils, hole.YMils + (point.PartId == OtherBoard ? 2500 : 0));
-    }
-
-    /// <summary>The point straight below the middle of two others that makes the way through it as long as asked.</summary>
-    private static WorkbenchPoint Bend((double X, double Y) from, (double X, double Y) to, int length)
-    {
-        var (x, y) = (Math.Round((from.X + to.X) / 2), (from.Y + to.Y) / 2);
-        double Through(double down) => Distance(from, (x, y + down)) + Distance((x, y + down), to);
-        Assert.True(Through(0) <= length, $"The holes are farther apart than {length} mils.");
-        var (low, high) = (0.0, (double)length);
-        for (var i = 0; i < 60; i++)
-        {
-            var middle = (low + high) / 2;
-            (low, high) = Through(middle) < length ? (middle, high) : (low, middle);
-        }
-        var bend = new WorkbenchPoint((int)x, (int)Math.Round(y + low));
-        Assert.InRange(Distance(from, (bend.XMils, bend.YMils)) + Distance((bend.XMils, bend.YMils), to), length - 2, length + 2);
-        return bend;
-
-        static double Distance((double X, double Y) a, (double X, double Y) b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-    }
+    private static (double X, double Y) At(CircuitPoint point) => BentWires.At(point, OtherBoard);
 
     [Fact]
     public void Through_24_cm_of_wire_the_program_runs() => Assert.True(RunBuild(Cm24).Ran);
