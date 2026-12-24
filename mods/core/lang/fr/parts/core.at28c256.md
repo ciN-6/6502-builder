@@ -45,9 +45,9 @@ le décodage d'adresses piloter [CE](pin:core.at28c256/20). Avec le 74HC00, un i
 | Écriture par page | Jusqu'à 64 octets en un cycle, avec au plus 150 µs entre deux octets chargés |
 | Endurance | 10 000 cycles d'écriture |
 
-Dans ce jeu, vous ne l'écrivez pas dans le circuit. Gardez WE haut et mettez la puce dans le
-[programmateur](part:core.programmer), qui écrit et lit ses 32 768 octets pour vous. Aux vitesses du processeur dans le
-jeu, le temps d'accès en lecture n'est jamais une limite.
+Ne l'écrivez pas dans le circuit. Gardez WE haut et mettez la puce dans le [programmateur](part:core.programmer), qui
+écrit et lit ses 32 768 octets pour vous. Aux vitesses de ce montage, le temps d'accès en lecture n'est jamais une
+limite.
 
 ## Où vont les vecteurs
 

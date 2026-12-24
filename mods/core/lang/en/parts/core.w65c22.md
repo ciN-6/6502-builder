@@ -42,8 +42,8 @@ With the VIA at `$6000`, a register is at `$6000` plus its number:
 | 14 | `$600E` | IER | Interrupt enable |
 | 15 | `$600F` | ORA / IRA | Port A with no handshake |
 
-In this version of the game, the four port registers work: ORB, ORA, DDRB and DDRA. The others read `$00`
-and ignore what you write; they come with the techs that need them.
+On this build, only the four port registers work: ORB, ORA, DDRB and DDRA. The others read `$00` and ignore what you
+write; they come with the techs that need them.
 
 ## The ports
 
@@ -58,9 +58,9 @@ pattern to `$6000`: `$55` lights every other LED, `$AA` the others.
 
 ## Interrupts and the control lines
 
-[CA1](pin:core.w65c22/40), [CA2](pin:core.w65c22/39), [CB1](pin:core.w65c22/18) and [CB2](pin:core.w65c22/19) are
-the control lines. [IRQB](pin:core.w65c22/21) is the interrupt request, open-drain: wire it to the processor's IRQB with
-a pull-up. These lines come with the interrupt techs: here, they are drawn and not simulated yet.
+[CA1](pin:core.w65c22/40), [CA2](pin:core.w65c22/39), [CB1](pin:core.w65c22/18) and [CB2](pin:core.w65c22/19) are the
+control lines. [IRQB](pin:core.w65c22/21) is the interrupt request, open-drain: wire it to the processor's IRQB with a
+pull-up. These lines come with the interrupt techs: until then, they do nothing.
 
 ## The data bus when nobody drives it
 

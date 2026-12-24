@@ -50,8 +50,8 @@ RAM too, which nothing reads back.
 ## Wait for the clock
 
 [CE](pin:core.as6c62256/20) tells the RAM it is chosen. It must be low when A15 is low, so that the RAM answers below
-`$8000`, and only while the clock is high. The video calls this pin CS, for chip select. The sheet calls it CE, and so
-does your EEPROM.
+`$8000`, and only while the clock is high. Some RAM data sheets call this pin CS, for chip select. This one calls it
+CE, and so does your EEPROM.
 
 8. Find a free NAND gate. It is a third 74HC1G00, seated and powered like the others, or a free gate of the 74HC00 if
    you swapped to it: take off the wires that hold its inputs high first. Wire both of its inputs to different sources:
@@ -61,11 +61,10 @@ does your EEPROM.
 
 The RAM is now chosen when A15 is low and the clock is high.
 
-The clock is there for a reason that the game does not show you. The data sheet asks that the address stay still
-while the RAM is written. A real processor changes its address as the clock moves, and a RAM chosen all the time
-could write a stray byte on the way. With CE following the clock, the RAM is deaf while the address changes. The
-game does not simulate this delay: its chips answer at once and the address changes in one step, so a RAM whose CE
-is wired to A15 alone works too, and the tech can succeed that way. On a real board it may not.
+The clock is there because the data sheet asks that the address stay still while the RAM is written. The processor
+changes its address as the clock moves, and a RAM chosen all the time could write a stray byte on the way. With CE
+following the clock, the RAM is deaf while the address changes. A RAM whose CE is wired to A15 alone may seem to work,
+and the tech can succeed that way, but nothing guarantees that it writes only where it should.
 
 ## The same program
 

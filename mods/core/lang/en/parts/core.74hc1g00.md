@@ -36,4 +36,4 @@ Wire both inputs to the same signal: the output is its opposite. A15 into [A](pi
 - The output is strong: it drives the line high or low, it does not let go.
 - The inputs switch around half the supply: below about 1.35 V a line reads low, above about 3.15 V it reads high at
   5 V. A signal between the two is noise for the gate.
-- It answers in about 10 ns. The game gives the gate no delay.
+- It answers in about 10 ns.

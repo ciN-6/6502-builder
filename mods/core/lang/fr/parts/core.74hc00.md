@@ -40,4 +40,4 @@ Reliez les deux entrées d'une porte au même signal : la sortie en est l'oppos�
 - Les sorties sont fortes : elles imposent la ligne au haut ou au bas, elles ne la lâchent pas.
 - Les entrées basculent vers la moitié de l'alimentation : sous environ 1,35 V une ligne se lit basse, au-dessus
   d'environ 3,15 V elle se lit haute sous 5 V. Un signal entre les deux est du bruit pour la porte.
-- Elle répond en une dizaine de ns. Le jeu ne donne aucun délai aux portes.
+- Elle répond en une dizaine de ns.

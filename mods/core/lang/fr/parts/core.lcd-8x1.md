@@ -94,9 +94,9 @@ octet écrit dans la CGRAM ne garde que ses 5 bits de poids faible. Écrivez le 
 l'afficher. À la mise en route, la CGRAM contient du bruit, pas des zéros : dessinez vos caractères avant de vous en
 servir.
 
-La ROM de caractères contient le bloc ASCII imprimable `$20` à `$7F`, avec le symbole yen en `$5C` et des flèches en `$7E`
-et `$7F`. Le bloc à partir de `$A0` (katakana, lettres grecques et symboles de la vraie puce) n'est pas dessiné dans cette
-version : ces codes donnent une case vide.
+La ROM de caractères contient le bloc ASCII imprimable `$20` à `$7F`, avec le symbole yen en `$5C` et des flèches en
+`$7E` et `$7F`. Le bloc à partir de `$A0` (katakana, lettres grecques et symboles) est vide sur ce module : ces codes
+donnent une case vide.
 
 ## Contraste
 
