@@ -417,6 +417,25 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
+    public void A_part_file_declares_the_thresholds_of_an_edge_pin_and_a_decoupling_capacitor()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/cap.json", """
+            {
+              "id": "full.cap", "nameKey": "full.part.cap", "package": { "kind": "two-lead", "maxSpan": 3 },
+              "pins": [ { "name": "1", "kind": "passive" }, { "name": "2", "kind": "passive", "edge": { "lowVolts": 1, "highVolts": 4 } } ],
+              "decoupling": { "pins": [1, 2], "reachMils": 1500 }
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(new DecouplingData(1, 2, 1500), data.Decoupling);
+        Assert.Equal((null, new EdgeThresholds(1, 4)), (data.Pins[0].Edge, data.Pins[1].Edge));
+    }
+
+    [Fact]
     public void A_part_file_declares_a_knob_a_variable_resistor_and_a_pin_pattern()
     {
         using var mods = new TestMods();

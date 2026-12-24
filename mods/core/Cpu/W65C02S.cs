@@ -55,6 +55,9 @@ public sealed class W65C02S : IChip
     private int _pointer, _low, _effective, _value;
     private bool _decimalExtra;
 
+    /// <summary>The byte the last bus cycle left on the data bus: what a cycle too short for memory to answer reads.</summary>
+    private int _lastBusByte;
+
     // What the buses show, as words: Floating when released.
     private const int Floating = -1;
     private int _shownAddress = Floating, _shownData = Floating;
@@ -141,10 +144,21 @@ public sealed class W65C02S : IChip
         {
             _clockHigh = clockHigh;
             if (!clockHigh)
-                EndCycle(context);
+                EndCycle(context, early: false);
         }
 
         _busEnabled = Level(context, BE);
+        DriveOutputs(context);
+    }
+
+    /// <summary>
+    /// An edge of PHI2 no clock asked for: the bus cycle under way ends at once, too short for memory to answer, so a read
+    /// takes the byte the cycle before left on the bus (ADR-0002).
+    /// </summary>
+    public void OnFalsePulse(IChipContext context, int pin)
+    {
+        if (pin != PHI2 || !_powered) return;
+        EndCycle(context, early: true);
         DriveOutputs(context);
     }
 
@@ -172,6 +186,7 @@ public sealed class W65C02S : IChip
         _z = random.NextBoolean();
         _c = random.NextBoolean();
         _b = false;
+        _lastBusByte = 0;
         _stopped = false;
         _waiting = false;
         _resetHeld = false;
@@ -193,7 +208,7 @@ public sealed class W65C02S : IChip
     }
 
     /// <summary>The falling edge of PHI2: the bus cycle under way ends, and the next one starts.</summary>
-    private void EndCycle(IChipContext context)
+    private void EndCycle(IChipContext context, bool early)
     {
         if (!Level(context, RESB))
         {
@@ -219,7 +234,11 @@ public sealed class W65C02S : IChip
         if (!Level(context, RDY))
             return;
 
-        Advance(_write ? _dataOut : ReadDataBus(context));
+        if (_write)
+            _lastBusByte = _dataOut;
+        else if (!early)
+            _lastBusByte = ReadDataBus(context);
+        Advance(_lastBusByte);
     }
 
     /// <summary>

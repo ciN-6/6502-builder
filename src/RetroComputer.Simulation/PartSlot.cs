@@ -381,6 +381,24 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         }
     }
 
+    /// <summary>Whether its outputs that go up are counted: a bounce of its ground could be felt or seen somewhere.</summary>
+    public bool WatchesRises { get; set; }
+
+    /// <summary>How many of its outputs went from 0 to 1 during the call of its chip under way.</summary>
+    public int Rising { get; set; }
+
+    /// <summary>The edge pins a bounce of its ground reaches, each with the net it shares with one of the chip's outputs.</summary>
+    public (int Net, PartSlot Receiver, int Pin)[] Victims { get; set; } = [];
+
+    /// <summary>How far its ground jumps when it bounces, in volts, with the capacitor that protects it (<see cref="GroundBounce"/>).</summary>
+    public double BounceVolts { get; set; }
+
+    /// <summary>Its ground jumped and the pulses are still to hand out.</summary>
+    public bool Struck { get; set; }
+
+    /// <summary>Its ground jumped and the probes are still to be told.</summary>
+    public bool Bounced { get; set; }
+
     public bool QueuedToSettle { get; set; }
 
     /// <summary>What watches the part for a validation, called after its chip; none by default.</summary>
@@ -518,6 +536,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             value = Flawed(value);
         if (Drives[pin - 1] == value) return;
 
+        if (WatchesRises && value == NetValue.Strong1 && Drives[pin - 1] == NetValue.Strong0)
+            Rising++;
         Drives[pin - 1] = value;
         var net = NetOfPin[pin - 1];
         if (net != Unwired)

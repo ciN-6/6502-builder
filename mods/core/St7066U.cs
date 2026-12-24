@@ -48,6 +48,9 @@ public sealed class St7066U
     /// <summary>The pins of the interface, in the order of the data sheet.</summary>
     public const int Vss = 1, Vdd = 2, V0 = 3, Rs = 4, ReadWrite = 5, Enable = 6, Db0 = 7;
 
+    /// <summary>The voltages E crosses, at VDD = 5 V: the data sheet's V<sub>IL</sub> and V<sub>IH</sub>.</summary>
+    public static EdgeThresholds EnableThresholds { get; } = new(0.6, 2.2);
+
     /// <summary>How many characters of display memory the controller has.</summary>
     public const int DdramSize = 80;
 
@@ -191,6 +194,31 @@ public sealed class St7066U
         else
             FollowEnable(context);
 
+        DrivePins(context);
+    }
+
+    /// <summary>
+    /// A false pulse on a pin: on E, a whole pulse of it, up and down, or down and up again while it is high, which takes a
+    /// write or makes a read as the other pins say.
+    /// </summary>
+    public void FalsePulse(IChipContext context, int pin)
+    {
+        if (pin != Enable) return;
+        if (_eHigh)
+        {
+            EndPulse(context);
+            StartRead(context);
+        }
+        else
+        {
+            StartRead(context);
+            EndPulse(context);
+        }
+        DrivePins(context);
+    }
+
+    private void DrivePins(IChipContext context)
+    {
         // The weak levels are the chip's own pulls; a strong drive on DB is a read in progress.
         UpdateContrast(context);
         context.Drive(Enable, NetValue.Weak0);

@@ -45,6 +45,7 @@ public sealed class PartData
     /// For an instrument, its probes, ids unique within the part, each with two passive pins of its own, its tip and its
     /// ground; none by default.
     /// </param>
+    /// <param name="decoupling">What makes it a decoupling capacitor, on two passive pins; none by default.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -68,7 +69,8 @@ public sealed class PartData
         SocketData? socket = null,
         IReadOnlyList<AnalogElementData>? analogElements = null,
         SupplyData? supply = null,
-        IReadOnlyList<ProbeData>? probes = null)
+        IReadOnlyList<ProbeData>? probes = null,
+        DecouplingData? decoupling = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -92,6 +94,8 @@ public sealed class PartData
         {
             if (!(pin.EdgeNanoseconds >= 0) || !double.IsFinite(pin.EdgeNanoseconds))
                 throw new ArgumentException($"The edges of the pin {pin.Number} of '{id}' last {pin.EdgeNanoseconds} ns: 0 or more, and finite.", nameof(pins));
+            if (pin.Edge is { } edge && !(edge.LowVolts >= 0 && edge.HighVolts > edge.LowVolts && double.IsFinite(edge.HighVolts)))
+                throw new ArgumentException($"The pin {pin.Number} of '{id}' reads 0 up to {edge.LowVolts} V and 1 from {edge.HighVolts} V: 0 or more, the second above the first.", nameof(pins));
             if (package is DipPackage dip && !dip.HasLeg(pin.Number) && pin.Kind != PinKind.NotConnected)
                 throw new ArgumentException($"The pin {pin.Number} of '{id}' has no leg, so it is not connected.", nameof(pins));
         }
@@ -114,6 +118,10 @@ public sealed class PartData
 
         probes ??= [];
         RequireProbesOfTheirOwnPassivePins(id, pins, probes);
+
+        if (decoupling is { } capacitor && !(capacitor.FirstPin != capacitor.SecondPin && IsPassive(pins, capacitor.FirstPin)
+            && IsPassive(pins, capacitor.SecondPin) && capacitor.ReachMils > 0))
+            throw new ArgumentException($"The capacitor '{id}' takes two passive pins of its own and reaches farther than 0.", nameof(decoupling));
 
         holes ??= [];
         holeGroups ??= [];
@@ -148,6 +156,7 @@ public sealed class PartData
         Socket = socket;
         Supply = supply;
         Probes = [.. probes];
+        Decoupling = decoupling;
         AnalogElements = [.. analogElements];
     }
 
@@ -156,6 +165,9 @@ public sealed class PartData
     /// with probes is moved without them, and no wire goes onto their pins.
     /// </summary>
     public IReadOnlyList<ProbeData> Probes { get; }
+
+    /// <summary>What makes it a decoupling capacitor, which protects the chips near it from their ground bounce; <see langword="null"/> for a part that is none.</summary>
+    public DecouplingData? Decoupling { get; }
 
     /// <summary>Whether a pin, by its number from 1, is an end of one of its probes.</summary>
     public bool IsProbePin(int pin)
@@ -342,6 +354,8 @@ public sealed class PartData
         return -1;
     }
 
+    private static bool IsPassive(IReadOnlyList<PinData> pins, int pin) => pin >= 1 && pin <= pins.Count && pins[pin - 1].Kind == PinKind.Passive;
+
     private static void RequireGradesFromLowest(string partId, IReadOnlyList<GradeData> grades)
     {
         for (var i = 1; i < grades.Count; i++)
@@ -477,6 +491,12 @@ public sealed record PinData(int Number, string Name, PinKind Kind)
     /// times of the simulation do not change with it.
     /// </summary>
     public double EdgeNanoseconds { get; init; }
+
+    /// <summary>
+    /// For an input that acts on an edge, such as a clock, the voltages it crosses; <see langword="null"/>, the default, for a
+    /// pin that does not. Only such a pin takes a false pulse (<see cref="IChip.OnFalsePulse"/>).
+    /// </summary>
+    public EdgeThresholds? Edge { get; init; }
 }
 
 /// <summary>What a pin does electrically.</summary>

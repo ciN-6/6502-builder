@@ -156,6 +156,7 @@
   "core.part.cable-4": "Cable, 4 conductors",
   "core.part.cable-8": "Cable, 8 conductors",
   "core.grade.standard": "Standard",
+  "core.part.capacitor-100n": "Capacitor, 0.1 µF",
   "core.part.clock-module": "Clock module",
   "core.part.clock-module.grade.slow": "Clock module, 10 Hz",
   "core.part.clock-module.grade.fast": "Clock module, 500 Hz",
