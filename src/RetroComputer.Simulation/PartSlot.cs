@@ -518,7 +518,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             NetValue.Strong0 => NetValue.Strong1,
             NetValue.Strong1 => NetValue.Strong0,
             NetValue.Weak0 => NetValue.Weak1,
-            _ => NetValue.Weak0,
+            NetValue.Weak1 => NetValue.Weak0,
+            _ => value,
         };
     }
 
