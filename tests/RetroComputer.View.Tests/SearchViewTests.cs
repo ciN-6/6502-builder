@@ -29,7 +29,8 @@ public sealed class SearchViewTests : IDisposable
         _window.Height = 900;
         _window.Show();
         Click(_window, Find<Button>(_window, "NewCareerButton"));
-        Until(() => Career.Announcement.IsShown);
+        // The menu fading out still takes the keys: wait for it to be gone.
+        Until(() => Career.Announcement.IsShown && !_window.GetVisualDescendants().OfType<MainMenuView>().Any());
     }
 
     public void Dispose()
