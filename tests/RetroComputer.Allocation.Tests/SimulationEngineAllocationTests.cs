@@ -118,14 +118,14 @@ public sealed class SimulationEngineAllocationTests
         {
             engine.Advance(10_000);
             heat = engine.Heat(chip);
-            _ = engine.IsChipBurnt(chip);
+            _ = engine.IsWholeBurnt(chip);
             _ = engine.StateFingerprint();
             engine.ClearReports();
         }
         var after = GC.GetAllocatedBytesForCurrentThread();
 
         Assert.True(heat > 0, $"heat {heat}");
-        Assert.False(engine.IsChipBurnt(chip));
+        Assert.False(engine.IsWholeBurnt(chip));
         Assert.Equal(0, after - before);
     }
 
@@ -262,14 +262,14 @@ public sealed class SimulationEngineAllocationTests
             engine.SetControl(button, 0, 0);
             engine.Advance(10_000);
             _ = engine.SupplyOverload(module);
-            _ = engine.IsChipBurnt(board);
+            _ = engine.IsWholeBurnt(board);
             _ = engine.StateFingerprint();
             engine.ClearReports();
         }
         var after = GC.GetAllocatedBytesForCurrentThread();
 
         Assert.True(overload > 0, $"overload {overload}");
-        Assert.False(engine.IsChipBurnt(board) || engine.IsChipBurnt(module));
+        Assert.False(engine.IsWholeBurnt(board) || engine.IsWholeBurnt(module));
         Assert.Equal(0, after - before);
     }
 

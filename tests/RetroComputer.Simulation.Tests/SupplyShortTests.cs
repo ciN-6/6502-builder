@@ -37,12 +37,12 @@ public sealed class SupplyShortTests
         engine.Load(circuit.Build());
 
         engine.Advance(HalfSecond - 1);
-        Assert.False(engine.IsChipBurnt(board));
+        Assert.False(engine.IsWholeBurnt(board));
         Assert.True(engine.SupplyOverload(board) is > 0.99 and < 1);
 
         engine.Advance(1);
 
-        Assert.True(engine.IsChipBurnt(board));
+        Assert.True(engine.IsWholeBurnt(board));
         Assert.Equal(1, engine.SupplyOverload(board));
         var burn = Assert.Single(engine.Reports.ToArray(), report => report.Kind == SimulationReportKind.SupplyBurnOut);
         Assert.Equal((board, HalfSecond), (burn.PartId, burn.Time));
@@ -79,14 +79,14 @@ public sealed class SupplyShortTests
         engine.Load(circuit.Build());
 
         engine.Advance(HalfSecond - 1);
-        Assert.False(engine.IsChipBurnt(board));
-        Assert.False(engine.IsChipBurnt(module));
+        Assert.False(engine.IsWholeBurnt(board));
+        Assert.False(engine.IsWholeBurnt(module));
         Assert.Equal(1, engine.Visual(module, PowerModule.PowerLight));
 
         engine.Advance(1);
 
-        Assert.True(engine.IsChipBurnt(board));
-        Assert.True(engine.IsChipBurnt(module));
+        Assert.True(engine.IsWholeBurnt(board));
+        Assert.True(engine.IsWholeBurnt(module));
         Assert.Equal(0, engine.Visual(module, PowerModule.PowerLight));
         Assert.Equal(2, engine.Reports.ToArray().Count(report => report.Kind == SimulationReportKind.SupplyBurnOut));
     }
@@ -101,10 +101,10 @@ public sealed class SupplyShortTests
         engine.Load(circuit.Build());
 
         engine.Advance(HalfSecond - 1);
-        Assert.False(engine.IsChipBurnt(module));
+        Assert.False(engine.IsWholeBurnt(module));
         engine.Advance(1);
 
-        Assert.True(engine.IsChipBurnt(module));
+        Assert.True(engine.IsWholeBurnt(module));
         Assert.Equal(NetValue.Z, engine.Read(Pin(module, 1)));
     }
 
@@ -124,7 +124,7 @@ public sealed class SupplyShortTests
 
         engine.Advance(30 * Second);
 
-        Assert.False(engine.IsChipBurnt(board) || engine.IsChipBurnt(module) || engine.IsChipBurnt(other));
+        Assert.False(engine.IsWholeBurnt(board) || engine.IsWholeBurnt(module) || engine.IsWholeBurnt(other));
         Assert.Equal(0, engine.SupplyOverload(board));
         Assert.Equal(NetValue.Strong1, engine.Read(Hole(board, "tp1")));
         Assert.Equal(NetValue.Strong0, engine.Read(Hole(other, "tn50")));
@@ -146,8 +146,8 @@ public sealed class SupplyShortTests
         Assert.Equal(0, engine.SupplyOverload(board));
         engine.Advance(HalfSecond);
 
-        Assert.False(engine.IsChipBurnt(board));
-        Assert.True(engine.IsChipBurnt(module));
+        Assert.False(engine.IsWholeBurnt(board));
+        Assert.True(engine.IsWholeBurnt(module));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class SupplyShortTests
 
         // The supply burnt, so the rails hold nothing: the chip stays off, intact.
         Assert.Equal(NetValue.Z, Y(engine, board, 10));
-        Assert.False(engine.IsChipBurnt(inverter));
+        Assert.False(engine.IsWholeBurnt(inverter));
         Assert.Equal(0, engine.Damage(inverter));
         Assert.Equal(0, engine.Heat(inverter));
     }
@@ -199,8 +199,8 @@ public sealed class SupplyShortTests
         engine.Advance(Second);
 
         Assert.Equal(NetValue.Strong1, Y(engine, board, 10));
-        Assert.False(engine.IsChipBurnt(inverter));
-        Assert.False(engine.IsChipBurnt(module));
+        Assert.False(engine.IsWholeBurnt(inverter));
+        Assert.False(engine.IsWholeBurnt(module));
         Assert.Equal(0, engine.Damage(inverter));
     }
 
@@ -220,14 +220,14 @@ public sealed class SupplyShortTests
         engine.Load(circuit.Build());
         engine.Advance(Second);
         Assert.Equal(0.5, engine.SupplyOverload(board), 6);
-        Assert.False(engine.IsChipBurnt(board));
+        Assert.False(engine.IsWholeBurnt(board));
 
         circuit.Wire(Hole(board, "tp11"), Hole(board, "tn11"));
         engine.Load(circuit.Build());
         engine.Advance(HalfSecond / 2 - 1);
-        Assert.False(engine.IsChipBurnt(board));
+        Assert.False(engine.IsWholeBurnt(board));
         engine.Advance(1);
-        Assert.True(engine.IsChipBurnt(board));
+        Assert.True(engine.IsWholeBurnt(board));
     }
 
     [Fact]
@@ -265,14 +265,14 @@ public sealed class SupplyShortTests
         var engine = new SimulationEngine(seed: 1);
         engine.Load(circuit.Build());
         engine.Advance(Second);
-        Assert.False(engine.IsChipBurnt(board));
+        Assert.False(engine.IsWholeBurnt(board));
 
         engine.SetControl(pushed, 0, 1);
         engine.Advance(HalfSecond - 1);
-        Assert.False(engine.IsChipBurnt(board));
+        Assert.False(engine.IsWholeBurnt(board));
         engine.Advance(1);
 
-        Assert.True(engine.IsChipBurnt(board));
+        Assert.True(engine.IsWholeBurnt(board));
     }
 
     [Fact]

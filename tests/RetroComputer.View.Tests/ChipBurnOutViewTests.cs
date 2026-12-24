@@ -93,7 +93,7 @@ public sealed class ChipBurnOutViewTests : IDisposable
 
         Assert.Null(career.Announcement.Text);
         Assert.False(Find<ElectricalStateLayer>(window, "ElectricalState").IsAnimated);
-        Assert.True(workbench.Layout.Part(Cpu)!.Part.IsChipBurnt);
+        Assert.True(workbench.Layout.Part(Cpu)!.Part.IsWholeBurnt);
         window.Close();
     }
 
@@ -159,7 +159,7 @@ public sealed class ChipBurnOutViewTests : IDisposable
             foreach (var part in workbench["parts"]!.AsArray().Select(part => part!.AsObject()))
             {
                 if (part["id"]!.GetValue<int>() == Cpu)
-                    part["burnt"] = new JsonArray(RetroComputer.Game.Build.ChipElement);
+                    part["burnt"] = new JsonArray(RetroComputer.Game.Build.WholeBurnElement);
             }
         }
 
@@ -183,7 +183,7 @@ public sealed class ChipBurnOutViewTests : IDisposable
                 if (snapshot.Topology.Parts[p].Part.Id != Cpu)
                     continue;
                 Heat = snapshot.Heats[p];
-                Burnt = snapshot.Topology.Parts[p].IsChipBurnt;
+                Burnt = snapshot.Topology.Parts[p].IsWholeBurnt;
             }
         }
 

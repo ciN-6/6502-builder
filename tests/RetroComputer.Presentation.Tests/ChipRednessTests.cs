@@ -132,11 +132,11 @@ public sealed class ChipRednessTests
         var loop = Shorted();
         Snapshot snapshot;
         do snapshot = Take(loop);
-        while (!snapshot.Topology.Parts.Any(part => part.IsChipBurnt) && snapshot.SimulatedTime < 60_000_000_000);
+        while (!snapshot.Topology.Parts.Any(part => part.IsWholeBurnt) && snapshot.SimulatedTime < 60_000_000_000);
 
-        Assert.Contains(snapshot.Topology.Parts, part => part.IsChipBurnt);
+        Assert.Contains(snapshot.Topology.Parts, part => part.IsWholeBurnt);
         var layout = WorkbenchLayout.Of(snapshot.Topology);
-        var burnt = snapshot.Topology.Parts.Single(part => part.IsChipBurnt).Part.Id;
+        var burnt = snapshot.Topology.Parts.Single(part => part.IsWholeBurnt).Part.Id;
         Assert.DoesNotContain(Reds(snapshot), call => call.Rectangle == layout.Part(burnt)!.Bounds);
     }
 
@@ -146,7 +146,7 @@ public sealed class ChipRednessTests
         var loop = Shorted();
         Snapshot snapshot;
         do snapshot = Take(loop);
-        while (!snapshot.Topology.Parts.Any(part => part.IsChipBurnt) && snapshot.SimulatedTime < 60_000_000_000);
+        while (!snapshot.Topology.Parts.Any(part => part.IsWholeBurnt) && snapshot.SimulatedTime < 60_000_000_000);
         var painter = new RecordingPainter();
 
         new BuildPainter(new ViewLog()).Draw(painter, WorkbenchLayout.Of(snapshot.Topology));

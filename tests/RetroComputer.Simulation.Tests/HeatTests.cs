@@ -117,11 +117,11 @@ public sealed class HeatTests
         engine.Load(circuit.Build());
 
         engine.Advance((long)(9.9 * Second));
-        Assert.False(engine.IsChipBurnt(chip));
+        Assert.False(engine.IsWholeBurnt(chip));
         Assert.True(engine.Heat(chip) is > 0.98 and < 1);
 
         engine.Advance((long)(0.2 * Second));
-        Assert.True(engine.IsChipBurnt(chip));
+        Assert.True(engine.IsWholeBurnt(chip));
         var report = Assert.Single(engine.Reports.ToArray(), r => r.Kind == SimulationReportKind.ChipBurnOut);
         Assert.Equal(chip, report.PartId);
         Assert.InRange(report.Time, 9.9 * Second, 10.1 * Second);
@@ -155,8 +155,8 @@ public sealed class HeatTests
 
         engine.Advance(20 * Second);
 
-        Assert.True(engine.IsChipBurnt(chip));
-        Assert.False(engine.IsChipBurnt(module));
+        Assert.True(engine.IsWholeBurnt(chip));
+        Assert.False(engine.IsWholeBurnt(module));
         Assert.Equal(0, engine.Heat(module));
     }
 
@@ -193,7 +193,7 @@ public sealed class HeatTests
         for (var second = 0; second < 400; second++)
         {
             engine.Advance(Second);
-            Assert.False(engine.IsChipBurnt(chip));
+            Assert.False(engine.IsWholeBurnt(chip));
         }
 
         // It would have settled at 4 × 0.2 = 0.8, but the chip is damaged from 25 % on and some of its pulses come out inverted,
@@ -212,7 +212,7 @@ public sealed class HeatTests
 
         engine.Advance(400 * Second);
 
-        Assert.True(engine.IsChipBurnt(chip));
+        Assert.True(engine.IsWholeBurnt(chip));
     }
 
     [Fact]
@@ -252,14 +252,14 @@ public sealed class HeatTests
 
         engine.Advance(10 * Second + 1_000_000);
 
-        Assert.Equal(1, new[] { first, second }.Count(engine.IsChipBurnt));
-        var survivor = engine.IsChipBurnt(first) ? second : first;
+        Assert.Equal(1, new[] { first, second }.Count(engine.IsWholeBurnt));
+        var survivor = engine.IsWholeBurnt(first) ? second : first;
         Assert.InRange(engine.Heat(survivor), 0.99, 1);
         Assert.Single(engine.Reports.ToArray(), r => r.Kind == SimulationReportKind.ChipBurnOut);
 
         // The conflict is over: it cools down, and never burns.
         engine.Advance(100 * Second);
-        Assert.False(engine.IsChipBurnt(survivor));
+        Assert.False(engine.IsWholeBurnt(survivor));
         Assert.True(engine.Heat(survivor) < 0.1);
     }
 
@@ -302,7 +302,7 @@ public sealed class HeatTests
         engine.Load(circuit.Build());
 
         engine.Advance(10 * Second + 1_000_000);
-        Assert.True(engine.IsChipBurnt(chip));
+        Assert.True(engine.IsWholeBurnt(chip));
         Assert.Equal(NetValue.Strong0, engine.Read(Hole(board, "a7")));
         var heard = (loud.Inputs, loud.Events);
 
@@ -338,7 +338,7 @@ public sealed class HeatTests
 
         engine.Advance(2 * Second);
         Assert.Equal(0, engine.Heat(chip));
-        Assert.False(engine.IsChipBurnt(chip));
+        Assert.False(engine.IsWholeBurnt(chip));
 
         engine.Advance(2 * Second);
         Assert.Equal(Expected(1), engine.Heat(chip), 6);
@@ -361,9 +361,9 @@ public sealed class HeatTests
         Assert.Equal(before, engine.Heat(chip), 9);
 
         engine.Advance((long)(4.9 * Second));
-        Assert.False(engine.IsChipBurnt(chip));
+        Assert.False(engine.IsWholeBurnt(chip));
         engine.Advance((long)(0.2 * Second));
-        Assert.True(engine.IsChipBurnt(chip));
+        Assert.True(engine.IsWholeBurnt(chip));
         Assert.InRange(engine.Reports.ToArray().Single(r => r.Kind == SimulationReportKind.ChipBurnOut).Time, 9.9 * Second, 10.1 * Second);
     }
 
@@ -379,7 +379,7 @@ public sealed class HeatTests
             new CircuitWire(1, Pin(2, 1), Hole(1, "a7")), new CircuitWire(2, Pin(3, 1), Hole(1, "e7"))]));
         engine.Advance(20 * Second);
 
-        Assert.True(engine.IsChipBurnt(2));
+        Assert.True(engine.IsWholeBurnt(2));
         Assert.Equal(NetValue.Strong0, engine.Read(Hole(1, "a7")));
         Assert.DoesNotContain(engine.Reports.ToArray(), r => r.Kind == SimulationReportKind.ShortCircuit);
         Assert.Equal(1, engine.Heat(2));

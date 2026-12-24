@@ -143,7 +143,7 @@ public sealed class SupplyBurnOutTests : IDisposable
         RunTo(driver, Second);
         driver.Loop.Quit();
         var career = Directory.GetDirectories(Path.Combine(_folder.Path, "saves")).Select(Path.GetFileName).Max()!;
-        Assert.Equal([Build.ChipElement], Saved(data, career)["burnt"]!.AsArray().Select(element => (int)element!));
+        Assert.Equal([Build.WholeBurnElement], Saved(data, career)["burnt"]!.AsArray().Select(element => (int)element!));
 
         var loaded = data.LoadCareer(career, TestParts.Registry());
         Assert.True(loaded.MainWorkbench.Build.IsBurnt(Supplied));

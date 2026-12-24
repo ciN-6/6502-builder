@@ -79,7 +79,7 @@ public sealed class DamagedChipRulesTests : IDisposable
         var driver = Shorted();
         var burnt = RunTo(driver, 11 * Second);
 
-        Assert.True(PartOf(burnt, High).IsChipBurnt);
+        Assert.True(PartOf(burnt, High).IsWholeBurnt);
         Assert.Equal(3, PartOf(burnt, High).DamageStep);
     }
 

@@ -229,7 +229,7 @@ public sealed class DamagedChipTests
         engine.Advance(2 * Second);
         Assert.Equal(3, engine.Damage(chip));
         engine.Advance(3 * Second);
-        Assert.True(engine.IsChipBurnt(chip));
+        Assert.True(engine.IsWholeBurnt(chip));
 
         var steps = engine.Reports.ToArray().Where(r => r.Kind == SimulationReportKind.ChipDamaged).ToArray();
         Assert.Equal([1, 2, 3], steps.Select(r => r.Element));
@@ -380,10 +380,10 @@ public sealed class DamagedChipTests
         engine.Load(circuit.Build());
 
         engine.Advance(10 * Second + 1_000_000);
-        var survivor = engine.IsChipBurnt(first) ? second : first;
+        var survivor = engine.IsWholeBurnt(first) ? second : first;
         engine.Advance(200 * Second);
 
-        Assert.False(engine.IsChipBurnt(survivor));
+        Assert.False(engine.IsWholeBurnt(survivor));
         Assert.Equal(3, engine.Damage(survivor));
     }
 

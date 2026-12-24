@@ -126,7 +126,7 @@ public sealed class BurnOutViewTests
         var localizer = new Localizer();
         var career = Career(localizer);
 
-        career.OnEvent(new PartBurntOut(1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.ChipElement, null, Cause: BurnOutCause.ShortCircuit));
+        career.OnEvent(new PartBurntOut(1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.WholeBurnElement, null, Cause: BurnOutCause.ShortCircuit));
         Assert.Equal("Burnt out: Resistor, short circuit", career.Announcement.Text?.Text);
 
         localizer.Language = "fr";
@@ -140,7 +140,7 @@ public sealed class BurnOutViewTests
         var career = Career(localizer);
 
         career.OnEvent(new PartBurntOut(
-            1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.ChipElement, "test.supply.lamp", Cause: BurnOutCause.SupplyShortCircuit));
+            1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.WholeBurnElement, "test.supply.lamp", Cause: BurnOutCause.SupplyShortCircuit));
         Assert.Equal("Lamp supply burnt out: short circuit", career.Announcement.Text?.Text);
 
         localizer.Language = "fr";

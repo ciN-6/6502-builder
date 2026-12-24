@@ -705,7 +705,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.PartNotFree, PlacedArguments(chip));
             return;
         }
-        if (Build.IsChipBurnt(chip.Id))
+        if (Build.IsWholeBurnt(chip.Id))
         {
             // A chip burnt out cannot be written, read or kept: its program went with it.
             Reject(command, RejectionKeys.ChipBurnt, name);
@@ -1114,9 +1114,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void BurnChip(in SimulationReport report)
     {
         if (!Build.TryGetPart(report.PartId, out var part)) return;
-        BurnChip(report.PartId);
+        BurnWhole(report.PartId);
         _events.Enqueue(new PartBurntOut(
-            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.ChipElement, null, part.Name, BurnOutCause.ShortCircuit));
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.WholeBurnElement, null, part.Name, BurnOutCause.ShortCircuit));
     }
 
     /// <summary>
@@ -1126,23 +1126,23 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
     private void BurnSupply(in SimulationReport report)
     {
         if (!Build.TryGetPart(report.PartId, out var part)) return;
-        BurnChip(report.PartId);
+        BurnWhole(report.PartId);
         var supply = Data(part.PartId).SupplyAt(part.Grade);
         _events.Enqueue(new PartBurntOut(
-            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.ChipElement, supply?.NameKey, part.Name, BurnOutCause.SupplyShortCircuit));
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.WholeBurnElement, supply?.NameKey, part.Name, BurnOutCause.SupplyShortCircuit));
     }
 
     /// <summary>
-    /// Keeps in the build that a chip burnt out from heat, as <see cref="BurnOut(int, int)"/> does an element: outside the
+    /// Keeps in the build that a part burnt out as a whole (a chip from heat, a supply from a short circuit), as <see cref="BurnOut(int, int)"/> does an element: outside the
     /// journal, no undo step, no undo repairs it, and the trial runs on.
     /// </summary>
-    internal void BurnChip(int placedId)
+    internal void BurnWhole(int placedId)
     {
-        if (!Build.TryGetPart(placedId, out _) || Build.IsChipBurnt(placedId))
+        if (!Build.TryGetPart(placedId, out _) || Build.IsWholeBurnt(placedId))
             return;
-        Build.Burn(placedId, Build.ChipElement);
+        Build.Burn(placedId, Build.WholeBurnElement);
         _unsaved = true;
-        SetTopologyPart(placedId, part => part with { IsChipBurnt = true });
+        SetTopologyPart(placedId, part => part with { IsWholeBurnt = true });
     }
 
     /// <summary>
@@ -1886,7 +1886,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 ElementOffset = elementOffset,
                 PinOffset = pinOffset,
                 BurntElements = [.. BurntElements(Build, part.Id, data)],
-                IsChipBurnt = Build.IsChipBurnt(part.Id),
+                IsWholeBurnt = Build.IsWholeBurnt(part.Id),
                 DamageStep = Build.DamageStep(part.Id),
             });
             visualOffset += data.VisualChannels.Count;
@@ -1940,7 +1940,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
             parts.Add(new CircuitPart(
                 part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
-                Burnt: build.IsChipBurnt(part.Id), Damage: build.DamageStep(part.Id)));
+                Burnt: build.IsWholeBurnt(part.Id), Damage: build.DamageStep(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);

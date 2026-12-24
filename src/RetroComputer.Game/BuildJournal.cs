@@ -44,18 +44,18 @@ public sealed partial class Build
     public bool IsBurnt(int partId) => _burnt.ContainsKey(partId);
 
     /// <summary>The numbers of a part's elements that burnt out (<see cref="RetroComputer.Modding.PartData.ElementCount"/>), in order; empty for an intact part.</summary>
-    /// <remarks>A chip burnt out from heat has <see cref="ChipElement"/> among them, which is no element of its data.</remarks>
+    /// <remarks>A part burnt out as a whole (a chip from heat, a supply from a short circuit) has <see cref="WholeBurnElement"/> among them, which is no element of its data.</remarks>
     public IReadOnlyList<int> BurntElements(int partId) => _burnt.GetValueOrDefault(partId, []);
 
     /// <summary>
-    /// What a chip burnt out from heat (<see cref="RetroComputer.Simulation.ChipHeat"/>) is kept as among <see cref="BurntElements"/>: no element
+    /// What a part burnt out as a whole, with no element in particular (a chip from heat, <see cref="RetroComputer.Simulation.ChipHeat"/>, or a supply from a short circuit), is kept as among <see cref="BurntElements"/>: no element
     /// has this number, so it follows every rule of a burnt part (lost at removal, never repaired by an undo, saved with the
     /// workbench) with no rule of its own.
     /// </summary>
-    public const int ChipElement = int.MaxValue;
+    public const int WholeBurnElement = int.MaxValue;
 
-    /// <summary>Whether a chip burnt out from heat.</summary>
-    public bool IsChipBurnt(int partId) => _burnt.TryGetValue(partId, out var burnt) && burnt.Contains(ChipElement);
+    /// <summary>Whether a part burnt out as a whole (a chip from heat, a supply from a short circuit).</summary>
+    public bool IsWholeBurnt(int partId) => _burnt.TryGetValue(partId, out var burnt) && burnt.Contains(WholeBurnElement);
 
     /// <summary>
     /// Burns an element of a part out. Outside the journal: it is no undo step, and no undo repairs it, since a step never plays the

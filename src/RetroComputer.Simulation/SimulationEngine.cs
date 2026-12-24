@@ -155,12 +155,12 @@ public sealed class SimulationEngine
                 seenBefore.Add((slot, seen, volts));
                 foreach (var element in part.BurntElements ?? [])
                     slot.Burnt[element] = true;
-                if (part.Burnt && !slot.ChipBurnt)
+                if (part.Burnt && !slot.WholeBurnt)
                 {
                     if (slot.Supply is not null)
                         slot.BurnSupply();
                     else
-                        slot.BurnChip();
+                        slot.BurnWhole();
                 }
                 slot.RaiseDamage(Math.Min(part.Damage, ChipDamage.Steps), tell: false);
                 kept.Add(slot);
@@ -443,7 +443,7 @@ public sealed class SimulationEngine
             contactsChanged = true;
         }
 
-        var tellsChip = part.IsOn && part.Chip is not null && !part.ChipBurnt;
+        var tellsChip = part.IsOn && part.Chip is not null && !part.WholeBurnt;
         if (IsStopped || !(tellsChip || contactsChanged)) return;
         try
         {
@@ -644,7 +644,7 @@ public sealed class SimulationEngine
         _nextHeat = ChipHeat.Never;
         foreach (var slot in _heated)
         {
-            if (!slot.ChipBurnt)
+            if (!slot.WholeBurnt)
                 _nextHeat = Math.Min(_nextHeat, Math.Min(slot.HeatBurnsAt, slot.NextDamageAt));
         }
     }
@@ -654,7 +654,7 @@ public sealed class SimulationEngine
     {
         foreach (var slot in _heated)
         {
-            if (!slot.ChipBurnt && slot.NextDamageAt <= Now)
+            if (!slot.WholeBurnt && slot.NextDamageAt <= Now)
                 slot.DamageDue(Now);
         }
     }
@@ -678,7 +678,7 @@ public sealed class SimulationEngine
         var due = 0;
         foreach (var slot in _heated)
         {
-            if (!slot.ChipBurnt && slot.HeatBurnsAt <= Now)
+            if (!slot.WholeBurnt && slot.HeatBurnsAt <= Now)
                 due++;
         }
         if (due == 0)
@@ -690,8 +690,8 @@ public sealed class SimulationEngine
         var drawn = due == 1 ? 0 : Random.NextInt32(due);
         foreach (var slot in _heated)
         {
-            if (slot.ChipBurnt || slot.HeatBurnsAt > Now || drawn-- > 0) continue;
-            slot.BurnChip();
+            if (slot.WholeBurnt || slot.HeatBurnsAt > Now || drawn-- > 0) continue;
+            slot.BurnWhole();
             Report(new SimulationReport(SimulationReportKind.ChipBurnOut, Now, slot.Id, 0, null));
             return;
         }
@@ -700,8 +700,8 @@ public sealed class SimulationEngine
     /// <summary>A chip's Heat, from 0 to 1, as of <see cref="Now"/>; 1 for a chip burnt out, 0 for a part that does not heat and for no part with that id.</summary>
     public double Heat(int partId) => _slotById.TryGetValue(partId, out var slot) ? slot.HeatAt(Now) : 0;
 
-    /// <summary>Whether a chip burnt out from heat; false for no part with that id in the circuit.</summary>
-    public bool IsChipBurnt(int partId) => _slotById.TryGetValue(partId, out var slot) && slot.ChipBurnt;
+    /// <summary>Whether a part burnt out as a whole (a chip from heat, a supply from a short circuit); false for no part with that id in the circuit.</summary>
+    public bool IsWholeBurnt(int partId) => _slotById.TryGetValue(partId, out var slot) && slot.WholeBurnt;
 
     // ---- Supplies that burn out from a short. ----
 
@@ -742,7 +742,7 @@ public sealed class SimulationEngine
         var moved = false;
         foreach (var slot in _supplies)
         {
-            if (slot.ChipBurnt) continue;
+            if (slot.WholeBurnt) continue;
             var shorted = IsSupplyShorted(slot);
             if (shorted == slot.SupplyShorted) continue;
             slot.SupplyShorted = shorted;
@@ -777,7 +777,7 @@ public sealed class SimulationEngine
         var joined = linked ? _links!.JoinedNets(net) : [];
         foreach (var supply in _supplies)
         {
-            if (supply.ChipBurnt) continue;
+            if (supply.WholeBurnt) continue;
             for (var i = 0; i < supply.HeldNets.Length; i++)
             {
                 if (supply.HeldHigh[i] == high && (supply.HeldNets[i] == net || (linked && joined.Contains(supply.HeldNets[i]))))
@@ -799,7 +799,7 @@ public sealed class SimulationEngine
         _nextSupplyBurn = ElementOverload.Never;
         foreach (var slot in _supplies)
         {
-            if (!slot.ChipBurnt)
+            if (!slot.WholeBurnt)
                 _nextSupplyBurn = Math.Min(_nextSupplyBurn, slot.SupplyOverload!.BurnsAt);
         }
     }
@@ -809,7 +809,7 @@ public sealed class SimulationEngine
     {
         foreach (var slot in _supplies)
         {
-            if (slot.ChipBurnt || slot.SupplyOverload!.BurnsAt > Now) continue;
+            if (slot.WholeBurnt || slot.SupplyOverload!.BurnsAt > Now) continue;
             slot.BurnSupply();
             foreach (var net in slot.HeldNets)
                 MarkDirty(net);
@@ -823,7 +823,7 @@ public sealed class SimulationEngine
     /// by a supply and never goes down; 1 for one that burnt out, and 0 for a part that is no supply and for no part with that id.
     /// </summary>
     public double SupplyOverload(int partId) =>
-        !_slotById.TryGetValue(partId, out var slot) || slot.SupplyOverload is not { } overload ? 0 : slot.ChipBurnt ? 1 : overload.At(Now);
+        !_slotById.TryGetValue(partId, out var slot) || slot.SupplyOverload is not { } overload ? 0 : slot.WholeBurnt ? 1 : overload.At(Now);
 
     // ---- Elements that burn out. ----
 
@@ -963,7 +963,7 @@ public sealed class SimulationEngine
     private void Settle(PartSlot part)
     {
         _calling = part;
-        if (part.ChipBurnt)
+        if (part.WholeBurnt)
         {
             // A burnt chip hears of nothing.
             part.Observer?.Observe(part);
@@ -1128,7 +1128,7 @@ public sealed class SimulationEngine
         // A held hole group is a perfect source.
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
         {
-            if (!_slots[circuit.NetHeldPart[h]].ChipBurnt)
+            if (!_slots[circuit.NetHeldPart[h]].WholeBurnt)
                 outputs.Add(circuit.NetHeldLevel[h], 0);
         }
         return outputs;
@@ -1143,7 +1143,7 @@ public sealed class SimulationEngine
             drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
         {
-            if (!_slots[circuit.NetHeldPart[h]].ChipBurnt)
+            if (!_slots[circuit.NetHeldPart[h]].WholeBurnt)
                 drivers.Add(circuit.NetHeldLevel[h]);
         }
         return drivers;

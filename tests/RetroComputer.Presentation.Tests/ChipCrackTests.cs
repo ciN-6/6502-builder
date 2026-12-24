@@ -36,7 +36,7 @@ public sealed class ChipCrackTests
         loop.RunSlice();
         loop.DamageChip(Chip, step);
         if (burnt)
-            loop.BurnChip(Chip);
+            loop.BurnWhole(Chip);
         loop.RequestSnapshot();
         loop.RunSlice();
         Assert.True(loop.TryTakeSnapshot(out var snapshot));

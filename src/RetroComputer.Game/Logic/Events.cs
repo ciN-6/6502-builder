@@ -64,10 +64,10 @@ public enum BurnOutCause
     /// <summary>An element carried more current than its limit allows for too long.</summary>
     Overcurrent,
 
-    /// <summary>A chip in conflict with another driver, or a rail, reached 100 % of Heat: the whole chip burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.ChipElement"/>).</summary>
+    /// <summary>A chip in conflict with another driver, or a rail, reached 100 % of Heat: the whole chip burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.WholeBurnElement"/>).</summary>
     ShortCircuit,
 
-    /// <summary>A supply carried its short-circuit current for too long: the whole part burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.ChipElement"/>), and <see cref="PartBurntOut.ElementNameKey"/> is the supply's name.</summary>
+    /// <summary>A supply carried its short-circuit current for too long: the whole part burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.WholeBurnElement"/>), and <see cref="PartBurntOut.ElementNameKey"/> is the supply's name.</summary>
     SupplyShortCircuit,
 }
 

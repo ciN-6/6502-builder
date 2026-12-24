@@ -94,10 +94,10 @@ public sealed class ChipHeatTests : IDisposable
         Assert.Equal(TestParts.High.NameKey, burnt.PartNameKey);
         Assert.Null(burnt.ElementNameKey);
         Assert.InRange(burnt.Time, 9.9 * Second, 10.1 * Second);
-        Assert.True(driver.Career.MainWorkbench.Build.IsChipBurnt(High));
+        Assert.True(driver.Career.MainWorkbench.Build.IsWholeBurnt(High));
         Assert.True(driver.Career.MainWorkbench.Build.IsBurnt(High));
         Assert.True(PartOf(after, High).IsBurnt);
-        Assert.True(PartOf(after, High).IsChipBurnt);
+        Assert.True(PartOf(after, High).IsWholeBurnt);
         Assert.Equal(1, HeatOf(after, High));
         Assert.True(after.IsPowered);
         Assert.Equal(0, after.TrialsBrokenAt);
@@ -123,7 +123,7 @@ public sealed class ChipHeatTests : IDisposable
         var again = RunTo(driver, 15 * Second);
 
         Assert.Empty(driver.Events().OfType<PartBurntOut>());
-        Assert.True(PartOf(again, High).IsChipBurnt);
+        Assert.True(PartOf(again, High).IsWholeBurnt);
         Assert.Equal(NetValue.Strong0, ValueAtPin(again, High, 1));
     }
 
@@ -140,7 +140,7 @@ public sealed class ChipHeatTests : IDisposable
         driver.Send(id => new Undo(id));
 
         var back = driver.Slice();
-        Assert.True(PartOf(back, High).IsChipBurnt);
+        Assert.True(PartOf(back, High).IsWholeBurnt);
         Assert.Equal(copies, driver.Career.Inventory.Count(TestParts.High.Id, null));
     }
 
@@ -151,7 +151,7 @@ public sealed class ChipHeatTests : IDisposable
         driver.Send(id => new PlacePart(id, Programmer, TestParts.Programmer.Id, null, new WorkbenchPoint(1000, 2000)));
         driver.Send(id => new PlacePart(id, Chip, TestParts.Memory.Id, null, default, [new(1, Board, "a3"), new(2, Board, "b3")]));
         driver.Slice();
-        driver.Loop.BurnChip(Chip);
+        driver.Loop.BurnWhole(Chip);
         driver.Events();
 
         var command = driver.Send(id => new MoveChipToProgrammer(id, Chip, Programmer));
@@ -179,12 +179,12 @@ public sealed class ChipHeatTests : IDisposable
         var career = Directory.GetDirectories(Path.Combine(_folder.Path, "saves")).Select(Path.GetFileName).Max()!;
         var file = File.ReadAllText(data.WorkbenchFile(career, "main"));
         Assert.DoesNotContain("heat", file, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal([Build.ChipElement], Saved(data, career)["burnt"]!.AsArray().Select(element => (int)element!));
+        Assert.Equal([Build.WholeBurnElement], Saved(data, career)["burnt"]!.AsArray().Select(element => (int)element!));
 
         var loaded = data.LoadCareer(career, TestParts.Registry());
-        Assert.True(loaded.MainWorkbench.Build.IsChipBurnt(High));
+        Assert.True(loaded.MainWorkbench.Build.IsWholeBurnt(High));
         var opened = new LoopDriver(loaded);
-        Assert.True(PartOf(opened.Slice(), High).IsChipBurnt);
+        Assert.True(PartOf(opened.Slice(), High).IsWholeBurnt);
         opened.Send(id => new SetPower(id, On: true));
         opened.Slice();
         var running = RunTo(opened, 15 * Second);

@@ -31,7 +31,7 @@ public sealed class ChipRedness
         var parts = snapshot.Topology.Parts;
         for (var p = 0; p < parts.Length && p < heats.Length; p++)
         {
-            if (heats[p] > 0 && !parts[p].IsChipBurnt)
+            if (heats[p] > 0 && !parts[p].IsWholeBurnt)
                 _hot.Add((parts[p].Part.Id, Math.Min(heats[p], 1f)));
         }
     }

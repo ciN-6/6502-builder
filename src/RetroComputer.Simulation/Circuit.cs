@@ -65,7 +65,7 @@ public sealed class Circuit
 /// place also keeps those that burnt while the engine ran.
 /// </param>
 /// <param name="Burnt">
-/// Whether the chip burnt out from heat (<see cref="SimulationEngine.Heat"/>): inert from the start, all its outputs at <c>Z</c>. False by
+/// Whether the part burnt out as a whole: a chip from heat (<see cref="SimulationEngine.Heat"/>) or a supply from a short circuit. Inert from the start, a chip with all its outputs at <c>Z</c>, a supply holding and driving nothing. False by
 /// default. A part that stays in place also keeps having burnt while the engine ran.
 /// </param>
 /// <param name="Damage">

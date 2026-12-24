@@ -97,8 +97,8 @@ public sealed record TopologyPart(
     /// <summary>The numbers of its elements that burnt out, in order, the power on or off; empty for an intact part.</summary>
     public ImmutableArray<int> BurntElements { get; init; } = [];
 
-    /// <summary>Whether the chip burnt out from heat: inert, drawn with the mark of a burnt part.</summary>
-    public bool IsChipBurnt { get; init; }
+    /// <summary>Whether the part burnt out as a whole (a chip from heat, a supply from a short circuit): inert, drawn with the mark of a burnt part.</summary>
+    public bool IsWholeBurnt { get; init; }
 
     /// <summary>
     /// The step of damage the chip reached from heat, 0 (healthy) to 3, for the view to draw a crack that grows with it; it says
@@ -106,8 +106,8 @@ public sealed record TopologyPart(
     /// </summary>
     public int DamageStep { get; init; }
 
-    /// <summary>Whether the part counts as burnt out: one of its elements did, or the chip did.</summary>
-    public bool IsBurnt => !BurntElements.IsEmpty || IsChipBurnt;
+    /// <summary>Whether the part counts as burnt out: one of its elements did, or the whole part did.</summary>
+    public bool IsBurnt => !BurntElements.IsEmpty || IsWholeBurnt;
 }
 
 /// <summary>How a part of the <see cref="Topology"/> stands in the build. Every part is installed until the rules layer makes the others.</summary>

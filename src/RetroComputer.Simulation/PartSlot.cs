@@ -46,7 +46,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
         Conflicting = new bool[Drives.Length];
-        ChipBurnt = part.Burnt;
+        WholeBurnt = part.Burnt;
         Damage = Math.Clamp(part.Damage, 0, ChipDamage.Steps);
         Asked = new NetValue[part.Data.Pins.Count];
         CanHeat = ChipHeat.Heats(part.Data, part.Chip);
@@ -120,12 +120,12 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     public bool SupplyShorted { get; set; }
 
     /// <summary>
-    /// Burns the supply out: it holds and drives nothing from now on, a burnt chip's way (<see cref="BurnChip"/>), and what
+    /// Burns the supply out: it holds and drives nothing from now on, a part burnt as a whole (<see cref="BurnWhole"/>), and what
     /// it shows (a power LED) goes out.
     /// </summary>
     public void BurnSupply()
     {
-        BurnChip();
+        BurnWhole();
         SupplyShorted = false;
         for (var channel = 0; channel < _visuals.Length; channel++)
             SetVisual(channel, 0);
@@ -191,8 +191,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Whether the part is a chip that heats: a DIP with outputs, with a chip of its own.</summary>
     public bool CanHeat { get; }
 
-    /// <summary>Whether the chip burnt out from heat: all its outputs at <c>Z</c>, deaf to its inputs, heating no more.</summary>
-    public bool ChipBurnt { get; set; }
+    /// <summary>Whether the part burnt out as a whole (a chip from heat, a supply from a short circuit): all its outputs at <c>Z</c>, deaf to its inputs, heating no more.</summary>
+    public bool WholeBurnt { get; set; }
 
     /// <summary>How many of its pins are in conflict now.</summary>
     public int ConflictCount { get; private set; }
@@ -206,7 +206,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Its Heat at an instant no earlier than the last change, from 0 to 1; 1 once burnt.</summary>
     public double HeatAt(long now)
     {
-        if (ChipBurnt) return 1;
+        if (WholeBurnt) return 1;
         if (!CanHeat) return 0;
         var target = ChipHeat.TargetPerPin * ConflictCount;
         return Math.Clamp(target + (_heat - target) * Math.Exp(-(now - _heatSince) / ChipHeat.TimeConstantNanoseconds), 0, 1);
@@ -215,7 +215,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Takes the Heat as it is at <paramref name="now"/> as the point the gauge goes on from, before the pins in conflict change.</summary>
     private void FoldHeat(long now)
     {
-        if (!CanHeat || ChipBurnt) return;
+        if (!CanHeat || WholeBurnt) return;
         _heat = HeatAt(now);
         _heatSince = now;
         RaiseDamage(ChipDamage.StepOf(_heat));
@@ -224,7 +224,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>The pins in conflict changed at <paramref name="now"/>: the Heat goes on from where it is, towards another target.</summary>
     private void FollowHeat(long now)
     {
-        if (!CanHeat || ChipBurnt) return;
+        if (!CanHeat || WholeBurnt) return;
         Retarget(now);
     }
 
@@ -240,7 +240,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>The power went: the Heat is gone.</summary>
     public void ResetHeat(long now)
     {
-        if (!CanHeat || ChipBurnt) return;
+        if (!CanHeat || WholeBurnt) return;
         // What it reached since the last change of its pins counts, though the Heat is gone: the damage is not.
         FoldHeat(now);
         RaiseDamage(ChipDamage.StepOf(_heat));
@@ -264,7 +264,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Goes up to a step of damage, if it is above the one it has: told once, as it happens.</summary>
     public void RaiseDamage(int step, bool tell = true)
     {
-        if (step <= Damage || step > ChipDamage.Steps || ChipBurnt) return;
+        if (step <= Damage || step > ChipDamage.Steps || WholeBurnt) return;
         Damage = step;
         if (tell)
             _engine.ChipDamaged(this, step);
@@ -279,10 +279,10 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         Retarget(now);
     }
 
-    /// <summary>Burns the chip out: its Heat is 1 for good, and it heats no more.</summary>
-    public void BurnChip()
+    /// <summary>Burns the part out as a whole, a chip from heat or a supply (see <see cref="BurnSupply"/>): its Heat is 1 for good, and it heats no more.</summary>
+    public void BurnWhole()
     {
-        ChipBurnt = true;
+        WholeBurnt = true;
         HeatBurnsAt = ChipHeat.Never;
         NextDamageAt = ChipHeat.Never;
         IsOn = false;
