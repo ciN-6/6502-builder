@@ -1956,8 +1956,10 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
 
     private Circuit CircuitOf(Build build, bool withChips)
     {
-        // Where pins lie and how long wires are only say something to a probe or a capacitor: without one, they are not worked out.
-        var measured = build.Parts.Any(part => Data(part.PartId) is { Probes.Count: > 0 } or { Decoupling: not null });
+        // Where pins lie and how long wires are only say something to a probe, a capacitor or an output whose edges may ring:
+        // without one, they are not worked out.
+        var measured = build.Parts.Any(part => Data(part.PartId) is var data
+            && (data is { Probes.Count: > 0 } or { Decoupling: not null } || data.Pins.Any(pin => pin is { EdgeNanoseconds: > 0, OutputOhms: > 0 })));
         var parts = new List<CircuitPart>(build.PartCount);
         foreach (var part in build.Parts)
         {
