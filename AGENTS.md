@@ -8,6 +8,7 @@ Each rule says why; the compiler and the determinism analyzer already enforce wh
 
 - **Glossary words, verbatim.** Use the `CONTEXT.md` terms as written in code, comments and commits. A new domain term goes into `CONTEXT.md` first. *Why:* tickets, code and docs share one language.
 - **English** for code, comments, commits and ADRs; **French** for tickets.
+- **Texts that teach stay in the workshop.** Tech explanations, Hints and Datasheets never mention Ben Eater or his videos, nor that the player is in a game or a simulation. State a limit as a fact about the build, or leave it to `Docs/`. *Why:* the author wants them to read as a real workshop's documents.
 - **Test first** (skill `tdd`), the view included. *Why:* everything runs under `dotnet test`, the view through `Avalonia.Headless` with no window.
 - **Parts go through the contract.** A part of `core` uses only `RetroComputer.Modding`; when the contract lacks something, extend the contract. *Why:* the game is the core mod, and a mod must be able to do whatever `core` does (ADR-0006).
 - **The logic thread speaks in keys.** Emit message keys and typed arguments; `RetroComputer.Presentation` and the view translate and format. *Why:* switching language re-translates everything already shown.

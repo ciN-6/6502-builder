@@ -116,19 +116,18 @@ M2 and M3 are done; the rest is sketched only. Each milestone lists the decision
 
 ### M4 — 1 MHz (stages 8 and 9)
 
-**Delivers.** Three techs (names provisional):
+**Delivers.** Four techs, one after the other, from *RAM for the stack* on. Decisions: [map #395](https://github.com/ciN-6/6502-builder/issues/395). Not built.
 
-| Tech | Stage | What the player lives |
-|---|---|---|
-| *A clean 1 MHz clock* | 8 | Adds a second breadboard and the crystal oscillator. The tech asks the player to lengthen the clock wire, see the ringing on the oscilloscope and the program derail, then shorten it. |
-| *Waiting on the LCD* | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. |
-| *A message in memory* | 9 | Prints a zero-ended string in a loop, onto the second line. A small software tech; it may fold into the previous one. |
+| Tech | Stage | What the player lives | Success | Money |
+|---|---|---|---|---|
+| *Quiet power* | 8 | With the clock module still in place, a full block sent to the LCD gets lost. The oscilloscope shows the false pulse on E, and a capacitor close to the 65C22 stops it. | The LCD shows `█Hello, ` then `world!` | 110 |
+| *A clean 1 MHz clock* | 8 | The crystal oscillator takes the clock module's place. The player lengthens its wire, sees the ringing and the program derail, then shortens it. | The oscilloscope sees a 1 MHz clock that rings (under 4.75 V while high), and a clean one, 1,000 periods each, in any order | 10 |
+| *Waiting on the LCD* | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. | `Hello, ` then `world!` at more than 2,000 characters per second (simulated: 488 with 750 `nop`, 4,028 with the busy flag) | 10 |
+| *A message in memory* | 9 | Prints a zero-ended string in a loop, padded so that character 41 starts the second line. | `6502` then `Builder` | 10 |
 
-*A clean 1 MHz clock* has two success conditions, met in any order: one sees the processor clocked by the ringing (a new validation), one sees the program run cleanly at 1 MHz. The failure is provoked by the player, so sensible wiring still never fails (ADR-0002).
+In *A clean 1 MHz clock* the failure is provoked by the player, so sensible wiring still never fails (ADR-0002).
 
-It brings the **wire grade**, the **oscilloscope** and its bandwidth grade, and the wire parasitics of ADR-0002, decided but not built. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: the build holds 1 MHz at ×1 with its instruments, on a reference machine.
-
-**Decide before cutting.** The reference machine for the 1 MHz threshold (M1 measured 0.36 MHz on a cloud VM). The wire length that rings, realistic and reachable on two breadboards, while the slower edges of the clock module derail no earlier build. Whether the Arduino reads the bus at 1 MHz. Whether the decoupling capacitor comes here.
+It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
 
 *The order is indicative from here on.*
 

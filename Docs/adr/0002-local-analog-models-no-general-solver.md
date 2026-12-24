@@ -62,10 +62,10 @@ Decided in [Quel fil d'horloge fait dérailler le programme ?](https://github.co
 
 ## Amendment: ground bounce strikes when eight outputs rise together, and a capacitor within 5 cm stops it
 
-The ground bounce of a real chip depends on edges, output resistances and package inductances that no manufacturer of these chips publishes, and a spike of a few nanoseconds would most likely be ignored by a real LCD. The game keeps the lesson and exaggerates the effect, which the tech's explanation says. So:
+The ground bounce of a real chip depends on edges, output resistances and package inductances that no manufacturer of these chips publishes, and a spike of a few nanoseconds would most likely be ignored by a real LCD. The game keeps the lesson and exaggerates the effect; the tech's explanation says that on many breadboards the jump is smaller and passes unnoticed. So:
 
 - **When.** Eight outputs of one chip go up at the same instant, as when `$FF` is written to a 65C22 port that held `$00`: the chip's ground jumps by about 1.9 V (`Docs/research/parasites-1mhz.md`, 8 ns edges, no capacitor, estimated). Fewer than eight never strike.
-- **What it does.** An output of that chip that should stay at 0 gives a short false pulse, and only a pin that acts on an edge takes it: the LCD's E and a chip's PHI2. The LCD then takes the byte on its data pins as an instruction. With `$FF` it moves the cursor out of sight, and the rest of the text is lost.
+- **What it does.** An output of that chip that should stay at 0 gives a short false pulse, and only a pin that acts on an edge takes it: the LCD's E and a chip's PHI2. The LCD then takes the byte on its data pins as an instruction. With `$FF`, a full block sent as the first character after an instruction, the cursor goes out of sight and the block is lost; the rest of the text still shows (simulated on the build of *RAM for the stack*). A program that polls the busy flag leaves RW high, so the false pulse only reads and does no harm.
 - **What stops it.** A 0.1 µF capacitor between plus and minus, at most 5 cm (20 holes) from the chip. It protects every chip within that distance; farther away it does nothing, and nothing else replaces it, not even the power module. The spike left is about 0.4 to 1.1 V, too small to act and still visible on the oscilloscope.
 - **Builds taught before it are safe without a capacitor.** `Hello, world!` raises at most six outputs of port B at once. A test replays every reference build to keep it so.
 
