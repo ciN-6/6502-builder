@@ -25,7 +25,7 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.crystal-oscillator-1mhz", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.crystal-oscillator-1mhz", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.oscilloscope", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
             ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack"],
@@ -61,6 +61,8 @@ public sealed class CoreModTests
         Assert.Equal("8.50", Price("core.lcd-8x1"));
         Assert.Equal("8.00", Price("core.lcd-8x2"));
         Assert.Equal("2.50", Price("core.potentiometer-10k"));
+        Assert.Equal("100.00", Price("core.oscilloscope", "100-mhz"));
+        Assert.Equal("250.00", Price("core.oscilloscope", "200-mhz"));
         Assert.Equal("10.00", Price("core.at28c256"));
         Assert.Equal("10.00", Price("core.as6c62256"));
         Assert.Equal("30.00", Price("core.programmer"));
