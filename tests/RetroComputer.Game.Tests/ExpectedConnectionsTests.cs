@@ -355,6 +355,37 @@ public sealed class ExpectedConnectionsTests
         Assert.Equal(PinState.Right, states[2]);
     }
 
+    [Fact]
+    public void Two_pins_of_one_copy_that_may_each_go_to_either_rail_are_right_on_one_each_and_wrong_on_the_same_one()
+    {
+        // A capacitor has no polarity: either leg on plus, the other on minus.
+        var expected = new ExpectedConnections(
+            PinRef.Parse("t.power/1"), PinRef.Parse("t.power/2"),
+            [Pin("t.cap/1", Link(null, "+", "-")), Pin("t.cap/2", Link(null, "+", "-"))]);
+
+        foreach (var (first, second) in new[] { (1, 2), (2, 1) })
+        {
+            var layout = new Layout();
+            var cap = layout.Add("t.cap", 2);
+            var power = layout.Add(Power, 2);
+            layout.Join((cap, 1), (power, first)).Join((cap, 2), (power, second));
+            var states = layout.Evaluate("t.cap", [1, 2], expected);
+            Assert.Equal(PinState.Right, states[1]);
+            Assert.Equal(PinState.Right, states[2]);
+        }
+
+        foreach (var rail in new[] { 1, 2 })
+        {
+            var layout = new Layout();
+            var cap = layout.Add("t.cap", 2);
+            var power = layout.Add(Power, 2);
+            layout.Join((cap, 1), (cap, 2), (power, rail));
+            var states = layout.Evaluate("t.cap", [1, 2], expected);
+            Assert.Equal(PinState.Wrong, states[1]);
+            Assert.Equal(PinState.Wrong, states[2]);
+        }
+    }
+
     // ---- The model. ----
 
     [Theory]
