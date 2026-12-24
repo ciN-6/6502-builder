@@ -83,7 +83,14 @@ public sealed record CircuitPart(
     ReadOnlyMemory<byte> Content = default,
     IReadOnlyList<int>? BurntElements = null,
     bool Burnt = false,
-    int Damage = 0);
+    int Damage = 0)
+{
+    /// <summary>
+    /// Where each of its pins is on the workbench, pin <c>n</c> at index <c>n − 1</c>: what tells how far apart the two ends of
+    /// a probe are. None by default, and nothing is placed anywhere.
+    /// </summary>
+    public IReadOnlyList<WorkbenchPoint>? PinPlaces { get; init; }
+}
 
 /// <summary>A pin of a part planted in a hole of another part, such as a breadboard.</summary>
 /// <param name="Pin">The pin's number, from 1.</param>
@@ -120,6 +127,12 @@ public sealed record CircuitWire(int Id, IReadOnlyList<CircuitPoint> From, IRead
 
     /// <summary>How many conductors it has.</summary>
     public int Conductors => From.Count;
+
+    /// <summary>
+    /// How long it is, in thousandths of an inch: straight from one end to the next of its Bends to the other end, never the
+    /// curve a drawing gives it. What an edge travelling along it takes its inductance from; 0 by default.
+    /// </summary>
+    public int LengthMils { get; init; }
 }
 
 /// <summary>

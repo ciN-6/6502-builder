@@ -96,6 +96,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
                 Overloads[e] = new ElementOverload(maxAmperes);
         }
 
+        ProbeSpans = new double[part.Data.Probes.Count];
         _powerPins = [.. power];
         _groundPins = [.. ground];
 
@@ -384,6 +385,21 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>What watches the part for a validation, called after its chip; none by default.</summary>
     public IPartObserver? Observer { get; set; }
+
+    /// <summary>How far apart the two ends of each probe are planted, in thousandths of an inch; −1 while one is nowhere.</summary>
+    public double[] ProbeSpans { get; }
+
+    public double ProbeSpanMils(int probe) => ProbeSpans[CheckProbe(probe)];
+
+    public bool ProbeIsGrounded(int probe)
+    {
+        var net = NetOfPin[Data.Probes[CheckProbe(probe)].GroundPin - 1];
+        return net != Unwired && _engine.ValueOfNet(net).IsLow();
+    }
+
+    private int CheckProbe(int probe) => (uint)probe < (uint)ProbeSpans.Length
+        ? probe
+        : throw new ArgumentOutOfRangeException(nameof(probe), probe, $"'{Data.Id}' has {ProbeSpans.Length} probes.");
 
     NetValue IInterfacePart.Read(int pin)
     {

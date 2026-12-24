@@ -62,6 +62,9 @@ public sealed class SimulationEngine
     private PartSlot[] _supplies = [];
     private long _nextSupplyBurn = ElementOverload.Never;
 
+    /// <summary>The probes of the circuit's instruments, which are told of the voltage at their tips.</summary>
+    private ProbeLine[] _probes = [];
+
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -265,6 +268,7 @@ public sealed class SimulationEngine
         }
         foreach (var slot in slots)
             slot.RestartVisualSums();
+        _probes = ProbesOf(circuit, compiled, slots);
 
         foreach (var (slot, seen, volts) in seenBefore)
         {
@@ -632,6 +636,111 @@ public sealed class SimulationEngine
         FollowSupplies();
         if (_heatMoved)
             FindNextHeat();
+        TellProbes();
+    }
+
+    // ---- Probes. ----
+
+    /// <summary>What an output whose part says nothing of its edges draws as, in nanoseconds: it never rings.</summary>
+    private const double UndeclaredEdgeNanoseconds = 8;
+
+    /// <summary>
+    /// The probes of a new compilation, each to be read again: with the shape each pin of its tip's net would give an edge
+    /// there, by the wires on the way, and how far apart its two ends are planted.
+    /// </summary>
+    private static ProbeLine[] ProbesOf(Circuit circuit, CompiledCircuit compiled, PartSlot[] slots)
+    {
+        var lines = new List<ProbeLine>();
+        for (var p = 0; p < slots.Length; p++)
+        {
+            var slot = slots[p];
+            var part = circuit.Parts[p];
+            for (var probe = 0; probe < slot.Data.Probes.Count; probe++)
+            {
+                var (tip, ground) = (slot.Data.Probes[probe].TipPin, slot.Data.Probes[probe].GroundPin);
+                slot.ProbeSpans[probe] = SpanMils(part, tip, ground);
+                if (slot.Chip is null) continue;
+
+                var net = slot.NetOfPin[tip - 1];
+                var shapes = new EdgeShape[compiled.NetPinStart[net + 1] - compiled.NetPinStart[net]];
+                for (var i = 0; i < shapes.Length; i++)
+                {
+                    var at = compiled.NetPinStart[net] + i;
+                    var (driver, pin) = (slots[compiled.NetPinPart[at]], compiled.NetPinIndex[at] + 1);
+                    var data = driver.Data.Pins[pin - 1];
+                    shapes[i] = data.EdgeNanoseconds > 0
+                        ? new EdgeShape(data.EdgeNanoseconds, data.OutputOhms,
+                            compiled.PathMils(CircuitPoint.AtPin(driver.Id, pin), CircuitPoint.AtPin(slot.Id, tip)))
+                        : new EdgeShape(UndeclaredEdgeNanoseconds, data.OutputOhms, 0);
+                }
+                lines.Add(new ProbeLine(slot, probe, tip, shapes));
+            }
+        }
+        return [.. lines];
+    }
+
+    private static double SpanMils(CircuitPart part, int tip, int ground)
+    {
+        bool tipPlanted = false, groundPlanted = false;
+        foreach (var planted in part.PlantedPins ?? [])
+        {
+            tipPlanted |= planted.Pin == tip;
+            groundPlanted |= planted.Pin == ground;
+        }
+        if (!tipPlanted || !groundPlanted) return -1;
+        if (part.PinPlaces is not { } places) return 0;
+        var (a, b) = (places[tip - 1], places[ground - 1]);
+        return Math.Sqrt((double)(a.XMils - b.XMils) * (a.XMils - b.XMils) + (double)(a.YMils - b.YMils) * (a.YMils - b.YMils));
+    }
+
+    /// <summary>
+    /// Tells each probe whose tip moved in voltage since it was last told, with the shape of the output that drives the new
+    /// level; one to be read again is told a change from its voltage to itself. Allocates nothing.
+    /// </summary>
+    private void TellProbes()
+    {
+        if (_probes.Length == 0) return;
+        var circuit = _circuit!;
+        foreach (var line in _probes)
+        {
+            var part = line.Part;
+            if (!part.IsOn || part.WholeBurnt)
+            {
+                line.Volts = double.NaN;
+                continue;
+            }
+
+            var net = part.NetOfPin[line.TipPin - 1];
+            var volts = VoltageOfNet(net);
+            var before = line.Volts;
+            if (Math.Abs(volts - before) <= AnalogNets.VoltsTolerance) continue;
+            line.Volts = volts;
+
+            var shape = new EdgeShape(UndeclaredEdgeNanoseconds, 0, 0);
+            var level = volts >= 2.5 ? NetValue.Strong1 : NetValue.Strong0;
+            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+            {
+                if (_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]] != level) continue;
+                shape = line.Shapes[p - circuit.NetPinStart[net]];
+                break;
+            }
+
+            var edge = new SignalEdge(Now, double.IsNaN(before) ? volts : before, volts, shape);
+            _calling = part;
+            part.Chip!.OnSignal(part, line.Probe, in edge);
+            part.Observer?.Observe(part);
+            _calling = null;
+        }
+    }
+
+    /// <summary>A probe of an instrument: its tip's pin, the shape each pin of its net gives an edge, and the voltage last told.</summary>
+    private sealed class ProbeLine(PartSlot part, int probe, int tipPin, EdgeShape[] shapes)
+    {
+        public PartSlot Part { get; } = part;
+        public int Probe { get; } = probe;
+        public int TipPin { get; } = tipPin;
+        public EdgeShape[] Shapes { get; } = shapes;
+        public double Volts { get; set; } = double.NaN;
     }
 
     // ---- Chips that burn out from heat. ----
