@@ -272,6 +272,10 @@ How far an element of a part, such as an LED or a resistor, has come towards bur
 The element shines too bright while its overload builds up.
 _Avoid_: Heat, wear, damage
 
+**Supply**:
+What holds a net at 5 V or at ground: the rails of a powered breadboard, the pins of a power module. It carries 1 A at most; while a net it holds is also held at the other level by a supply, itself or another, it carries 3 A, the chips on that net lose their power, and an **Overload** builds up at the rate of any element, so it burns out after 0.5 s of simulated time. A burnt supply holds nothing, and the whole part counts as burnt out: a burnt powered breadboard is an ordinary breadboard, its holes, strips and rails still joined, which a power module can power. Only a short between supplies burns one; a chip's output against a rail is another fault.
+_Avoid_: Power source, power supply (the instrument)
+
 **Heat**:
 How far a chip has come, from 0 to 100 %, towards burning out from driving a line against another driver. Only a part in a DIP package with outputs has any: a module, an LCD or an instrument in contention heats the chip it fights, never itself. It rises while pins of the chip do, the faster the more of them, and falls back while none does, settling according to the share of the time spent so; cutting the power clears it. At 100 % the chip burns out: it drives none of its pins and does nothing more. Of chips that would burn out at the same instant for the same contention, only one does, drawn from the **Seed**. What the heat has damaged stays damaged once it has fallen (**Damaged chip**).
 _Avoid_: Overload, temperature, wear
@@ -301,7 +305,7 @@ A part that holds other parts: its strips and rails join what is plugged into th
 _Avoid_: Board, protoboard, support
 
 **Powered breadboard**:
-A breadboard that is its own 5 V supply: while its workbench is switched on, its + rails are at 5 V and its − rails at ground with nothing wired to them, and each of its strips has one hole more than a standard breadboard's. It is the better grade of the breadboard, not a part of its own.
+A breadboard that is its own 5 V supply: while its workbench is switched on, its + rails are at 5 V and its − rails at ground with nothing wired to them, and each of its strips has one hole more than a standard breadboard's. It is the better grade of the breadboard, not a part of its own. Its supply burns out when its + rail is joined to a − rail.
 _Avoid_: Premium breadboard
 
 **Strip**:

@@ -89,6 +89,8 @@ public sealed class BurnOutViewTests
               "core.ui.career.part-burnt-out": "Burnt out: {part}, too much current",
               "core.ui.career.part-burnt-out-element": "{element} burnt out: too much current",
               "core.ui.career.part-burnt-out-short-circuit": "Burnt out: {part}, short circuit",
+              "core.ui.career.supply-burnt-out-short-circuit": "{supply} burnt out: short circuit",
+              "test.supply.lamp": "Lamp supply",
               "test.part.lamp": "Lamp", "test.part.plain": "Resistor", "test.element.backlight": "The lamp backlight"
             }
             """);
@@ -97,6 +99,8 @@ public sealed class BurnOutViewTests
               "core.ui.career.part-burnt-out": "Grillé : {part}, trop de courant",
               "core.ui.career.part-burnt-out-element": "{element} grillé : trop de courant",
               "core.ui.career.part-burnt-out-short-circuit": "Grillé : {part}, court-circuit",
+              "core.ui.career.supply-burnt-out-short-circuit": "{supply} grillée : court-circuit",
+              "test.supply.lamp": "Alimentation de la lampe",
               "test.part.lamp": "Lampe", "test.part.plain": "Résistance", "test.element.backlight": "Le rétroéclairage de la lampe"
             }
             """);
@@ -127,6 +131,20 @@ public sealed class BurnOutViewTests
 
         localizer.Language = "fr";
         Assert.Equal("Grillé : Résistance, court-circuit", career.Announcement.Text?.Text);
+    }
+
+    [Fact]
+    public void A_supply_burnt_by_a_short_circuit_is_announced_by_its_name_and_that_cause_never_the_repair()
+    {
+        var localizer = new Localizer();
+        var career = Career(localizer);
+
+        career.OnEvent(new PartBurntOut(
+            1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.ChipElement, "test.supply.lamp", Cause: BurnOutCause.SupplyShortCircuit));
+        Assert.Equal("Lamp supply burnt out: short circuit", career.Announcement.Text?.Text);
+
+        localizer.Language = "fr";
+        Assert.Equal("Alimentation de la lampe grillée : court-circuit", career.Announcement.Text?.Text);
     }
 
     [Fact]

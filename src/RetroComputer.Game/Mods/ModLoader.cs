@@ -288,6 +288,7 @@ public static class ModLoader
                         file, grade.Id, "holes", grade.Holes?.Select(hole => new HoleData(hole.Name, hole.XMils, hole.YMils)).ToList(), partClass?.HolesAt(grade.Id)),
                     HoleGroups = GradeItems(
                         file, grade.Id, "hole groups", grade.HoleGroups?.Select(group => HoleGroup(file, group)).ToList(), partClass?.HoleGroupsAt(grade.Id)),
+                    Supply = Supply(grade.Supply),
                 }).ToList(),
                 read.Controls?.Select(control => new ControlData(
                     control.Id, control.NameKey, ParseKind<ControlKind>(file, control.Kind, "control kind"), control.Positions,
@@ -313,7 +314,8 @@ public static class ModLoader
                         : throw new ModLoadException(file, $"an erased byte holds 0 to 255, not {read.Content.Erased}.")),
                 read.Socket is null ? null : new SocketData(
                     read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
-                read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList());
+                read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList(),
+                Supply(read.Supply));
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
@@ -323,6 +325,9 @@ public static class ModLoader
             throw new ModLoadException(file, exception.Message, exception);
         }
     }
+
+    private static SupplyData? Supply(SupplyFile? supply) =>
+        supply is null ? null : new SupplyData(supply.NameKey, supply.MaxAmperes, supply.ShortCircuitAmperes);
 
     private static IModClass CreateModClass(ModManifest mod, Assembly? assembly) =>
         Create<IModClass>(Path.Combine(mod.Folder, ModManifest.FileName), mod.Class!, assembly);

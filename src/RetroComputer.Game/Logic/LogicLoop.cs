@@ -288,6 +288,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 BurnOut(report);
             else if (report.Kind == SimulationReportKind.ChipBurnOut)
                 BurnChip(report);
+            else if (report.Kind == SimulationReportKind.SupplyBurnOut)
+                BurnSupply(report);
             else if (report.Kind == SimulationReportKind.ChipDamaged)
                 DamageChip(report.PartId, report.Element);
             else if (report.Fault is not null)
@@ -1115,6 +1117,19 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         BurnChip(report.PartId);
         _events.Enqueue(new PartBurntOut(
             report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.ChipElement, null, part.Name, BurnOutCause.ShortCircuit));
+    }
+
+    /// <summary>
+    /// The engine burnt a supply out: the build keeps it as a burnt part, as a chip is, and the view is told, the cause a short
+    /// circuit and the supply's name the element's.
+    /// </summary>
+    private void BurnSupply(in SimulationReport report)
+    {
+        if (!Build.TryGetPart(report.PartId, out var part)) return;
+        BurnChip(report.PartId);
+        var supply = Data(part.PartId).SupplyAt(part.Grade);
+        _events.Enqueue(new PartBurntOut(
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.ChipElement, supply?.NameKey, part.Name, BurnOutCause.SupplyShortCircuit));
     }
 
     /// <summary>

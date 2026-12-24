@@ -98,6 +98,37 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
         _powerPins = [.. power];
         _groundPins = [.. ground];
+
+        Supply = part.Data.SupplyAt(part.Grade?.Id);
+        if (Supply is not null)
+            SupplyOverload = new ElementOverload(Supply.MaxAmperes);
+    }
+
+    /// <summary>What the part is when it is a supply at its grade (<see cref="PartData.SupplyAt"/>); <see langword="null"/> for one that is not.</summary>
+    public SupplyData? Supply { get; }
+
+    /// <summary>How far a supply has come towards burning out from a short, the current it carries following <see cref="SupplyShorted"/>.</summary>
+    public ElementOverload? SupplyOverload { get; private set; }
+
+    /// <summary>The net of each hole group it holds at a level, as a supply; the engine sets them at each compilation.</summary>
+    public int[] HeldNets { get; set; } = [];
+
+    /// <summary>For each of <see cref="HeldNets"/>, whether it is held high (5 V) rather than low.</summary>
+    public bool[] HeldHigh { get; set; } = [];
+
+    /// <summary>Whether the supply carries its short-circuit current now: a net it holds is held at the other level by a supply.</summary>
+    public bool SupplyShorted { get; set; }
+
+    /// <summary>
+    /// Burns the supply out: it holds and drives nothing from now on, a burnt chip's way (<see cref="BurnChip"/>), and what
+    /// it shows (a power LED) goes out.
+    /// </summary>
+    public void BurnSupply()
+    {
+        BurnChip();
+        SupplyShorted = false;
+        for (var channel = 0; channel < _visuals.Length; channel++)
+            SetVisual(channel, 0);
     }
 
     public int Id { get; }
@@ -290,6 +321,11 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Takes over what a part with no chip went through under another circuit: the overload of its elements that did not burn.</summary>
     public void TakeOverloadsOf(PartSlot before)
     {
+        if (Supply is not null && before.Supply == Supply && before.SupplyOverload is not null)
+        {
+            SupplyOverload = before.SupplyOverload;
+            SupplyShorted = before.SupplyShorted;
+        }
         for (var e = 0; e < Overloads.Length; e++)
         {
             if (!before.Burnt[e])

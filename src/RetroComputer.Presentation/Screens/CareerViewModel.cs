@@ -525,7 +525,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
         var part = MessageArgument.Message("part", PartCalled.Called(burntOut.Name, burntOut.PartNameKey));
         Announce(null, burntOut switch
         {
-            { Cause: BurnOutCause.ShortCircuit } => new Message("core.ui.career.part-burnt-out-short-circuit", part),
+            { Cause: BurnOutCause.SupplyShortCircuit, ElementNameKey: { } supply } =>
+                new Message("core.ui.career.supply-burnt-out-short-circuit", MessageArgument.Key("supply", supply)),
+            { Cause: BurnOutCause.ShortCircuit or BurnOutCause.SupplyShortCircuit } => new Message("core.ui.career.part-burnt-out-short-circuit", part),
             { ElementNameKey: { } element } => new Message("core.ui.career.part-burnt-out-element", part, MessageArgument.Key("element", element)),
             _ => new Message("core.ui.career.part-burnt-out", part),
         });

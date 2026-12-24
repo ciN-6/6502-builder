@@ -8,5 +8,6 @@
     { "name": "+5V", "kind": "push-pull" },
     { "name": "GND", "kind": "push-pull" }
   ],
-  "visualChannels": [ "power" ]
+  "visualChannels": [ "power" ],
+  "supply": { "nameKey": "core.supply.power-module", "maxAmperes": 1.0, "shortCircuitAmperes": 3.0 }
 }

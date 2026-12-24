@@ -66,6 +66,9 @@ public enum BurnOutCause
 
     /// <summary>A chip in conflict with another driver, or a rail, reached 100 % of Heat: the whole chip burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.ChipElement"/>).</summary>
     ShortCircuit,
+
+    /// <summary>A supply carried its short-circuit current for too long: the whole part burnt, no element in particular (<see cref="PartBurntOut.Element"/> is <see cref="Build.ChipElement"/>), and <see cref="PartBurntOut.ElementNameKey"/> is the supply's name.</summary>
+    SupplyShortCircuit,
 }
 
 /// <summary>

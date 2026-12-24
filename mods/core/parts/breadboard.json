@@ -6,6 +6,7 @@
   "package": { "kind": "board" },
   "grades": [
     { "id": "standard", "nameKey": "core.part.breadboard", "price": 5.00 },
-    { "id": "powered", "nameKey": "core.part.breadboard.grade.powered", "price": 12.00 }
+    { "id": "powered", "nameKey": "core.part.breadboard.grade.powered", "price": 12.00,
+      "supply": { "nameKey": "core.supply.powered-breadboard", "maxAmperes": 1.0, "shortCircuitAmperes": 3.0 } }
   ]
 }

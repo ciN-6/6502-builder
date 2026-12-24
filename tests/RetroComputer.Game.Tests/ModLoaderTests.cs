@@ -311,6 +311,50 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
+    public void A_part_file_declares_a_supply_for_the_part_and_for_a_grade()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/board.json", """
+            {
+              "id": "full.board", "nameKey": "full.part.board", "package": { "kind": "board" },
+              "grades": [ { "id": "standard", "nameKey": "full.grade.standard", "price": 1 },
+                          { "id": "powered", "nameKey": "full.grade.powered", "price": 2,
+                            "supply": { "nameKey": "full.supply.powered", "maxAmperes": 1.0, "shortCircuitAmperes": 3.0 } } ]
+            }
+            """);
+        mods.Write("full", "parts/module.json", """
+            {
+              "id": "full.module", "nameKey": "full.part.module", "package": { "kind": "module", "pins": 2 },
+              "pins": [ { "name": "+5V", "kind": "push-pull" }, { "name": "GND", "kind": "push-pull" } ],
+              "supply": { "nameKey": "full.supply.module", "maxAmperes": 0.5, "shortCircuitAmperes": 2.0 }
+            }
+            """);
+
+        var parts = ModLoader.Load(mods.Path).Parts.Parts.ToDictionary(part => part.Data.Id, part => part.Data);
+
+        Assert.Null(parts["full.board"].SupplyAt("standard"));
+        Assert.Equal(new SupplyData("full.supply.powered", 1, 3), parts["full.board"].SupplyAt("powered"));
+        Assert.Equal(new SupplyData("full.supply.module", 0.5, 2), parts["full.module"].Supply);
+    }
+
+    [Fact]
+    public void A_part_file_with_a_supply_that_carries_no_current_is_refused()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/module.json", """
+            {
+              "id": "full.module", "nameKey": "full.part.module", "package": { "kind": "module", "pins": 1 },
+              "pins": [ { "name": "+5V", "kind": "push-pull" } ],
+              "supply": { "nameKey": "full.supply.module", "maxAmperes": 0, "shortCircuitAmperes": 2.0 }
+            }
+            """);
+
+        Assert.Throws<ModLoadException>(() => ModLoader.Load(mods.Path));
+    }
+
+    [Fact]
     public void A_part_file_with_an_unknown_hole_level_is_refused()
     {
         using var mods = new TestMods();

@@ -36,6 +36,7 @@ public sealed class PartData
     /// </param>
     /// <param name="socket">For a programmer, the socket that holds a programmable chip apart from the circuit; none by default.</param>
     /// <param name="analogElements">Its analog elements, which make the nets of their pins analog; none by default.</param>
+    /// <param name="supply">What it is when it is a supply, such as a power module; none by default (<see cref="SupplyData"/>).</param>
     /// <param name="isEquipment">
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
@@ -61,7 +62,8 @@ public sealed class PartData
         IReadOnlyList<ResistorData>? resistors = null,
         ContentData? content = null,
         SocketData? socket = null,
-        IReadOnlyList<AnalogElementData>? analogElements = null)
+        IReadOnlyList<AnalogElementData>? analogElements = null,
+        SupplyData? supply = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -128,6 +130,7 @@ public sealed class PartData
         Resistors = [.. resistors];
         Content = content;
         Socket = socket;
+        Supply = supply;
         AnalogElements = [.. analogElements];
     }
 
@@ -247,6 +250,13 @@ public sealed class PartData
     /// </summary>
     public SocketData? Socket { get; }
 
+    /// <summary>
+    /// What the part is when it is a supply (<see cref="SupplyData"/>): one that holds nets at a level, shorts when another
+    /// supply holds one at the other, and burns out. <see langword="null"/>, the default, for a part that is none; a grade may
+    /// be one when the part is not (<see cref="GradeData.Supply"/>, <see cref="SupplyAt"/>).
+    /// </summary>
+    public SupplyData? Supply { get; }
+
     /// <summary>The grade with this id, or <see langword="null"/>.</summary>
     public GradeData? Grade(string? id)
     {
@@ -276,6 +286,12 @@ public sealed class PartData
     /// (<see cref="GradeData.HoleGroups"/>), otherwise the part's.
     /// </summary>
     public IReadOnlyList<HoleGroupData> HoleGroupsAt(string? gradeId) => Grade(gradeId)?.HoleGroups ?? HoleGroups;
+
+    /// <summary>
+    /// Whether the part is a supply, and which: what a copy of the part at a grade is, the grade's own
+    /// (<see cref="GradeData.Supply"/>) or otherwise the part's (<see cref="Supply"/>); <see langword="null"/> for one that is none.
+    /// </summary>
+    public SupplyData? SupplyAt(string? gradeId) => Grade(gradeId)?.Supply ?? Supply;
 
     /// <summary>The key of the translated name of a copy of the part at a grade: the grade's, or the part's own for its implicit grade.</summary>
     public string NameKeyAt(string? gradeId) => !IsImplicitGrade(gradeId) && Grade(gradeId) is { } grade ? grade.NameKey : NameKey;
@@ -480,6 +496,13 @@ public sealed record GradeData(string Id, string NameKey, Money Price)
     /// through <see cref="PartData.HoleGroupsAt"/>.
     /// </summary>
     public IReadOnlyList<HoleGroupData>? HoleGroups { get; init; }
+
+    /// <summary>
+    /// What the part is at this grade when it is a supply the part is not at its other grades, such as a powered breadboard
+    /// (<see cref="PartData.Supply"/>); <see langword="null"/>, the default, for a grade that keeps the part's. Read it through
+    /// <see cref="PartData.SupplyAt"/>.
+    /// </summary>
+    public SupplyData? Supply { get; init; }
 
     /// <summary>The quantity with this id, or <see langword="null"/>.</summary>
     public GradeQuantity? Quantity(string id)

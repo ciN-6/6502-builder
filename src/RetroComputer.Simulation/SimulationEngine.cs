@@ -58,6 +58,10 @@ public sealed class SimulationEngine
     private long _nextHeat = ChipHeat.Never;
     private bool _heatMoved;
 
+    /// <summary>The supplies of the circuit, and when the next of them burns out, if nothing changes until then.</summary>
+    private PartSlot[] _supplies = [];
+    private long _nextSupplyBurn = ElementOverload.Never;
+
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -152,7 +156,12 @@ public sealed class SimulationEngine
                 foreach (var element in part.BurntElements ?? [])
                     slot.Burnt[element] = true;
                 if (part.Burnt && !slot.ChipBurnt)
-                    slot.BurnChip();
+                {
+                    if (slot.Supply is not null)
+                        slot.BurnSupply();
+                    else
+                        slot.BurnChip();
+                }
                 slot.RaiseDamage(Math.Min(part.Damage, ChipDamage.Steps), tell: false);
                 kept.Add(slot);
                 slots[p] = slot;
@@ -200,6 +209,9 @@ public sealed class SimulationEngine
             _slotById.Add(slot.Id, slot);
         _heated = Array.FindAll(slots, slot => slot.CanHeat);
         _heatMoved = true;
+        _supplies = Array.FindAll(slots, slot => slot.Supply is not null);
+        FindSuppliesHolds(compiled);
+        FindNextSupplyBurn();
 
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
@@ -300,12 +312,14 @@ public sealed class SimulationEngine
             while (true)
             {
                 // The current was constant until now: what burns out at an instant burns before the events due at it.
-                var nextBurn = Math.Min(_nextBurn, _nextHeat);
+                var nextBurn = Math.Min(Math.Min(_nextBurn, _nextHeat), _nextSupplyBurn);
                 if (nextBurn <= target && !_events.HasDueBefore(nextBurn))
                 {
                     Now = nextBurn;
                     if (_nextBurn <= Now)
                         BurnOutDue();
+                    if (_nextSupplyBurn <= Now)
+                        BurnSuppliesDue();
                     if (_nextHeat <= Now)
                     {
                         DamageDue();
@@ -518,6 +532,11 @@ public sealed class SimulationEngine
             if (overload > 0)
                 hash = Mix(Mix(hash, (ulong)(uint)part.Id << 32 | (uint)element), (ulong)BitConverter.DoubleToInt64Bits(overload));
         }
+        foreach (var slot in _supplies)
+        {
+            if (slot.SupplyOverload!.At(Now) is > 0 and var overload)
+                hash = Mix(Mix(hash, (ulong)(uint)slot.Id << 32 | 0xFFFFFFFDUL), (ulong)BitConverter.DoubleToInt64Bits(overload));
+        }
         foreach (var slot in _heated)
         {
             var heat = slot.HeatAt(Now);
@@ -610,6 +629,7 @@ public sealed class SimulationEngine
     {
         SettleNets();
         FollowCurrents();
+        FollowSupplies();
         if (_heatMoved)
             FindNextHeat();
     }
@@ -682,6 +702,128 @@ public sealed class SimulationEngine
 
     /// <summary>Whether a chip burnt out from heat; false for no part with that id in the circuit.</summary>
     public bool IsChipBurnt(int partId) => _slotById.TryGetValue(partId, out var slot) && slot.ChipBurnt;
+
+    // ---- Supplies that burn out from a short. ----
+
+    /// <summary>Gives each supply the nets its hole groups hold, with their levels: what its short is looked for on.</summary>
+    private static void FindSuppliesHolds(CompiledCircuit circuit, PartSlot[] slots)
+    {
+        var held = new Dictionary<PartSlot, List<(int Net, bool High)>>(ReferenceEqualityComparer.Instance);
+        for (var net = 0; net < circuit.NetCount; net++)
+        {
+            for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            {
+                var slot = slots[circuit.NetHeldPart[h]];
+                if (slot.Supply is null) continue;
+                if (!held.TryGetValue(slot, out var list))
+                    held.Add(slot, list = []);
+                list.Add((net, circuit.NetHeldLevel[h] == NetValue.Strong1));
+            }
+        }
+        foreach (var slot in slots)
+        {
+            var list = held.GetValueOrDefault(slot) ?? [];
+            slot.HeldNets = new int[list.Count];
+            slot.HeldHigh = new bool[list.Count];
+            for (var i = 0; i < list.Count; i++)
+                (slot.HeldNets[i], slot.HeldHigh[i]) = list[i];
+        }
+    }
+
+    private void FindSuppliesHolds(CompiledCircuit circuit) => FindSuppliesHolds(circuit, _slots);
+
+    /// <summary>
+    /// Gives each supply the current it now carries: its short-circuit current while a net it holds is held at the other level
+    /// by a supply, itself or another; none otherwise. Allocates nothing.
+    /// </summary>
+    private void FollowSupplies()
+    {
+        if (_supplies.Length == 0) return;
+        var moved = false;
+        foreach (var slot in _supplies)
+        {
+            if (slot.ChipBurnt) continue;
+            var shorted = IsSupplyShorted(slot);
+            if (shorted == slot.SupplyShorted) continue;
+            slot.SupplyShorted = shorted;
+            slot.SupplyOverload!.Follow(shorted ? slot.Supply!.ShortCircuitAmperes : 0, Now);
+            moved = true;
+        }
+        if (moved)
+            FindNextSupplyBurn();
+    }
+
+    private bool IsSupplyShorted(PartSlot slot)
+    {
+        for (var i = 0; i < slot.HeldNets.Length; i++)
+        {
+            if (_netShorted[slot.HeldNets[i]] && OtherLevelIsHeld(slot.HeldNets[i], !slot.HeldHigh[i]))
+                return true;
+        }
+        for (var pin = 0; pin < slot.Drives.Length; pin++)
+        {
+            var net = slot.NetOfPin[pin];
+            if (net >= 0 && slot.Drives[pin] is NetValue.Strong0 or NetValue.Strong1 && _netShorted[net]
+                && OtherLevelIsHeld(net, slot.Drives[pin] != NetValue.Strong1))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether a supply holds the net, or one a made contact joins to it, at a level.</summary>
+    private bool OtherLevelIsHeld(int net, bool high)
+    {
+        var linked = _links is { } links && links.IsLinked(net);
+        var joined = linked ? _links!.JoinedNets(net) : [];
+        foreach (var supply in _supplies)
+        {
+            if (supply.ChipBurnt) continue;
+            for (var i = 0; i < supply.HeldNets.Length; i++)
+            {
+                if (supply.HeldHigh[i] == high && (supply.HeldNets[i] == net || (linked && joined.Contains(supply.HeldNets[i]))))
+                    return true;
+            }
+            for (var pin = 0; pin < supply.Drives.Length; pin++)
+            {
+                var other = supply.NetOfPin[pin];
+                if (other < 0 || supply.Drives[pin] != (high ? NetValue.Strong1 : NetValue.Strong0)) continue;
+                if (other == net || (linked && joined.Contains(other)))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void FindNextSupplyBurn()
+    {
+        _nextSupplyBurn = ElementOverload.Never;
+        foreach (var slot in _supplies)
+        {
+            if (!slot.ChipBurnt)
+                _nextSupplyBurn = Math.Min(_nextSupplyBurn, slot.SupplyOverload!.BurnsAt);
+        }
+    }
+
+    /// <summary>Burns out every supply whose instant has come, together: each holds and drives nothing from now on, reported once.</summary>
+    private void BurnSuppliesDue()
+    {
+        foreach (var slot in _supplies)
+        {
+            if (slot.ChipBurnt || slot.SupplyOverload!.BurnsAt > Now) continue;
+            slot.BurnSupply();
+            foreach (var net in slot.HeldNets)
+                MarkDirty(net);
+            Report(new SimulationReport(SimulationReportKind.SupplyBurnOut, Now, slot.Id, 0, null));
+        }
+        FindNextSupplyBurn();
+    }
+
+    /// <summary>
+    /// A supply's overload, from 0 to 1, at which it burns out: it builds up while a net it holds is held at the other level
+    /// by a supply and never goes down; 1 for one that burnt out, and 0 for a part that is no supply and for no part with that id.
+    /// </summary>
+    public double SupplyOverload(int partId) =>
+        !_slotById.TryGetValue(partId, out var slot) || slot.SupplyOverload is not { } overload ? 0 : slot.ChipBurnt ? 1 : overload.At(Now);
 
     // ---- Elements that burn out. ----
 
@@ -985,7 +1127,10 @@ public sealed class SimulationEngine
         }
         // A held hole group is a perfect source.
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
-            outputs.Add(circuit.NetHeldLevel[h], 0);
+        {
+            if (!_slots[circuit.NetHeldPart[h]].ChipBurnt)
+                outputs.Add(circuit.NetHeldLevel[h], 0);
+        }
         return outputs;
     }
 
@@ -997,7 +1142,10 @@ public sealed class SimulationEngine
         for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
             drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
-            drivers.Add(circuit.NetHeldLevel[h]);
+        {
+            if (!_slots[circuit.NetHeldPart[h]].ChipBurnt)
+                drivers.Add(circuit.NetHeldLevel[h]);
+        }
         return drivers;
     }
 

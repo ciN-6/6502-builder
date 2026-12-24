@@ -223,6 +223,56 @@ public sealed class SimulationEngineAllocationTests
         Assert.Equal(0, after - before);
     }
 
+    /// <summary>
+    /// Supplies allocate nothing while nothing burns out: a powered breadboard and a power module hold the rails the right way,
+    /// and a push-button short circuits them for one slice and releases them for the next, each time the short starts and ends
+    /// the supplies follow the current they carry, and their overload is read, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void Supplies_following_a_short_do_not_allocate_while_nothing_burns_out()
+    {
+        const int board = 1, module = 2, button = 3;
+        var powered = Breadboard.Data.Grade(Breadboard.PoweredGradeId);
+        var circuit = new Circuit(
+            [
+                new CircuitPart(board, Breadboard.Data, null, Grade: powered),
+                new CircuitPart(module, PowerModule.Data, new PowerModule()),
+                new CircuitPart(button, ButtonData, null),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(module, 1), Hole(board, "bp1")),
+                Wire(2, CircuitPoint.AtPin(module, 2), Hole(board, "bn1")),
+                Wire(3, CircuitPoint.AtPin(button, 1), Hole(board, "tp3")),
+                Wire(4, CircuitPoint.AtPin(button, 2), Hole(board, "tn3")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.SetControl(button, 0, 1);
+        engine.Advance(10_000);
+        engine.SetControl(button, 0, 0);
+        engine.Advance(10_000);
+
+        var overload = 0.0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.SetControl(button, 0, 1);
+            engine.Advance(10_000);
+            overload = engine.SupplyOverload(board);
+            engine.SetControl(button, 0, 0);
+            engine.Advance(10_000);
+            _ = engine.SupplyOverload(module);
+            _ = engine.IsChipBurnt(board);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(overload > 0, $"overload {overload}");
+        Assert.False(engine.IsChipBurnt(board) || engine.IsChipBurnt(module));
+        Assert.Equal(0, after - before);
+    }
+
     /// <summary>A slice with the button pressed, then one with it released.</summary>
     private static void Press(SimulationEngine engine, int button)
     {

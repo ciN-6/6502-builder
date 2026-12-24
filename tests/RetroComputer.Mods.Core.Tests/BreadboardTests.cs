@@ -89,6 +89,14 @@ public sealed class BreadboardTests
     }
 
     [Fact]
+    public void Only_the_powered_grade_is_a_supply_of_one_amp_carrying_three_when_shorted_and_the_standard_is_not()
+    {
+        Assert.Null(Board.SupplyAt(PartData.StandardGradeId));
+        Assert.Null(Board.SupplyAt(null));
+        Assert.Equal(new SupplyData("core.supply.powered-breadboard", 1, 3), Board.SupplyAt("powered"));
+    }
+
+    [Fact]
     public void The_powered_grade_has_six_holes_a_strip_from_a_to_l_and_the_same_four_rails_of_50()
     {
         Assert.Equal(63 * 12 + 200, PoweredHoles.Count);

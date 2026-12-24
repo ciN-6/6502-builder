@@ -28,6 +28,9 @@ public enum SimulationReportKind
     /// <summary>A chip's Heat reached 100 %: it burnt out from a short circuit, its outputs at <c>Z</c> from now on.</summary>
     ChipBurnOut,
 
+    /// <summary>A supply carried its short-circuit current until its overload reached 1: it burnt out, and holds and drives nothing from then on.</summary>
+    SupplyBurnOut,
+
     /// <summary>A chip's Heat reached the next step of damage (25, 50 or 75 %): <see cref="SimulationReport.Element"/> is the step, 1 to 3.</summary>
     ChipDamaged,
 }

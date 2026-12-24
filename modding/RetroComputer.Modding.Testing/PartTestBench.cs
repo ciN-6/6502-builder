@@ -37,6 +37,12 @@ namespace RetroComputer.Modding.Testing;
 /// <see cref="Advance"/> runs: an open circuit from then on (<see cref="IsBurnt"/>).
 /// </para>
 /// <para>
+/// A part that is a supply (<see cref="PartData.SupplyAt"/>) is overloaded while a net its strongly driven pins are on is also
+/// driven at the other level by a pin of a supply, itself or another, as in the engine: it carries its short-circuit current,
+/// builds up its overload (<see cref="SupplyOverload"/>) and burns out at its exact instant (<see cref="IsSupplyBurnt"/>),
+/// its pins released and its chip deaf from then on. Hole groups held at a level are not modelled by the bench.
+/// </para>
+/// <para>
 /// A part placed at a grade sees it (<see cref="IChipContext.Grade"/>); its controls start at 0 and
 /// <see cref="SetControl(BenchPart, string, int)"/> operates them as the player would. A part with non-volatile memory
 /// (<see cref="PartData.Content"/>) is placed erased, as a new one from the inventory, or with the bytes a test gives.
@@ -80,6 +86,9 @@ public sealed class PartTestBench
 
     /// <summary>When the next element burns out, if nothing changes until then.</summary>
     private long _nextBurn = ElementOverload.Never;
+
+    /// <summary>When the next supply burns out, if nothing changes until then.</summary>
+    private long _nextSupplyBurn = ElementOverload.Never;
 
     /// <summary>Starts an empty bench at time 0, its random source drawn from the seed.</summary>
     /// <param name="seed">The seed of its random source.</param>
@@ -318,6 +327,16 @@ public sealed class PartTestBench
     /// <exception cref="IndexOutOfRangeException">The part has no such element.</exception>
     public bool IsBurnt(BenchPart part, int element) => _parts[part.Index].Burnt[element];
 
+    /// <summary>
+    /// A supply's overload, from 0 to 1, at which it burns out (<see cref="SupplyData"/>): it builds up while a net its pins drive
+    /// is driven at the other level by a supply and never goes down; 1 once burnt out, 0 for a part that is no supply.
+    /// </summary>
+    public double SupplyOverload(BenchPart part) =>
+        _parts[part.Index] is { SupplyOverload: { } overload } placed ? (placed.SupplyBurnt ? 1 : overload.At(Now)) : 0;
+
+    /// <summary>Whether a supply burnt out from a short: it drives nothing, and its chip hears nothing, from then on.</summary>
+    public bool IsSupplyBurnt(BenchPart part) => _parts[part.Index].SupplyBurnt;
+
     private double VoltageOfNet(int net) => _analog is null ? AnalogNets.NominalVolts(_nets[net].Value) : _nets[net].Volts;
 
     /// <summary>
@@ -334,10 +353,14 @@ public sealed class PartTestBench
         while (true)
         {
             // What burns out at an instant burns before the events due at it, as in the engine.
-            if (_nextBurn <= target && !_events.HasDueBefore(_nextBurn))
+            var nextBurn = Math.Min(_nextBurn, _nextSupplyBurn);
+            if (nextBurn <= target && !_events.HasDueBefore(nextBurn))
             {
-                Now = _nextBurn;
-                BurnOutDue();
+                Now = nextBurn;
+                if (_nextBurn <= Now)
+                    BurnOutDue();
+                if (_nextSupplyBurn <= Now)
+                    BurnSuppliesDue();
                 Settle();
                 continue;
             }
@@ -355,6 +378,7 @@ public sealed class PartTestBench
     private void Settle()
     {
         SettleNets();
+        FollowSupplies();
         if (!_currentsMoved) return;
 
         _currentsMoved = false;
@@ -367,6 +391,79 @@ public sealed class PartTestBench
             }
         }
         FindNextBurn();
+    }
+
+    /// <summary>Gives each supply the current it now carries: its short-circuit current while a net it drives is driven at the other level by a supply.</summary>
+    private void FollowSupplies()
+    {
+        var moved = false;
+        foreach (var part in _parts)
+        {
+            if (part.Supply is not { } supply || part.SupplyBurnt) continue;
+            var shorted = IsSupplyShorted(part);
+            if (shorted == part.SupplyShorted) continue;
+            part.SupplyShorted = shorted;
+            part.SupplyOverload!.Follow(shorted ? supply.ShortCircuitAmperes : 0, Now);
+            moved = true;
+        }
+        if (moved)
+            FindNextSupplyBurn();
+    }
+
+    private bool IsSupplyShorted(PlacedPart part)
+    {
+        for (var pin = 0; pin < part.Drives.Length; pin++)
+        {
+            var net = part.NetOfPin[pin];
+            if (net == Unwired || part.Drives[pin] is not (NetValue.Strong0 or NetValue.Strong1)) continue;
+            if (OtherLevelIsDriven(net, part.Drives[pin] != NetValue.Strong1))
+                return true;
+        }
+        return false;
+    }
+
+    private bool OtherLevelIsDriven(int net, bool high)
+    {
+        var linked = _links.IsLinked(net);
+        var joined = linked ? _links.JoinedNets(net) : [];
+        foreach (var supply in _parts)
+        {
+            if (supply.Supply is null || supply.SupplyBurnt) continue;
+            for (var pin = 0; pin < supply.Drives.Length; pin++)
+            {
+                var other = supply.NetOfPin[pin];
+                if (other == Unwired || supply.Drives[pin] != (high ? NetValue.Strong1 : NetValue.Strong0)) continue;
+                if (other == net || (linked && joined.Contains(other)))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void FindNextSupplyBurn()
+    {
+        _nextSupplyBurn = ElementOverload.Never;
+        foreach (var part in _parts)
+        {
+            if (part.SupplyOverload is { } overload && !part.SupplyBurnt)
+                _nextSupplyBurn = Math.Min(_nextSupplyBurn, overload.BurnsAt);
+        }
+    }
+
+    /// <summary>Burns out every supply whose instant has come, together: its pins let go, its chip hears nothing, its visuals go out.</summary>
+    private void BurnSuppliesDue()
+    {
+        foreach (var part in _parts)
+        {
+            if (part.SupplyOverload is not { } overload || part.SupplyBurnt || overload.BurnsAt > Now) continue;
+            part.SupplyBurnt = true;
+            part.SupplyShorted = false;
+            part.IsOn = false;
+            part.Generation++;
+            part.ReleaseAll();
+            part.ClearVisuals();
+        }
+        FindNextSupplyBurn();
     }
 
     private void FindNextBurn()
@@ -428,7 +525,7 @@ public sealed class PartTestBench
     /// </summary>
     private void Settle(PlacedPart part)
     {
-        if (part.Chip is null) return;
+        if (part.Chip is null || part.SupplyBurnt) return;
         var supplyIsRight = !_modelsSupplies || part.SupplyIsRight();
         if (supplyIsRight && !part.IsOn)
         {
@@ -755,6 +852,8 @@ public sealed class PartTestBench
             SourceOfElement = new int[data.AnalogElements.Count];
             Burnt = new bool[data.ElementCount];
             Overloads = [.. Enumerable.Range(0, data.ElementCount).Select(element => data.MaxAmperes(element) is { } limit ? new ElementOverload(limit) : null)];
+            Supply = data.SupplyAt(grade?.Id);
+            SupplyOverload = Supply is null ? null : new ElementOverload(Supply.MaxAmperes);
             Array.Fill(NetOfPin, Unwired);
             ReachedNetOfPin = [.. NetOfPin];
             Controls = [.. data.Controls.Select(control => control.InitialValue)];
@@ -781,6 +880,21 @@ public sealed class PartTestBench
         }
 
         public double Visual(int channel) => _visuals[channel];
+
+        /// <summary>What it is when it is a supply at its grade.</summary>
+        public SupplyData? Supply { get; }
+
+        public ElementOverload? SupplyOverload { get; }
+
+        public bool SupplyShorted { get; set; }
+
+        public bool SupplyBurnt { get; set; }
+
+        public void ClearVisuals()
+        {
+            for (var channel = 0; channel < _visuals.Length; channel++)
+                SetVisual(channel, 0);
+        }
 
         public double VisualSum(int channel) => _visualSums[channel] + _visuals[channel] * (_bench.Now - _visualSince[channel]);
 
