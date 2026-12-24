@@ -8,7 +8,7 @@
   "pins": [
     { "name": "GND", "kind": "ground" },
     { "name": "+5V", "kind": "power" },
-    { "name": "CLK", "kind": "push-pull" }
+    { "name": "CLK", "kind": "push-pull", "edgeNanoseconds": 100 }
   ],
   "grades": [
     {

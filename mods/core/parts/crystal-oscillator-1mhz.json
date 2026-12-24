@@ -1,0 +1,23 @@
+{
+  "id": "core.crystal-oscillator-1mhz",
+  "nameKey": "core.part.crystal-oscillator-1mhz",
+  "class": "RetroComputer.Mods.Core.CrystalOscillatorPart",
+  "price": 2.50,
+  "package": { "kind": "dip", "pins": 14, "width": "narrow", "legs": [1, 7, 8, 14] },
+  "pins": [
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "GND", "kind": "ground" },
+    { "name": "OUT", "kind": "push-pull", "outputOhms": 70, "edgeNanoseconds": 3 },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "NC", "kind": "not-connected" },
+    { "name": "VCC", "kind": "power" }
+  ]
+}

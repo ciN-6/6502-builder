@@ -277,7 +277,7 @@ public static class ModLoader
             var data = new PartData(
                 read.Id,
                 read.NameKey,
-                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms })],
+                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms, EdgeNanoseconds = pin.EdgeNanoseconds })],
                 Package(file, read.Package),
                 MoneyOf(file, read.Price),
                 read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))
@@ -375,7 +375,7 @@ public static class ModLoader
 
         return package.Kind switch
         {
-            "dip" => new DipPackage(Pins(), ParseKind<DipWidth>(file, package.Width ?? "", "DIP width")),
+            "dip" => new DipPackage(Pins(), ParseKind<DipWidth>(file, package.Width ?? "", "DIP width")) { Legs = package.Legs },
             "module" => new ModulePackage(Pins()),
             "board" => new BoardPackage(),
             "two-lead" => new TwoLeadPackage(package.MaxSpan),

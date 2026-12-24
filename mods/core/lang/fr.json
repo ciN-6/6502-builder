@@ -104,6 +104,7 @@
   "core.part.clock-module.frequency": "Fréquence",
   "core.part.clock-module.step-mode": "Marche ou pas à pas",
   "core.part.clock-module.step": "Pas",
+  "core.part.crystal-oscillator-1mhz": "Oscillateur à quartz 1 MHz",
   "core.part.push-button": "Bouton-poussoir",
   "core.part.push-button.press": "Appuyer",
   "core.part.potentiometer-10k": "Potentiomètre, 10 kΩ",

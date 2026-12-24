@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using RetroComputer.Game;
 using RetroComputer.Game.Logic;
+using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
 using RetroComputer.Simulation;
 using static RetroComputer.Integration.Tests.LcdTechBench;
@@ -224,6 +225,76 @@ public sealed class RamForStackTests : IDisposable
             Assert.Empty(run.Events.OfType<TechSucceeded>());
             var records = run.Career.RecordsOf(TechId);
             Assert.False(records.ContainsKey(SubroutinesRecord) && records.ContainsKey(MessageRecord));
+        }
+    }
+
+    [Fact]
+    public void With_the_crystal_oscillator_in_place_of_the_clock_module_the_processor_runs_at_1_MHz_and_the_LCD_stays_empty()
+    {
+        foreach (var seed in Seeds)
+        {
+            var career = _bench.Load(null, change: PutOscillatorForClock);
+            var clock = new HandClock();
+            var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => seed, CoreMod.Loaded.Techs);
+            var events = new List<GameEvent>();
+            loop.Send(new SetPower(1, On: true));
+            loop.RunSlice();
+            var (logged, loggedAt, simulated) = (0d, 0L, 0L);
+            while (simulated < 1000 * Millisecond)
+            {
+                if (simulated == 200 * Millisecond) loop.Send(new SetControl(2, Button, "press", 1));
+                if (simulated == 500 * Millisecond) loop.Send(new SetControl(3, Button, "press", 0));
+                var snapshot = Slice(loop, clock);
+                // The cycles the Arduino logged over the last tenth of a second, the program long past its reset.
+                if (simulated < 900 * Millisecond && snapshot.SimulatedTime >= 900 * Millisecond)
+                    (logged, loggedAt) = (CyclesLogged(snapshot), snapshot.SimulatedTime);
+                simulated = snapshot.SimulatedTime;
+                var lcd = LcdOnTheBuild.Eight2;
+                if (lcd.IsOn(snapshot))
+                    Assert.True(string.IsNullOrWhiteSpace(lcd.Shown(snapshot)), $"The LCD shows '{lcd.Shown(snapshot)}'.");
+                if (simulated == 1000 * Millisecond)
+                    Assert.Equal((simulated - loggedAt) / 1000, CyclesLogged(snapshot) - logged);
+                while (loop.TryTakeEvent(out var gameEvent))
+                    events.Add(gameEvent);
+            }
+            Assert.Empty(events.OfType<Rejected>());
+            Assert.Empty(events.OfType<TechSucceeded>());
+        }
+    }
+
+    private static double CyclesLogged(Snapshot snapshot)
+    {
+        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Arduino);
+        return snapshot.Readings[part.ReadingOffset + part.Data.Reading!.Offset("count")];
+    }
+
+    /// <summary>
+    /// The clock module out of the reference build, a crystal oscillator across the groove on free columns of the third
+    /// breadboard, and three wires from its legs to the three strips the module was plugged into.
+    /// </summary>
+    private static void PutOscillatorForClock(JsonObject workbench)
+    {
+        var parts = workbench["parts"]!.AsArray();
+        parts.Remove(parts.Single(each => (string)each!["part"]! == "core.clock-module"));
+        var controls = workbench["controls"]!.AsArray();
+        foreach (var control in controls.Where(each => (int)each!["part"]! == 4).ToList())
+            controls.Remove(control);
+
+        parts.Add(JsonNode.Parse("""
+            { "id": 4, "part": "core.crystal-oscillator-1mhz", "x": 0, "y": 0, "pins": [
+              { "pin": 1, "holder": 95, "hole": "f50" }, { "pin": 7, "holder": 95, "hole": "f56" },
+              { "pin": 8, "holder": 95, "hole": "e56" }, { "pin": 14, "holder": 95, "hole": "e50" } ] }
+            """));
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.crystal-oscillator-1mhz", out var oscillator));
+        parts[^1]!["shape"] = ShapeFingerprint.Of(oscillator.Data);
+        var wires = workbench["wires"]!.AsArray();
+        Assert.True(CoreMod.Loaded.Parts.TryGet("core.wire", out var wire));
+        foreach (var (id, from, to) in new[] { (990, "g56", "g40"), (991, "d50", "g41"), (992, "d56", "g42") })
+        {
+            wires.Add(JsonNode.Parse($$"""
+                { "id": {{id}}, "part": "core.wire", "from": { "plugs": [ { "part": 95, "hole": "{{from}}" } ] }, "to": { "plugs": [ { "part": 1, "hole": "{{to}}" } ] } }
+                """));
+            wires[^1]!["shape"] = ShapeFingerprint.Of(wire.Data);
         }
     }
 

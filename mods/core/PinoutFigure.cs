@@ -36,7 +36,7 @@ public sealed class PinoutFigureKind : IFigureKind
 
             foreach (var pin in word[HighlightOption.Length..].Split(','))
             {
-                if (!int.TryParse(pin, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1 || number > part.Pins.Count)
+                if (!int.TryParse(pin, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1 || number > part.Pins.Count || !part.HasLeg(number))
                     throw new ArgumentException($"{part.Id} has no pin '{pin}' to highlight: its pins are numbered 1 to {part.Pins.Count}.", nameof(arguments));
                 highlighted.Add(number);
             }
@@ -116,6 +116,9 @@ public sealed class PinoutFigure : IFigure
 
         foreach (var pin in _part.Pins)
         {
+            // A leg the package lacks is not drawn; the others keep their places.
+            if (!_part.HasLeg(pin.Number))
+                continue;
             var left = pin.Number <= RowCount;
             var row = left ? pin.Number - 1 : _part.Pins.Count - pin.Number;
             var y = (row + 1) * Pitch;

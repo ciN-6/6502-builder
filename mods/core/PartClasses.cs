@@ -45,6 +45,14 @@ public sealed class ClockModulePart : IPartClass
     public IPartDrawing? Drawing => ClockModule.Data.Drawing;
 }
 
+/// <summary>The class of <c>core.crystal-oscillator-1mhz</c>: its chip and its metal can.</summary>
+public sealed class CrystalOscillatorPart : IPartClass
+{
+    public IChip? CreateChip() => new CrystalOscillator();
+
+    public IPartDrawing? Drawing => CrystalOscillator.Data.Drawing;
+}
+
 /// <summary>The class of a resistor: its colour bands, from the value its data holds.</summary>
 public abstract class ResistorClass(PartData data) : IPartClass
 {
