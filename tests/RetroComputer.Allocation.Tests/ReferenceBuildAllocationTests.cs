@@ -1,4 +1,5 @@
 using RetroComputer.Game;
+using RetroComputer.Mods.Core;
 using RetroComputer.Testing.Shared;
 
 namespace RetroComputer.Allocation.Tests;
@@ -36,5 +37,40 @@ public sealed class ReferenceBuildAllocationTests
         Assert.False(rig.Loop.TryTakeEvent(out var unexpected), $"Unexpected event: {unexpected}.");
         Assert.Equal(400_000, Slices * ReferenceBuildRig.CyclesPerSlice);
         Assert.Equal(18 / 162e-6, rig.Career.RecordsOf("core.assembly")[RotationRecord], 6);
+    }
+
+    /// <summary>
+    /// The builds whose oscilloscope has probes on lines that move: <em>Waiting on the LCD</em>'s, its program started
+    /// over so that E and PB7 move while it writes, and <em>A clean 1 MHz clock</em>'s, whose CH1 stays on the clock. The
+    /// probes hear edges during the slices counted, and nothing allocates.
+    /// </summary>
+    [Theory]
+    [InlineData(ReferenceBuildRig.WaitingOnLcd, true)]
+    [InlineData(ReferenceBuildRig.CleanClock, false)]
+    public void A_build_whose_oscilloscope_hears_edges_does_not_allocate(string build, bool startOver)
+    {
+        using var rig = new ReferenceBuildRig(build);
+        for (var slice = 0; slice < 10; slice++)
+            rig.Slice(snapshot: true);
+        var rises = Rises(rig.Slice(snapshot: true)!);
+        // Before the count: a command allocates.
+        if (startOver)
+            rig.Reset();
+        while (rig.Loop.TryTakeEvent(out _)) { }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var slice = 0; slice < Slices; slice++)
+            rig.Slice();
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        var heard = Rises(rig.Slice(snapshot: true)!) - rises;
+        Assert.True(heard > 10, $"{heard} rises heard by CH1");
+        Assert.Equal(0, after - before);
+    }
+
+    private static double Rises(Game.Logic.Snapshot snapshot)
+    {
+        var scope = snapshot.Topology.Parts.Single(part => part.Part.PartId == Oscilloscope.Data.Id);
+        return snapshot.Readings[scope.ReadingOffset + Oscilloscope.Reading.Offset("ch1-rises")];
     }
 }

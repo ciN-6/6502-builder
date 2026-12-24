@@ -139,17 +139,8 @@ public sealed class Oscilloscope : IChip
     private static double ColumnNanoseconds(IChipContext context) =>
         NanosecondsPerDivision[context.Control(TimeBase)] * (double)DivisionsAcross / Columns;
 
-    private static double Bandwidth(IChipContext context)
-    {
-        if (context.Grade is { } grade)
-        {
-            foreach (var quantity in grade.Quantities)
-            {
-                if (quantity.Id == "bandwidth") return quantity.Value;
-            }
-        }
-        return 100;
-    }
+    // Asked at every edge: a lookup that walks the grade's list by index, as a foreach over it would allocate.
+    private static double Bandwidth(IChipContext context) => context.Grade?.Quantity("bandwidth")?.Value ?? 100;
 
     private static int TipPin(int probe) => probe == 0 ? Tip1 : Tip2;
 

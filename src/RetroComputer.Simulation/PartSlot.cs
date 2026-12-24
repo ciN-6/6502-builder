@@ -361,6 +361,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Whether the chip is powered on.</summary>
     public bool IsOn { get; set; }
 
+    /// <summary>Whether the part is no longer in the circuit.</summary>
+    public bool Detached { get; set; }
+
     /// <summary>Whether its supply pins are at the right level: power pins at 1, ground pins at 0.</summary>
     public bool SupplyIsRight()
     {
@@ -552,10 +555,16 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
         if (WatchesRises && value == NetValue.Strong1 && Drives[pin - 1] == NetValue.Strong0)
             Rising++;
+        var before = Drives[pin - 1];
         Drives[pin - 1] = value;
         var net = NetOfPin[pin - 1];
         if (net != Unwired)
+        {
+            // A part taken out of the circuit keeps the nets it had, which are no longer the engine's.
+            if (!Detached)
+                _engine.DriveChanged(net, before, value);
             _engine.MarkDirty(net);
+        }
     }
 
     /// <summary>What comes out of an output asked for <paramref name="value"/> by a damaged chip: the inverse level at the rate of its step, a draw each time.</summary>

@@ -145,6 +145,23 @@ It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale
 
 The machine is noisy: an earlier run the same day, started while other work loaded it, gave 6.29 and 4.90 µs a cycle. So the gap between the two builds means nothing, and only figures taken on one quiet machine compare. *RAM for the stack*'s program has written its message before the measure starts: it times the CPU waiting in `jmp loop`, the RAM and the LCD idle.
 
+**First optimisation of the net resolution (ticket #430), not the reference machine.** The engine counts what drives each net instead of walking its pins (`Docs/architecture.md`), with the same results on every reference build. Measured on 2026-12-24, Release, .NET 10.0.15, on a shared 4-core Linux cloud container (Intel Xeon @ 2.10 GHz, Ubuntu 24.04), on *Waiting on the LCD*'s build, oscilloscope included, its program waiting in `jmp loop`; before and after interleaved, under one lock:
+
+| Measure, µs per cycle (median over the runs) | Before | After |
+|---|---|---|
+| Throwaway probe, 10 runs of 5 s each: median of each run | 2.18 | 1.74 |
+| Same runs: fastest 100 ms of each run | 1.90 | 1.44 |
+| `WaitingOnLcdBenchmark`, 4 runs each: median of each run | 2.40 | 2.41 |
+| Same runs: minimum of each run | 1.88 | 1.55 |
+
+The probe's median was lower after in 9 pairs of 10 (median ratio 0.73). BenchmarkDotNet's medians, spread from 1.8 to 3.0 µs on either side, show nothing: this machine is too noisy for them. Work counted per cycle, which noise does not touch: 18.7 nets resolved and 21 chip calls, both unchanged; pins walked to resolve them and call their parts, 177 before, 51 after. In the profile, `ResolveDirtyNets` goes from 45 % of the time to 27 %. What is left: the 65C22, 24 %; the LEDs' analog nets, under 1 % on this build at rest (11 % on *Assembly*'s, whose LEDs rotate).
+
+**1.5 MHz is not shown to be met**: it is asked of the reference machine (Ryzen 7 5800X, Windows 11), where nothing was measured. To measure it there, from the repository root, on a quiet machine:
+
+    dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*WaitingOnLcdBenchmark*'
+
+The threshold is held if the `Mean` of `Cycles` is 0.667 µs or less.
+
 *The order is indicative from here on.*
 
 ### Circuit boards (systems milestone)

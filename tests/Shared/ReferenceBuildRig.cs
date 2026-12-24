@@ -25,7 +25,7 @@ namespace RetroComputer.Testing.Shared;
 internal sealed class ReferenceBuildRig : IDisposable
 {
     /// <summary>The builds the rig can run, by the name of their reference career.</summary>
-    public const string Assembly = "assembly", RamForStack = "ram-for-stack", WaitingOnLcd = "waiting-on-lcd";
+    public const string Assembly = "assembly", RamForStack = "ram-for-stack", WaitingOnLcd = "waiting-on-lcd", CleanClock = "clean-clock";
 
     /// <summary>The oscillator's frequency: 1 MHz, half a period of 500 ns.</summary>
     public const long HalfPeriodNanoseconds = 500;
@@ -142,6 +142,18 @@ internal sealed class ReferenceBuildRig : IDisposable
         if (snapshot) Loop.RequestSnapshot();
         Loop.RunSlice();
         return snapshot && Loop.TryTakeSnapshot(out var taken) ? taken : null;
+    }
+
+    /// <summary>
+    /// The reset button is pressed for a slice and released, the release applied with no time passing: the program starts
+    /// over as the next slices run.
+    /// </summary>
+    public void Reset()
+    {
+        Loop.Send(new SetControl(++_commandId, Button, "press", 1));
+        Slice();
+        Loop.Send(new SetControl(++_commandId, Button, "press", 0));
+        Loop.RunSlice();
     }
 
     /// <summary>
