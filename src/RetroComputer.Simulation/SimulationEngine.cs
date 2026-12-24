@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq;
 using RetroComputer.Modding;
 
@@ -38,6 +39,17 @@ public sealed class SimulationEngine
     private PartSlot[] _slots = [];
     private NetValue[] _netValues = [];
     private NetDrivers[] _own = [];
+
+    /// <summary>
+    /// How many pins of each net drive each value, at <c>net × <see cref="Values"/> + value</c>, and which values any does,
+    /// one bit each: kept as the parts drive (<see cref="DriveChanged"/>), so that a net's drivers are known without
+    /// walking its pins. Counted again at each compilation.
+    /// </summary>
+    private int[] _driveCounts = [];
+    private byte[] _driven = [];
+
+    /// <summary>The parts on each net, each once, in the order of its pins; and those of them that read it in volts.</summary>
+    private NetParts _parts = NetParts.None(), _voltReaders = NetParts.None();
     private NetLinks? _links;
 
     /// <summary>The analog nets, and what they need; <see langword="null"/> when the circuit has none.</summary>
@@ -219,8 +231,9 @@ public sealed class SimulationEngine
 
         foreach (var old in _slots)
         {
-            if (!kept.Contains(old))
-                old.Generation++;
+            if (kept.Contains(old)) continue;
+            old.Generation++;
+            old.Detached = true;
         }
 
         // Each conflict ends and starts again where the new circuit still has it: a pin may have moved to another net.
@@ -262,6 +275,9 @@ public sealed class SimulationEngine
         _settleCount = 0;
         _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
         _own = new NetDrivers[netCount];
+        CountDrives(compiled, slots);
+        _parts = NetParts.Of(compiled, slots, static (_, _) => true);
+        _voltReaders = NetParts.Of(compiled, slots, static (slot, pin) => slot.ReadsVolts[pin]);
         _links = LinksOf(compiled, slots);
         _analog = AnalogNetsOf(compiled, slots, _links);
         _outputs = new NetSources[_analog is null ? 0 : netCount];
@@ -601,6 +617,9 @@ public sealed class SimulationEngine
         return hash;
     }
 
+    /// <summary>How many values a <see cref="NetValue"/> takes.</summary>
+    private const int Values = (int)NetValue.X + 1;
+
     private const ulong FnvOffset = 0xCBF29CE484222325UL, FnvPrime = 0x100000001B3UL;
 
     private static ulong Mix(ulong hash, ulong value)
@@ -649,6 +668,27 @@ public sealed class SimulationEngine
         _netValues[net] = value;
         _netAtOneSince[net] = Now;
         MarkLimits(net);
+    }
+
+    /// <summary>A pin on a net went from driving one value to another.</summary>
+    internal void DriveChanged(int net, NetValue from, NetValue to)
+    {
+        var at = net * Values;
+        if (from != NetValue.Z && --_driveCounts[at + (int)from] == 0)
+            _driven[net] &= (byte)~(1 << (int)from);
+        if (to != NetValue.Z && _driveCounts[at + (int)to]++ == 0)
+            _driven[net] |= (byte)(1 << (int)to);
+    }
+
+    private void CountDrives(CompiledCircuit compiled, PartSlot[] slots)
+    {
+        _driveCounts = new int[compiled.NetCount * Values];
+        _driven = new byte[compiled.NetCount];
+        for (var net = 0; net < compiled.NetCount; net++)
+        {
+            for (var p = compiled.NetPinStart[net]; p < compiled.NetPinStart[net + 1]; p++)
+                DriveChanged(net, NetValue.Z, slots[compiled.NetPinPart[p]].Drives[compiled.NetPinIndex[p]]);
+        }
     }
 
     internal void MarkDirty(int net)
@@ -1474,7 +1514,6 @@ public sealed class SimulationEngine
     private void ResolveDirtyNets()
     {
         _changedCount = 0;
-        var circuit = _circuit!;
 
         // A net's drivers reach the nets linked to it by contacts and resistors: they are resolved again with it. From an
         // analog net, the calculation of the voltages says how far.
@@ -1490,10 +1529,16 @@ public sealed class SimulationEngine
                 }
             }
         }
+        var analogDirty = false;
         for (var i = 0; i < _dirtyCount; i++)
-            _own[_dirtyNets[i]] = OwnDrivers(_dirtyNets[i]);
-        if (_analog is not null)
-            SolveDirtyAnalogNets(_analog);
+        {
+            var net = _dirtyNets[i];
+            _own[net] = OwnDrivers(net);
+            analogDirty |= _analog is not null && _analog.IsAnalog(net);
+        }
+        // Most rounds of a running program move logic nets only: there are then no voltages to work out.
+        if (analogDirty)
+            SolveDirtyAnalogNets(_analog!);
 
         for (var i = 0; i < _dirtyCount; i++)
         {
@@ -1509,8 +1554,8 @@ public sealed class SimulationEngine
                 Ring(net);
             SetNetValue(net, value);
             _changedNets[_changedCount++] = net;
-            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-                QueueToSettle(_slots[circuit.NetPinPart[p]]);
+            foreach (var part in _parts.On(net))
+                QueueToSettle(part);
         }
         _dirtyCount = 0;
     }
@@ -1551,13 +1596,8 @@ public sealed class SimulationEngine
         if (Math.Abs(volts - _netVolts[net]) <= AnalogNets.VoltsTolerance) return;
         _netVolts[net] = volts;
         MarkLimits(net);
-        var circuit = _circuit!;
-        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-        {
-            var part = _slots[circuit.NetPinPart[p]];
-            if (part.ReadsVolts[circuit.NetPinIndex[p]])
-                QueueToSettle(part);
-        }
+        foreach (var part in _voltReaders.On(net))
+            QueueToSettle(part);
     }
 
     /// <summary>What the net's own pins bring to it in volts.</summary>
@@ -1579,13 +1619,25 @@ public sealed class SimulationEngine
         return outputs;
     }
 
+    /// <summary>The drivers that pins driving each set of values make, by that set's bits, the bit of <see cref="NetValue.Z"/> left out.</summary>
+    private static readonly ImmutableArray<NetDrivers> DriversOfValues = [.. Enumerable.Range(0, 1 << (Values - 1)).Select(DriversOf)];
+
+    private static NetDrivers DriversOf(int values)
+    {
+        var drivers = new NetDrivers();
+        for (var value = 1; value < Values; value++)
+        {
+            if ((values & 1 << (value - 1)) != 0)
+                drivers.Add((NetValue)value);
+        }
+        return drivers;
+    }
+
     /// <summary>What the net's own pins drive onto it.</summary>
     private NetDrivers OwnDrivers(int net)
     {
         var circuit = _circuit!;
-        var drivers = new NetDrivers();
-        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-            drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        var drivers = DriversOfValues[_driven[net] >> 1];
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
         {
             if (!_slots[circuit.NetHeldPart[h]].WholeBurnt)
