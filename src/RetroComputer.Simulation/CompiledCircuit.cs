@@ -243,6 +243,13 @@ internal sealed class CompiledCircuit
     /// <summary>The level each held hole group of each net drives: <see cref="NetValue.Strong1"/> for 5 V, <see cref="NetValue.Strong0"/> for ground.</summary>
     public NetValue[] NetHeldLevel { get; }
 
+    /// <summary>For one part, by its index in the circuit, the strip of each of its pins: the metal and the pins planted in it, wires apart.</summary>
+    public int[] StripsOf(Circuit circuit, int part)
+    {
+        var nodes = _nodesOfPart[circuit.Parts[part].Id];
+        return _stripOfNode.AsSpan(nodes.PinBase, circuit.Parts[part].Data.Pins.Count).ToArray();
+    }
+
     /// <summary>The net a hole or pin is on, or −1 if no pin is on it and no hole group a grade holds.</summary>
     /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
     public int NetOf(CircuitPoint point) => _netOfNode[NodeOf(point)];

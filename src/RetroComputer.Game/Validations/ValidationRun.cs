@@ -99,6 +99,8 @@ internal sealed class ValidationRun : IPartObserver, IJudgeContext, IGeneratorCo
 
     public ReadOnlySpan<double> Reading => Part.Reading;
 
+    public bool SharesStrip(int pin, string partId, int otherPin) => Part.SharesStrip(pin, partId, otherPin);
+
     public int Copies => _copies.Length;
 
     public NetValue ReadCopy(int copy, int pin) => Copy(copy) is { } part ? part.Read(pin) : NetValue.Z;

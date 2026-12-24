@@ -1,7 +1,7 @@
 {
   "id": "core",
   "version": "0.1.0",
-  "contract": "0.35.0",
+  "contract": "0.36.0",
   "dependencies": [],
   "assembly": "RetroComputer.Mods.Core.dll",
   "class": "RetroComputer.Mods.Core.CoreMod"

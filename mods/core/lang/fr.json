@@ -390,5 +390,14 @@
   "core.ui.face.oscilloscope.state.waiting": "ATTENTE",
   "core.ui.face.oscilloscope.state.triggered": "DÉCL.",
   "core.ui.face.oscilloscope.state.auto": "AUTO",
-  "core.ui.face.oscilloscope.state.held": "STOP"
+  "core.ui.face.oscilloscope.state.held": "STOP",
+  "core.validation.ringing-clock": "Horloge qui sonne",
+  "core.validation.clean-clock": "Horloge propre",
+  "core.clock.gap.probe": "aucune pointe de sonde n'est sur la rangée de `PHI2`, broche {expected} du processeur.",
+  "core.clock.gap.ground": "la sonde posée sur `PHI2` n'a pas de masse : sa pince de masse doit être sur le `0 V`.",
+  "core.clock.gap.ground-far": "la masse de la sonde est à {received} mm de sa pointe : au-delà de {expected} mm, le cordon déforme la mesure.",
+  "core.clock.gap.no-clock": "pas d'horloge : `PHI2` est resté plus de {expected} ms sans front montant.",
+  "core.clock.gap.frequency": "attendu une horloge à {expected} Hz, mesuré {received} Hz.",
+  "core.clock.gap.ringing": "attendu que chaque état haut reste à {expected} mV ou plus ; un est tombé à {received} mV.",
+  "core.clock.gap.no-dip": "attendu que chaque état haut ait un creux sous {expected} mV ; un est resté à {received} mV."
 }

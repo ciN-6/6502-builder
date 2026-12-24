@@ -1,0 +1,30 @@
+using RetroComputer.Modding;
+
+namespace RetroComputer.Simulation.Tests;
+
+/// <summary>What an observer of a part learns of the strips its pins are planted on (<see cref="IInterfacePart.SharesStrip"/>).</summary>
+public sealed class StripTests
+{
+    [Fact]
+    public void Two_pins_planted_in_one_strip_share_it_and_a_wire_to_another_strip_does_not_count()
+    {
+        var builder = new CircuitBuilder();
+        var board = builder.AddBreadboard();
+        var probed = builder.AddPlanted(TestParts.ClockData, new Clock(), board, ["a1"]);
+        var counter = builder.AddPlanted(TestParts.EdgeCounterData, new EdgeCounter(), board, ["c5"]);
+        builder.Wire(CircuitPoint.AtHole(board, "e1"), CircuitPoint.AtHole(board, "a10"));
+        var near = builder.AddPlanted(TestParts.ProbeData, new Probe(), board, ["e5"]);
+        var wired = builder.AddPlanted(TestParts.ProbeData, new Probe(), board, ["b10"]);
+        var engine = new SimulationEngine(seed: 1);
+        engine.Load(builder.Build());
+
+        var (atCounter, atWire) = (engine.Observe(near, null)!, engine.Observe(wired, null)!);
+
+        Assert.True(atCounter.SharesStrip(1, TestParts.EdgeCounterData.Id, 1));
+        // The clock's pin is on the same net, through the wire, but not on the same strip.
+        Assert.False(atWire.SharesStrip(1, TestParts.ClockData.Id, 1));
+        Assert.False(atCounter.SharesStrip(1, "test.nowhere", 1));
+        Assert.False(atCounter.SharesStrip(1, TestParts.EdgeCounterData.Id, 99));
+        Assert.NotEqual(probed, counter);
+    }
+}

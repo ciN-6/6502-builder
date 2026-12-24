@@ -138,6 +138,18 @@ public interface IInterfacePart
     /// <exception cref="ArgumentOutOfRangeException">The part has no such element.</exception>
     double Current(int element) => throw new ArgumentOutOfRangeException(nameof(element), element, "This part has no analog elements.");
 
+    /// <summary>
+    /// Whether one of the part's pins lies on the same strip as a pin of some part on the build: joined to it by the metal of
+    /// a part, such as a column of five holes of a breadboard or a rail, and by the pins planted in it, never by a wire. Such
+    /// as where a probe's tip is planted: it shares the strip of a processor's clock pin. <see langword="false"/> when the
+    /// build holds no such part or pin.
+    /// </summary>
+    /// <param name="pin">A pin of this part.</param>
+    /// <param name="partId">The id of the other part, such as <c>core.w65c02s</c>; any copy of it counts.</param>
+    /// <param name="otherPin">A pin of that part.</param>
+    /// <exception cref="ArgumentOutOfRangeException">This part has no such pin.</exception>
+    bool SharesStrip(int pin, string partId, int otherPin) => false;
+
     /// <summary>The part's reading as its chip last wrote it (<see cref="IChipContext.Reading"/>); empty for a part with none.</summary>
     ReadOnlySpan<double> Reading { get; }
 

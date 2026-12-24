@@ -190,6 +190,7 @@ public sealed class SimulationEngine
                 newSlots.Add(slots[p]);
             }
             slots[p].Rewire(compiled.NetOfPin[p]);
+            slots[p].StripOfPin = compiled.StripsOf(circuit, p);
         }
 
         // A short between hole groups held at a level has no pin to remember it by: name it by a hole.
@@ -409,6 +410,17 @@ public sealed class SimulationEngine
         if (!_slotById.TryGetValue(partId, out var slot)) return null;
         slot.Observer = observer;
         return slot;
+    }
+
+    /// <summary>Whether a pin of some copy of a part lies on a strip.</summary>
+    internal bool StripHolds(int strip, string partId, int pin)
+    {
+        foreach (var slot in _slots)
+        {
+            if (slot.Data.Id == partId && (uint)(pin - 1) < (uint)slot.StripOfPin.Length && slot.StripOfPin[pin - 1] == strip)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
