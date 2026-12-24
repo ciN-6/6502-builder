@@ -137,4 +137,49 @@ internal static class ReferenceBuildRecipes
         // 5 ms/div, 2 V/div and source CH1 as they were, a Single capture triggered as E rises.
         Controls = [(Scope, "timebase", 20), (Scope, "trigger-mode", 2)],
     };
+
+    /// <summary>The loop the explanation of <em>A message in memory</em> has the player write in place of the character by character sends.</summary>
+    public const string PrintLoop = """
+          ldx #0
+        print:
+          lda message,x
+          beq loop
+          jsr print_char
+          inx
+          jmp print
+
+        """;
+
+    /// <summary>"6502", spaces up to the 40 characters of a line of the LCD, then "Builder", on the second line.</summary>
+    public static readonly string PaddedMessage = "6502" + new string(' ', 36) + "Builder";
+
+    /// <summary>The line that puts a text in memory, ended by a zero.</summary>
+    public static string Asciiz(string text) => $"message: .asciiz \"{text}\"\n";
+
+    /// <summary>
+    /// The program of <em>Waiting on the LCD</em> with its sends of "Hello, world!", from the "H" to the "!", replaced by
+    /// <paramref name="loop"/>, and <paramref name="text"/> put after the <c>jmp loop</c> the program ends on.
+    /// </summary>
+    public static string PrintingFromMemory(string program, string text, string? loop = null)
+    {
+        const string First = "  lda #\"H\"\n", End = "loop:\n  jmp loop\n\n";
+        var from = program.IndexOf(First, StringComparison.Ordinal);
+        var to = program.IndexOf(End, StringComparison.Ordinal);
+        Assert.InRange(from, 0, to);
+        var looping = program[..from] + (loop ?? PrintLoop.ReplaceLineEndings("\n") + "\n") + program[to..];
+        return Replaced(looping, End, End + Asciiz(text) + "\n");
+    }
+
+    /// <summary>
+    /// <em>A message in memory</em>: <em>Waiting on the LCD</em> with a program that prints a text kept in memory, padded so
+    /// that "Builder" starts the second line. The bench does not change.
+    /// </summary>
+    public static readonly ReferenceBuildRecipe MessageInMemory = new()
+    {
+        Career = "message-in-memory",
+        From = "waiting-on-lcd",
+        Tech = "core.message-in-memory",
+        Met = [("core.waiting-on-lcd", "core.whole-message{message=\"Hello, \\nworld!\"}", "work-units-per-second", 4028.0)],
+        Program = program => PrintingFromMemory(program, PaddedMessage),
+    };
 }

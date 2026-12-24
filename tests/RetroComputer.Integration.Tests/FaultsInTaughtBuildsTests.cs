@@ -92,6 +92,7 @@ public sealed class FaultsInTaughtBuildsTests(ITestOutputHelper output) : IDispo
     // At 1 MHz two seconds are two million cycles, more than 20 s of the other builds.
     [InlineData("clean-clock", 2)]
     [InlineData("waiting-on-lcd", 2)]
+    [InlineData("message-in-memory", 2)]
     public void Each_reference_build_run_after_its_reset_heats_no_chip_to_25_percent(string reference, int seconds = 20)
     {
         var data = new DataFolder(_folder);

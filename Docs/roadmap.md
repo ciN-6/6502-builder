@@ -1,6 +1,6 @@
 # Roadmap
 
-The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 to M3 are done, so stages 1 to 7 are playable (there is no stage 6 transcript); the milestones after them are only sketched and are cut when their turn comes.
+The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 to M3 are done and the techs of M4 are built, so stages 1 to 9 are playable (there is no stage 6 transcript); the milestones after them are only sketched and are cut when their turn comes.
 
 Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://github.com/ciN-6/6502-builder/issues/44); the reasons live in its tickets, named below. The architecture it builds on is `Docs/architecture.md`, its words `CONTEXT.md`, its reasons `Docs/adr/`.
 
@@ -92,7 +92,7 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 
 ## After M1
 
-M2 and M3 are done; the rest is sketched only. Each milestone lists the decisions to take before cutting it into issues.
+M2 and M3 are done and the techs of M4 are built; the rest is sketched only. Each milestone lists the decisions to take before cutting it into issues.
 
 ### M2 — Hello, world on an LCD (stage 4) — done
 
@@ -116,18 +116,25 @@ M2 and M3 are done; the rest is sketched only. Each milestone lists the decision
 
 ### M4 — 1 MHz (stages 8 and 9)
 
-**Delivers.** Four techs, one after the other, from *RAM for the stack* on. Decisions: [map #395](https://github.com/ciN-6/6502-builder/issues/395). Not built.
+**Delivers.** Four techs, one after the other, from *RAM for the stack* on. Decisions: [map #395](https://github.com/ciN-6/6502-builder/issues/395) and [the techs of stages 8 and 9](https://github.com/ciN-6/6502-builder/issues/404). *Built: the four techs, each with its explanation and five Hints in English and French and its reference build, the oscilloscope and its probes, the crystal oscillator, the capacitor, ground bounce and ringing.*
 
 | Tech | Stage | What the player lives | Success | Money |
 |---|---|---|---|---|
-| *Quiet power* | 8 | With the clock module still in place, a full block sent to the LCD gets lost. The oscilloscope shows the false pulse on E, and a capacitor close to the 65C22 stops it. | The LCD shows `█Hello, ` then `world!` | 110 |
-| *A clean 1 MHz clock* | 8 | The crystal oscillator takes the clock module's place. The player lengthens its wire, sees the ringing and the program derail, then shortens it. | The oscilloscope sees a 1 MHz clock that rings (under 4.75 V while high), and a clean one, 1,000 periods each, in any order | 10 |
-| *Waiting on the LCD* | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. | `Hello, ` then `world!` at more than 2,000 characters per second (simulated: 488 with 750 `nop`, 4,028 with the busy flag) | 10 |
-| *A message in memory* | 9 | Prints a zero-ended string in a loop, padded so that character 41 starts the second line. | `6502` then `Builder` | 10 |
+| *Quiet power* (`core.quiet-power`) | 8 | With the clock module still in place, a full block sent to the LCD gets lost. The oscilloscope shows the false pulse on E, and a capacitor close to the 65C22 stops it. | The LCD shows `█Hello, ` then `world!` | 110 |
+| *A clean 1 MHz clock* (`core.clean-clock`) | 8 | The crystal oscillator takes the clock module's place. The player lengthens its wire, sees the ringing and the program derail, then shortens it. | The oscilloscope sees a 1 MHz clock that rings (under 4.75 V while high), and a clean one, 1,000 periods each, in any order | 10 |
+| *Waiting on the LCD* (`core.waiting-on-lcd`) | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. | `Hello, ` then `world!` at more than 2,000 characters per second (simulated: 488 with 750 `nop`, 4,028 with the busy flag) | 10 |
+| *A message in memory* (`core.message-in-memory`) | 9 | Prints a zero-ended string in a loop, padded so that character 41 starts the second line. | `6502` then `Builder` | 10 |
 
 In *A clean 1 MHz clock* the failure is provoked by the player, so sensible wiring still never fails (ADR-0002).
 
-It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
+**Intended gaps** (where stages 8 and 9 depart from the videos, `Docs/scenarios.md` has the detail):
+
+- *Quiet power* succeeds with no capacitor if the program skips putting port B at `$00` before `$FF`: only seven outputs rise, and nothing bounces. The explanation insists on the step.
+- *A message in memory* succeeds with a message written character by character, with no loop: the validation reads the screen, not the program.
+- The Arduino Mega cannot follow 1 MHz: it reads one cycle in a hundred, and its validations judge nothing at that clock.
+- A probe's ground, the capacitor's reach and the length from which a wire rings are fixed figures of the game, not those of any one breadboard.
+
+It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, attenuation, phase and harmonics are told at the end of *A clean 1 MHz clock*, not played. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
 
 **Speed before M4, measured, no threshold.** The CPU clocked at 1 MHz, the simulation run as fast as the machine allows. Measured on 2026-12-24, Release, .NET 10.0.15, on a shared 4-core Linux cloud container (Intel Xeon @ 2.10 GHz, Ubuntu 24.04), not on the reference machine, with `dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*ReferenceBuildBenchmark*'` (BenchmarkDotNet's default job):
 

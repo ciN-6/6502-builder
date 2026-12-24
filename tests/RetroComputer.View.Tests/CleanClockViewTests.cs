@@ -34,6 +34,9 @@ public sealed class CleanClockViewTests : IDisposable
 
     private const int BoardMils = 6300;
 
+    /// <summary>One frame: at 1 MHz each is some sixty thousand cycles for the test to run, and one is all a change on screen needs.</summary>
+    private const double OneFrame = 0.05;
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
 
     private MainWindow _window = null!;
@@ -132,7 +135,7 @@ public sealed class CleanClockViewTests : IDisposable
 
         // The Arduino's Console: lines of the last loop only, and how many cycles were missed between them.
         OpenPanel(CorePanels.Console);
-        Settle(0.1);
+        Settle(OneFrame);
         var lines = ConsoleLines();
         Assert.Contains(lines, line => line.Contains(missed, StringComparison.Ordinal) && line.Contains("99", StringComparison.Ordinal));
         Assert.Equal(3, Addresses(lines.TakeLast(12)).Count);
@@ -151,7 +154,7 @@ public sealed class CleanClockViewTests : IDisposable
         Click(_window, OnScreen(middle));
         Drag(_window, OnScreen(middle), OnScreen(new PaintPoint(middle.X, middle.Y - BoardMils)));
         Until(() => Workbench.Layout.Wires.Single(wire => wire.Wire.Wire.Id == clockWire.Wire.Wire.Id).Wire.Wire.Bends.Count == 1);
-        Settle(0.1);
+        Settle(OneFrame);
         Screenshots.Save(_window, $"427-pulled-{language}.png");
 
         // Step 10: the dip under 4.75 V.
@@ -166,7 +169,7 @@ public sealed class CleanClockViewTests : IDisposable
         // Step 11: the addresses leave the loop.
         Reset();
         OpenPanel(CorePanels.Console);
-        Settle(0.1);
+        Settle(OneFrame);
         Assert.Contains(Addresses(ConsoleLines().TakeLast(12)), address => !loop.Contains(address));
         Screenshots.Save(_window, $"427-derailed-{language}.png");
 
@@ -179,7 +182,7 @@ public sealed class CleanClockViewTests : IDisposable
         Until(() => Workbench.Layout.Wires.Single(wire => wire.Wire.Wire.Id == clockWire.Wire.Wire.Id).Wire.Wire.Bends.Count == 0);
         Reset();
         OpenPanel(CorePanels.Console);
-        Settle(0.1);
+        Settle(OneFrame);
         Assert.Equal(loop.Order(), Addresses(ConsoleLines().TakeLast(12)).Order());
         _window.Close();
     }
@@ -205,7 +208,7 @@ public sealed class CleanClockViewTests : IDisposable
         _career.Drawers.Right.IsOpen = false;
         _career.Drawers.Top.IsOpen = false;
         _career.Drawers.Bottom.IsOpen = false;
-        Settle(0.1);
+        Settle(OneFrame);
     }
 
     /// <summary>The parts in view, and room above them for a wire pulled a board away.</summary>
@@ -250,13 +253,13 @@ public sealed class CleanClockViewTests : IDisposable
         _window.MouseDown(at, MouseButton.Right, RawInputModifiers.Shift);
         _window.MouseUp(at, MouseButton.Right, RawInputModifiers.Shift);
         Dispatcher.UIThread.RunJobs();
-        Settle(0.1);
+        Settle(OneFrame);
     }
 
     private void Power()
     {
         Click(_window, Find<ToggleButton>(_window, "PowerSwitch"));
-        Settle(0.1);
+        Settle(OneFrame);
     }
 
     private void Reset()
@@ -264,9 +267,9 @@ public sealed class CleanClockViewTests : IDisposable
         var button = Workbench.Layout.Part(ResetButton)!;
         Assert.True(Workbench.PressControl(button.Origin + PushButtonDrawing.ActuatorBounds.Centre));
         // Short: at 1 MHz each tenth of a second is a hundred thousand cycles to run.
-        Settle(0.1);
+        Settle(OneFrame);
         Workbench.ReleaseControl();
-        Settle(0.1);
+        Settle(OneFrame);
     }
 
     private void OpenPanel(string id)
@@ -278,7 +281,7 @@ public sealed class CleanClockViewTests : IDisposable
             Click(_window, tab!);
         Until(() => model.IsOpen);
         model.Resize(700);
-        Settle(0.1);
+        Settle(OneFrame);
     }
 
     private void Press(string button, string control, int value)

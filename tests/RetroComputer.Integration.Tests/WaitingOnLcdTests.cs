@@ -24,6 +24,9 @@ public sealed class WaitingOnLcdTests : IDisposable
 
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.waiting-on-lcd");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>A message in memory</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.message-in-memory", "core.tech.message-in-memory", Succeeded);
+
     private readonly LcdTechBench _bench = new(TechId, "waiting-on-lcd", LcdOnTheBuild.Eight2);
 
     public void Dispose() => _bench.Dispose();
@@ -67,7 +70,8 @@ public sealed class WaitingOnLcdTests : IDisposable
         var run = Run(program: null);
 
         Assert.Equal(Message, run.Screen);
-        Assert.Equal([Succeeded], run.Events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], run.Events.OfType<TechUnlocked>());
+        Assert.True(run.Career.HasSucceeded(Tech));
         Assert.Equal(4028, Rate(run.Career), 1.0);
     }
 
@@ -79,6 +83,7 @@ public sealed class WaitingOnLcdTests : IDisposable
         var run = Run(program);
         Assert.Equal(Message, run.Screen);
         Assert.Empty(run.Events.OfType<TechSucceeded>());
+        Assert.Empty(run.Events.OfType<TechUnlocked>());
         Assert.False(run.Career.HasSucceeded(Tech));
 
         // The rate is kept only when it meets the threshold: read it with none.

@@ -132,6 +132,16 @@ The game departs from the video on purpose in the tech *RAM for the stack*:
 11. Reset at 1 MHz and see the LCD take only its first function-set instruction and ignore everything after it.
 12. Trace the failure to the LCD's busy flag: instructions arrive before the previous one finishes, so the fix is to poll the busy flag in software.
 
+The game departs from the video on purpose in the techs *Quiet power* and *A clean 1 MHz clock*:
+
+- **A fault the video does not show comes first.** In *Quiet power*, with the clock module still in place, a full block (`$FF`) sent right after port B was at `$00` is lost to ground bounce: the eight outputs rising together make a false pulse on E. The player catches it on the oscilloscope and puts a 0.1 µF capacitor beside the 65C22. So the decoupling capacitors (step 2) answer a fault the player has seen. One is enough; a program that skips port B at `$00` succeeds without it.
+- **The breadboard lessons are told, not played** (steps 1, 3 and 4): contact quality, attenuation and phase shift, and the odd harmonics of a square wave are a few lines of the two explanations. There is no signal generator and no sine sweep.
+- **The oscilloscope reads the figures** (steps 5 and 6): the clock module's edge reads about 100 ns and the oscillator's about 4 ns, where the video finds its 555 module slightly over 5 ns and its oscillator about 3 ns. No validation judges the 5 ns of the sheet.
+- **No second breadboard is added** (step 7): the oscillator takes the clock module's place on the processor's breadboard, and the Arduino's wire moves to the 65C22's PHI2 to free a hole for the probe.
+- **The ringing is provoked** (step 8): the player pulls the clock wire a breadboard away, watches the program derail, and straightens it. The probe's ground must be within 2 cm of its tip, the equivalent of the video's ground ring.
+- **The Arduino Mega reads one cycle in a hundred** at 1 MHz, and the Console says how many it missed.
+- **The blank LCD is left as it is** (steps 11 and 12): the tech ends on the question, and *Waiting on the LCD* answers it.
+
 ## Stage 9 — Waiting on the LCD
 
 1. Count the cycles of the send routine, about 35 at 1 MHz, which is too close to the LCD's 37 µs instruction time.
@@ -148,6 +158,16 @@ The game departs from the video on purpose in the tech *RAM for the stack*:
 12. Store the text as `message: .asciiz "Hello, world!"` and print it in a loop with `ldx #0`, `lda message,x`, `jsr print_char`, `inx`.
 13. End the loop with `beq` on the null terminator, since `lda` sets the zero flag when it loads `$00`.
 14. Pad the string so character 41 lands on the LCD's second line, since each line holds 40 characters internally.
+
+The game departs from the video on purpose in the techs *Waiting on the LCD* and *A message in memory*:
+
+- **The full block of *Quiet power* is taken out first**: the message asked for has none.
+- **The cycles are counted from one pulse on E to the next** (step 1): 36, against the LCD's 37 µs.
+- **The `nop` are written in both subroutines** (steps 2 and 3), by copy and paste: behind a `jsr` and an `rts` the count would not be the same. With 10 or 20 the display comes on with no character; with 100, `world!` shows alone; with 740 the `H` is missing.
+- **A fixed wait is not enough** (step 10): the tech asks for 2,000 characters a second or more, so 750 `nop` show the message (488) but do not succeed, and the Busy flag does (4,028).
+- **The comparison on E is two Single captures** (step 11) at 5 ms a division.
+- **Another message** (steps 12 and 13): `6502` and `Builder`, one on each row of the 8×2, in place of "Hello, world!" on one line of 16. The padding of step 14 is therefore needed at once: 36 spaces after `6502`.
+- **The loop is not judged**: the same message written character by character succeeds.
 
 ## Stage 10 — Binary to decimal
 

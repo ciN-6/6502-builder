@@ -61,19 +61,20 @@ public sealed class WaitingOnLcdViewTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData("en", "Waiting on the LCD")]
-    [InlineData("fr", "Attendre le LCD")]
-    public void With_the_Busy_flag_the_tech_succeeds_and_the_capture_on_E_is_taken(string language, string tech)
+    [InlineData("en", "Waiting on the LCD", "A message in memory")]
+    [InlineData("fr", "Attendre le LCD", "Un message en mémoire")]
+    public void With_the_Busy_flag_the_tech_succeeds_and_the_capture_on_E_is_taken(string language, string tech, string next)
     {
         using var logic = Open(language, program: null);
 
         OpenPanel(CorePanels.OscilloscopeFace);
         CaptureAReset();
 
-        // The notice of the success, which names the tech.
+        // The notice of the success, which names the tech and the one it unlocks.
         Assert.Contains(
             _window.GetVisualDescendants().OfType<TextBlock>(),
-            text => text.IsEffectivelyVisible && text.Text is not null && text.Text.EndsWith(tech, StringComparison.Ordinal));
+            text => text.IsEffectivelyVisible && text.Text is not null && text.Text.Contains(tech, StringComparison.Ordinal)
+                && text.Text.EndsWith(next, StringComparison.Ordinal));
         Assert.StartsWith("CH1  21", Measures(), StringComparison.Ordinal);
         Screenshots.Save(_window, $"428-busy-{language}.png");
         CloseDrawers();
