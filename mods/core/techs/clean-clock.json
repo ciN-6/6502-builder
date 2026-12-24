@@ -1,0 +1,31 @@
+{
+  "id": "core.clean-clock",
+  "nameKey": "core.tech.clean-clock",
+  "unlockConditions": [ { "succeeded": "core.quiet-power" } ],
+  "money": 10,
+  "unlockedParts": [
+    { "part": "core.crystal-oscillator-1mhz", "sale": "unlock" },
+    { "part": "core.oscilloscope", "grade": "200-mhz", "sale": "completion" }
+  ],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [
+    { "validation": "core.ringing-clock", "metric": "work-units-per-second", "threshold": 0 },
+    { "validation": "core.clean-clock", "metric": "work-units-per-second", "threshold": 0 }
+  ],
+  "hints": [
+    "core.tech.clean-clock.hint.1",
+    "core.tech.clean-clock.hint.2",
+    "core.tech.clean-clock.hint.3",
+    "core.tech.clean-clock.hint.4",
+    "core.tech.clean-clock.hint.5"
+  ],
+  "partsToPlace": [ { "part": "core.crystal-oscillator-1mhz", "count": 1 } ],
+  "expectedConnections": {
+    "rails": {"plus": "core.power-module/1", "minus": "core.power-module/2"},
+    "pins": [
+      {"pin": "core.crystal-oscillator-1mhz/14", "all": [{"to": ["+"]}]},
+      {"pin": "core.crystal-oscillator-1mhz/7", "all": [{"to": ["-"]}]},
+      {"pin": "core.crystal-oscillator-1mhz/8", "all": [{"to": ["core.w65c02s/37"]}]}
+    ]
+  }
+}
