@@ -26,7 +26,7 @@ The simulation stays event-driven and logic-first; there is no general circuit s
   - conductor kinds: a formula for L and C from geometry;
   - thermal parts: a heatsink mounted on a part, a fan with an area of effect;
   - two chip-context queries: the voltage on one of the chip's analog pins, and the passive parts wired directly between two of its pins.
-- A wire in the build is a path of points placed by the player, because its length and its distance to the nearest ground set its inductance.
+- A wire in the build is a path of points placed by the player, because its length sets its inductance (its distance to the nearest ground does not on a breadboard: see the clock wire's amendment).
 
 Decided in [Modèles analogiques locaux](https://github.com/ciN-6/6502-builder/issues/8).
 
@@ -47,3 +47,15 @@ The overload never goes down while the power is on. Letting it recover is truer 
 Only the element that passed its limit opens, not the whole part: an LCD whose backlight burnt still shows its text, as the real one does.
 
 Decided in [Première Part qui grille : le rétroéclairage sans résistance](https://github.com/ciN-6/6502-builder/issues/253).
+
+## Amendment: on a breadboard only the length of the clock wire counts, and an extra edge cuts a cycle short
+
+The parasitics research (`Docs/research/parasites-1mhz.md`) showed three things: the output resistance of the driver decides where ringing starts and no manufacturer publishes it, the distance to ground moves that point from 15 to 52 cm for the same wire, and a chip that answers with no delay, as every chip of the game does, would take an extra clock edge as one more correct cycle. So:
+
+- **The path counts, not the net.** What rings at a clock pin is set by the length of the conductors from the driver to that pin, bends included, not by everything joined to the net: a clock net already holds about 35 cm of wire in the build of *RAM for the stack*.
+- **Only the length counts on a breadboard.** The distance to ground is fixed at 5 mm there, because a player could not see why the same wire works in one place and not in another. Other kinds of conductor may still have a ground of their own, such as a circuit board's ground plane.
+- **The crystal oscillator rings from 25 cm** at the processor's PHI2: 3 ns edges behind 70 ohms, both chosen for the game. A straight wire is at most 16 cm on one breadboard and about 20 cm across two, so only a detour made on purpose gets there. The 65C22's threshold is wider and would need more than a metre.
+- **The clock module never rings.** Its edges last 100 ns, as the NE555 datasheet gives, whatever the wire, so no build taught before it changes.
+- **An extra edge gives the processor a cycle too short for memory to answer**: it reads the byte left on the data bus by the cycle before. The program derails at once, and the same way each time. Chips still have no delay anywhere else.
+
+Decided in [Quel fil d'horloge fait dérailler le programme ?](https://github.com/ciN-6/6502-builder/issues/401).
