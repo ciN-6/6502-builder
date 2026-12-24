@@ -216,12 +216,20 @@ The enlarged front of an instrument, shown as a panel in a drawer. Its tab appea
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
-A better or worse version of the same part, with different electrical or measuring qualities: a cheap jumper wire against a solid wire cut to length, an oscilloscope with more bandwidth. A better grade may also have more holes, or bring what the lower one needs another part for, as the powered breadboard does. Every part has at least one; a part that declares none has a single standard grade. What the Shop sells is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
+A better or worse version of the same part, with different electrical or measuring qualities: a clock module that goes faster, an oscilloscope with more bandwidth. A better grade may also have more holes, or bring what the lower one needs another part for, as the powered breadboard does. Every part has at least one; a part that declares none has a single standard grade. What the Shop sells is a part at a grade, the lowest or a better one, each on its own; everywhere else a part at any grade is still that part. Each copy of a part, equipment included, is bought at a grade and keeps it. A worse grade never fails at random; it only behaves worse.
 _Avoid_: Quality, tier, level, rarity
 
 **Instrument**:
 An off-board part the player wires to the build to watch it or drive it: an Arduino logging the bus, an oscilloscope, a multimeter, a power supply, a signal generator, a serial adapter. It reads only its own pins, and like any part it loads the circuit it touches.
 _Avoid_: Tool, probe, device
+
+**Oscilloscope**:
+The instrument that draws the voltage of a hole over time, on two channels at once, each read by its own **probe**. It starts its drawing where the signal crosses a level the player chooses, and measures the frequency, the rise time and the highest and lowest voltage by itself; two cursors measure the rest. Its **face** is where the player sets it. Its grades differ by bandwidth: a lower one draws an edge slower and its ringing smaller than they are.
+_Avoid_: Scope, logic analyser
+
+**Probe**:
+One of the two leads that come with an oscilloscope, bought and removed with it. It has two ends the player places, its tip in the hole to read and its ground in a hole joined to ground. More than 2 cm between them distorts what the oscilloscope draws, never what the build does.
+_Avoid_: Sensor, clip, ground lead
 
 **Reading**:
 What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
@@ -287,6 +295,22 @@ _Avoid_: Faulty chip, broken chip, worn chip
 **Potentiometer**:
 A part with a knob and three pins: a fixed resistance between its two ends, and a wiper that slides from one to the other as the player turns the knob, dividing the resistance in two. It sets a voltage, such as the one that adjusts an LCD's contrast. Its knob turns through 280°, from the wiper on one end to the wiper on the other, and starts halfway.
 _Avoid_: Pot, trimmer, variable resistor
+
+**Crystal oscillator**:
+A part that gives a clock at one fixed frequency as long as it is powered, such as the 1 MHz one, with nothing to set. Its edges are far sharper than the clock module's, so a long wire from it rings.
+_Avoid_: Crystal, quartz, clock chip
+
+**Ringing**:
+What a sharp edge does at the end of a long wire: the voltage overshoots and swings before it settles. On a clock, a swing deep enough counts as one more edge and derails the program. Only the length of the wire, bends included, decides it on a breadboard.
+_Avoid_: Bounce, noise, echo
+
+**Ground bounce**:
+What eight outputs of one chip do by going up together: the chip's own ground jumps for an instant, and an output that should stay low gives a false pulse. A **decoupling capacitor** close to the chip prevents it.
+_Avoid_: Ringing, power glitch
+
+**Decoupling capacitor**:
+A 0.1 µF capacitor placed between plus and minus close to a chip, which gives it the brief current its outputs need when they switch. It protects every chip within 5 cm and does nothing for the others.
+_Avoid_: Bypass capacitor, filter
 
 **Simulation speed**:
 How much simulated time passes for each real second; it only changes how long the player waits, never the metrics. Distinct from the build's clock frequency, which is a property of the circuit.
