@@ -30,6 +30,8 @@
           LinkBase="ReferenceBuilds\clean-clock" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\waiting-on-lcd\**\*.json"
           LinkBase="ReferenceBuilds\waiting-on-lcd" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\message-in-memory\**\*.json"
+          LinkBase="ReferenceBuilds\message-in-memory" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, as the application loads it at startup. -->

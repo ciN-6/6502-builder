@@ -142,6 +142,7 @@ public sealed class GroundBounceTests : IDisposable
     // At 1 MHz the program is at its end within milliseconds, and a second of it is a million cycles.
     [InlineData("clean-clock", 1)]
     [InlineData("waiting-on-lcd", 1)]
+    [InlineData("message-in-memory", 1)]
     public void No_reference_build_ever_takes_a_false_pulse(string reference, int seconds = 40)
     {
         var pulses = new List<string>();
