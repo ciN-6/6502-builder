@@ -104,6 +104,7 @@
   "core.ui.controls.socket.empty": "Socket vide",
   "core.ui.controls.socket.read": "Lire la puce → Editor",
   "core.ui.controls.socket.write": "Écrire depuis l'Editor",
+  "core.part.capacitor-100n": "Capaciteur, 0,1 µF",
   "core.part.clock-module": "Module d'horloge",
   "core.part.clock-module.frequency": "Fréquence",
   "core.part.clock-module.step-mode": "Marche ou pas à pas",

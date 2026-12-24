@@ -177,6 +177,59 @@ public sealed class Lcd8x1Tests
 
     public static TheoryData<bool> Modes => new() { false, true };
 
+    [Fact]
+    public void E_declares_the_thresholds_it_acts_on()
+    {
+        Assert.Equal(new EdgeThresholds(0.6, 2.2), Lcd8x1.Data.Pins[St7066U.Enable - 1].Edge);
+        Assert.Equal(new EdgeThresholds(0.6, 2.2), Lcd8x2.Data.Pins[St7066U.Enable - 1].Edge);
+    }
+
+    [Fact]
+    public void A_false_pulse_on_E_takes_the_byte_on_the_pins_as_an_instruction()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        rig.Bench.Drive(rig.Rs, NetValue.Strong0);
+        for (var bit = 0; bit < 8; bit++)
+            rig.Bench.Drive(rig.Db[bit], NetValue.Strong1);   // $FF: set the DDRAM address to $7F
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Enable);
+        rig.Bench.Advance(Millisecond);
+
+        Assert.Equal((0x7F, -1), (rig.Counter, rig.Cursor.Cell));
+        Assert.Equal("H       ", rig.Text);
+    }
+
+    [Fact]
+    public void A_false_pulse_on_E_while_the_program_reads_the_busy_flag_does_no_harm()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        foreach (var net in rig.Db)
+            rig.Bench.Drive(net, NetValue.Z);
+        rig.Bench.Drive(rig.Rs, NetValue.Strong0);
+        rig.Bench.Drive(rig.Rw, NetValue.Strong1);
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Enable);
+        rig.Bench.Drive(rig.Rw, NetValue.Strong0);
+
+        Assert.Equal((1, "H       "), (rig.Counter, rig.Text));
+    }
+
+    [Fact]
+    public void A_false_pulse_on_another_pin_does_nothing()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        for (var bit = 0; bit < 8; bit++)
+            rig.Bench.Drive(rig.Db[bit], NetValue.Strong1);
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Rs);
+        rig.Bench.Advance(Millisecond);
+
+        Assert.Equal(1, rig.Counter);
+    }
+
     private static Rig Started(bool fourBit)
     {
         var rig = new Rig();

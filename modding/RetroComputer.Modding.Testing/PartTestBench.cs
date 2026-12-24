@@ -277,6 +277,20 @@ public sealed class PartTestBench
         Settle();
     }
 
+    /// <summary>
+    /// Hands a powered part's chip a false pulse on one of its pins (<see cref="IChip.OnFalsePulse"/>), such as the one the
+    /// engine gives for ground bounce, and settles. The bench works out no ground bounce by itself.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    public void FalsePulse(BenchPart part, int pin)
+    {
+        var placed = _parts[part.Index];
+        placed.CheckPin(pin);
+        if (placed.IsOn)
+            placed.Chip?.OnFalsePulse(placed, pin);
+        Settle();
+    }
+
     private static int ProbeIndex(PlacedPart part, string probeId)
     {
         for (var i = 0; i < part.Data.Probes.Count; i++)

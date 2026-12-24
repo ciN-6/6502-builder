@@ -39,6 +39,21 @@ public sealed class W65C22Tests
     }
 
     [Fact]
+    public void A_false_pulse_on_PHI2_is_a_falling_edge_the_chip_takes_a_write_on()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x00);
+        via.Select(W65C22.Orb, write: true);
+        via.DriveData(0x5A);
+
+        via.Bench.FalsePulse(via.Part, W65C22.Phi2);
+
+        Assert.Equal(new EdgeThresholds(1.0, 4.0), W65C22.Data.Pins[W65C22.Phi2 - 1].Edge);
+        Assert.Equal(0x5A, via.PortValue(via.PortB));
+    }
+
+    [Fact]
     public void Writing_DDRB_then_ORB_drives_port_B_and_the_lines_left_as_inputs_float()
     {
         var via = new Via();

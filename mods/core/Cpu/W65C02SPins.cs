@@ -33,7 +33,7 @@ internal static class W65C02SPins
         Set(pins, RWB, "RWB", PinKind.TriState);
         Set(pins, NC, "NC", PinKind.NotConnected);
         Set(pins, BE, "BE", PinKind.Input);
-        Set(pins, PHI2, "PHI2", PinKind.Input);
+        pins[PHI2 - 1] = new PinData(PHI2, "PHI2", PinKind.Input) { Edge = new EdgeThresholds(0.4, 4.6) };
         Set(pins, SOB, "SOB", PinKind.Input);
         Set(pins, PHI2O, "PHI2O", PinKind.PushPull);
         Set(pins, RESB, "RESB", PinKind.Input);

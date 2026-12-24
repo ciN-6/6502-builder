@@ -70,6 +70,8 @@ internal sealed class PartFile
     public SupplyFile? Supply { get; init; }
 
     public List<ProbeFile>? Probes { get; init; }
+
+    public DecouplingFile? Decoupling { get; init; }
 }
 
 /// <summary>A supply: a name, the most current it stands and the current it carries shorted.</summary>
@@ -228,6 +230,24 @@ internal sealed class PinFile
 
     /// <summary>For an output, how long its edges last; 0, the default, when the part says nothing of it.</summary>
     public double EdgeNanoseconds { get; init; }
+
+    /// <summary>For a pin that acts on an edge, the voltages it crosses.</summary>
+    public EdgeFile? Edge { get; init; }
+}
+
+internal sealed class EdgeFile
+{
+    public required double LowVolts { get; init; }
+
+    public required double HighVolts { get; init; }
+}
+
+internal sealed class DecouplingFile
+{
+    /// <summary>The numbers of the pins of its two leads.</summary>
+    public required List<int> Pins { get; init; }
+
+    public required int ReachMils { get; init; }
 }
 
 internal sealed class GradeFile

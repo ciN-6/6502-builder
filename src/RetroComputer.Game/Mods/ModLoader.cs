@@ -277,7 +277,7 @@ public static class ModLoader
             var data = new PartData(
                 read.Id,
                 read.NameKey,
-                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms, EdgeNanoseconds = pin.EdgeNanoseconds })],
+                [.. pins.Select((pin, index) => new PinData(index + 1, pin.Name, ParseKind<PinKind>(file, pin.Kind, "pin kind")) { OutputOhms = pin.OutputOhms, EdgeNanoseconds = pin.EdgeNanoseconds, Edge = pin.Edge is { } edge ? new EdgeThresholds(edge.LowVolts, edge.HighVolts) : null })],
                 Package(file, read.Package),
                 MoneyOf(file, read.Price),
                 read.Grades?.Select(grade => new GradeData(grade.Id, grade.NameKey, MoneyOf(file, grade.Price))
@@ -316,7 +316,10 @@ public static class ModLoader
                     read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
                 read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList(),
                 Supply(read.Supply),
-                read.Probes?.Select(probe => new ProbeData(probe.Id, probe.NameKey, probe.Tip, probe.Ground)).ToList());
+                read.Probes?.Select(probe => new ProbeData(probe.Id, probe.NameKey, probe.Tip, probe.Ground)).ToList(),
+                read.Decoupling is not { } decoupling ? null
+                    : decoupling.Pins.Count == 2 ? new DecouplingData(decoupling.Pins[0], decoupling.Pins[1], decoupling.ReachMils)
+                    : throw new ModLoadException(file, $"a capacitor has two pins, not {decoupling.Pins.Count}."));
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);

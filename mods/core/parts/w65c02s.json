@@ -41,7 +41,7 @@
     { "name": "RWB", "kind": "tri-state" },
     { "name": "NC", "kind": "not-connected" },
     { "name": "BE", "kind": "input" },
-    { "name": "PHI2", "kind": "input" },
+    { "name": "PHI2", "kind": "input", "edge": { "lowVolts": 0.4, "highVolts": 4.6 } },
     { "name": "SOB", "kind": "input" },
     { "name": "PHI2O", "kind": "push-pull" },
     { "name": "RESB", "kind": "input" }

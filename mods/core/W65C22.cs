@@ -83,7 +83,7 @@ public sealed class W65C22 : IChip
             new(18, "CB1", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(19, "CB2", PinKind.Bidirectional) { OutputOhms = PortOhms },
             new(20, "VDD", PinKind.Power),
             new(21, "IRQB", PinKind.OpenDrain), new(22, "R/WB", PinKind.Input), new(23, "CS2B", PinKind.Input),
-            new(24, "CS1", PinKind.Input), new(25, "PHI2", PinKind.Input),
+            new(24, "CS1", PinKind.Input), new(25, "PHI2", PinKind.Input) { Edge = new EdgeThresholds(1.0, 4.0) },
             new(26, "D7", PinKind.Bidirectional), new(27, "D6", PinKind.Bidirectional), new(28, "D5", PinKind.Bidirectional),
             new(29, "D4", PinKind.Bidirectional), new(30, "D3", PinKind.Bidirectional), new(31, "D2", PinKind.Bidirectional),
             new(32, "D1", PinKind.Bidirectional), new(33, "D0", PinKind.Bidirectional),
@@ -116,7 +116,17 @@ public sealed class W65C22 : IChip
     }
 
     /// <inheritdoc/>
-    public void OnInputsChanged(IChipContext context)
+    public void OnInputsChanged(IChipContext context) => Follow(context, pulsed: false);
+
+    /// <summary>A false pulse on PHI2 is a falling edge: a write under way is taken, and the data bus held.</summary>
+    public void OnFalsePulse(IChipContext context, int pin)
+    {
+        if (pin == Phi2)
+            Follow(context, pulsed: true);
+    }
+
+    /// <summary>Reads the pins and drives what they ask for; <paramref name="pulsed"/> says PHI2 fell although its level did not move.</summary>
+    private void Follow(IChipContext context, bool pulsed)
     {
         var reset = context.Read(Resb).IsLow();
         if (reset)
@@ -127,7 +137,7 @@ public sealed class W65C22 : IChip
         var readWrite = context.Read(Rwb);
 
         // The data bus is still the processor's on the falling edge: the chip takes it in this same round.
-        var fell = _clockHigh && !clockHigh;
+        var fell = pulsed || (_clockHigh && !clockHigh);
         if (fell && selected && readWrite.IsLow())
             Write(context);
         _clockHigh = clockHigh;

@@ -45,7 +45,7 @@ public sealed class Lcd8x1 : IChip
         "core.part.lcd-8x1",
         [
             new(1, "VSS", PinKind.Ground), new(2, "VDD", PinKind.Power), new(3, "V0", PinKind.Analog),
-            new(4, "RS", PinKind.Input), new(5, "R/W", PinKind.Input), new(6, "E", PinKind.Input),
+            new(4, "RS", PinKind.Input), new(5, "R/W", PinKind.Input), new(6, "E", PinKind.Input) { Edge = St7066U.EnableThresholds },
             new(7, "DB0", PinKind.Bidirectional), new(8, "DB1", PinKind.Bidirectional),
             new(9, "DB2", PinKind.Bidirectional), new(10, "DB3", PinKind.Bidirectional),
             new(11, "DB4", PinKind.Bidirectional), new(12, "DB5", PinKind.Bidirectional),
@@ -64,6 +64,9 @@ public sealed class Lcd8x1 : IChip
 
     /// <inheritdoc/>
     public void OnInputsChanged(IChipContext context) => _controller.InputsChanged(context);
+
+    /// <inheritdoc/>
+    public void OnFalsePulse(IChipContext context, int pin) => _controller.FalsePulse(context, pin);
 
     /// <inheritdoc/>
     public void OnScheduledEvent(IChipContext context, int eventId) { }

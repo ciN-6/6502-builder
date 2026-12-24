@@ -28,7 +28,7 @@ internal sealed class CpuOnBench
     {
         Bench = new PartTestBench(seed);
         Cpu = new W65C02S();
-        var part = Bench.Place(W65C02S.Data, Cpu);
+        var part = Part = Bench.Place(W65C02S.Data, Cpu);
         for (var pin = 1; pin <= 40; pin++)
         {
             var net = Bench.AddNet();
@@ -40,6 +40,8 @@ internal sealed class CpuOnBench
     public PartTestBench Bench { get; }
 
     public W65C02S Cpu { get; }
+
+    public BenchPart Part { get; }
 
     /// <summary>The 64 KB the bench answers reads with and stores writes into.</summary>
     public byte[] Memory { get; } = new byte[0x10000];

@@ -1,0 +1,12 @@
+{
+  "id": "core.capacitor-100n",
+  "nameKey": "core.part.capacitor-100n",
+  "class": "RetroComputer.Mods.Core.CapacitorPart",
+  "price": 0.10,
+  "package": { "kind": "two-lead", "maxSpan": 6 },
+  "pins": [
+    { "name": "1", "kind": "passive" },
+    { "name": "2", "kind": "passive" }
+  ],
+  "decoupling": { "pins": [1, 2], "reachMils": 2000 }
+}

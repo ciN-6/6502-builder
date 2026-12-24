@@ -29,7 +29,7 @@
     { "name": "R/WB", "kind": "input" },
     { "name": "CS2B", "kind": "input" },
     { "name": "CS1", "kind": "input" },
-    { "name": "PHI2", "kind": "input" },
+    { "name": "PHI2", "kind": "input", "edge": { "lowVolts": 1, "highVolts": 4 } },
     { "name": "D7", "kind": "bidirectional" },
     { "name": "D6", "kind": "bidirectional" },
     { "name": "D5", "kind": "bidirectional" },
