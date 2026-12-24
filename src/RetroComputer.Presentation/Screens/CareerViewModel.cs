@@ -68,6 +68,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
         WorkbenchName = new MessageText(localizer, new Message("core.ui.workbench.main-build"));
         MoneyText = MoneyMessage(Money);
+        AchievedSpeed = new AchievedSpeedViewModel(localizer, time);
         Announcement = new Notice(localizer, time, TimeSpan.FromSeconds(5));
         Announcement.Hidden += (_, _) => ShowNextAnnouncement();
         Announcement.PropertyChanged += (_, e) =>
@@ -196,6 +197,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
     [ObservableProperty]
     public partial MessageText MoneyText { get; private set; }
 
+    /// <summary>The achieved simulation speed, which the top bar shows while the computer cannot keep the one asked for.</summary>
+    public AchievedSpeedViewModel AchievedSpeed { get; }
+
     /// <summary>
     /// "Tech unlocked" or "tech succeeded", or both in one message, at the top centre, one message after the other when a
     /// record announces several; <see cref="OpenAnnouncedTechCommand"/> opens the tech the message shown names, the one
@@ -237,13 +241,14 @@ public sealed partial class CareerViewModel : ScreenViewModel
     public partial MessageText RedoTip { get; private set; }
 
     /// <summary>
-    /// A snapshot the frame loop hands on: the top bar's money and power, then the workbench and its
+    /// A snapshot the frame loop hands on: the top bar's money, power and achieved speed, then the workbench and its
     /// Inventory, the Shop, the Instruction panel's trials and parts to place, the panels the unlocked techs open, the Editor, the Console and the faces of the instruments placed.
     /// </summary>
     public void OnSnapshot(Snapshot snapshot)
     {
         SendLayoutIfChanged();
         Money = snapshot.Career.Money;
+        AchievedSpeed.OnSnapshot(snapshot);
         CanReplaySameSeed = snapshot.Seed != 0;
         if (snapshot.LastCommandId >= _powerCommandId && snapshot.IsPowered != _isPowered)
         {

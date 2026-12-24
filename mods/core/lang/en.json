@@ -25,6 +25,8 @@
   "core.ui.career.power": "Power",
   "core.ui.career.replay-same-seed": "Replay the same seed",
   "core.ui.career.money": "{amount}",
+  "core.ui.career.achieved-speed": "×{speed}",
+  "core.ui.career.achieved-speed-tip": "This computer cannot keep up with the speed asked for, so everything runs more slowly.",
   "core.ui.career.part-burnt-out": "Burnt out: {part}, too much current",
   "core.ui.career.part-burnt-out-element": "{element} burnt out: too much current",
   "core.ui.career.part-burnt-out-short-circuit": "Burnt out: {part}, short circuit",
