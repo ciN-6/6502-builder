@@ -24,11 +24,18 @@ public interface IFrameTarget
 public sealed class FrameLoop
 {
     private readonly Window _window;
+    private readonly TimeProvider _time;
     private readonly List<IFrameTarget> _targets = [];
-    private TimeSpan? _lastFrame;
+    private long? _lastFrame;
     private Action<TimeSpan>? _callback;
 
-    public FrameLoop(Window window) => _window = window;
+    /// <param name="window">The window whose frames it runs in.</param>
+    /// <param name="time">The clock the effects move on by; the system's unless a test sets its own (<see cref="App.Time"/>).</param>
+    public FrameLoop(Window window, TimeProvider time)
+    {
+        _window = window;
+        _time = time;
+    }
 
     /// <summary>How many frames it ran, for the tests.</summary>
     public long Frames { get; private set; }
@@ -46,7 +53,7 @@ public sealed class FrameLoop
             return;
         _lastFrame = null;
         Action<TimeSpan>? callback = null;
-        callback = time => OnFrame(time, callback!);
+        callback = _ => OnFrame(callback!);
         _callback = callback;
         _window.RequestAnimationFrame(callback);
     }
@@ -54,14 +61,15 @@ public sealed class FrameLoop
     /// <summary>Stops: the frame already asked for does nothing.</summary>
     public void Stop() => _callback = null;
 
-    private void OnFrame(TimeSpan time, Action<TimeSpan> callback)
+    private void OnFrame(Action<TimeSpan> callback)
     {
         if (callback != _callback)
             return;
 
         Frames++;
-        var elapsed = _lastFrame is { } last ? time - last : TimeSpan.Zero;
-        _lastFrame = time;
+        var now = _time.GetTimestamp();
+        var elapsed = _lastFrame is { } last ? _time.GetElapsedTime(last, now) : TimeSpan.Zero;
+        _lastFrame = now;
 
         if (_window.DataContext is ShellViewModel shell)
         {
