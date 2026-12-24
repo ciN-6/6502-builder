@@ -22,6 +22,8 @@
           LinkBase="ReferenceBuilds\assembly" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\ram-for-stack\**\*.json"
           LinkBase="ReferenceBuilds\ram-for-stack" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\waiting-on-lcd\**\*.json"
+          LinkBase="ReferenceBuilds\waiting-on-lcd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, loaded by the real mod loader for the reference build. -->
