@@ -88,6 +88,7 @@ public sealed class BurnOutViewTests
             {
               "core.ui.career.part-burnt-out": "Burnt out: {part}, too much current",
               "core.ui.career.part-burnt-out-element": "{element} burnt out: too much current",
+              "core.ui.career.part-burnt-out-short-circuit": "Burnt out: {part}, short circuit",
               "test.part.lamp": "Lamp", "test.part.plain": "Resistor", "test.element.backlight": "The lamp backlight"
             }
             """);
@@ -95,6 +96,7 @@ public sealed class BurnOutViewTests
             {
               "core.ui.career.part-burnt-out": "Grillé : {part}, trop de courant",
               "core.ui.career.part-burnt-out-element": "{element} grillé : trop de courant",
+              "core.ui.career.part-burnt-out-short-circuit": "Grillé : {part}, court-circuit",
               "test.part.lamp": "Lampe", "test.part.plain": "Résistance", "test.element.backlight": "Le rétroéclairage de la lampe"
             }
             """);
@@ -112,6 +114,19 @@ public sealed class BurnOutViewTests
 
         localizer.Language = "fr";
         Assert.Equal("Grillé : Lampe, trop de courant", career.Announcement.Text?.Text);
+    }
+
+    [Fact]
+    public void A_chip_burnt_by_a_short_circuit_is_announced_by_its_name_and_that_cause_and_the_language_retranslates_it()
+    {
+        var localizer = new Localizer();
+        var career = Career(localizer);
+
+        career.OnEvent(new PartBurntOut(1, Plain, "test.plain", "test.part.plain", RetroComputer.Game.Build.ChipElement, null, Cause: BurnOutCause.ShortCircuit));
+        Assert.Equal("Burnt out: Resistor, short circuit", career.Announcement.Text?.Text);
+
+        localizer.Language = "fr";
+        Assert.Equal("Grillé : Résistance, court-circuit", career.Announcement.Text?.Text);
     }
 
     [Fact]

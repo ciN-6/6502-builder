@@ -18,6 +18,7 @@ public sealed class VisualsPainter(ViewLog log)
     private double[] _readings = [];
     private float[] _overloads = [];
     private bool _powered;
+    private readonly ChipRedness _redness = new();
 
     /// <summary>The smoke under way, by placed part: the view's time it started at, or NaN until the next draw tells it.</summary>
     private readonly Dictionary<int, double> _smokes = [];
@@ -41,6 +42,7 @@ public sealed class VisualsPainter(ViewLog log)
         ArgumentNullException.ThrowIfNull(snapshot);
         _layout = layout;
         _powered = snapshot.IsPowered;
+        _redness.Take(snapshot, layout);
         if (!_powered)
             _smokes.Clear();
         var values = snapshot.PartVisuals;
@@ -65,6 +67,7 @@ public sealed class VisualsPainter(ViewLog log)
     {
         if (!_powered)
             return;
+        _redness.Draw(workbench);
         DrawSmokes(workbench, seconds, pixelsPerMil);
         foreach (var part in _layout.Parts)
         {
