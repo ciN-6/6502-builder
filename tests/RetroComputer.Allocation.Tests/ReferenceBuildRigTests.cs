@@ -41,6 +41,8 @@ public sealed class ReferenceBuildRigTests
     {
         using var bare = new ReferenceBuildRig(build);
         using var probed = new ReferenceBuildRig(build, probed: true);
+        // Asked of both: the answer may take the rig a slice further.
+        Assert.True(bare.RanItsProgram);
         Assert.True(probed.RanItsProgram);
 
         for (var frame = 0; frame < 10; frame++)
