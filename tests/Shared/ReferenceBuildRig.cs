@@ -8,15 +8,16 @@ using RetroComputer.Simulation;
 namespace RetroComputer.Testing.Shared;
 
 /// <summary>
-/// A reference build on the real logic loop, <em>Assembly</em>'s (CPU, ROM, 74HC00, VIA, LEDs, Arduino Mega) or
-/// <em>RAM for the stack</em>'s (the same with a RAM, a 74HC1G00 and the 8×2 LCD), its
+/// A reference build on the real logic loop, <em>Assembly</em>'s (CPU, ROM, 74HC00, VIA, LEDs, Arduino Mega),
+/// <em>RAM for the stack</em>'s (the same with a RAM, a 74HC1G00 and the 8×2 LCD) or <em>Waiting on the LCD</em>'s (the same
+/// with its own crystal oscillator, a capacitor and an oscilloscope, CH1 on the LCD's E and CH2 on PB7), its
 /// engine and its rules layer, validations included, run as fast as the PC allows: the real clock the loop paces
 /// itself against is moved by hand, one slice at a time, so the loop never waits and the simulation speed plays no
 /// part. Shared, as a linked source file, by the zero-allocation guard and the benchmark.
 /// </summary>
 /// <remarks>
 /// The clock module stops at 500 Hz, where one slice holds two clock cycles and the loop's own work would hide the
-/// build's. The rig plants a 1 MHz oscillator in its place instead, with the same data, so the build loads unchanged:
+/// build's. In the builds that have one, the rig plants a 1 MHz oscillator in its place instead, with the same data, so the build loads unchanged:
 /// a square wave on CLK, as M4's crystal oscillator will give. Every other part is the core mod's, loaded by the
 /// real mod loader from <c>mods/</c> beside the program, and the career from <c>ReferenceBuilds/</c> beside it, in the
 /// folder named after the build. A command the loop refuses makes the rig throw: what it would measure is not what it says.
@@ -24,7 +25,7 @@ namespace RetroComputer.Testing.Shared;
 internal sealed class ReferenceBuildRig : IDisposable
 {
     /// <summary>The builds the rig can run, by the name of their reference career.</summary>
-    public const string Assembly = "assembly", RamForStack = "ram-for-stack";
+    public const string Assembly = "assembly", RamForStack = "ram-for-stack", WaitingOnLcd = "waiting-on-lcd";
 
     /// <summary>The oscillator's frequency: 1 MHz, half a period of 500 ns.</summary>
     public const long HalfPeriodNanoseconds = 500;
@@ -57,10 +58,10 @@ internal sealed class ReferenceBuildRig : IDisposable
 
     private const string Oscilloscope = "core.oscilloscope";
 
-    /// <param name="build"><see cref="Assembly"/> or <see cref="RamForStack"/>.</param>
+    /// <param name="build"><see cref="Assembly"/>, <see cref="RamForStack"/> or <see cref="WaitingOnLcd"/>.</param>
     /// <param name="probed">
     /// Whether an oscilloscope is added with both probes planted: CH1 on the clock with its ground beside it, CH2 on a line
-    /// of the CPU with its ground far off on the rail.
+    /// of the CPU with its ground far off on the rail. Not for <see cref="WaitingOnLcd"/>, which has its own, always.
     /// </param>
     public ReferenceBuildRig(string build = Assembly, bool probed = false)
     {
@@ -108,15 +109,16 @@ internal sealed class ReferenceBuildRig : IDisposable
 
     /// <summary>
     /// Whether the build's program ran as the rig warmed up: <em>Assembly</em>'s completed a Rotation trial, and <em>RAM
-    /// for the stack</em>'s is in the <c>jmp</c> it ends on, past all its subroutines, which only come back from the RAM.
-    /// No validation can tell the latter at 1 MHz, where the Arduino misses most cycles: the rig reads the address of the
+    /// for the stack</em>'s is in the <c>jmp</c> it ends on, past all its subroutines, which only come back from the RAM, and
+    /// so is <em>Waiting on the LCD</em>'s, whose program ends at the same address.
+    /// No validation can tell it of <em>RAM for the stack</em> at 1 MHz, where the Arduino misses most cycles: the rig reads the address of the
     /// last one it logged, after one more slice.
     /// </summary>
     public bool RanItsProgram => _build == Assembly
         ? Career.RecordsOf("core.assembly").ContainsKey(new RecordId("core.rotation", "work-units-per-second"))
         : LastAddressLogged() is >= ClosingJump and < ClosingJump + 3;
 
-    /// <summary>Where <em>RAM for the stack</em>'s program ends, on <c>loop: jmp loop</c>, three bytes.</summary>
+    /// <summary>Where <em>RAM for the stack</em>'s program and <em>Waiting on the LCD</em>'s end, on <c>loop: jmp loop</c>, three bytes.</summary>
     private const int ClosingJump = 0x8067;
 
     private int LastAddressLogged()

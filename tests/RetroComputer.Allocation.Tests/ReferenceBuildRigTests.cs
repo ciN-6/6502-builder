@@ -10,6 +10,7 @@ public sealed class ReferenceBuildRigTests
     [Theory]
     [InlineData(ReferenceBuildRig.Assembly)]
     [InlineData(ReferenceBuildRig.RamForStack)]
+    [InlineData(ReferenceBuildRig.WaitingOnLcd)]
     public void Each_call_to_Recompile_recompiles_the_build(string build)
     {
         using var rig = new ReferenceBuildRig(build);
@@ -26,6 +27,7 @@ public sealed class ReferenceBuildRigTests
     [Theory]
     [InlineData(ReferenceBuildRig.Assembly)]
     [InlineData(ReferenceBuildRig.RamForStack)]
+    [InlineData(ReferenceBuildRig.WaitingOnLcd)]
     public void The_build_runs_its_program_while_the_rig_warms_up(string build)
     {
         using var rig = new ReferenceBuildRig(build);
