@@ -157,7 +157,7 @@ public sealed class WaitingOnLcdTests : IDisposable
     }
 
     [Fact]
-    public void Armed_on_E_750_nop_show_18_pulses_over_5_divisions_and_the_Busy_flag_one_band_under_a_division()
+    public void Armed_on_E_750_nop_show_18_pulses_over_5_divisions_and_the_Busy_flag_a_crowd_under_a_division()
     {
         var slow = High(Run(WithNops(750), armed: true, milliseconds: 100).Snapshot);
         var starts = slow.Where((column, index) => index == 0 || slow[index - 1] != column - 1).ToArray();
@@ -166,7 +166,7 @@ public sealed class WaitingOnLcdTests : IDisposable
 
         var busy = High(Run(program: null, armed: true, milliseconds: 100).Snapshot);
         Assert.InRange(busy[^1] - busy[0], 1, Division - 1);
-        // One band: every column of it has E high.
+        // No gap: every column of it has E high.
         Assert.Equal(busy[^1] - busy[0] + 1, busy.Length);
     }
 

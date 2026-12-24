@@ -56,7 +56,7 @@ tension et faites un reset.
 L'affichage s'allume, son curseur dans la première case, sans aucun caractère. Un envoi dure maintenant 56 µs, assez pour
 la plupart des instructions, pas pour l'effacement : toutes les lettres arrivent pendant que l'écran s'efface encore.
 
-3. Passez à 20 dans chacune : copiez les dix lignes et collez-les à la suite. Rien de plus.
+3. Passez à 20 dans chacune : copiez les dix lignes et collez-les à la suite. Rien ne change.
 4. Passez à 100 dans chacune. `world!` s'affiche, seul, sur la seconde ligne : l'effacement s'est terminé quelque part au
    milieu du message.
 5. Passez à 750 dans chacune : copiez un bloc de 100 et collez-le jusqu'à en avoir 700, puis ajoutez cinq blocs de dix. Le
@@ -126,8 +126,7 @@ l'octet à envoyer et `pla` le reprend.
 
 12. Appuyez sur **ARM**, puis faites un reset, comme à l'étape 8.
 
-Les impulsions sont maintenant si serrées qu'elles font une seule bande, de moins d'une division, puis plus rien. Le
-programme demande, encore et encore, et envoie l'octet suivant dès que le LCD se dit prêt. Le même message est passé huit
-fois plus vite.
+Les impulsions se serrent maintenant en moins d'une division, puis plus rien. Le programme demande, encore et encore, et
+envoie l'octet suivant dès que le LCD se dit prêt. Le même message est passé huit fois plus vite.
 
 Une attente fixe doit être aussi longue que le pire des cas. Demander n'attend que le temps qu'il faut.

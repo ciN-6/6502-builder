@@ -28,6 +28,8 @@
           LinkBase="ReferenceBuilds\quiet-power" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\clean-clock\**\*.json"
           LinkBase="ReferenceBuilds\clean-clock" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\waiting-on-lcd\**\*.json"
+          LinkBase="ReferenceBuilds\waiting-on-lcd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, as the application loads it at startup. -->

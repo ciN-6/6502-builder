@@ -55,7 +55,7 @@ on and reset.
 The display comes on, with its cursor in the first cell, and no character. A send now takes 56 µs, enough for most
 instructions, not for the clear: every letter arrives while the screen is still being cleared.
 
-3. Make it 20 in each: copy the ten lines and paste them under themselves. Nothing more.
+3. Make it 20 in each: copy the ten lines and paste them under themselves. Nothing changes.
 4. Make it 100 in each. `world!` shows, alone, on the second line: the clear has ended somewhere in the middle of the
    message.
 5. Make it 750 in each: copy a block of 100 and paste it until you have 700, then add five blocks of ten. The whole message
@@ -123,7 +123,7 @@ away on the stack and `pla` brings it back.
 
 12. Press **ARM**, then reset, as in step 8.
 
-The pulses now stand so close that they make one band, less than a division long, then nothing more. The program asks again
-and again, and sends the next byte as soon as the LCD says it is ready. The same message has gone eight times faster.
+The pulses now crowd into less than a division, then nothing more. The program asks again and again, and sends the next
+byte as soon as the LCD says it is ready. The same message has gone eight times faster.
 
 A fixed wait has to be as long as the slowest case. Asking waits only as long as it takes.

@@ -32,6 +32,7 @@ public sealed class HelloWorldViewTests : IDisposable
     [InlineData("ram-for-stack", 700, "Subroutines", "Compare what the jsr writes", "The message shows but Subroutines does not move", 2)]
     [InlineData("quiet-power", 700, "Whole message", "The message shows but the block in front of it does not", "The screen does not show what you expect")]
     [InlineData("clean-clock", 700, "Ringing clock", "Both validations read the clock", "The blank screen is normal here", 2)]
+    [InlineData("waiting-on-lcd", 700, "Whole message", "The screen is blank", "The first line does not read")]
     [InlineData("subroutines-and-stack", 700, "Stack", "A blank screen is normal here", "The addresses make no sense")]
     public void The_reference_build_opens_with_the_LCD_its_explanation_and_five_hints(
         string careerId, int lcd, string validation, string firstHint, string lastHint, int judges = 1)
