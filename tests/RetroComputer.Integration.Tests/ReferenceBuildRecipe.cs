@@ -30,6 +30,12 @@ internal sealed record ReferenceBuildRecipe
     /// <summary>Parts and wires of the build before that this one takes away, by id.</summary>
     public IReadOnlyList<int> Removed { get; init; } = [];
 
+    /// <summary>Pins of parts of the build before moved to another hole, such as the ends of an oscilloscope's probes.</summary>
+    public IReadOnlyList<(int Part, int Pin, int Holder, string Hole)> Moved { get; init; } = [];
+
+    /// <summary>Wires of the build before whose first end is plugged into another hole.</summary>
+    public IReadOnlyList<(int Wire, int Holder, string Hole)> Replugged { get; init; } = [];
+
     public IReadOnlyList<Placed> Parts { get; init; } = [];
 
     public IReadOnlyList<Wired> Wires { get; init; } = [];
@@ -39,7 +45,7 @@ internal sealed record ReferenceBuildRecipe
     /// <summary>The program of the EEPROM, from the one of the build before; <see langword="null"/> keeps it.</summary>
     public Func<string, string>? Program { get; init; }
 
-    /// <summary>A part planted on a breadboard: the holes of its pins, in the order the part lists them.</summary>
+    /// <summary>A part planted on a breadboard: the holes of its pins (of its legs, for a DIP with some missing), in the order the part lists them.</summary>
     public sealed record Placed(int Id, string Part, int X, int Y, int Holder, string[] Holes, string? Grade = null);
 
     /// <summary>A wire between two holes of breadboards.</summary>
@@ -83,6 +89,16 @@ internal sealed record ReferenceBuildRecipe
             rom["source"] = source;
         }
 
+        foreach (var (id, number, holder, hole) in Moved)
+        {
+            var planted = parts.Single(part => (int)part!["id"]! == id)!["pins"]!.AsArray().Single(pin => (int)pin!["pin"]! == number)!;
+            planted["holder"] = holder;
+            planted["hole"] = hole;
+        }
+
+        foreach (var (id, holder, hole) in Replugged)
+            wires.Single(wire => (int)wire!["id"]! == id)!["from"] = End(holder, hole);
+
         foreach (var placed in Parts)
         {
             var node = new JsonObject { ["id"] = placed.Id, ["part"] = placed.Part };
@@ -91,7 +107,9 @@ internal sealed record ReferenceBuildRecipe
             node["shape"] = Shape(placed.Part, placed.Grade);
             node["x"] = placed.X;
             node["y"] = placed.Y;
-            var numbers = Registered(placed.Part).Data.Pins.Select(pin => pin.Number).ToArray();
+            // A DIP with missing legs plants only those it has.
+            var data = Registered(placed.Part).Data;
+            var numbers = (data.Package is DipPackage { Legs: { } legs } ? legs : data.Pins.Select(pin => pin.Number)).ToArray();
             Assert.Equal(numbers.Length, placed.Holes.Length);
             node["pins"] = new JsonArray([.. placed.Holes.Select((hole, index) =>
                 (JsonNode)new JsonObject { ["pin"] = numbers[index], ["holder"] = placed.Holder, ["hole"] = hole })]);

@@ -139,6 +139,7 @@ public sealed class GroundBounceTests : IDisposable
     [InlineData("ram-for-stack")]
     [InlineData("ram-for-stack-74hc00")]
     [InlineData("quiet-power")]
+    [InlineData("clean-clock")]
     public void No_reference_build_ever_takes_a_false_pulse(string reference)
     {
         var pulses = new List<string>();

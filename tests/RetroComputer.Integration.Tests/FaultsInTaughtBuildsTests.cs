@@ -89,6 +89,7 @@ public sealed class FaultsInTaughtBuildsTests(ITestOutputHelper output) : IDispo
     [InlineData("ram-for-stack")]
     [InlineData("ram-for-stack-74hc00")]
     [InlineData("quiet-power")]
+    [InlineData("clean-clock")]
     public void Each_reference_build_run_after_its_reset_heats_no_chip_to_25_percent(string reference)
     {
         var data = new DataFolder(_folder);

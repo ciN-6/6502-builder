@@ -21,6 +21,9 @@ public sealed class QuietPowerTests : IDisposable
 
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.quiet-power");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>A clean 1 MHz clock</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.clean-clock", "core.tech.clean-clock", Succeeded);
+
     private readonly LcdTechBench _bench = new(TechId, "quiet-power", LcdOnTheBuild.Eight2);
 
     public void Dispose() => _bench.Dispose();
@@ -129,7 +132,7 @@ public sealed class QuietPowerTests : IDisposable
         Assert.Equal(Message, screens[^1].Text);
         Assert.InRange(SecondsAfterReset(screens.First(screen => screen.Text == "\u00FF\n")), 19.5, 21);
         Assert.InRange(SecondsAfterReset(screens[^1]), 70, 71.5);
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
     }
 
     [Fact]
@@ -140,6 +143,7 @@ public sealed class QuietPowerTests : IDisposable
         Assert.Equal(Lost, screens[^1].Text);
         Assert.InRange(SecondsAfterReset(screens.First(screen => screen.Text == "H\n")), 23, 25);
         Assert.Empty(events.OfType<TechSucceeded>());
+        Assert.Empty(events.OfType<TechUnlocked>());
     }
 
     [Fact]
@@ -150,7 +154,7 @@ public sealed class QuietPowerTests : IDisposable
         var (screens, events, _) = _bench.Run(Replaced(program, "  lda #$00\n  sta PORTB\n", ""), seconds: 5, fastClock: true, change: TakeCapacitorOff);
 
         Assert.Equal(Message, screens[^1].Text);
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
     }
 
     // The oscilloscope, as the explanation sets it.
