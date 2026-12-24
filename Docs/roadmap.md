@@ -156,6 +156,19 @@ The machine is noisy: an earlier run the same day, started while other work load
 
 The probe's median was lower after in 9 pairs of 10 (median ratio 0.73). BenchmarkDotNet's medians, spread from 1.8 to 3.0 µs on either side, show nothing: this machine is too noisy for them. Work counted per cycle, which noise does not touch: 18.7 nets resolved and 21 chip calls, both unchanged; pins walked to resolve them and call their parts, 177 before, 51 after. In the profile, `ResolveDirtyNets` goes from 45 % of the time to 27 %. What is left: the 65C22, 24 %; the LEDs' analog nets, under 1 % on this build at rest (11 % on *Assembly*'s, whose LEDs rotate).
 
+**Second optimisation (ticket #431, its 65C22 part), not the reference machine.** The 65C22 drives its pins only when what it asks changes (`Docs/architecture.md`), with the same results on every reference build. It is still called 4 times a cycle on *Waiting on the LCD*'s build, 2 of them with no clock edge and no selection, and still reads 12 pins a call; the pins it drives go from 96 a cycle to 4.7 (from 98.7 to 5.3 on *Assembly*'s). Measured on 2026-12-24, on the same kind of machine as above, before and after interleaved, under one lock:
+
+| Measure, µs per cycle (median over the runs) | Before | After |
+|---|---|---|
+| Throwaway probe, *Waiting on the LCD*, 10 runs of 5 s each: median of each run | 2.04 | 1.75 |
+| Same runs: fastest 100 ms of each run | 1.54 | 1.31 |
+| Same probe, *Assembly*: median of each run | 3.04 | 2.68 |
+| Same runs: fastest 100 ms of each run | 2.19 | 1.91 |
+| `WaitingOnLcdBenchmark`, 4 runs each: median of each run | 2.13 | 1.80 |
+| Same runs: minimum of each run | 1.60 | 1.38 |
+
+On *Waiting on the LCD*, the fastest 100 ms were lower after in 10 pairs of 10 (median ratio 0.84; the old code against itself, run in the same series: 0.997) and the median in 9 of 10. So about 15 % less time a cycle. Medians on this machine spread too widely to say more. **Still open in #431**: the LEDs' analog nets (under 1 % on *Waiting on the LCD* at rest, 11 % on *Assembly*), not touched, and the result on the reference machine.
+
 **1.5 MHz is not shown to be met**: it is asked of the reference machine (Ryzen 7 5800X, Windows 11), where nothing was measured. To measure it there, from the repository root, on a quiet machine:
 
     dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*WaitingOnLcdBenchmark*'
