@@ -139,15 +139,16 @@ public sealed class GroundBounceTests : IDisposable
     [InlineData("ram-for-stack")]
     [InlineData("ram-for-stack-74hc00")]
     [InlineData("quiet-power")]
-    [InlineData("clean-clock")]
-    public void No_reference_build_ever_takes_a_false_pulse(string reference)
+    // At 1 MHz the program is at its end within milliseconds, and a second of it is a million cycles.
+    [InlineData("clean-clock", 1)]
+    public void No_reference_build_ever_takes_a_false_pulse(string reference, int seconds = 40)
     {
         var pulses = new List<string>();
         using var bench = new LcdTechBench("core.hello-one-line", reference, LcdOnTheBuild.Eight1);
         var clock = new HandClock();
         var loop = new LogicLoop(Spied(pulses), bench.Load(), clock, () => 42, CoreMod.Loaded.Techs);
 
-        Run(loop, clock, seconds: 40);
+        Run(loop, clock, seconds);
 
         Assert.Empty(pulses);
     }

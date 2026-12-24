@@ -89,14 +89,15 @@ public sealed class FaultsInTaughtBuildsTests(ITestOutputHelper output) : IDispo
     [InlineData("ram-for-stack")]
     [InlineData("ram-for-stack-74hc00")]
     [InlineData("quiet-power")]
-    [InlineData("clean-clock")]
-    public void Each_reference_build_run_after_its_reset_heats_no_chip_to_25_percent(string reference)
+    // At 1 MHz two seconds are two million cycles, more than 20 s of the other builds.
+    [InlineData("clean-clock", 2)]
+    public void Each_reference_build_run_after_its_reset_heats_no_chip_to_25_percent(string reference, int seconds = 20)
     {
         var data = new DataFolder(_folder);
         CopyReference(data, reference, reference, workbench => workbench);
         var career = data.LoadCareer(reference, CoreMod.Loaded.Parts);
 
-        var max = Run(career, seconds: 20, firstCommand: 1, hold: 300 * Millisecond);
+        var max = Run(career, seconds, firstCommand: 1, hold: 300 * Millisecond);
 
         output.WriteLine($"{reference}: max Heat {max:P2}");
         Assert.True(max < FirstDamage, $"max Heat {max}");
