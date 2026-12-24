@@ -162,6 +162,10 @@
             </StackPanel>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <!-- The achieved simulation speed, only while the computer cannot keep the one asked for. -->
+            <TextBlock x:Name="AchievedSpeed" Text="{Binding AchievedSpeed.Text.Text}" IsVisible="{Binding AchievedSpeed.IsShown}"
+                       ToolTip.Tip="{l:T core.ui.career.achieved-speed-tip}" VerticalAlignment="Center"
+                       Background="Transparent" look:PixelFont.BaseSize="16" Foreground="{StaticResource TroubleTextBrush}" />
             <TextBlock x:Name="Money" Text="{Binding MoneyText.Text}" VerticalAlignment="Center"
                        look:PixelFont.BaseSize="16" Classes.debt="{Binding IsInDebt}" />
             <StackPanel Orientation="Horizontal" Spacing="2">

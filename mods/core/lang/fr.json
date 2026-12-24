@@ -57,6 +57,8 @@
   "core.ui.career.nothing-to-undo": "Rien à annuler ({shortcut})",
   "core.ui.career.nothing-to-redo": "Rien à rétablir ({shortcut})",
   "core.ui.career.undone": "Annulé : {step}",
+  "core.ui.career.achieved-speed": "×{speed}",
+  "core.ui.career.achieved-speed-tip": "Cet ordinateur ne tient pas la vitesse demandée : tout se déroule plus lentement.",
   "core.ui.career.part-burnt-out": "Grillé : {part}, trop de courant",
   "core.ui.career.part-burnt-out-element": "{element} grillé : trop de courant",
   "core.ui.career.part-burnt-out-short-circuit": "Grillé : {part}, court-circuit",
