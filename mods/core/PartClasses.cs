@@ -90,6 +90,14 @@ public sealed class ArduinoMegaPart : IPartClass
     public IPartDrawing? Drawing => ArduinoMega.Data.Drawing;
 }
 
+/// <summary>The class of <c>core.oscilloscope</c>: its chip, which captures what its probes read, and its front.</summary>
+public sealed class OscilloscopePart : IPartClass
+{
+    public IChip? CreateChip() => new Oscilloscope();
+
+    public IPartDrawing? Drawing => Oscilloscope.Data.Drawing;
+}
+
 /// <summary>The class of <c>core.at28c256</c>: its chip and its silkscreen.</summary>
 public sealed class At28C256Part : IPartClass
 {
