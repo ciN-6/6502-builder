@@ -41,7 +41,8 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
     private readonly double[][] _highs = [new double[Scales.Columns], new double[Scales.Columns]];
     private readonly double[] _frequency = new double[2], _rise = new double[2], _highest = new double[2], _lowest = new double[2],
         _period = new double[2], _dip = new double[2];
-    private readonly bool[] _grounded = new bool[2];
+    /// <summary>Whether each probe is grounded now, which Auto goes by, and whether it was when the image shown was taken.</summary>
+    private readonly bool[] _grounded = new bool[2], _capturedGrounded = new bool[2];
     private readonly double[] _timeCursors = [0.3, 0.7], _voltageCursors = [0.6, 0.2];
 
     private PartData? _data;
@@ -184,7 +185,7 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
         Message? message = null;
         if (_data is not null && HasCapture && IsShown(channel))
         {
-            message = !_grounded[channel]
+            message = !_capturedGrounded[channel]
                 ? new Message("core.ui.oscilloscope.unprobed", name)
                 : new Message("core.ui.oscilloscope.measures", name,
                     MessageArgument.Quantity("frequency", _frequency[channel], new Unit("Hz")),
@@ -263,8 +264,9 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
             _highest[channel] = reading.Highest(channel);
             _lowest[channel] = reading.Lowest(channel);
             _period[channel] = reading.PeriodNanoseconds(channel);
-            _dip[channel] = reading.Dip(channel);
+            _dip[channel] = reading.CapturedDip(channel);
             _grounded[channel] = reading.Grounded(channel);
+            _capturedGrounded[channel] = reading.CapturedGrounded(channel);
         }
 
         Show();

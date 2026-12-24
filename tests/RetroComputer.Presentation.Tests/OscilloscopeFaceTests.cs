@@ -47,6 +47,7 @@ public sealed class OscilloscopeFaceTests : IDisposable
     private readonly OscilloscopeViewModel _face;
     private readonly PartTestBench _bench = new(1);
     private readonly BenchPart _scope;
+    private readonly BenchNet _ground;
     private int _applied;
 
     public OscilloscopeFaceTests()
@@ -57,6 +58,7 @@ public sealed class OscilloscopeFaceTests : IDisposable
 
         _scope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), "100-mhz");
         var (tip, ground) = (_bench.AddNet(), _bench.AddNet());
+        _ground = ground;
         _bench.Connect(_scope, Oscilloscope.Tip1, tip);
         _bench.Connect(_scope, Oscilloscope.Ground1, ground);
         _bench.Drive(ground, NetValue.Strong0);
@@ -210,6 +212,22 @@ public sealed class OscilloscopeFaceTests : IDisposable
         Assert.Equal("CH1   A 5.00 V   B 0.00 V   ΔV 5.00 V", _face.CursorText!.Text);
         // The cursors are the face's alone.
         Assert.Equal(sent, _sent.Commands.Count);
+    }
+
+    [Fact]
+    public void The_measures_shown_are_those_of_the_image_held()
+    {
+        _face.SetTimeBase(18);
+        _face.ChooseSingleCommand.Execute(null);
+        Run(2_000_000);
+        var held = _face.Measures1!.Text;
+
+        // The probe's ground taken off after the capture: the image stays, so do its measures.
+        _bench.Drive(_ground, NetValue.Strong1);
+        Run(2_000_000);
+
+        Assert.Equal(held, _face.Measures1!.Text);
+        Assert.StartsWith("CH1  500.00 Hz", held);
     }
 
     [Fact]

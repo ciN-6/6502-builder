@@ -6,7 +6,8 @@ namespace RetroComputer.Presentation.Instruments;
 /// The reading of the oscilloscope, decoded by the ids of its fields: <c>capture</c>, how many captures since power-on;
 /// <c>state</c>; <c>column-ns</c> and <c>trigger-column</c> of the capture; and for each channel <c>chN-</c>, the columns
 /// <c>min</c> and <c>max</c> in volts, <c>frequency</c> (Hz), <c>rise</c> (ns), <c>highest</c>, <c>lowest</c>, <c>period</c>
-/// (ns), <c>dip</c> (V) and <c>grounded</c>. Channels are counted from 0.
+/// (ns), <c>dip</c> (V) and <c>grounded</c>, the last two live, and <c>captured-dip</c> and <c>captured-grounded</c>, held with
+/// the capture's columns. Channels are counted from 0.
 /// </summary>
 /// <remarks>It reads the values it is given and keeps nothing: a snapshot's values last until the next one.</remarks>
 public readonly ref struct OscilloscopeReading
@@ -53,6 +54,12 @@ public readonly ref struct OscilloscopeReading
     public double Dip(int channel) => Value(channel == 0 ? "ch1-dip" : "ch2-dip");
 
     public bool Grounded(int channel) => Value(channel == 0 ? "ch1-grounded" : "ch2-grounded") != 0;
+
+    /// <summary><see cref="Dip"/> as it was when the capture was taken.</summary>
+    public double CapturedDip(int channel) => Value(channel == 0 ? "ch1-captured-dip" : "ch2-captured-dip");
+
+    /// <summary><see cref="Grounded"/> as it was when the capture was taken.</summary>
+    public bool CapturedGrounded(int channel) => Value(channel == 0 ? "ch1-captured-grounded" : "ch2-captured-grounded") != 0;
 
     private double Value(string field) => _values[_layout.Offset(field)];
 

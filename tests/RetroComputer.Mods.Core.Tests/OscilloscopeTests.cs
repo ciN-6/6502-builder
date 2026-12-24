@@ -208,6 +208,25 @@ public sealed class OscilloscopeTests
         Assert.Equal((1.0, 5.0), (bed.Read("capture"), Math.Round(bed.Columns("ch1-min")[0], 2)));
     }
 
+    [Fact]
+    public void The_measures_of_a_capture_held_stay_with_it_while_the_live_ones_go_on_for_the_judges()
+    {
+        var bed = new Bed();
+        bed.Set("trigger-mode", Oscilloscope.Single);
+        bed.Bench.Advance(20_000_000);
+        bed.Wave(2_000_000, 1_000_000, 10, Oscillator(30));
+        var held = (bed.Read("ch1-highest"), bed.Read("ch1-captured-dip"), bed.Read("ch1-captured-grounded"));
+        Assert.Equal((4.65, 1.0), (Math.Round(held.Item2, 2), held.Item3));
+
+        // The wire shortened, then the probe's ground taken off: the image is held, its measures with it.
+        bed.Wave(2_000_000, 1_000_000, 5, Oscillator(0));
+        Assert.Equal(5, bed.Read("ch1-dip"), 0.01);
+        bed.Bench.Drive(bed.Ground, NetValue.Strong1);
+        Assert.Equal(0, bed.Read("ch1-grounded"));
+
+        Assert.Equal(held, (bed.Read("ch1-highest"), bed.Read("ch1-captured-dip"), bed.Read("ch1-captured-grounded")));
+    }
+
     [Theory]
     [InlineData("rising", 0, 0.0, 5.0)]
     [InlineData("falling", 1, 5.0, 0.0)]

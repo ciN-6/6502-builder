@@ -20,8 +20,9 @@ namespace RetroComputer.Mods.Core;
 /// (<see cref="Waiting"/>, <see cref="Triggered"/>, <see cref="Running"/>, <see cref="Held"/>); <c>column-ns</c> and
 /// <c>trigger-column</c> (−1 with no crossing) of the capture. For each channel <c>chN-</c>: <c>min</c> and <c>max</c>, the
 /// columns in volts; <c>frequency</c> (Hz, 0 unknown), <c>rise</c> (ns, of the last rising edge), <c>highest</c>,
-/// <c>lowest</c>, taken at each capture; and, at each edge, <c>rises</c> counted, <c>period</c> (ns) between the last two,
-/// <c>dip</c>, the volts the last rising edge fell back to, <c>span</c> (mils, −1 unplaced) and <c>grounded</c>.
+/// <c>lowest</c>, <c>captured-dip</c> and <c>captured-grounded</c>, taken at each capture and held with its image; and, at
+/// each edge, <c>rises</c> counted, <c>period</c> (ns) between the last two, <c>dip</c>, the volts the last rising edge fell
+/// back to, <c>span</c> (mils, −1 unplaced) and <c>grounded</c>.
 /// </para>
 /// </remarks>
 public sealed class Oscilloscope : IChip
@@ -75,7 +76,7 @@ public sealed class Oscilloscope : IChip
     private const int CaptureOffset = 0, StateOffset = 1, ColumnOffset = 2, TriggerColumnOffset = 3, ChannelsOffset = 4;
     private const int Low = 0, High = Columns, Frequency = 2 * Columns, Rise = Frequency + 1, Highest = Frequency + 2,
         Lowest = Frequency + 3, Rises = Frequency + 4, Period = Frequency + 5, Dip = Frequency + 6, SpanField = Frequency + 7,
-        Grounded = Frequency + 8, ChannelSize = Frequency + 9;
+        Grounded = Frequency + 8, CapturedDip = Frequency + 9, CapturedGrounded = Frequency + 10, ChannelSize = Frequency + 11;
 
     private static ReadingLayout Layout()
     {
@@ -88,7 +89,7 @@ public sealed class Oscilloscope : IChip
         {
             fields.Add(new($"{channel}-min", ReadingFieldKind.Number, Columns));
             fields.Add(new($"{channel}-max", ReadingFieldKind.Number, Columns));
-            foreach (var name in (ReadOnlySpan<string>)["frequency", "rise", "highest", "lowest", "rises", "period", "dip", "span", "grounded"])
+            foreach (var name in (ReadOnlySpan<string>)["frequency", "rise", "highest", "lowest", "rises", "period", "dip", "span", "grounded", "captured-dip", "captured-grounded"])
                 fields.Add(new($"{channel}-{name}", ReadingFieldKind.Number, 1));
         }
         return new ReadingLayout(fields);
@@ -301,6 +302,7 @@ public sealed class Oscilloscope : IChip
             var period = fields[Period];
             var fresh = period > 0 && context.Now - _lastRise[probe] <= 2 * period + AutoNanoseconds;
             fields[Frequency] = fresh ? 1e9 / period : 0;
+            (fields[CapturedDip], fields[CapturedGrounded]) = (fields[Dip], fields[Grounded]);
         }
 
         _lastCapture = context.Now;
