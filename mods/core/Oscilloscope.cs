@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Mods.Core;
@@ -51,7 +52,7 @@ public sealed class Oscilloscope : IChip
     private const int TickEvent = -1;
 
     /// <summary>The nanoseconds a division stands for, at each position of the time base: 1-2-5 from 1 ns to 5 ms.</summary>
-    public static ReadOnlySpan<long> NanosecondsPerDivision =>
+    public static ImmutableArray<long> NanosecondsPerDivision { get; } =
     [
         1, 2, 5, 10, 20, 50, 100, 200, 500,
         1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000,
@@ -59,7 +60,7 @@ public sealed class Oscilloscope : IChip
     ];
 
     /// <summary>The volts a division stands for, at each position of a channel's scale.</summary>
-    public static ReadOnlySpan<double> VoltsPerDivision => [0.5, 1, 2, 5];
+    public static ImmutableArray<double> VoltsPerDivision { get; } = [0.5, 1, 2, 5];
 
     /// <summary>The volts of each position of the trigger level's knob.</summary>
     public const double VoltsPerLevelStep = 0.05;
