@@ -25,6 +25,9 @@ public sealed class SimulationEngine
     /// <summary>Rounds of settling after which a net that still changes goes <see cref="NetValue.X"/>.</summary>
     public const int MaxSettlingRounds = 1000;
 
+    /// <summary>How long a pin or a held hole group stays free of conflict before a short circuit it enters is reported again: a game value.</summary>
+    public const long ShortCircuitQuietNanoseconds = 100_000_000;
+
     /// <summary>Room in the event queue reserved for each part, so that scheduling does not allocate.</summary>
     public const int EventsReservedPerPart = 64;
 
@@ -78,6 +81,9 @@ public sealed class SimulationEngine
     private int _bouncedCount;
 
     private bool[] _netShorted = [];
+
+    /// <summary>When the last short of each held hole group ended, by its place in <see cref="CompiledCircuit.NetHeldPart"/>, as <see cref="PartSlot.ConflictEnded"/> for a pin.</summary>
+    private long[] _heldConflictEnded = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
     private bool[] _netDirty = [];
@@ -109,7 +115,7 @@ public sealed class SimulationEngine
     internal SeededRandom Random { get; }
 
     /// <summary>
-    /// What happened since the reports were last cleared, in order: short circuits as they start, elements
+    /// What happened since the reports were last cleared, in order: short circuits as they start (a flickering one once), elements
     /// as they burn out, a part's exception. The caller reads them after each call and clears them.
     /// </summary>
     public ReadOnlySpan<SimulationReport> Reports => _reports.AsSpan(0, _reportCount);
@@ -195,13 +201,19 @@ public sealed class SimulationEngine
 
         // A short between hole groups held at a level has no pin to remember it by: name it by a hole.
         var heldShortedBefore = new List<(int PartId, string Hole)>();
+        var heldEndedBefore = new Dictionary<(int PartId, string Hole), long>();
         if (_circuit is { } before)
         {
             for (var net = 0; net < before.NetCount; net++)
             {
-                if (!_netShorted[net]) continue;
                 for (var h = before.NetHeldStart[net]; h < before.NetHeldStart[net + 1]; h++)
-                    heldShortedBefore.Add((_slots[before.NetHeldPart[h]].Id, before.NetHeldHole[h]));
+                {
+                    var held = (_slots[before.NetHeldPart[h]].Id, before.NetHeldHole[h]);
+                    if (_netShorted[net])
+                        heldShortedBefore.Add(held);
+                    // As a pin's, the conflict ends here; it starts again if the new circuit still has it.
+                    heldEndedBefore[held] = _netShorted[net] ? Now : _heldConflictEnded[h];
+                }
             }
         }
 
@@ -232,6 +244,12 @@ public sealed class SimulationEngine
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
         _netShorted = new bool[netCount];
+        _heldConflictEnded = new long[compiled.NetHeldPart.Length];
+        for (var h = 0; h < _heldConflictEnded.Length; h++)
+        {
+            _heldConflictEnded[h] = heldEndedBefore.GetValueOrDefault(
+                (slots[compiled.NetHeldPart[h]].Id, compiled.NetHeldHole[h]), -ShortCircuitQuietNanoseconds);
+        }
         _netAtOneSince = new long[netCount];
         _netTimeAtOne = new long[netCount];
         _netDirty = new bool[netCount];
@@ -1579,7 +1597,7 @@ public sealed class SimulationEngine
     /// <summary>
     /// The net's value from the drivers of every net (<see cref="_own"/>, up to date for this net and those linked to
     /// it) and the links between them; a short circuit starting on it, or on the nets made contacts join it to, is
-    /// reported once.
+    /// reported once, and not again while it flickers (<see cref="ReportShort"/>).
     /// </summary>
     private NetValue Resolve(int net)
     {
@@ -1628,6 +1646,9 @@ public sealed class SimulationEngine
             var index = circuit.NetPinIndex[p];
             slot.SetConflict(index, shorted && slot.Drives[index] is NetValue.Strong0 or NetValue.Strong1, Now);
         }
+        if (shorted) return;
+        for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            _heldConflictEnded[h] = Now;
     }
 
     /// <summary>Whether a pin of a part drives strongly a net whose strong drivers disagree, now; false for no part with that id in the circuit.</summary>
@@ -1666,8 +1687,9 @@ public sealed class SimulationEngine
     }
 
     /// <summary>
-    /// Reports a short circuit starting on the nets, naming the first pin that drives them strongly or, when none does,
-    /// the first hole group held at a level, by its part and its first hole.
+    /// Reports a short circuit starting on the nets, naming the first pin that drives them strongly or, failing one, the
+    /// first hole group held at a level, by its part and its first hole, among those free of conflict for
+    /// <see cref="ShortCircuitQuietNanoseconds"/>; none of them, and it is the same short flickering: nothing is reported.
     /// </summary>
     private void ReportShort(ReadOnlySpan<int> nets)
     {
@@ -1676,20 +1698,26 @@ public sealed class SimulationEngine
         {
             for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
             {
-                var drive = _slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]];
-                if (drive is not (NetValue.Strong0 or NetValue.Strong1)) continue;
-                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetPinPart[p]].Id, circuit.NetPinIndex[p] + 1, null));
+                var slot = _slots[circuit.NetPinPart[p]];
+                var index = circuit.NetPinIndex[p];
+                if (slot.Drives[index] is not (NetValue.Strong0 or NetValue.Strong1) || !WasQuiet(slot.ConflictEnded[index])) continue;
+                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, slot.Id, index + 1, null));
                 return;
             }
         }
         foreach (var net in nets)
         {
-            if (circuit.NetHeldStart[net] == circuit.NetHeldStart[net + 1]) continue;
-            var held = circuit.NetHeldStart[net];
-            Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetHeldPart[held]].Id, 0, null, Hole: circuit.NetHeldHole[held]));
-            return;
+            for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            {
+                var slot = _slots[circuit.NetHeldPart[h]];
+                if (slot.WholeBurnt || !WasQuiet(_heldConflictEnded[h])) continue;
+                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, slot.Id, 0, null, Hole: circuit.NetHeldHole[h]));
+                return;
+            }
         }
     }
+
+    private bool WasQuiet(long conflictEnded) => Now - conflictEnded >= ShortCircuitQuietNanoseconds;
 
     /// <summary>
     /// The links of a new compilation between its nets, its contacts made as their controls are set, and each part's

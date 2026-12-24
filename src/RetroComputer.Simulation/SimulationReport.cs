@@ -16,7 +16,10 @@ public readonly record struct SimulationReport(SimulationReportKind Kind, long T
 /// <summary>What a <see cref="SimulationReport"/> is about.</summary>
 public enum SimulationReportKind
 {
-    /// <summary>Two strong drivers of a net started to disagree: the net is at X.</summary>
+    /// <summary>
+    /// Two strong drivers of a net started to disagree: the net is at X. Told when a pin or a held hole group enters
+    /// conflict, then not again for it until it has been free of conflict for <see cref="SimulationEngine.ShortCircuitQuietNanoseconds"/>.
+    /// </summary>
     ShortCircuit,
 
     /// <summary>A part threw an exception: the engine stopped.</summary>

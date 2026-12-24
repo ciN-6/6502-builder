@@ -53,6 +53,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         ConflictSeen = new bool[Drives.Length];
         ConflictSince = new long[Drives.Length];
         ConflictTotal = new long[Drives.Length];
+        ConflictEnded = new long[Drives.Length];
+        Array.Fill(ConflictEnded, -SimulationEngine.ShortCircuitQuietNanoseconds);
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
 
@@ -162,6 +164,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>How long each pin was in conflict before the one going on now, in simulated nanoseconds.</summary>
     public long[] ConflictTotal { get; }
 
+    /// <summary>When each pin's last conflict ended, in simulated nanoseconds; long enough before power-on for a pin never in conflict.</summary>
+    public long[] ConflictEnded { get; }
+
     /// <summary>Puts a pin in conflict or ends its conflict, at the simulated time <paramref name="now"/>.</summary>
     public void SetConflict(int index, bool on, long now)
     {
@@ -180,6 +185,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             FoldHeat(now);
             Conflicting[index] = false;
             ConflictTotal[index] += now - ConflictSince[index];
+            ConflictEnded[index] = now;
             ConflictCount--;
         }
         else

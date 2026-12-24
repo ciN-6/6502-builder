@@ -104,7 +104,7 @@ public sealed class PassiveTests
     }
 
     [Fact]
-    public void A_button_pressed_between_a_strong_1_and_a_strong_0_is_a_short_reported_each_time_it_is_pressed()
+    public void A_button_pressed_between_a_strong_1_and_a_strong_0_is_a_short_reported_again_only_after_a_pause()
     {
         var circuit = new CircuitBuilder();
         var board = circuit.AddBreadboard();
@@ -123,6 +123,11 @@ public sealed class PassiveTests
 
         engine.SetControl(button, 0, 0);
         Assert.Equal((NetValue.Strong1, NetValue.Strong0), (engine.Read(Hole(board, "j20")), engine.Read(Hole(board, "j21"))));
+        engine.SetControl(button, 0, 1);
+        Assert.Empty(engine.Reports.ToArray());
+
+        engine.SetControl(button, 0, 0);
+        engine.Advance(SimulationEngine.ShortCircuitQuietNanoseconds);
         engine.SetControl(button, 0, 1);
         Assert.Single(engine.Reports.ToArray());
     }
