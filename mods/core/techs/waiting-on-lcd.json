@@ -1,0 +1,15 @@
+{
+  "id": "core.waiting-on-lcd",
+  "nameKey": "core.tech.waiting-on-lcd",
+  "unlockConditions": [ { "succeeded": "core.clean-clock" } ],
+  "money": 10,
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.whole-message", "message": "Hello, \nworld!", "metric": "work-units-per-second", "threshold": 2000 } ],
+  "hints": [
+    "core.tech.waiting-on-lcd.hint.1",
+    "core.tech.waiting-on-lcd.hint.2",
+    "core.tech.waiting-on-lcd.hint.3",
+    "core.tech.waiting-on-lcd.hint.4",
+    "core.tech.waiting-on-lcd.hint.5"
+  ]
+}

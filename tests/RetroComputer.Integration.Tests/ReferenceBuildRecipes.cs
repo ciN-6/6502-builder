@@ -78,4 +78,63 @@ internal static class ReferenceBuildRecipes
         // 50 ns/div, 2 V/div on CH1, a Normal capture at each rise of the clock. CH2 stays where it was.
         Controls = [(Scope, "timebase", 5), (Scope, "ch1-scale", 2), (Scope, "trigger-source", 0), (Scope, "trigger-mode", 1)],
     };
+
+    /// <summary>
+    /// The routine the explanation of <em>Waiting on the LCD</em> has the player write: port B as inputs, RW then E, the Busy
+    /// flag read on DB7 until it falls, port B back as outputs, and A kept on the stack.
+    /// </summary>
+    public const string LcdWait = """
+        lcd_wait:
+          pha
+          lda #%00000000  ; port B: inputs
+          sta DDRB
+        lcd_busy:
+          lda #RW
+          sta PORTA
+          lda #(RW | E)
+          sta PORTA
+          lda PORTB
+          and #%10000000  ; the Busy flag, on DB7
+          bne lcd_busy
+
+          lda #RW
+          sta PORTA
+          lda #%11111111  ; port B: outputs again
+          sta DDRB
+          pla
+          rts
+
+        """;
+
+    /// <summary>The program of <em>Quiet power</em> without the four lines of the full block, as the first step leaves it.</summary>
+    public static string WithoutFullBlock(string program) =>
+        Replaced(program, FullBlock.ReplaceLineEndings("\n") + "\n", "");
+
+    /// <summary>A program whose two subroutines of the LCD each start with the same lines.</summary>
+    public static string AtTheStartOfEachSubroutine(string program, string lines) =>
+        Replaced(Replaced(program, "lcd_instruction:\n", "lcd_instruction:\n" + lines), "print_char:\n", "print_char:\n" + lines);
+
+    /// <summary>A program that waits for the Busy flag before each byte it sends to the LCD.</summary>
+    public static string WaitingForTheBusyFlag(string program) =>
+        Replaced(AtTheStartOfEachSubroutine(program, "  jsr lcd_wait\n"), "  .org $fffc", LcdWait.ReplaceLineEndings("\n") + "\n  .org $fffc");
+
+    /// <summary>
+    /// <em>Waiting on the LCD</em>: <em>A clean 1 MHz clock</em> with a program that sends "Hello, " without the full block
+    /// and waits for the Busy flag, and CH1 back on the LCD's E, set to keep one capture of the send.
+    /// </summary>
+    public static readonly ReferenceBuildRecipe WaitingOnLcd = new()
+    {
+        Career = "waiting-on-lcd",
+        From = "clean-clock",
+        Tech = "core.waiting-on-lcd",
+        Met =
+        [
+            ("core.clean-clock", "core.clean-clock", "work-units-per-second", 1_000_000.0),
+            ("core.clean-clock", "core.ringing-clock", "work-units-per-second", 1_000_000.0),
+        ],
+        Program = program => WaitingForTheBusyFlag(WithoutFullBlock(program)),
+        Moved = [(Scope, 1, Board, "h18"), (Scope, 2, Board, "bn16")],
+        // 5 ms/div, 2 V/div and source CH1 as they were, a Single capture triggered as E rises.
+        Controls = [(Scope, "timebase", 20), (Scope, "trigger-mode", 2)],
+    };
 }

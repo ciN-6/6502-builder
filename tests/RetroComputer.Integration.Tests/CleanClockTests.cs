@@ -23,6 +23,9 @@ public sealed class CleanClockTests : IDisposable
 
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.clean-clock");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>Waiting on the LCD</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.waiting-on-lcd", "core.tech.waiting-on-lcd", Succeeded);
+
     private readonly LcdTechBench _bench = new(TechId, "clean-clock", LcdOnTheBuild.Eight2);
     private readonly LcdTechBench _before = new("core.quiet-power", "quiet-power", LcdOnTheBuild.Eight2);
 
@@ -138,12 +141,12 @@ public sealed class CleanClockTests : IDisposable
         loop.Send(new BendWire(10, OscillatorOut, ringingFirst ? Pulled : []));
         var events = Run(loop, clock, milliseconds: 20).Events;
         Assert.Equal((true, false), (Met(first), Met(second)));
-        Assert.Empty(events.OfType<TechSucceeded>());
+        Assert.DoesNotContain(events, gameEvent => gameEvent is TechSucceeded or TechUnlocked);
 
         loop.Send(new BendWire(11, OscillatorOut, ringingFirst ? [] : Pulled));
         events = Run(loop, clock, milliseconds: 20).Events;
         Assert.True(Met(first) && Met(second));
-        Assert.Equal([Succeeded], events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], events.OfType<TechUnlocked>());
     }
 
     [Fact]
