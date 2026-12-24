@@ -29,6 +29,7 @@ public sealed class ReferenceBuildFingerprintTests
         { "hard-wired-nop", 0x8EB00B8B01D6D6CBUL },
         { "hello-one-line", 0xD8645C87F0CFAD33UL },
         { "hello-two-lines", 0x1B6FA3DAB1309AC7UL },
+        { "message-in-memory", 0x5E3F9C084BB836DBUL },
         { "quiet-power", 0x3C17D33A323D1A96UL },
         { "ram-for-stack", 0x4D912CCE1F31EF02UL },
         { "ram-for-stack-74hc00", 0xF070B6B8C7A960ABUL },
