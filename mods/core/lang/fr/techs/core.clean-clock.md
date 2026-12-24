@@ -66,8 +66,8 @@ tourne rond.
 10. Réglez la base de temps sur 10 ns par division. Après chaque montée, la tension dépasse les 5 V puis retombe. Dans
     l'onglet de l'oscilloscope, la mesure **creux après le front** passe sous 4,75 V : la Validation **Horloge qui sonne** est
     remplie.
-11. Faites un reset et regardez la Console : les adresses partent dans tous les sens et ne reviennent pas à la boucle. Des
-    broches peuvent clignoter en rouge : le processeur perdu et les autres puces se disputent le bus.
+11. Faites un reset et regardez la Console : elle montre d'autres adresses, loin de celles de la boucle, et n'y revient pas.
+    Des broches peuvent clignoter en rouge : le processeur perdu et les autres puces se disputent le bus.
 
 Le fil **sonne** : le front arrive au bout, repart en arrière, revient, et la tension oscille avant de se poser. Quand elle
 retombe assez bas, puis remonte, le processeur compte un front d'horloge de plus. Il avance d'un cycle que la mémoire n'a pas

@@ -62,8 +62,8 @@ After the reset, the program is soon at its end. The Console shows only the thre
    connects.
 10. Set the time base to 10 ns a division. After each rise, the voltage goes past 5 V and falls back. In the oscilloscope's
     tab, the **dip after the edge** measure goes under 4.75 V: the **Ringing clock** validation is filled.
-11. Reset and watch the Console: the addresses go all over the place and never come back to the loop. Pins may flash red: the
-    lost processor and the other chips are fighting over the bus.
+11. Reset and watch the Console: it shows other addresses, far from those of the loop, and does not come back to it. Pins may
+    flash red: the lost processor and the other chips are fighting over the bus.
 
 The wire **rings**: the edge reaches the end, travels back, comes again, and the voltage swings before it settles. When it
 falls low enough and rises again, the processor counts one more clock edge. It moves on by a cycle the memory never saw, and
