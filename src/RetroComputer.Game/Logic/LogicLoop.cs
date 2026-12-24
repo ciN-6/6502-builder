@@ -1810,6 +1810,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         var visualOffset = 0;
         var readingOffset = 0;
         var elementOffset = 0;
+        var pinOffset = 0;
         foreach (var part in Build.Parts)
         {
             var data = Data(part.PartId);
@@ -1823,11 +1824,13 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             parts.Add(new TopologyPart(part, data, [.. netOfPin], [.. controls], visualOffset, readingOffset)
             {
                 ElementOffset = elementOffset,
+                PinOffset = pinOffset,
                 BurntElements = [.. BurntElements(Build, part.Id, data)],
             });
             visualOffset += data.VisualChannels.Count;
             readingOffset += data.Reading?.Size ?? 0;
             elementOffset += data.ElementCount;
+            pinOffset += netOfPin.Length;
         }
 
         var wires = ImmutableArray.CreateBuilder<TopologyWire>(Build.WireCount);
@@ -2075,6 +2078,15 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 for (var e = 0; e < part.Data.ElementCount; e++)
                     overloads[part.ElementOffset + e] = (float)overloaded.Overload(part.Part.Id, e);
             }
+        }
+
+        // Every pin that was in conflict since the previous snapshot, the conflict going on now included.
+        var conflicts = snapshot.WritablePinConflicts;
+        conflicts.Clear();
+        if (_engine is { } conflicting)
+        {
+            foreach (var part in _topology.Parts)
+                conflicting.TakePinConflicts(part.Part.Id, conflicts.Slice(part.PinOffset, part.NetOfPin.Length));
         }
 
         _snapshots.Publish();

@@ -21,15 +21,18 @@ public sealed class Topology
         var visuals = 0;
         var readings = 0;
         var elements = 0;
+        var pins = 0;
         foreach (var part in parts)
         {
             visuals += part.Data.VisualChannels.Count;
             readings += part.Data.Reading?.Size ?? 0;
             elements += part.Data.ElementCount;
+            pins += part.Data.Pins.Count;
         }
         VisualCount = visuals;
         ReadingSize = readings;
         ElementCount = elements;
+        PinCount = pins;
     }
 
     /// <summary>The nets of the circuit this was made from, kept to tell which net a hole is on; none for the empty build.</summary>
@@ -63,6 +66,9 @@ public sealed class Topology
     /// <summary>How many elements the parts have: the length of <see cref="Snapshot.Overloads"/>.</summary>
     public int ElementCount { get; }
 
+    /// <summary>How many pins the parts have: the length of <see cref="Snapshot.PinConflicts"/>.</summary>
+    public int PinCount { get; }
+
     /// <summary>The empty build's, version 0.</summary>
     internal static Topology Empty { get; } = new(0, [], [], 0);
 }
@@ -81,6 +87,9 @@ public sealed record TopologyPart(
 {
     /// <summary>Where the overloads of its elements start in <see cref="Snapshot.Overloads"/>, one per element (<see cref="PartData.ElementCount"/>).</summary>
     public int ElementOffset { get; init; }
+
+    /// <summary>Where its pins start in <see cref="Snapshot.PinConflicts"/>, one per pin: pin <c>n</c> at <c>PinOffset + n − 1</c>.</summary>
+    public int PinOffset { get; init; }
 
     /// <summary>The numbers of its elements that burnt out, in order, the power on or off; empty for an intact part.</summary>
     public ImmutableArray<int> BurntElements { get; init; } = [];

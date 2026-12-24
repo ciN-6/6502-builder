@@ -6,6 +6,9 @@ namespace RetroComputer.Allocation.Tests;
 
 public sealed class SimulationEngineAllocationTests
 {
+    /// <summary>The ids of the part driving the clock that short circuits at each edge, and of the one holding it low, in the first test.</summary>
+    private const int Shorted = 8, HeldLow = 7;
+
     private static readonly PartData SupplyData = new(
         "test.supply", "test.part.supply",
         [new(1, "+5V", PinKind.PushPull), new(2, "GND", PinKind.PushPull)],
@@ -38,7 +41,7 @@ public sealed class SimulationEngineAllocationTests
     [Fact]
     public void Simulation_events_do_not_allocate()
     {
-        const int board = 1, supply = 2, clock = 3, flipFlop = 4, inverter = 5, probe = 6, low = 7, shorted = 8;
+        const int board = 1, supply = 2, clock = 3, flipFlop = 4, inverter = 5, probe = 6, low = HeldLow, shorted = Shorted;
         var circuit = new Circuit(
             [
                 new CircuitPart(board, Breadboard.Data, null),
@@ -154,6 +157,14 @@ public sealed class SimulationEngineAllocationTests
         engine.Advance(10_000);
         _ = engine.Read(Hole(1, "b22"));
         _ = engine.StateFingerprint();
+        // The pins in conflict, as the logic loop takes them for each snapshot: both sides of the short at each edge.
+        Span<bool> conflicts = stackalloc bool[1];
+        for (var part = HeldLow; part <= Shorted; part++)
+        {
+            _ = engine.TakePinConflicts(part, conflicts);
+            _ = engine.IsInConflict(part, 1);
+            _ = engine.ConflictNanoseconds(part, 1);
+        }
         var shorts = 0;
         foreach (var report in engine.Reports)
         {

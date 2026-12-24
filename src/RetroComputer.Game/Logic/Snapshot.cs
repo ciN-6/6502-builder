@@ -15,12 +15,14 @@ public sealed class Snapshot
     private float[] _partVisuals = [];
     private double[] _readings = [];
     private float[] _overloads = [];
+    private bool[] _pinConflicts = [];
     private TrialState[] _trials = [];
     private int _trialCount;
     private int _netCount;
     private int _visualCount;
     private int _readingSize;
     private int _elementCount;
+    private int _pinCount;
 
     internal Snapshot()
     {
@@ -111,6 +113,13 @@ public sealed class Snapshot
     public ReadOnlySpan<float> Overloads => _overloads.AsSpan(0, _elementCount);
 
     /// <summary>
+    /// Whether each pin of each part was in conflict at any time since the previous snapshot (it drove strongly a net whose
+    /// strong drivers disagreed), the conflict going on now included, at the offsets the <see cref="Topology"/> gives
+    /// (<see cref="TopologyPart.PinOffset"/>); so a conflict shorter than a frame is not lost. All false while switched off.
+    /// </summary>
+    public ReadOnlySpan<bool> PinConflicts => _pinConflicts.AsSpan(0, _pinCount);
+
+    /// <summary>
     /// Sizes the arrays for a topology, growing them only when they are too small, which happens only
     /// after the build changed.
     /// </summary>
@@ -120,6 +129,7 @@ public sealed class Snapshot
         _visualCount = topology.VisualCount;
         _readingSize = topology.ReadingSize;
         _elementCount = topology.ElementCount;
+        _pinCount = topology.PinCount;
         if (_netValues.Length < _netCount)
         {
             _netValues = new NetValue[_netCount];
@@ -131,6 +141,8 @@ public sealed class Snapshot
             _readings = new double[_readingSize];
         if (_overloads.Length < _elementCount)
             _overloads = new float[_elementCount];
+        if (_pinConflicts.Length < _pinCount)
+            _pinConflicts = new bool[_pinCount];
     }
 
     /// <summary>The trials to write, one per validation; the array is made once, as a loop's validations never change.</summary>
@@ -149,6 +161,8 @@ public sealed class Snapshot
     internal Span<float> WritablePartVisuals => _partVisuals.AsSpan(0, _visualCount);
 
     internal Span<float> WritableOverloads => _overloads.AsSpan(0, _elementCount);
+
+    internal Span<bool> WritablePinConflicts => _pinConflicts.AsSpan(0, _pinCount);
 
     internal Span<double> WritableReadings => _readings.AsSpan(0, _readingSize);
 }

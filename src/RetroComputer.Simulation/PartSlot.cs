@@ -45,6 +45,10 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         Array.Fill(_visualSince, engine.Now);
         _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
+        Conflicting = new bool[Drives.Length];
+        ConflictSeen = new bool[Drives.Length];
+        ConflictSince = new long[Drives.Length];
+        ConflictTotal = new long[Drives.Length];
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
 
@@ -109,6 +113,35 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>What the part drives on each pin; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public NetValue[] Drives { get; }
+
+    /// <summary>Whether each pin drives strongly a net whose strong drivers disagree, now; pin <c>n</c> at index <c>n − 1</c>.</summary>
+    public bool[] Conflicting { get; }
+
+    /// <summary>Whether each pin was in conflict at some time since its conflicts were last taken, now included.</summary>
+    public bool[] ConflictSeen { get; }
+
+    /// <summary>When each pin's conflict going on now started, in simulated nanoseconds.</summary>
+    public long[] ConflictSince { get; }
+
+    /// <summary>How long each pin was in conflict before the one going on now, in simulated nanoseconds.</summary>
+    public long[] ConflictTotal { get; }
+
+    /// <summary>Puts a pin in conflict or ends its conflict, at the simulated time <paramref name="now"/>.</summary>
+    public void SetConflict(int index, bool on, long now)
+    {
+        if (on)
+        {
+            ConflictSeen[index] = true;
+            if (Conflicting[index]) return;
+            Conflicting[index] = true;
+            ConflictSince[index] = now;
+        }
+        else if (Conflicting[index])
+        {
+            Conflicting[index] = false;
+            ConflictTotal[index] += now - ConflictSince[index];
+        }
+    }
 
     /// <summary>The internal resistance of each pin's output, 0 for a perfect one; pin <c>n</c> at index <c>n − 1</c>.</summary>
     public double[] OutputOhms { get; }

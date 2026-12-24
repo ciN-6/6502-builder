@@ -178,6 +178,13 @@ public sealed class SimulationEngine
                 old.Generation++;
         }
 
+        // Each conflict ends and starts again where the new circuit still has it: a pin may have moved to another net.
+        foreach (var slot in slots)
+        {
+            for (var pin = 0; pin < slot.Conflicting.Length; pin++)
+                slot.SetConflict(pin, false, Now);
+        }
+
         _circuit = compiled;
         _slots = slots;
         _slotById.Clear();
@@ -898,6 +905,8 @@ public sealed class SimulationEngine
         if (_links is not { } links || !links.IsLinked(net))
         {
             var own = _own[net];
+            if (own.IsShorted || _netShorted[net])
+                MarkConflicts(net, own.IsShorted);
             if (own.IsShorted && !_netShorted[net])
                 ReportShort([net]);
             _netShorted[net] = own.IsShorted;
@@ -913,10 +922,65 @@ public sealed class SimulationEngine
             drivers.Add(_own[each]);
             wasShorted |= _netShorted[each];
         }
+        if (drivers.IsShorted || wasShorted)
+        {
+            foreach (var each in joined)
+                MarkConflicts(each, drivers.IsShorted);
+        }
         if (drivers.IsShorted && !wasShorted)
             ReportShort(joined);
         _netShorted[net] = drivers.IsShorted;
         return isAnalog ? _analog!.Value(net, drivers) : links.Resolve(net, _own);
+    }
+
+    /// <summary>
+    /// Puts in conflict every pin driving the net strongly while its drivers, or those of the nets joined to it, disagree,
+    /// and ends the conflict of the others: both sides of the short, and any third driver.
+    /// </summary>
+    private void MarkConflicts(int net, bool shorted)
+    {
+        var circuit = _circuit!;
+        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+        {
+            var slot = _slots[circuit.NetPinPart[p]];
+            var index = circuit.NetPinIndex[p];
+            slot.SetConflict(index, shorted && slot.Drives[index] is NetValue.Strong0 or NetValue.Strong1, Now);
+        }
+    }
+
+    /// <summary>Whether a pin of a part drives strongly a net whose strong drivers disagree, now; false for no part with that id in the circuit.</summary>
+    /// <param name="partId">The part's id in the build.</param>
+    /// <param name="pin">The pin's number, from 1.</param>
+    /// <exception cref="IndexOutOfRangeException">The part has no such pin.</exception>
+    public bool IsInConflict(int partId, int pin) => _slotById.TryGetValue(partId, out var slot) && slot.Conflicting[pin - 1];
+
+    /// <summary>How long a pin of a part has been in conflict since power-on, in simulated nanoseconds, the conflict going on now included; 0 for no part with that id.</summary>
+    /// <exception cref="IndexOutOfRangeException">The part has no such pin.</exception>
+    public long ConflictNanoseconds(int partId, int pin) =>
+        _slotById.TryGetValue(partId, out var slot)
+            ? slot.ConflictTotal[pin - 1] + (slot.Conflicting[pin - 1] ? Now - slot.ConflictSince[pin - 1] : 0)
+            : 0;
+
+    /// <summary>
+    /// Tells which pins of a part were in conflict at any time since the previous call for it, the conflict going on now
+    /// included, so that a conflict shorter than the time between two calls is not lost; pin <c>n</c> at index <c>n − 1</c> of
+    /// <paramref name="pins"/>. Allocates nothing.
+    /// </summary>
+    /// <param name="partId">The part's id in the build.</param>
+    /// <param name="pins">Where to write, at most as long as the part's pins; the rest stays as it was.</param>
+    /// <returns>Whether any pin was; false, and nothing written, for no part with that id in the circuit.</returns>
+    public bool TakePinConflicts(int partId, Span<bool> pins)
+    {
+        if (!_slotById.TryGetValue(partId, out var slot))
+            return false;
+        var any = false;
+        for (var pin = 0; pin < pins.Length && pin < slot.ConflictSeen.Length; pin++)
+        {
+            pins[pin] = slot.ConflictSeen[pin];
+            any |= pins[pin];
+            slot.ConflictSeen[pin] = slot.Conflicting[pin];
+        }
+        return any;
     }
 
     /// <summary>
