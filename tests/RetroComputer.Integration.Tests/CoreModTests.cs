@@ -28,7 +28,7 @@ public sealed class CoreModTests
             ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.capacitor-100n", "core.clock-module", "core.crystal-oscillator-1mhz", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.oscilloscope", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack"],
+            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack", "core.quiet-power"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
@@ -152,13 +152,14 @@ public sealed class CoreModTests
     [Fact]
     public void The_techs_unlock_in_a_chain_from_A_hard_wired_NOP()
     {
-        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack" }, Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack", "core.quiet-power" }, Loaded.Techs.Techs.Select(tech => tech.Id));
         Assert.Empty(Loaded.Techs.PrerequisitesOf("core.hard-wired-nop"));
         Assert.Equal(["core.hard-wired-nop"], Loaded.Techs.PrerequisitesOf("core.rom-full-of-instructions"));
         Assert.Equal(["core.assembly"], Loaded.Techs.PrerequisitesOf("core.hello-one-line"));
         Assert.Equal(["core.hello-one-line"], Loaded.Techs.PrerequisitesOf("core.hello-two-lines"));
         Assert.Equal(["core.hello-two-lines"], Loaded.Techs.PrerequisitesOf("core.subroutines-and-stack"));
         Assert.Equal(["core.subroutines-and-stack"], Loaded.Techs.PrerequisitesOf("core.ram-for-stack"));
+        Assert.Equal(["core.ram-for-stack"], Loaded.Techs.PrerequisitesOf("core.quiet-power"));
     }
 
     [Fact]
@@ -302,6 +303,7 @@ public sealed class CoreModTests
         Assert.Equal([new("core.lcd-8x2", 1), new("core.resistor-15", 1)], PartsOf("core.hello-two-lines"));
         Assert.Empty(PartsOf("core.subroutines-and-stack"));
         Assert.Equal([new("core.as6c62256", 1)], PartsOf("core.ram-for-stack"));
+        Assert.Equal([new("core.oscilloscope", 1), new("core.capacitor-100n", 1)], PartsOf("core.quiet-power"));
     }
 
     [Fact]
@@ -565,6 +567,11 @@ public sealed class CoreModTests
         [
             [new("core.as6c62256")], [new("core.as6c62256", 22), new("core.as6c62256", 20)], [new("core.as6c62256", 27)], [], [],
         ],
+        ["core.quiet-power"] =
+        [
+            [new("core.lcd-8x2", 6), new("core.oscilloscope")], [new("core.w65c22", 17)],
+            [new("core.w65c22"), new("core.capacitor-100n")], [], [],
+        ],
     };
 
     [Theory]
@@ -576,6 +583,8 @@ public sealed class CoreModTests
     [InlineData("core.subroutines-and-stack", "fr")]
     [InlineData("core.ram-for-stack", "en")]
     [InlineData("core.ram-for-stack", "fr")]
+    [InlineData("core.quiet-power", "en")]
+    [InlineData("core.quiet-power", "fr")]
     public void The_name_and_the_hints_of_the_techs_of_the_LCD_are_written_in_each_language_and_read_with_no_error(string techId, string language)
     {
         var localizer = new Localizer();

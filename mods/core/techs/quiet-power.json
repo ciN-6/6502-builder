@@ -1,0 +1,30 @@
+{
+  "id": "core.quiet-power",
+  "nameKey": "core.tech.quiet-power",
+  "unlockConditions": [ { "succeeded": "core.ram-for-stack" } ],
+  "money": 110,
+  "unlockedParts": [
+    { "part": "core.oscilloscope", "sale": "unlock" },
+    { "part": "core.capacitor-100n", "sale": "unlock" }
+  ],
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.whole-message", "message": "█Hello, \nworld!", "metric": "work-units-per-second", "threshold": 0 } ],
+  "hints": [
+    "core.tech.quiet-power.hint.1",
+    "core.tech.quiet-power.hint.2",
+    "core.tech.quiet-power.hint.3",
+    "core.tech.quiet-power.hint.4",
+    "core.tech.quiet-power.hint.5"
+  ],
+  "partsToPlace": [
+    { "part": "core.oscilloscope", "count": 1 },
+    { "part": "core.capacitor-100n", "count": 1 }
+  ],
+  "expectedConnections": {
+    "rails": {"plus": "core.power-module/1", "minus": "core.power-module/2"},
+    "pins": [
+      {"pin": "core.capacitor-100n/1", "all": [{"to": ["+", "-"]}]},
+      {"pin": "core.capacitor-100n/2", "all": [{"to": ["+", "-"]}]}
+    ]
+  }
+}

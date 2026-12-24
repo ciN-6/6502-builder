@@ -28,6 +28,9 @@ public sealed class RamForStackTests : IDisposable
     private static readonly TechSucceeded Succeeded = new(TechId, "core.tech.ram-for-stack");
     private static readonly TechSucceeded PreviousSucceeded = new(PreviousTech, "core.tech.subroutines-and-stack");
 
+    /// <summary>The tech is no longer the last one: its success is announced by the unlocking of <em>Quiet power</em>.</summary>
+    private static readonly TechUnlocked Announced = new("core.quiet-power", "core.tech.quiet-power", Succeeded);
+
     private readonly LcdTechBench _bench = new(TechId, ReferenceCareer, LcdOnTheBuild.Eight2);
     private readonly LcdTechBench _previous = new(PreviousTech, "subroutines-and-stack", LcdOnTheBuild.Eight2);
 
@@ -155,7 +158,7 @@ public sealed class RamForStackTests : IDisposable
 
             Assert.Equal("Hello,\nworld!", run.Screens[^1].Text);
             Assert.InRange(SecondsAfterReset(run.Screens[^1]), 66, 67);
-            Assert.Equal([Succeeded], run.Events.OfType<TechSucceeded>());
+            Assert.Equal([Announced], run.Events.OfType<TechUnlocked>());
             Assert.True(run.Career.RecordsOf(TechId).ContainsKey(SubroutinesRecord));
             Assert.True(run.Career.RecordsOf(TechId).ContainsKey(MessageRecord));
             Assert.True(run.Career.RecordsOf(TechId)[MessageRecord] > 0);
@@ -173,7 +176,7 @@ public sealed class RamForStackTests : IDisposable
 
         Assert.Equal("Hello,\nworld!", run.Screens[^1].Text);
         Assert.InRange(SecondsAfterReset(run.Screens[^1]), 1, 2);
-        Assert.Equal([Succeeded], run.Events.OfType<TechSucceeded>());
+        Assert.Equal([Announced], run.Events.OfType<TechUnlocked>());
     }
 
     [Fact]
@@ -190,6 +193,7 @@ public sealed class RamForStackTests : IDisposable
 
             Assert.Equal("Hello,\nworld!", run.Screens[^1].Text);
             Assert.Empty(run.Events.OfType<TechSucceeded>());
+            Assert.Empty(run.Events.OfType<TechUnlocked>());
             Assert.True(run.Career.RecordsOf(TechId).ContainsKey(MessageRecord));
             Assert.False(run.Career.RecordsOf(TechId).ContainsKey(SubroutinesRecord));
         }
@@ -203,7 +207,7 @@ public sealed class RamForStackTests : IDisposable
             // The clock's wire to the gate leaves the strip of A15 inverted instead: both inputs of the gate are A15 inverted.
             var run = Play(null, seed, seconds: 5, fastClock: true, change: workbench => Rewire(workbench, ClockWire, fromHole: "d53"));
 
-            Assert.Equal([Succeeded], run.Events.OfType<TechSucceeded>());
+            Assert.Equal([Announced], run.Events.OfType<TechUnlocked>());
             Assert.Equal("Hello,\nworld!", run.Screens[^1].Text);
         }
     }
@@ -223,6 +227,7 @@ public sealed class RamForStackTests : IDisposable
             });
 
             Assert.Empty(run.Events.OfType<TechSucceeded>());
+            Assert.Empty(run.Events.OfType<TechUnlocked>());
             var records = run.Career.RecordsOf(TechId);
             Assert.False(records.ContainsKey(SubroutinesRecord) && records.ContainsKey(MessageRecord));
         }
@@ -263,6 +268,7 @@ public sealed class RamForStackTests : IDisposable
             }
             Assert.Empty(events.OfType<Rejected>());
             Assert.Empty(events.OfType<TechSucceeded>());
+            Assert.Empty(events.OfType<TechUnlocked>());
         }
     }
 
@@ -495,7 +501,7 @@ public sealed class RamForStackTests : IDisposable
 
         var (screens, played) = Watch(loop, clock, LcdOnTheBuild.Eight2, seconds: 100);
 
-        Assert.Equal([Succeeded], played.OfType<TechSucceeded>());
+        Assert.Equal([Announced], played.OfType<TechUnlocked>());
         Assert.Equal("Hello,\nworld!", screens[^1].Text);
         Assert.True(career.RecordsOf(TechId).ContainsKey(SubroutinesRecord));
         Assert.True(career.RecordsOf(TechId).ContainsKey(MessageRecord));
