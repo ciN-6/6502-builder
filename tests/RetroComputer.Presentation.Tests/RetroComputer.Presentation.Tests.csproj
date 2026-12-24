@@ -6,4 +6,8 @@
     <ProjectReference Include="..\..\modding\RetroComputer.Modding.Testing\RetroComputer.Modding.Testing.csproj" />
   </ItemGroup>
 
+
+  <!-- The core mod, in mods/core/ beside the tests: its texts, as the application shows them. -->
+  <Import Project="..\..\mods\core\CoreMod.targets" />
+
 </Project>

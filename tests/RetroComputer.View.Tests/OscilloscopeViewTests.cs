@@ -11,6 +11,7 @@ using RetroComputer.Game;
 using RetroComputer.Game.Logic;
 using RetroComputer.Game.Persistence;
 using RetroComputer.Modding;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Mods.Core;
 using RetroComputer.Presentation.Screens;
 using RetroComputer.Presentation.Workbenches;
@@ -37,12 +38,21 @@ public sealed class OscilloscopeViewTests : IDisposable
             Directory.Delete(_folder, recursive: true);
     }
 
-    [AvaloniaFact]
-    public void Probes_dragged_with_the_pointer_to_the_clock_show_its_live_trace()
+    private sealed record Session(SteppedLogic Logic, MainWindow Window, CareerViewModel Career, WorkbenchViewModel Workbench, int Id) : IDisposable
+    {
+        public void Dispose()
+        {
+            Window.Close();
+            Logic.Dispose();
+        }
+    }
+
+    /// <summary>The reference build loaded in the real window, an oscilloscope dropped on it and its probes dragged to holes.</summary>
+    private Session Open()
     {
         var data = new DataFolder(_folder);
         CopyReference(data);
-        using var logic = new SteppedLogic(data);
+        var logic = new SteppedLogic(data);
         var window = CurrentApp.CreateMainWindow(logic, data);
         window.Width = 1600;
         window.Height = 1000;
@@ -68,18 +78,15 @@ public sealed class OscilloscopeViewTests : IDisposable
         DragProbe(window, workbench, id, Oscilloscope.Ground1, Free(workbench, 40));
         DragProbe(window, workbench, id, Oscilloscope.Tip2, Free(workbench, 18));
         DragProbe(window, workbench, id, Oscilloscope.Ground2, Free(workbench, 40));
+        return new Session(logic, window, career, workbench, id);
+    }
 
+    /// <summary>Switches on, turns the clock module up to 500 Hz and lets the program run for twenty captures.</summary>
+    private static Captures Run(Session session)
+    {
+        var (_, window, _, workbench, id) = session;
         var captures = new Captures(id);
         window.FrameLoop.Add(captures);
-        var scope = Scope(workbench)!;
-        var screen = OscilloscopeDrawing.Screen;
-        var corner = OnScreen(window, scope.Origin + new PaintPoint(screen.X, screen.Y));
-        var far = OnScreen(window, scope.Origin + new PaintPoint(screen.Right, screen.Bottom));
-        var area = new Rect(corner, far);
-        Render();
-        // The probes' leads come out from behind the case: nothing of a channel's colour is on the screen before power.
-        Assert.Equal((0, 0), (Count(window, area, OscilloscopeDrawing.Channel1), Count(window, area, OscilloscopeDrawing.Channel2)));
-
         Click(window, Find<ToggleButton>(window, "PowerSwitch"));
         // The clock module turned up to 500 Hz, a period every other division, then the reset button pressed so the program runs.
         var knob = workbench.Layout.Part(Clock)!.Origin + ClockModuleDrawing.KnobBounds.Centre;
@@ -97,6 +104,24 @@ public sealed class OscilloscopeViewTests : IDisposable
         workbench.ReleaseControl();
         var released = captures.Count;
         Until(() => captures.Count > released + 20);
+        return captures;
+    }
+
+    [AvaloniaFact]
+    public void Probes_dragged_with_the_pointer_to_the_clock_show_its_live_trace()
+    {
+        using var session = Open();
+        var (_, window, _, workbench, _) = session;
+        var scope = Scope(workbench)!;
+        var screen = OscilloscopeDrawing.Screen;
+        var corner = OnScreen(window, scope.Origin + new PaintPoint(screen.X, screen.Y));
+        var far = OnScreen(window, scope.Origin + new PaintPoint(screen.Right, screen.Bottom));
+        var area = new Rect(corner, far);
+        Render();
+        // The probes' leads come out from behind the case: nothing of a channel's colour is on the screen before power.
+        Assert.Equal((0, 0), (Count(window, area, OscilloscopeDrawing.Channel1), Count(window, area, OscilloscopeDrawing.Channel2)));
+
+        Run(session);
         Render();
         // Thin lines, smoothed: a few pixels of the very colour, against none at all before.
         Assert.True(Count(window, area, OscilloscopeDrawing.Channel1) > 20, "CH1's trace");
@@ -110,6 +135,192 @@ public sealed class OscilloscopeViewTests : IDisposable
         workbench.PanBy(0, -140);
         Render();
         Screenshots.Save(window, "420-oscilloscope-zoomed.png");
+    }
+
+    private static void OpenFace(Session session)
+    {
+        var (_, window, career, _, _) = session;
+        var drawer = Find<DrawerView>(window, "BottomDrawer");
+        Click(window, Tab(drawer, CorePanels.OscilloscopeFace)!);
+        Until(() => career.Drawers.Bottom.IsOpen && window.GetVisualDescendants().OfType<OscilloscopeView>().Any());
+        career.Drawers.Bottom.Resize(560);
+        Settle();
+        Render();
+    }
+
+    /// <summary>A setting as the small front on the workbench has it, which is what it draws from.</summary>
+    private static int Setting(Session session, string control) =>
+        Scope(session.Workbench)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)];
+
+    private static OscilloscopeView Face(Session session) => session.Window.GetVisualDescendants().OfType<OscilloscopeView>().Single();
+
+    /// <summary>A button of the face clicked, then the setting waited for on the workbench.</summary>
+    private static void Press(Session session, string button, string control, int value)
+    {
+        Click(session.Window, Find<Button>(Face(session), button));
+        Until(() => Setting(session, control) == value);
+    }
+
+    /// <summary>A point of the face's plot: columns from its left, divisions from its bottom.</summary>
+    private static Point At(Session session, double column, double divisionsUp)
+    {
+        var screen = Find<OscilloscopeScreen>(Face(session), "ScopeScreen");
+        var plot = screen.Plot;
+        return screen.TranslatePoint(
+            new Point(plot.X + column / Oscilloscope.Columns * plot.Width, plot.Bottom - divisionsUp / Oscilloscope.DivisionsUp * plot.Height),
+            session.Window)!.Value;
+    }
+
+    [AvaloniaFact]
+    public void Each_setting_is_made_on_the_face_and_shows_on_the_small_front()
+    {
+        using var session = Open();
+        Run(session);
+        OpenFace(session);
+        var window = session.Window;
+
+        Press(session, "TimeBaseUp", "timebase", 19);
+        Press(session, "TimeBaseDown", "timebase", 18);
+        Press(session, "Scale1Up", "ch1-scale", 3);
+        Press(session, "Scale1Down", "ch1-scale", 2);
+        Press(session, "Scale2Down", "ch2-scale", 1);
+        Press(session, "Scale2Up", "ch2-scale", 2);
+        Press(session, "Shown1", "ch1-shown", 0);
+        Press(session, "Shown1", "ch1-shown", 1);
+        Press(session, "Shown2", "ch2-shown", 0);
+        Press(session, "Shown2", "ch2-shown", 1);
+        Press(session, "SourceButton", "trigger-source", 1);
+        Press(session, "SourceButton", "trigger-source", 0);
+        Press(session, "EdgeButton", "trigger-edge", 1);
+        Press(session, "EdgeButton", "trigger-edge", 0);
+        Press(session, "ModeNormal", "trigger-mode", Oscilloscope.Normal);
+        Press(session, "ModeSingle", "trigger-mode", Oscilloscope.Single);
+        Press(session, "ModeAuto", "trigger-mode", Oscilloscope.Auto);
+        Settle();
+
+        // The wheel over the screen: the time base.
+        window.MouseWheel(At(session, 250, 4), new Vector(0, 1));
+        Until(() => Setting(session, "timebase") == 17);
+        window.MouseWheel(At(session, 250, 4), new Vector(0, -1));
+        Until(() => Setting(session, "timebase") == 18);
+        Settle();
+
+        // CH1's high level, 7 divisions up, taken and dragged one down.
+        Drag(window, At(session, 125, 7), At(session, 125, 6));
+        Until(() => Setting(session, "ch1-position") == 35);
+        // The level, 2.5 V and so 4.75 divisions up now, by its mark at the right edge, up half a division.
+        Drag(window, At(session, 503, 4.75), At(session, 503, 5.25));
+        Until(() => Setting(session, "trigger-level") == 70);
+        // The trigger's point, by its mark along the top, to the middle.
+        Drag(window, At(session, 100, 7.9), At(session, 250, 7.9));
+        Until(() => Setting(session, "trigger-position") == 50);
+        // CH2's low level, a division up.
+        Drag(window, At(session, 250, 1), At(session, 250, 2));
+        Until(() => Setting(session, "ch2-position") != 10);
+    }
+
+    [AvaloniaFact]
+    public void Auto_frames_the_clock_and_Single_captures_once_then_keeps_its_image()
+    {
+        using var session = Open();
+        var captures = Run(session);
+        OpenFace(session);
+        Press(session, "TimeBaseUp", "timebase", 19);
+        Press(session, "Scale1Up", "ch1-scale", 3);
+        Settle();
+
+        Press(session, "AutoButton", "timebase", 17);
+        Until(() => Setting(session, "ch1-scale") == 2);
+
+        Press(session, "ModeSingle", "trigger-mode", Oscilloscope.Single);
+        var face = session.Career.Oscilloscope;
+        Until(() => face.State == Oscilloscope.Held);
+        var (count, image) = (captures.Count, face.Highs(0).ToArray());
+        Settle(1);
+        Assert.Equal(count, captures.Count);
+        Assert.Equal(image, face.Highs(0).ToArray());
+
+        // Armed again: one more, then held.
+        Click(session.Window, Find<Button>(Face(session), "ArmButton"));
+        Until(() => captures.Count == count + 1);
+        Settle(1);
+        Assert.Equal(count + 1, captures.Count);
+    }
+
+    [AvaloniaFact]
+    public void The_face_with_its_cursors_reads_in_both_languages()
+    {
+        using var session = Open();
+        Run(session);
+        OpenFace(session);
+        var window = session.Window;
+        var face = Face(session);
+        Press(session, "AutoButton", "timebase", 17);
+        Settle();
+
+        Click(window, Find<Button>(face, "CursorButton"));
+        Render();
+        // A period of the clock: its rising edges are 2 ms, 200 columns, apart.
+        Drag(window, At(session, 150, 1), At(session, 100, 1));
+        Drag(window, At(session, 350, 1), At(session, 500 * 0.6, 1));
+        Settle();
+        var readout = Find<TextBlock>(face, "CursorReadout");
+        Assert.StartsWith("Δt 2.00 ms", readout.Text);
+        Assert.StartsWith("CH1  500.00 Hz", Find<TextBlock>(face, "Measures1").Text);
+        Screenshots.Save(window, "421-oscilloscope-time-en.png");
+
+        CurrentApp.Localizer.Language = "fr";
+        Settle();
+        Assert.StartsWith("Δt 2,00 ms", readout.Text);
+        Assert.StartsWith("CH1  500,00 Hz  montée", Find<TextBlock>(face, "Measures1").Text);
+        Screenshots.Save(window, "421-oscilloscope-time-fr.png");
+
+        Click(window, Find<Button>(face, "CursorButton"));
+        Render();
+        // The clock's two levels: with 0 V 4.8 divisions up and 2 V a division, after Auto, 7.3 and 4.8 up.
+        var zero = session.Career.Oscilloscope.ZeroDivisions(0);
+        Drag(window, At(session, 200, 4.8), At(session, 200, zero + 2.5));
+        Drag(window, At(session, 200, 1.6), At(session, 200, zero));
+        Settle();
+        Assert.Contains("ΔV 5,", readout.Text);
+        Screenshots.Save(window, "421-oscilloscope-voltage-fr.png");
+        CurrentApp.Localizer.Language = "en";
+        Settle();
+        Screenshots.Save(window, "421-oscilloscope-voltage-en.png");
+    }
+
+    [AvaloniaFact]
+    public void At_the_drawer_s_usual_height_the_screen_and_the_settings_under_it_are_both_there_to_use()
+    {
+        using var session = Open();
+        var (_, window, career, _, _) = session;
+        Click(window, Tab(Find<DrawerView>(window, "BottomDrawer"), CorePanels.OscilloscopeFace)!);
+        Until(() => career.Drawers.Bottom.IsOpen && window.GetVisualDescendants().OfType<OscilloscopeView>().Any());
+        Settle();
+        Render();
+
+        var face = Face(session);
+        var screen = Find<OscilloscopeScreen>(face, "ScopeScreen");
+        var button = Find<Button>(face, "TimeBaseUp");
+        Assert.True(screen.Bounds.Height >= 100);
+        // The button is what a click there reaches: nothing is painted over it, and it is not scrolled away.
+        var hit = window.InputHitTest(Centre(window, button)) as Visual;
+        Assert.True(hit is not null && (ReferenceEquals(hit, button) || button.IsVisualAncestorOf(hit)), $"{hit} is over the button");
+        Press(session, "TimeBaseUp", "timebase", 19);
+        Screenshots.Save(window, "421-oscilloscope-low-drawer.png");
+    }
+
+    [AvaloniaFact]
+    public void The_control_panel_lists_only_what_the_small_front_has()
+    {
+        using var session = Open();
+        Until(() => session.Career.ControlPanel.Sections.Any(section => section.PlacedId == session.Id));
+
+        var controls = session.Career.ControlPanel.Sections.Single(section => section.PlacedId == session.Id).Controls;
+
+        Assert.Equal(
+            ["timebase", "ch1-scale", "ch2-scale", "trigger-source", "trigger-edge", "trigger-mode", "trigger-level", "arm"],
+            controls.Select(control => control.Id));
     }
 
     /// <summary>A hole nothing is in, of a column's upper half.</summary>

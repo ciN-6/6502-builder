@@ -37,6 +37,9 @@ public static class PaletteColors
             [PaletteRole.CodeNumber] = Color.Parse("#A9CFA0"),
             [PaletteRole.CodeString] = Color.Parse("#D9A080"),
             [PaletteRole.CodeComment] = Color.Parse("#84878E"),
+            [PaletteRole.ScopeChannel1] = Color.Parse("#F2D03C"),
+            [PaletteRole.ScopeChannel2] = Color.Parse("#4CC8F0"),
+            [PaletteRole.ScopeCursor] = Color.Parse("#FF8FB0"),
         },
         ["c64"] = new Dictionary<PaletteRole, Color>
         {
@@ -68,6 +71,9 @@ public static class PaletteColors
             [PaletteRole.CodeNumber] = Color.Parse("#9AE29B"),
             [PaletteRole.CodeString] = Color.Parse("#FFB080"),
             [PaletteRole.CodeComment] = Color.Parse("#8A84C8"),
+            [PaletteRole.ScopeChannel1] = Color.Parse("#F2D03C"),
+            [PaletteRole.ScopeChannel2] = Color.Parse("#4CC8F0"),
+            [PaletteRole.ScopeCursor] = Color.Parse("#FF8FB0"),
         },
         ["amber"] = new Dictionary<PaletteRole, Color>
         {
@@ -99,6 +105,9 @@ public static class PaletteColors
             [PaletteRole.CodeNumber] = Color.Parse("#B8D060"),
             [PaletteRole.CodeString] = Color.Parse("#8FC8B8"),
             [PaletteRole.CodeComment] = Color.Parse("#9A7A40"),
+            [PaletteRole.ScopeChannel1] = Color.Parse("#F2D03C"),
+            [PaletteRole.ScopeChannel2] = Color.Parse("#4CC8F0"),
+            [PaletteRole.ScopeCursor] = Color.Parse("#FF8FB0"),
         },
         ["green"] = new Dictionary<PaletteRole, Color>
         {
@@ -130,6 +139,9 @@ public static class PaletteColors
             [PaletteRole.CodeNumber] = Color.Parse("#D0E860"),
             [PaletteRole.CodeString] = Color.Parse("#80D0E0"),
             [PaletteRole.CodeComment] = Color.Parse("#529A64"),
+            [PaletteRole.ScopeChannel1] = Color.Parse("#F2D03C"),
+            [PaletteRole.ScopeChannel2] = Color.Parse("#4CC8F0"),
+            [PaletteRole.ScopeCursor] = Color.Parse("#FF8FB0"),
         },
     };
 

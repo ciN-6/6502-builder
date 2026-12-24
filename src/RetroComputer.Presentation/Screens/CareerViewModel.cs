@@ -115,6 +115,8 @@ public sealed partial class CareerViewModel : ScreenViewModel
         Drawers.SetPanelContent(CorePanels.Console, Console);
         ArduinoFace = new ArduinoFaceViewModel(sketches);
         Drawers.SetPanelContent(CorePanels.ArduinoMegaFace, ArduinoFace);
+        Oscilloscope = new OscilloscopeViewModel(_channels, localizer);
+        Drawers.SetPanelContent(CorePanels.OscilloscopeFace, Oscilloscope);
         Workbench.DatasheetRequested += OnDatasheetRequested;
         Workbench.Inventory.DatasheetRequested += OnDatasheetRequested;
         Shop.DatasheetRequested += OnDatasheetRequested;
@@ -147,6 +149,9 @@ public sealed partial class CareerViewModel : ScreenViewModel
 
     /// <summary>The Arduino Mega's face, in the top drawer.</summary>
     public ArduinoFaceViewModel ArduinoFace { get; }
+
+    /// <summary>The oscilloscope's face: its screen and everything that sets it.</summary>
+    public OscilloscopeViewModel Oscilloscope { get; }
 
     /// <summary>The workbench on screen, in the centre.</summary>
     public WorkbenchViewModel Workbench { get; }
@@ -276,6 +281,7 @@ public sealed partial class CareerViewModel : ScreenViewModel
         ShowFacesOf(snapshot.Topology);
         Console.OnSnapshot(snapshot);
         ArduinoFace.OnSnapshot(snapshot);
+        Oscilloscope.OnSnapshot(snapshot);
         ControlPanel.OnSnapshot(snapshot);
     }
 
