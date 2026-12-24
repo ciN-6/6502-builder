@@ -59,3 +59,14 @@ The parasitics research (`Docs/research/parasites-1mhz.md`) showed three things:
 - **An extra edge gives the processor a cycle too short for memory to answer**: it reads the byte left on the data bus by the cycle before. The program derails at once, and the same way each time. Chips still have no delay anywhere else.
 
 Decided in [Quel fil d'horloge fait dérailler le programme ?](https://github.com/ciN-6/6502-builder/issues/401).
+
+## Amendment: ground bounce strikes when eight outputs rise together, and a capacitor within 5 cm stops it
+
+The ground bounce of a real chip depends on edges, output resistances and package inductances that no manufacturer of these chips publishes, and a spike of a few nanoseconds would most likely be ignored by a real LCD. The game keeps the lesson and exaggerates the effect, which the tech's explanation says. So:
+
+- **When.** Eight outputs of one chip go up at the same instant, as when `$FF` is written to a 65C22 port that held `$00`: the chip's ground jumps by about 1.9 V (`Docs/research/parasites-1mhz.md`, 8 ns edges, no capacitor, estimated). Fewer than eight never strike.
+- **What it does.** An output of that chip that should stay at 0 gives a short false pulse, and only a pin that acts on an edge takes it: the LCD's E and a chip's PHI2. The LCD then takes the byte on its data pins as an instruction. With `$FF` it moves the cursor out of sight, and the rest of the text is lost.
+- **What stops it.** A 0.1 µF capacitor between plus and minus, at most 5 cm (20 holes) from the chip. It protects every chip within that distance; farther away it does nothing, and nothing else replaces it, not even the power module. The spike left is about 0.4 to 1.1 V, too small to act and still visible on the oscilloscope.
+- **Builds taught before it are safe without a capacitor.** `Hello, world!` raises at most six outputs of port B at once. A test replays every reference build to keep it so.
+
+Decided in [Quand le ground bounce frappe-t-il, et que corrige le condensateur ?](https://github.com/ciN-6/6502-builder/issues/402).
