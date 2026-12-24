@@ -41,6 +41,10 @@ public sealed class PartData
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
     /// </param>
+    /// <param name="probes">
+    /// For an instrument, its probes, ids unique within the part, each with two passive pins of its own, its tip and its
+    /// ground; none by default.
+    /// </param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -63,7 +67,8 @@ public sealed class PartData
         ContentData? content = null,
         SocketData? socket = null,
         IReadOnlyList<AnalogElementData>? analogElements = null,
-        SupplyData? supply = null)
+        SupplyData? supply = null,
+        IReadOnlyList<ProbeData>? probes = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -107,6 +112,9 @@ public sealed class PartData
         analogElements ??= [];
         RequireAnalogDataWithinPins(id, pins, analogElements, controls);
 
+        probes ??= [];
+        RequireProbesOfTheirOwnPassivePins(id, pins, probes);
+
         holes ??= [];
         holeGroups ??= [];
         RequireUniqueIds(id, holes.Select(hole => hole.Name), "hole", nameof(holes));
@@ -139,7 +147,24 @@ public sealed class PartData
         Content = content;
         Socket = socket;
         Supply = supply;
+        Probes = [.. probes];
         AnalogElements = [.. analogElements];
+    }
+
+    /// <summary>
+    /// Its probes, such as an oscilloscope's: leads whose two ends the player plants in holes, each a pin of the part. A part
+    /// with probes is moved without them, and no wire goes onto their pins.
+    /// </summary>
+    public IReadOnlyList<ProbeData> Probes { get; }
+
+    /// <summary>Whether a pin, by its number from 1, is an end of one of its probes.</summary>
+    public bool IsProbePin(int pin)
+    {
+        foreach (var probe in Probes)
+        {
+            if (probe.TipPin == pin || probe.GroundPin == pin) return true;
+        }
+        return false;
     }
 
     /// <summary>The id of the single grade a part that declares none has.</summary>
@@ -368,6 +393,20 @@ public sealed class PartData
         {
             RequirePin(resistor.FirstPin, "A resistor");
             RequirePin(resistor.SecondPin, "A resistor");
+        }
+    }
+
+    private static void RequireProbesOfTheirOwnPassivePins(string partId, IReadOnlyList<PinData> pins, IReadOnlyList<ProbeData> probes)
+    {
+        RequireUniqueIds(partId, probes.Select(probe => probe.Id), "probe", nameof(probes));
+        var taken = new HashSet<int>();
+        foreach (var probe in probes)
+        {
+            foreach (var pin in (ReadOnlySpan<int>)[probe.TipPin, probe.GroundPin])
+            {
+                if (pin < 1 || pin > pins.Count || pins[pin - 1].Kind != PinKind.Passive || !taken.Add(pin))
+                    throw new ArgumentException($"The probe '{probe.Id}' of '{partId}' takes the pin {pin}: each end is a passive pin of its own.", nameof(probes));
+            }
         }
     }
 

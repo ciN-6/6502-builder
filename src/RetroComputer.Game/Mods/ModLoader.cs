@@ -315,7 +315,8 @@ public static class ModLoader
                 read.Socket is null ? null : new SocketData(
                     read.Socket.Pins, ParseKind<DipWidth>(file, read.Socket.Width, "DIP width"), read.Socket.XMils, read.Socket.YMils),
                 read.AnalogElements?.Select(element => AnalogElement(file, element) with { NameKey = element.NameKey, MaxAmperes = element.MaxAmperes }).ToList(),
-                Supply(read.Supply));
+                Supply(read.Supply),
+                read.Probes?.Select(probe => new ProbeData(probe.Id, probe.NameKey, probe.Tip, probe.Ground)).ToList());
 
             Func<IChip>? createChip = partClass?.CreateChip() is null ? null : () => partClass.CreateChip()!;
             return (data, createChip);
