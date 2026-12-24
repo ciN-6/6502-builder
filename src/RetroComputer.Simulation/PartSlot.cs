@@ -46,6 +46,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         _content = ContentOf(part);
         Drives = new NetValue[part.Data.Pins.Count];
         Conflicting = new bool[Drives.Length];
+        ChipBurnt = part.Burnt;
+        CanHeat = ChipHeat.Heats(part.Data, part.Chip);
         ConflictSeen = new bool[Drives.Length];
         ConflictSince = new long[Drives.Length];
         ConflictTotal = new long[Drives.Length];
@@ -133,14 +135,85 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         {
             ConflictSeen[index] = true;
             if (Conflicting[index]) return;
+            // The Heat so far was made with the pins in conflict until now.
+            FoldHeat(now);
             Conflicting[index] = true;
             ConflictSince[index] = now;
+            ConflictCount++;
         }
         else if (Conflicting[index])
         {
+            FoldHeat(now);
             Conflicting[index] = false;
             ConflictTotal[index] += now - ConflictSince[index];
+            ConflictCount--;
         }
+        else
+        {
+            return;
+        }
+        FollowHeat(now);
+    }
+
+    /// <summary>Whether the part is a chip that heats: a DIP with outputs, with a chip of its own.</summary>
+    public bool CanHeat { get; }
+
+    /// <summary>Whether the chip burnt out from heat: all its outputs at <c>Z</c>, deaf to its inputs, heating no more.</summary>
+    public bool ChipBurnt { get; set; }
+
+    /// <summary>How many of its pins are in conflict now.</summary>
+    public int ConflictCount { get; private set; }
+
+    /// <summary>The instant its Heat reaches 1 if its pins in conflict stay as they are; <see cref="ChipHeat.Never"/> otherwise.</summary>
+    public long HeatBurnsAt { get; private set; } = ChipHeat.Never;
+
+    private double _heat;
+    private long _heatSince;
+
+    /// <summary>Its Heat at an instant no earlier than the last change, from 0 to 1; 1 once burnt.</summary>
+    public double HeatAt(long now)
+    {
+        if (ChipBurnt) return 1;
+        if (!CanHeat) return 0;
+        var target = ChipHeat.TargetPerPin * ConflictCount;
+        return Math.Clamp(target + (_heat - target) * Math.Exp(-(now - _heatSince) / ChipHeat.TimeConstantNanoseconds), 0, 1);
+    }
+
+    /// <summary>Takes the Heat as it is at <paramref name="now"/> as the point the gauge goes on from, before the pins in conflict change.</summary>
+    private void FoldHeat(long now)
+    {
+        if (!CanHeat || ChipBurnt) return;
+        _heat = HeatAt(now);
+        _heatSince = now;
+    }
+
+    /// <summary>The pins in conflict changed at <paramref name="now"/>: the Heat goes on from where it is, towards another target.</summary>
+    private void FollowHeat(long now)
+    {
+        if (!CanHeat || ChipBurnt) return;
+        HeatBurnsAt = ChipHeat.BurnsAt(_heat, ConflictCount, now);
+        _engine.HeatMoved();
+    }
+
+    /// <summary>The power went: the Heat is gone.</summary>
+    public void ResetHeat(long now)
+    {
+        if (!CanHeat || ChipBurnt) return;
+        _heat = 0;
+        _heatSince = now;
+        HeatBurnsAt = ChipHeat.BurnsAt(0, ConflictCount, now);
+        _engine.HeatMoved();
+    }
+
+    /// <summary>Burns the chip out: its Heat is 1 for good, and it heats no more.</summary>
+    public void BurnChip()
+    {
+        ChipBurnt = true;
+        HeatBurnsAt = ChipHeat.Never;
+        IsOn = false;
+        Generation++;
+        ReleaseAll();
+        _engine.HeatMoved();
     }
 
     /// <summary>The internal resistance of each pin's output, 0 for a perfect one; pin <c>n</c> at index <c>n − 1</c>.</summary>

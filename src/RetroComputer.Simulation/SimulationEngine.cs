@@ -53,6 +53,11 @@ public sealed class SimulationEngine
     /// <summary>When the next of them burns out, if nothing changes until then.</summary>
     private long _nextBurn = ElementOverload.Never;
 
+    /// <summary>The chips that heat, and when the next of them burns out, if nothing changes until then.</summary>
+    private PartSlot[] _heated = [];
+    private long _nextHeat = ChipHeat.Never;
+    private bool _heatMoved;
+
     private bool[] _netShorted = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
@@ -146,6 +151,8 @@ public sealed class SimulationEngine
                 seenBefore.Add((slot, seen, volts));
                 foreach (var element in part.BurntElements ?? [])
                     slot.Burnt[element] = true;
+                if (part.Burnt && !slot.ChipBurnt)
+                    slot.BurnChip();
                 kept.Add(slot);
                 slots[p] = slot;
             }
@@ -190,6 +197,8 @@ public sealed class SimulationEngine
         _slotById.Clear();
         foreach (var slot in slots)
             _slotById.Add(slot.Id, slot);
+        _heated = Array.FindAll(slots, slot => slot.CanHeat);
+        _heatMoved = true;
 
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
@@ -290,10 +299,14 @@ public sealed class SimulationEngine
             while (true)
             {
                 // The current was constant until now: what burns out at an instant burns before the events due at it.
-                if (_nextBurn <= target && !_events.HasDueBefore(_nextBurn))
+                var nextBurn = Math.Min(_nextBurn, _nextHeat);
+                if (nextBurn <= target && !_events.HasDueBefore(nextBurn))
                 {
-                    Now = _nextBurn;
-                    BurnOutDue();
+                    Now = nextBurn;
+                    if (_nextBurn <= Now)
+                        BurnOutDue();
+                    if (_nextHeat <= Now)
+                        BurnOneChip();
                     Settle();
                     continue;
                 }
@@ -412,7 +425,7 @@ public sealed class SimulationEngine
             contactsChanged = true;
         }
 
-        var tellsChip = part.IsOn && part.Chip is not null;
+        var tellsChip = part.IsOn && part.Chip is not null && !part.ChipBurnt;
         if (IsStopped || !(tellsChip || contactsChanged)) return;
         try
         {
@@ -501,6 +514,12 @@ public sealed class SimulationEngine
             if (overload > 0)
                 hash = Mix(Mix(hash, (ulong)(uint)part.Id << 32 | (uint)element), (ulong)BitConverter.DoubleToInt64Bits(overload));
         }
+        foreach (var slot in _heated)
+        {
+            var heat = slot.HeatAt(Now);
+            if (heat > 0)
+                hash = Mix(Mix(hash, (ulong)(uint)slot.Id << 32 | 0xFFFFFFFFUL), (ulong)BitConverter.DoubleToInt64Bits(heat));
+        }
         return hash;
     }
 
@@ -582,7 +601,58 @@ public sealed class SimulationEngine
     {
         SettleNets();
         FollowCurrents();
+        if (_heatMoved)
+            FindNextHeat();
     }
+
+    // ---- Chips that burn out from heat. ----
+
+    internal void HeatMoved() => _heatMoved = true;
+
+    private void FindNextHeat()
+    {
+        _heatMoved = false;
+        _nextHeat = ChipHeat.Never;
+        foreach (var slot in _heated)
+        {
+            if (!slot.ChipBurnt)
+                _nextHeat = Math.Min(_nextHeat, slot.HeatBurnsAt);
+        }
+    }
+
+    /// <summary>
+    /// Burns out one chip whose Heat reached 1 at this instant: drawn from the seed when several did. The nets settle after
+    /// it, and the next call draws again only among those still at 1 and still in conflict.
+    /// </summary>
+    private void BurnOneChip()
+    {
+        var due = 0;
+        foreach (var slot in _heated)
+        {
+            if (!slot.ChipBurnt && slot.HeatBurnsAt <= Now)
+                due++;
+        }
+        if (due == 0)
+        {
+            _heatMoved = true;
+            return;
+        }
+
+        var drawn = due == 1 ? 0 : Random.NextInt32(due);
+        foreach (var slot in _heated)
+        {
+            if (slot.ChipBurnt || slot.HeatBurnsAt > Now || drawn-- > 0) continue;
+            slot.BurnChip();
+            Report(new SimulationReport(SimulationReportKind.ChipBurnOut, Now, slot.Id, 0, null));
+            return;
+        }
+    }
+
+    /// <summary>A chip's Heat, from 0 to 1, as of <see cref="Now"/>; 1 for a chip burnt out, 0 for a part that does not heat and for no part with that id.</summary>
+    public double Heat(int partId) => _slotById.TryGetValue(partId, out var slot) ? slot.HeatAt(Now) : 0;
+
+    /// <summary>Whether a chip burnt out from heat; false for no part with that id in the circuit.</summary>
+    public bool IsChipBurnt(int partId) => _slotById.TryGetValue(partId, out var slot) && slot.ChipBurnt;
 
     // ---- Elements that burn out. ----
 
@@ -722,6 +792,13 @@ public sealed class SimulationEngine
     private void Settle(PartSlot part)
     {
         _calling = part;
+        if (part.ChipBurnt)
+        {
+            // A burnt chip hears of nothing.
+            part.Observer?.Observe(part);
+            _calling = null;
+            return;
+        }
         if (part.Chip is not { } chip)
         {
             // A part with no chip is queued only when something watches it.
@@ -743,6 +820,7 @@ public sealed class SimulationEngine
             part.IsOn = false;
             part.Generation++;
             part.ReleaseAll();
+            part.ResetHeat(Now);
         }
         else if (part.IsOn)
         {

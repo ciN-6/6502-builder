@@ -286,6 +286,8 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 _events.Enqueue(new ShortCircuit(report.Time, report.PartId, report.Pin, report.Hole));
             else if (report.Kind == SimulationReportKind.BurnOut)
                 BurnOut(report);
+            else if (report.Kind == SimulationReportKind.ChipBurnOut)
+                BurnChip(report);
             else if (report.Fault is not null)
                 fault = report.Fault;
         }
@@ -699,6 +701,12 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             Reject(command, RejectionKeys.PartNotFree, PlacedArguments(chip));
             return;
         }
+        if (Build.IsChipBurnt(chip.Id))
+        {
+            // A chip burnt out cannot be written, read or kept: its program went with it.
+            Reject(command, RejectionKeys.ChipBurnt, name);
+            return;
+        }
 
         Build.TryGetPart(command.ProgrammerId, out var programmer);
         // The chip takes the programmer's Orientation, its socket turned with it.
@@ -1096,6 +1104,28 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
         _events.Enqueue(new PartBurntOut(
             report.Time, part.Id, part.PartId, data.NameKey, report.Element,
             report.Element < data.AnalogElements.Count ? data.AnalogElements[report.Element].NameKey : null, part.Name));
+    }
+
+    /// <summary>The engine burnt a chip out from heat: the build keeps it, and the view is told, the cause a short circuit.</summary>
+    private void BurnChip(in SimulationReport report)
+    {
+        if (!Build.TryGetPart(report.PartId, out var part)) return;
+        BurnChip(report.PartId);
+        _events.Enqueue(new PartBurntOut(
+            report.Time, part.Id, part.PartId, Data(part.PartId).NameKey, Build.ChipElement, null, part.Name, BurnOutCause.ShortCircuit));
+    }
+
+    /// <summary>
+    /// Keeps in the build that a chip burnt out from heat, as <see cref="BurnOut(int, int)"/> does an element: outside the
+    /// journal, no undo step, no undo repairs it, and the trial runs on.
+    /// </summary>
+    internal void BurnChip(int placedId)
+    {
+        if (!Build.TryGetPart(placedId, out _) || Build.IsChipBurnt(placedId))
+            return;
+        Build.Burn(placedId, Build.ChipElement);
+        _unsaved = true;
+        SetTopologyPart(placedId, part => part with { IsChipBurnt = true });
     }
 
     /// <summary>
@@ -1826,6 +1856,7 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 ElementOffset = elementOffset,
                 PinOffset = pinOffset,
                 BurntElements = [.. BurntElements(Build, part.Id, data)],
+                IsChipBurnt = Build.IsChipBurnt(part.Id),
             });
             visualOffset += data.VisualChannels.Count;
             readingOffset += data.Reading?.Size ?? 0;
@@ -1876,7 +1907,9 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
             var controls = new int[data.Controls.Count];
             for (var c = 0; c < controls.Length; c++)
                 controls[c] = build.ControlValue(part.Id, data.Controls[c].Id);
-            parts.Add(new CircuitPart(part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data)));
+            parts.Add(new CircuitPart(
+                part.Id, data, chip, part.PlantedPins, data.Grade(part.Grade), controls, build.Content(part.Id), BurntElements(build, part.Id, data),
+                Burnt: build.IsChipBurnt(part.Id)));
         }
 
         var wires = new List<CircuitWire>(build.WireCount);
@@ -2078,6 +2111,16 @@ public sealed class LogicLoop : ILogicChannels, ITrialListener
                 for (var e = 0; e < part.Data.ElementCount; e++)
                     overloads[part.ElementOffset + e] = (float)overloaded.Overload(part.Part.Id, e);
             }
+        }
+
+        // The Heat of each chip, 1 for a burnt one.
+        var heats = snapshot.WritableHeats;
+        heats.Clear();
+        if (_engine is { } heating)
+        {
+            var parts = _topology.Parts;
+            for (var p = 0; p < parts.Length; p++)
+                heats[p] = (float)heating.Heat(parts[p].Part.Id);
         }
 
         // Every pin that was in conflict since the previous snapshot, the conflict going on now included.

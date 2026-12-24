@@ -24,6 +24,9 @@ public enum SimulationReportKind
 
     /// <summary>An element of a part burnt out from too much current: it is an open circuit from now on.</summary>
     BurnOut,
+
+    /// <summary>A chip's Heat reached 100 %: it burnt out from a short circuit, its outputs at <c>Z</c> from now on.</summary>
+    ChipBurnOut,
 }
 
 /// <summary>An exception a part threw, and which part it was.</summary>

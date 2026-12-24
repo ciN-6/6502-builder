@@ -66,6 +66,9 @@ public sealed class Topology
     /// <summary>How many elements the parts have: the length of <see cref="Snapshot.Overloads"/>.</summary>
     public int ElementCount { get; }
 
+    /// <summary>How many parts the build has: the length of <see cref="Snapshot.Heats"/>.</summary>
+    public int PartCount => Parts.Length;
+
     /// <summary>How many pins the parts have: the length of <see cref="Snapshot.PinConflicts"/>.</summary>
     public int PinCount { get; }
 
@@ -94,8 +97,11 @@ public sealed record TopologyPart(
     /// <summary>The numbers of its elements that burnt out, in order, the power on or off; empty for an intact part.</summary>
     public ImmutableArray<int> BurntElements { get; init; } = [];
 
-    /// <summary>Whether the part counts as burnt out: one of its elements did.</summary>
-    public bool IsBurnt => !BurntElements.IsEmpty;
+    /// <summary>Whether the chip burnt out from heat: inert, drawn with the mark of a burnt part.</summary>
+    public bool IsChipBurnt { get; init; }
+
+    /// <summary>Whether the part counts as burnt out: one of its elements did, or the chip did.</summary>
+    public bool IsBurnt => !BurntElements.IsEmpty || IsChipBurnt;
 }
 
 /// <summary>How a part of the <see cref="Topology"/> stands in the build. Every part is installed until the rules layer makes the others.</summary>

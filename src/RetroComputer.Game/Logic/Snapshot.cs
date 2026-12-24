@@ -16,6 +16,7 @@ public sealed class Snapshot
     private double[] _readings = [];
     private float[] _overloads = [];
     private bool[] _pinConflicts = [];
+    private float[] _heats = [];
     private TrialState[] _trials = [];
     private int _trialCount;
     private int _netCount;
@@ -23,6 +24,7 @@ public sealed class Snapshot
     private int _readingSize;
     private int _elementCount;
     private int _pinCount;
+    private int _partCount;
 
     internal Snapshot()
     {
@@ -120,6 +122,12 @@ public sealed class Snapshot
     public ReadOnlySpan<bool> PinConflicts => _pinConflicts.AsSpan(0, _pinCount);
 
     /// <summary>
+    /// The Heat of each part, from 0 to 1, by the part's place in <see cref="Topology"/>'s parts: 0 for a part that does not heat
+    /// and while switched off, 1 for a chip burnt out. The same for every chip, a mod's included.
+    /// </summary>
+    public ReadOnlySpan<float> Heats => _heats.AsSpan(0, _partCount);
+
+    /// <summary>
     /// Sizes the arrays for a topology, growing them only when they are too small, which happens only
     /// after the build changed.
     /// </summary>
@@ -130,6 +138,7 @@ public sealed class Snapshot
         _readingSize = topology.ReadingSize;
         _elementCount = topology.ElementCount;
         _pinCount = topology.PinCount;
+        _partCount = topology.PartCount;
         if (_netValues.Length < _netCount)
         {
             _netValues = new NetValue[_netCount];
@@ -143,6 +152,8 @@ public sealed class Snapshot
             _overloads = new float[_elementCount];
         if (_pinConflicts.Length < _pinCount)
             _pinConflicts = new bool[_pinCount];
+        if (_heats.Length < _partCount)
+            _heats = new float[_partCount];
     }
 
     /// <summary>The trials to write, one per validation; the array is made once, as a loop's validations never change.</summary>
@@ -161,6 +172,8 @@ public sealed class Snapshot
     internal Span<float> WritablePartVisuals => _partVisuals.AsSpan(0, _visualCount);
 
     internal Span<float> WritableOverloads => _overloads.AsSpan(0, _elementCount);
+
+    internal Span<float> WritableHeats => _heats.AsSpan(0, _partCount);
 
     internal Span<bool> WritablePinConflicts => _pinConflicts.AsSpan(0, _pinCount);
 

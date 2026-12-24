@@ -84,6 +84,51 @@ public sealed class SimulationEngineAllocationTests
         Assert.Equal(0, after - before);
     }
 
+    private static readonly PartData HotChipData = new(
+        "test.hot-chip", "test.part.hot-chip",
+        [new(1, "OUT", PinKind.PushPull), new(2, "NC", PinKind.NotConnected)],
+        new DipPackage(2, DipWidth.Narrow), new Money(1));
+
+    /// <summary>
+    /// The Heat of a chip allocates nothing while nothing burns out: a chip in a DIP drives a strong 1 at each edge of its clock
+    /// against a module holding the net low, so its pin goes in and out of conflict thousands of times and its Heat rises
+    /// and falls, read at each slice, without the allocation counter moving.
+    /// </summary>
+    [Fact]
+    public void The_heat_of_a_chip_does_not_allocate_while_nothing_burns_out()
+    {
+        const int chip = 2, low = 3;
+        var circuit = new Circuit(
+            [
+                new CircuitPart(1, Breadboard.Data, null),
+                new CircuitPart(chip, HotChipData, new Clock()),
+                new CircuitPart(low, ModuleData, new Low()),
+            ],
+            [
+                Wire(1, CircuitPoint.AtPin(chip, 1), Hole(1, "a7")),
+                Wire(2, CircuitPoint.AtPin(low, 1), Hole(1, "e7")),
+            ]);
+        var engine = new SimulationEngine(seed: 5);
+        engine.Load(circuit);
+        engine.Advance(10_000);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var heat = 0.0;
+        for (var slice = 0; slice < 100; slice++)
+        {
+            engine.Advance(10_000);
+            heat = engine.Heat(chip);
+            _ = engine.IsChipBurnt(chip);
+            _ = engine.StateFingerprint();
+            engine.ClearReports();
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.True(heat > 0, $"heat {heat}");
+        Assert.False(engine.IsChipBurnt(chip));
+        Assert.Equal(0, after - before);
+    }
+
     private static readonly PartData ResistorData = new(
         "test.resistor", "test.part.resistor",
         [new(1, "1", PinKind.Passive), new(2, "2", PinKind.Passive)],
