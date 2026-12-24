@@ -91,6 +91,19 @@ public sealed class Lcd8x2Tests
     }
 
     [Fact]
+    public void The_41st_character_written_from_00_in_two_line_mode_starts_the_second_row()
+    {
+        var rig = new Rig();
+        rig.Instruction(0x38);
+        rig.Instruction(0x0C);
+
+        rig.Write(new string('a', 40) + "b");
+
+        Assert.Equal("aaaaaaaa", rig.Row(0));
+        Assert.Equal("b       ", rig.Row(1));
+    }
+
+    [Fact]
     public void With_30_the_second_row_stays_empty()
     {
         var rig = new Rig();

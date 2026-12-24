@@ -506,20 +506,53 @@ public sealed class Lcd8x1Tests
         Assert.Equal("!       ", rig.Text);
     }
 
-    [Fact]
-    public void The_counter_wraps_at_80_characters_in_one_line_mode_and_in_the_line_in_two_line_mode()
+    [Theory]
+    [InlineData(0x06, 0x27, 0x40)]
+    [InlineData(0x06, 0x67, 0x00)]
+    [InlineData(0x04, 0x40, 0x27)]
+    [InlineData(0x04, 0x00, 0x67)]
+    public void In_two_line_mode_a_write_at_the_end_of_a_line_takes_the_counter_to_the_other_line(int entryMode, int from, int to)
     {
         var rig = new Rig();
-        rig.Instruction(0x80 | 0x4F);
-        rig.Data('A');
-        Assert.Equal(0, rig.Counter);
-
         rig.Instruction(0x38);
-        rig.Instruction(0x80 | 0x27);
+        rig.Instruction(entryMode);
+        rig.Instruction(0x80 | from);
+
         rig.Data('B');
-        Assert.Equal(0, rig.Counter);
-        rig.Instruction(0x80 | 0x40);
-        Assert.Equal(0x40, rig.Counter);
+
+        Assert.Equal(to, rig.Counter);
+    }
+
+    [Theory]
+    [InlineData(0x14, 0x27, 0x40)]
+    [InlineData(0x14, 0x67, 0x00)]
+    [InlineData(0x10, 0x40, 0x27)]
+    [InlineData(0x10, 0x00, 0x67)]
+    public void In_two_line_mode_a_cursor_move_past_the_end_of_a_line_goes_to_the_other_line(int move, int from, int to)
+    {
+        var rig = new Rig();
+        rig.Instruction(0x38);
+        rig.Instruction(0x80 | from);
+
+        rig.Instruction(move);
+
+        Assert.Equal(to, rig.Counter);
+    }
+
+    [Theory]
+    [InlineData(0x06, 0x4F, 0x00)]
+    [InlineData(0x04, 0x00, 0x4F)]
+    [InlineData(0x06, 0x27, 0x28)]
+    [InlineData(0x04, 0x40, 0x3F)]
+    public void In_one_line_mode_the_counter_runs_through_the_80_characters(int entryMode, int from, int to)
+    {
+        var rig = new Rig();
+        rig.Instruction(entryMode);
+        rig.Instruction(0x80 | from);
+
+        rig.Data('A');
+
+        Assert.Equal(to, rig.Counter);
     }
 
     [Fact]
