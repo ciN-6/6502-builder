@@ -240,6 +240,7 @@
   "core.nop.gap.address": "expected the next fetch at `${expected, hex, 4}` and saw a cycle at `${received, hex, 4}`.",
   "core.nop.gap.opcode": "expected the opcode `${expected, hex, 2}`, a NOP, and saw `${received, hex, 2}`.",
   "core.nop.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps.",
+  "core.nop.gap.too-fast": "the Arduino missed {received, plural, one {# cycle} other {# cycles}}: it takes 100 µs to read one, and the clock does not wait for it.",
   "core.blink.gap.leds": "expected {expected} LEDs on the build and found {received}.",
   "core.blink.gap.pattern": "expected the LEDs to show `${expected, hex, 2}` and saw `${received, hex, 2}`, the first LED along the board as bit 0.",
   "core.rotation.gap.leds": "expected {expected} LEDs on the build and found {received}.",
@@ -480,7 +481,9 @@
   "core.stack.gap.address": "expected a `jsr` to write its return address at `${expected, hex, 4}` and the address below it, and saw it write at `${received, hex, 4}`.",
   "core.stack.gap.unreturned": "the return address written at `${expected, hex, 4}` was never read back by an `rts`: the processor started again, or called again, first.",
   "core.stack.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps.",
+  "core.stack.gap.too-fast": "the Arduino missed {received, plural, one {# cycle} other {# cycles}}: it takes 100 µs to read one, and the clock does not wait for it.",
   "core.validation.subroutines": "Subroutines",
   "core.subroutines.gap.address": "expected an `rts` to read back the return address `${expected, hex, 4}` a `jsr` wrote on the stack, and saw it read `${received, hex, 4}`.",
-  "core.subroutines.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps."
+  "core.subroutines.gap.missed": "the Arduino logged {received} cycles between two reads, more than the {expected} it keeps.",
+  "core.subroutines.gap.too-fast": "the Arduino missed {received, plural, one {# cycle} other {# cycles}}: it takes 100 µs to read one, and the clock does not wait for it."
 }

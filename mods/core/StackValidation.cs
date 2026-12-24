@@ -50,7 +50,7 @@ public sealed class StackValidation : IValidation
 /// With no call waiting, a <c>jsr</c> that writes elsewhere breaks the trial: the stack pointer was not <c>$FF</c>. A
 /// new <c>jsr</c> at <c>$01FF</c>, or a reset, while a call waits for its <c>rts</c> breaks the trial too, and the first
 /// starts it again, the contract not letting a trial start over by itself. Cycles the Arduino logged faster than they
-/// could be read break it as well, and the judge forgets the call. Interrupts, <c>brk</c>, <c>pha</c> and <c>pla</c>
+/// could be read, or clock edges its sketch missed, break it as well, and the judge forgets the call. Interrupts, <c>brk</c>, <c>pha</c> and <c>pla</c>
 /// are never taken for a call or a return.
 /// </para>
 /// </remarks>
@@ -61,7 +61,7 @@ public sealed class StackJudge : IJudge
 
     /// <summary>The gaps it keeps: what it compared.</summary>
     public const string AddressGap = "core.stack.gap.address", UnreturnedGap = "core.stack.gap.unreturned",
-        MissedGap = "core.stack.gap.missed";
+        MissedGap = "core.stack.gap.missed", TooFastGap = "core.stack.gap.too-fast";
 
     private readonly ArduinoCycles _cycles = new();
     private readonly SubroutineRecognizer _recognizer = new();
@@ -93,7 +93,15 @@ public sealed class StackJudge : IJudge
         }
 
         while (_cycles.TryNext(reading, out var cycle))
+        {
+            if (cycle.Missed > 0)
+            {
+                context.Break(new Gap(TooFastGap, 0, cycle.Missed));
+                _waiting = false;
+                _recognizer.Clear();
+            }
             Cycle(context, cycle);
+        }
     }
 
     private void Cycle(IJudgeContext context, in LoggedCycle cycle)

@@ -298,8 +298,11 @@
   "core.validation.stack": "Pile",
   "core.stack.gap.address": "une sous-routine appelée par `jsr` devait écrire son adresse de retour en `${expected, hex, 4}` et à l'adresse en dessous ; l'écriture vue était en `${received, hex, 4}`.",
   "core.stack.gap.unreturned": "l'adresse de retour écrite en `${expected, hex, 4}` n'a jamais été relue par un `rts` : le processeur a redémarré, ou rappelé la sous-routine, avant.",
+  "core.nop.gap.too-fast": "l'Arduino a manqué {received, plural, one {# cycle} other {# cycles}} : il met 100 µs à en lire un, et l'horloge ne l'attend pas.",
   "core.stack.gap.missed": "l'Arduino a noté {received} cycles entre deux lectures, plus que les {expected} qu'il garde.",
+  "core.stack.gap.too-fast": "l'Arduino a manqué {received, plural, one {# cycle} other {# cycles}} : il met 100 µs à en lire un, et l'horloge ne l'attend pas.",
   "core.validation.subroutines": "Sous-routines",
   "core.subroutines.gap.address": "un `rts` devait relire l'adresse de retour `${expected, hex, 4}` qu'un `jsr` avait écrite sur la pile ; l'adresse relue était `${received, hex, 4}`.",
-  "core.subroutines.gap.missed": "l'Arduino a noté {received} cycles entre deux lectures, plus que les {expected} qu'il garde."
+  "core.subroutines.gap.missed": "l'Arduino a noté {received} cycles entre deux lectures, plus que les {expected} qu'il garde.",
+  "core.subroutines.gap.too-fast": "l'Arduino a manqué {received, plural, one {# cycle} other {# cycles}} : il met 100 µs à en lire un, et l'horloge ne l'attend pas."
 }

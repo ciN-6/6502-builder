@@ -20,6 +20,12 @@ At each rising edge of the clock on [pin 2](pin:core.arduino-mega/2), the sketch
 
 Each cycle gives one line: the address, the data, and `r` for a read or `W` for a write. The last 64 cycles are kept.
 
+## Speed
+
+Reading one cycle takes the sketch 100 µs, so it follows a clock up to about 10 kHz. While it reads, it ignores the
+clock and does not look at its pins again: every line it prints is whole, taken at one rising edge. Faster than that, it
+misses cycles, and the Console says how many between two lines. At 1 MHz it reads about one cycle in 100.
+
 ## Ground
 
 One of its [GND](pin:core.arduino-mega/74) pins must go to the ground rail of your build. Without it the Arduino has

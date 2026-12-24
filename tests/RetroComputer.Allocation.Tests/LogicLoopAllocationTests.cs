@@ -163,7 +163,9 @@ public sealed class LogicLoopAllocationTests
             successConditions: [new SuccessCondition(ParametricCount.ValidationId, "work-units-per-second", 0, ParametricCount.Values(length))]);
         TechData[] more = [Asking("test.length-300", 300), Asking("test.length-500", 500)];
         var (loop, clock, _, _, career, _) = PoweredLoop([new SuccessCondition(CycleCount.ValidationId, "work-units-per-second", Unreachable)], more);
-        for (var slice = 0; slice < 10; slice++)
+        // Long enough for both conditions to be met before the count: the Arduino logs one cycle each 100 µs, 40 a slice,
+        // and the longest trial takes 500.
+        for (var slice = 0; slice < 20; slice++)
             Slice(loop, clock);
         while (loop.TryTakeEvent(out _)) { }
 

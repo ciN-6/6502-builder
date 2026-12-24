@@ -239,7 +239,7 @@ public sealed class RamForStackTests : IDisposable
             var events = new List<GameEvent>();
             loop.Send(new SetPower(1, On: true));
             loop.RunSlice();
-            var (logged, loggedAt, simulated) = (0d, 0L, 0L);
+            var (logged, missed, loggedAt, simulated) = (0d, 0d, 0L, 0L);
             while (simulated < 1000 * Millisecond)
             {
                 if (simulated == 200 * Millisecond) loop.Send(new SetControl(2, Button, "press", 1));
@@ -247,13 +247,17 @@ public sealed class RamForStackTests : IDisposable
                 var snapshot = Slice(loop, clock);
                 // The cycles the Arduino logged over the last tenth of a second, the program long past its reset.
                 if (simulated < 900 * Millisecond && snapshot.SimulatedTime >= 900 * Millisecond)
-                    (logged, loggedAt) = (CyclesLogged(snapshot), snapshot.SimulatedTime);
+                    (logged, missed, loggedAt) = (CyclesLogged(snapshot), CyclesMissed(snapshot), snapshot.SimulatedTime);
                 simulated = snapshot.SimulatedTime;
                 var lcd = LcdOnTheBuild.Eight2;
                 if (lcd.IsOn(snapshot))
                     Assert.True(string.IsNullOrWhiteSpace(lcd.Shown(snapshot)), $"The LCD shows '{lcd.Shown(snapshot)}'.");
+                // It reads one each 100 µs and misses the 99 between: a rising edge each microsecond.
                 if (simulated == 1000 * Millisecond)
-                    Assert.Equal((simulated - loggedAt) / 1000, CyclesLogged(snapshot) - logged);
+                {
+                    Assert.Equal((simulated - loggedAt) / 100_000, CyclesLogged(snapshot) - logged);
+                    Assert.Equal(99 * (CyclesLogged(snapshot) - logged), CyclesMissed(snapshot) - missed);
+                }
                 while (loop.TryTakeEvent(out var gameEvent))
                     events.Add(gameEvent);
             }
@@ -266,6 +270,16 @@ public sealed class RamForStackTests : IDisposable
     {
         var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Arduino);
         return snapshot.Readings[part.ReadingOffset + part.Data.Reading!.Offset("count")];
+    }
+
+    /// <summary>How many rising edges the Arduino had missed when it read its last cycle.</summary>
+    private static double CyclesMissed(Snapshot snapshot)
+    {
+        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Arduino);
+        var layout = part.Data.Reading!;
+        var ring = layout.Fields.Single(field => field.Id == "missed").Length;
+        var last = (int)((CyclesLogged(snapshot) - 1) % ring);
+        return snapshot.Readings[part.ReadingOffset + layout.Offset("missed") + last];
     }
 
     /// <summary>

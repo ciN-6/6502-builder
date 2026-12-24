@@ -14,6 +14,11 @@ public sealed class ConsoleTests : IDisposable
     /// <summary>What the sketch has read, cycle 1 first: its reading keeps only the last ones in its ring.</summary>
     private readonly List<BusCycle> _cycles = [];
 
+    /// <summary>The edges missed in all so far, and how many had been when each earlier cycle was read, by index.</summary>
+    private long _missed;
+
+    private readonly Dictionary<int, long> _missedAt = [];
+
     public ConsoleTests()
     {
         _localizer.AddTable("en", """{ "core.ui.console.missed": "… {count, plural, one {# cycle} other {# cycles}} missed" }""");
@@ -42,9 +47,18 @@ public sealed class ConsoleTests : IDisposable
             values[ArduinoMega.AddressOffset + slot] = cycle.Address;
             values[ArduinoMega.DataOffset + slot] = cycle.Data;
             values[ArduinoMega.ReadWriteOffset + slot] = cycle.IsRead ? 1 : 0;
+            values[ArduinoMega.MissedOffset + slot] = _missedAt.GetValueOrDefault(k - 1, _missed);
         }
 
         _console.Read(new BusMonitorReading(ArduinoMega.Reading, values));
+    }
+
+    /// <summary>The sketch misses <paramref name="count"/> rising edges, busy reading the cycle before.</summary>
+    private void Miss(int count)
+    {
+        for (var n = 0; n < _cycles.Count; n++)
+            _missedAt.TryAdd(n, _missed);
+        _missed += count;
     }
 
     private string[] Texts => [.. _console.Lines.Select(line => line.Text)];
@@ -88,6 +102,40 @@ public sealed class ConsoleTests : IDisposable
         Assert.True(missed.IsNote);
         Assert.Equal("… 10 cycles missed", missed.Text);
         Assert.Equal(_cycles.Skip(12).Select(cycle => cycle.Line), Texts.Skip(3));
+    }
+
+    [Fact]
+    public void Between_two_lines_it_says_how_many_cycles_the_sketch_missed()
+    {
+        Run(1);
+        Miss(99);
+        Run(1);
+        Snapshot();
+        Miss(1);
+        Run(1);
+        Snapshot();
+
+        Assert.Equal(
+            [_cycles[0].Line, "… 99 cycles missed", _cycles[1].Line, "… 1 cycle missed", _cycles[2].Line],
+            Texts);
+    }
+
+    [Fact]
+    public void Past_the_ring_the_line_of_cycles_missed_counts_those_the_sketch_missed_too()
+    {
+        Run(1);
+        Snapshot();
+        // Each cycle after it comes 99 missed edges later, and the ring drops the first 10 of them.
+        for (var n = 0; n < ArduinoMega.RingLength + 10; n++)
+        {
+            Miss(99);
+            Run(1);
+        }
+        Snapshot();
+
+        // 99 before each of the ten cycles dropped and the first one left, and those ten.
+        Assert.Equal("… 1,099 cycles missed", _console.Lines[1].Text);
+        Assert.Equal(1 + 2 * ArduinoMega.RingLength, _console.Lines.Count);
     }
 
     [Fact]

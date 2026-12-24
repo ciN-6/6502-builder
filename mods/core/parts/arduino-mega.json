@@ -115,6 +115,7 @@
     { "id": "address", "kind": "number", "length": 64 },
     { "id": "data", "kind": "bytes", "length": 64 },
     { "id": "rw", "kind": "number", "length": 64 },
-    { "id": "levels", "kind": "number", "length": 86 }
+    { "id": "levels", "kind": "number", "length": 86 },
+    { "id": "missed", "kind": "number", "length": 64 }
   ]
 }

@@ -22,7 +22,7 @@ public sealed class ArduinoMegaTests
             if (grounded)
                 Bench.Drive(Ground, NetValue.Strong0);
             // The clock floated while it was wired, and its noise may already have logged a cycle or two.
-            Bench.Advance(1000);
+            Bench.Advance(ArduinoMega.ReadNanoseconds);
             _before = (int)Reading[ArduinoMega.CountOffset];
         }
 
@@ -61,14 +61,25 @@ public sealed class ArduinoMegaTests
             Bench.Drive(ReadWrite, read ? NetValue.Strong1 : NetValue.Strong0);
         }
 
-        /// <summary>One clock pulse: a rising edge, the sketch's read, the falling edge.</summary>
-        public void Pulse()
+        /// <summary>
+        /// One clock pulse: a rising edge, the sketch's read, the falling edge. Each half lasts
+        /// <paramref name="halfNanoseconds"/>, a whole read unless said otherwise, so that no edge is missed.
+        /// </summary>
+        public void Pulse(long halfNanoseconds = ArduinoMega.ReadNanoseconds)
         {
             Bench.Drive(Clock, NetValue.Strong1);
-            Bench.Advance(1000);
+            Bench.Advance(halfNanoseconds);
             Bench.Drive(Clock, NetValue.Strong0);
-            Bench.Advance(1000);
+            Bench.Advance(halfNanoseconds);
         }
+
+        /// <summary>
+        /// How many rising edges the sketch missed between cycle 1, the first since the rig was set up, and cycle
+        /// <paramref name="k"/>.
+        /// </summary>
+        public double Missed(int k) => MissedAt(k) - MissedAt(1);
+
+        private double MissedAt(int k) => Reading[ArduinoMega.MissedOffset + (_before + k - 1) % ArduinoMega.RingLength];
 
         /// <summary>Cycle <paramref name="k"/>, counted from 1 since the rig was set up, as the ring holds it.</summary>
         public (int Address, int Data, int ReadWrite) Cycle(int k)
@@ -96,10 +107,11 @@ public sealed class ArduinoMegaTests
             pin.Kind == (pin.Number is 2 or 3 or (>= 22 and <= 53) || pin.Name == "GND" ? PinKind.Input : PinKind.NotConnected), pin.Name));
         Assert.Equal(board.PinOffset(22) + new PaintPoint(0, 100), board.PinOffset(24));
         Assert.Equal(board.PinOffset(22) + new PaintPoint(100, 0), board.PinOffset(23));
-        Assert.Equal(["count", "address", "data", "rw", "levels"], data.Reading!.Fields.Select(field => field.Id));
+        Assert.Equal(["count", "address", "data", "rw", "levels", "missed"], data.Reading!.Fields.Select(field => field.Id));
         Assert.Equal(
             (ArduinoMega.CountOffset, ArduinoMega.AddressOffset, ArduinoMega.DataOffset, ArduinoMega.ReadWriteOffset, ArduinoMega.LevelsOffset),
             (data.Reading.Offset("count"), data.Reading.Offset("address"), data.Reading.Offset("data"), data.Reading.Offset("rw"), data.Reading.Offset("levels")));
+        Assert.Equal(ArduinoMega.MissedOffset, data.Reading.Offset("missed"));
         Assert.NotNull(((IPartClass)new ArduinoMegaPart()).CreateChip());
     }
 
@@ -134,6 +146,64 @@ public sealed class ArduinoMegaTests
 
         Assert.Equal(1, rig.Count);
         Assert.Equal((0x1234, 0x56, 1), rig.Cycle(1));
+    }
+
+    [Fact]
+    public void A_read_takes_100_microseconds_and_the_edges_arriving_meanwhile_are_missed()
+    {
+        var rig = new Rig();
+        rig.Put(0x1111, 0x11, read: true);
+        rig.Pulse(halfNanoseconds: 25_000);
+        rig.Put(0x2222, 0x22, read: false);
+        rig.Pulse(halfNanoseconds: 25_000);
+
+        Assert.Equal(1, rig.Count);
+
+        // 100 µs after the first edge: the sketch listens again.
+        rig.Put(0x3333, 0x33, read: true);
+        rig.Pulse();
+
+        Assert.Equal(2, rig.Count);
+        Assert.Equal((0x3333, 0x33, 1), rig.Cycle(2));
+        Assert.Equal(1, rig.Missed(2));
+    }
+
+    [Fact]
+    public void At_1_MHz_it_logs_one_cycle_in_100_each_from_one_edge_and_counts_the_99_between()
+    {
+        var rig = new Rig();
+        for (var edge = 0; edge < 501; edge++)
+        {
+            rig.Put(edge, edge & 0xFF, read: edge / 100 % 2 == 0);
+            rig.Pulse(halfNanoseconds: 500);
+        }
+
+        Assert.Equal(6, rig.Count);
+        for (var k = 1; k <= 6; k++)
+        {
+            var edge = 100 * (k - 1);
+            Assert.Equal((edge, edge & 0xFF, k % 2), rig.Cycle(k));
+            Assert.Equal(99 * (k - 1), rig.Missed(k));
+        }
+    }
+
+    [Fact]
+    public void While_it_reads_it_does_not_look_at_its_pins_again_and_sees_them_once_done()
+    {
+        var rig = new Rig();
+        rig.Put(0x8000, 0x00, read: true);
+        rig.Bench.Drive(rig.Clock, NetValue.Strong1);
+        rig.Bench.Advance(1000);
+
+        rig.Put(0x0001, 0x00, read: false);
+
+        double Level(int pin) => rig.Reading[ArduinoMega.LevelsOffset + pin - 1];
+        Assert.Equal((1, 0, 1), (Level(22), Level(52), Level(ArduinoMega.ReadWrite)));
+
+        rig.Bench.Advance(ArduinoMega.ReadNanoseconds);
+
+        Assert.Equal((0, 1, 0), (Level(22), Level(52), Level(ArduinoMega.ReadWrite)));
+        Assert.Equal((0x8000, 0x00, 1), rig.Cycle(1));
     }
 
     [Fact]
@@ -196,6 +266,7 @@ public sealed class ArduinoMegaTests
             bench.Drive(clock, NetValue.Strong1);
             bench.Advance(1000);
             bench.Drive(clock, NetValue.Strong0);
+            bench.Advance(ArduinoMega.ReadNanoseconds);
             var reading = bench.Reading(arduino);
             addresses.Add((int)reading[ArduinoMega.AddressOffset + k]);
         }

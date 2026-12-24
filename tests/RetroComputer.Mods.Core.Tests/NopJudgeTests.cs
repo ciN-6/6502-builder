@@ -139,6 +139,19 @@ public sealed class NopJudgeTests
     }
 
     [Fact]
+    public void Cycles_the_sketch_missed_while_reading_break_the_trial_and_say_how_many()
+    {
+        var bus = new ArduinoBus(new NopJudge());
+        bus.Cycles(Reset);
+        bus.Cycle(0xEAEA, 0xEA, Read);
+
+        bus.Miss(99);
+        bus.Cycle(0xEB1C, 0xEA, Read);
+
+        Assert.Equal(["start", "break core.nop.gap.too-fast 0 99"], bus.Said);
+    }
+
+    [Fact]
     public void The_judge_watches_the_Arduino_Mega_and_counts_work_units_per_second()
     {
         var validation = new NopValidation();

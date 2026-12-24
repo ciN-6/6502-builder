@@ -10,7 +10,8 @@ namespace RetroComputer.Presentation.Instruments;
 /// <c>count</c>, how many cycles the sketch read since power-on; <c>address</c>, <c>data</c> and <c>rw</c>, a ring of
 /// the last cycles, cycle <c>k</c> (counted from 1) at index <c>(k − 1) mod</c> <see cref="RingLength"/>, R/W 1 for a
 /// read and 0 for a write; <c>levels</c>, each pin's level as the board reads it, 1 or 0, and −1 for a pin the sketch
-/// does not read.
+/// does not read; <c>missed</c>, a ring alongside the cycles', how many rising edges of the clock the sketch had missed
+/// since power-on when it read each.
 /// </summary>
 /// <remarks>It reads the values it is given and keeps nothing: a snapshot's values last until the next one.</remarks>
 public readonly ref struct BusMonitorReading
@@ -22,6 +23,7 @@ public readonly ref struct BusMonitorReading
     private readonly int _address;
     private readonly int _data;
     private readonly int _readWrite;
+    private readonly int _missed;
     private readonly int _levels;
 
     /// <param name="layout">The layout of the part's reading.</param>
@@ -37,6 +39,7 @@ public readonly ref struct BusMonitorReading
         _address = layout.Offset("address");
         _data = layout.Offset("data");
         _readWrite = layout.Offset("rw");
+        _missed = layout.Offset("missed");
         _levels = layout.Offset("levels");
         RingLength = Length(layout, "address");
         PinCount = Length(layout, "levels");
@@ -61,6 +64,12 @@ public readonly ref struct BusMonitorReading
         var slot = (int)((number - 1) % RingLength);
         return new BusCycle((int)_values[_address + slot], (int)_values[_data + slot], _values[_readWrite + slot] != 0);
     }
+
+    /// <summary>
+    /// How many rising edges of the clock the sketch had missed since power-on when it read cycle
+    /// <paramref name="number"/>, one still in the ring.
+    /// </summary>
+    public long Missed(long number) => (long)_values[_missed + (int)((number - 1) % RingLength)];
 
     /// <summary>The level of pin <paramref name="pin"/>, counted from 1, as the board reads it.</summary>
     public PinLevel Level(int pin) => _values[_levels + pin - 1] switch

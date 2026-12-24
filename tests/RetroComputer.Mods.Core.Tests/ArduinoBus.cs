@@ -26,6 +26,11 @@ internal sealed class ArduinoBus : IJudgeContext
 
     public NetValue Read(int pin) => NetValue.Z;
 
+    private long _missed;
+
+    /// <summary>The sketch misses <paramref name="cycles"/> rising edges, busy reading the one before.</summary>
+    public void Miss(long cycles) => _missed += cycles;
+
     public void StartTrial() => Said.Add("start");
 
     public void WorkUnit() => Said.Add("unit");
@@ -40,6 +45,7 @@ internal sealed class ArduinoBus : IJudgeContext
         _reading[ArduinoMega.AddressOffset + slot] = address;
         _reading[ArduinoMega.DataOffset + slot] = data;
         _reading[ArduinoMega.ReadWriteOffset + slot] = readWrite;
+        _reading[ArduinoMega.MissedOffset + slot] = _missed;
         _reading[ArduinoMega.CountOffset] = count + 1;
         Now += 100_000_000;
         if (observe)
@@ -58,6 +64,7 @@ internal sealed class ArduinoBus : IJudgeContext
     public void PowerCycle()
     {
         Array.Clear(_reading);
+        _missed = 0;
         _judge.Begin(this);
     }
 }

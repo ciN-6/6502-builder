@@ -9,8 +9,9 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The Console: what the Arduino Mega's sketch prints, one line per bus cycle, as the sketch formats it. At each
-/// snapshot it takes from the Arduino's ring the cycles it has not seen yet, by the reading's count. When the count
-/// jumped further than the ring holds, a translated line says how many cycles it missed. It keeps its last
+/// snapshot it takes from the Arduino's ring the cycles it has not seen yet, by the reading's count. Between two lines, a
+/// translated line says how many cycles are missing there: those the sketch missed, busy reading the one before, and,
+/// when the count jumped further than the ring holds, those the ring dropped. It keeps its last
 /// <see cref="Capacity"/> lines and saves nothing. The player can clear it: the cycles already read do not come
 /// back, only the ones after.
 /// </summary>
@@ -29,6 +30,9 @@ public sealed partial class ConsoleViewModel : IDisposable
 
     /// <summary>How many cycles of the Arduino's count it has printed or counted as missed.</summary>
     private long _seen;
+
+    /// <summary>How many edges the sketch had missed when it read the last of them.</summary>
+    private long _missed;
 
     private long _simulatedTime;
 
@@ -50,36 +54,39 @@ public sealed partial class ConsoleViewModel : IDisposable
 
         // Another Arduino, or the workbench powered on again: its count starts over.
         if (part.Part.Id != _partId || snapshot.SimulatedTime < _simulatedTime)
-            _seen = 0;
+            StartOver();
         _partId = part.Part.Id;
         _simulatedTime = snapshot.SimulatedTime;
         Read(BusMonitorReading.Of(snapshot, part));
     }
 
     /// <summary>
-    /// A reading of the Arduino it follows: a line for each cycle past the last one seen, after a line saying how
-    /// many were missed if the ring no longer holds them all. A count lower than the last seen starts over.
+    /// A reading of the Arduino it follows: a line for each cycle past the last one seen, each after a line saying how
+    /// many cycles are missing before it, if any. A count lower than the last seen starts over.
     /// </summary>
     public void Read(BusMonitorReading reading)
     {
         var count = reading.Count;
         if (count < _seen)
-            _seen = 0;
+            StartOver();
         if (count == _seen)
             return;
 
-        var first = _seen + 1;
-        if (count - _seen > reading.RingLength)
-        {
-            first = count - reading.RingLength + 1;
-            var missed = first - _seen - 1;
-            Add(ConsoleLine.Note(new Message(MissedKey, MessageArgument.Number("count", missed)), _localizer));
-        }
-
+        var first = Math.Max(_seen + 1, count - reading.RingLength + 1);
         for (var cycle = first; cycle <= count; cycle++)
+        {
+            var missed = reading.Missed(cycle);
+            // The cycles the ring dropped come before the first one left in it.
+            var missing = missed - _missed + (cycle == first ? first - _seen - 1 : 0);
+            if (missing > 0)
+                Add(ConsoleLine.Note(new Message(MissedKey, MessageArgument.Number("count", missing)), _localizer));
             Add(ConsoleLine.Printed(reading.Cycle(cycle).Line));
+            _missed = missed;
+        }
         _seen = count;
     }
+
+    private void StartOver() => _seen = _missed = 0;
 
     /// <summary>Empties the lines. The cycles seen stay seen: the next new cycle prints, with no note of missed ones.</summary>
     [RelayCommand]
