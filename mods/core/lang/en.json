@@ -169,6 +169,7 @@
   "core.part.clock-module.step-mode": "Run or step",
   "core.part.clock-module.step": "Step",
   "core.part.clock-module.runs-at": "{frequency}",
+  "core.part.crystal-oscillator-1mhz": "1 MHz crystal oscillator",
   "core.part.resistor-15": "Resistor, 15 Ω",
   "core.part.resistor-1k": "Resistor, 1 kΩ",
   "core.part.resistor-220": "Resistor, 220 Ω",

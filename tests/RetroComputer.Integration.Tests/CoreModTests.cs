@@ -25,7 +25,7 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.crystal-oscillator-1mhz", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
             ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack"],
@@ -66,6 +66,7 @@ public sealed class CoreModTests
         Assert.Equal("30.00", Price("core.programmer"));
         Assert.Equal("0.50", Price("core.74hc00"));
         Assert.Equal("0.25", Price("core.74hc1g00"));
+        Assert.Equal("2.50", Price("core.crystal-oscillator-1mhz"));
         Assert.Equal("7.00", Price("core.w65c22"));
         Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
         Assert.Equal(new Money(3000), fast.Amount);
@@ -204,6 +205,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Breadboard")]
     [InlineData("RetroComputer.Mods.Core.PowerModule")]
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
+    [InlineData("RetroComputer.Mods.Core.CrystalOscillator")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.Resistor220")]
     [InlineData("RetroComputer.Mods.Core.Resistor15")]
