@@ -31,7 +31,10 @@ public sealed record Rejected(long CommandId, string MessageKey, IReadOnlyList<E
 /// <param name="Replayed">Whether it is the seed of the last power-on, replayed.</param>
 public sealed record PoweredOn(ulong Seed, bool Replayed) : GameEvent;
 
-/// <summary>A short circuit started: two strong drivers of a net disagree. Told once, when it starts.</summary>
+/// <summary>
+/// A short circuit started: two strong drivers of a net disagree. Told when it starts; one flickering on the same pin or hole
+/// is one short, told again only after 100 ms of simulated time without conflict there.
+/// </summary>
 /// <param name="Time">When, in simulated nanoseconds since power-on.</param>
 /// <param name="PlacedId">The id in the build of a part driving the net strongly.</param>
 /// <param name="Pin">That part's pin on the net; 0 when it drives the net by a hole group a grade holds at a level.</param>

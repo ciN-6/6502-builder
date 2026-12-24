@@ -223,6 +223,20 @@ public sealed class CleanClockTests : IDisposable
         Assert.Equal(loopOfTheProgram, Logged(snapshot).Select(cycle => cycle.Address).ToHashSet());
     }
 
+    [Fact]
+    public void The_derailed_processor_raises_a_few_short_circuit_events_a_second_not_one_per_cycle()
+    {
+        var (loop, clock, _) = Start(_bench.Load());
+        var events = Run(loop, clock, milliseconds: 40).Events;
+        loop.Send(new BendWire(10, OscillatorOut, Pulled));
+
+        var (snapshot, derailed) = Run(loop, clock, milliseconds: 200);
+
+        Assert.Contains(true, snapshot.PinConflicts.ToArray());
+        // A pin raises at most one every 100 ms: two or three times each in 240 ms, for the thirty or so pins on the data bus.
+        Assert.InRange(events.Concat(derailed).OfType<ShortCircuit>().Count(), 1, 100);
+    }
+
     private static WorkbenchPoint[] Pulled
     {
         get
@@ -269,13 +283,12 @@ public sealed class CleanClockTests : IDisposable
         {
             if (slice is 1 or 2) loop.Send(new SetControl(100 + slice, Button, "press", slice == 1 ? 1 : 0));
             snapshot = Slice(loop, clock);
-            // A derailed processor shorts the bus at nearly every cycle: those events are left out.
             while (loop.TryTakeEvent(out var gameEvent))
             {
                 Assert.IsNotType<Rejected>(gameEvent);
                 Assert.IsNotType<PartExceptionThrown>(gameEvent);
                 Assert.IsNotType<PartBurntOut>(gameEvent);
-                if (gameEvent is not ShortCircuit) events.Add(gameEvent);
+                events.Add(gameEvent);
             }
         }
         return (snapshot, events);

@@ -73,13 +73,17 @@ public sealed class SimulationEngineAllocationTests
 
         var eventsBefore = engine.EventCount;
         var shorts = 0;
+        var conflictBefore = engine.ConflictNanoseconds(shorted, 1);
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var slice = 0; slice < 100; slice++)
             shorts += Slice(engine);
         var after = GC.GetAllocatedBytesForCurrentThread();
 
         Assert.True(engine.EventCount - eventsBefore > 10_000, $"{engine.EventCount - eventsBefore} events");
-        Assert.True(shorts > 100, $"{shorts} short circuits");
+        // The short flickers all along, and is one short: nothing more is reported.
+        var inConflict = engine.ConflictNanoseconds(shorted, 1) - conflictBefore;
+        Assert.True(inConflict > 250_000, $"{inConflict} ns in conflict");
+        Assert.Equal(0, shorts);
         Assert.False(engine.IsStopped);
         Assert.Equal(0, after - before);
     }
