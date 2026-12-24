@@ -16,10 +16,12 @@
   <ItemGroup>
     <!-- The W65C02S on the bench with its memory, shared with the benchmark. -->
     <Compile Include="..\Shared\CpuMemoryRig.cs" Link="CpuMemoryRig.cs" />
-    <!-- Assembly's reference build on the real logic loop, shared with the benchmark. -->
+    <!-- The reference builds on the real logic loop, shared with the benchmark. -->
     <Compile Include="..\Shared\ReferenceBuildRig.cs" Link="ReferenceBuildRig.cs" />
     <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\assembly\**\*.json"
           LinkBase="ReferenceBuilds\assembly" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RetroComputer.Integration.Tests\ReferenceBuilds\ram-for-stack\**\*.json"
+          LinkBase="ReferenceBuilds\ram-for-stack" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The core mod, in mods/core/ beside the tests, loaded by the real mod loader for the reference build. -->

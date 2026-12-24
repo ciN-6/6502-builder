@@ -8,7 +8,8 @@ using RetroComputer.Simulation;
 namespace RetroComputer.Testing.Shared;
 
 /// <summary>
-/// The reference build of <em>Assembly</em> (CPU, ROM, 74HC00, VIA, LEDs, Arduino Mega) on the real logic loop, its
+/// A reference build on the real logic loop, <em>Assembly</em>'s (CPU, ROM, 74HC00, VIA, LEDs, Arduino Mega) or
+/// <em>RAM for the stack</em>'s (the same with a RAM, a 74HC1G00 and the 8×2 LCD), its
 /// engine and its rules layer, validations included, run as fast as the PC allows: the real clock the loop paces
 /// itself against is moved by hand, one slice at a time, so the loop never waits and the simulation speed plays no
 /// part. Shared, as a linked source file, by the zero-allocation guard and the benchmark.
@@ -17,33 +18,44 @@ namespace RetroComputer.Testing.Shared;
 /// The clock module stops at 500 Hz, where one slice holds two clock cycles and the loop's own work would hide the
 /// build's. The rig plants a 1 MHz oscillator in its place instead, with the same data, so the build loads unchanged:
 /// a square wave on CLK, as M4's crystal oscillator will give. Every other part is the core mod's, loaded by the
-/// real mod loader from <c>mods/</c> beside the program, and the career from <c>ReferenceBuilds/assembly</c> beside it.
+/// real mod loader from <c>mods/</c> beside the program, and the career from <c>ReferenceBuilds/</c> beside it, in the
+/// folder named after the build. A command the loop refuses makes the rig throw: what it would measure is not what it says.
 /// </remarks>
 internal sealed class ReferenceBuildRig : IDisposable
 {
+    /// <summary>The builds the rig can run, by the name of their reference career.</summary>
+    public const string Assembly = "assembly", RamForStack = "ram-for-stack";
+
     /// <summary>The oscillator's frequency: 1 MHz, half a period of 500 ns.</summary>
     public const long HalfPeriodNanoseconds = 500;
 
     /// <summary>The CPU's clock cycles in one slice: 4,000.</summary>
     public const int CyclesPerSlice = (int)(LogicLoop.SliceNanoseconds / (2 * HalfPeriodNanoseconds));
 
-    /// <summary>Simulated before the rig is handed over: 200 ms, the reset pressed from 4 to 8 ms, then the program rotating.</summary>
+    /// <summary>Simulated before the rig is handed over: 200 ms, the reset pressed from 4 to 8 ms, then the program running.</summary>
     private const int WarmUpSlices = 50;
 
-    private const string CareerId = "assembly", ClockModule = "core.clock-module", Wire = "core.wire";
+    private const string ClockModule = "core.clock-module", Wire = "core.wire";
     private const int Button = 6;
 
-    /// <summary>A wire of the reference build, from the breadboard's j17 to its bp2, that <see cref="Recompile"/> takes out and puts back.</summary>
-    private const int RewiredId = 10, Breadboard = 1;
+    /// <summary>
+    /// The wire of both reference builds from the breadboard's j17 to its bp2, that <see cref="Recompile"/> takes out and
+    /// puts back, and the id it takes the first time it is put back: above every id of the builds.
+    /// </summary>
+    private const int RewiredId = 10, Breadboard = 1, FirstNewWireId = 1_000_000;
 
     private static readonly Lazy<LoadedMods> Mods = new(() => ModLoader.Load(Path.Combine(AppContext.BaseDirectory, "mods")));
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-bench", Guid.NewGuid().ToString("N"));
     private readonly HandClock _clock = new();
+    private readonly string _build;
     private long _commandId;
+    private int _wireId = RewiredId, _nextWireId = FirstNewWireId;
 
-    public ReferenceBuildRig()
+    /// <param name="build"><see cref="Assembly"/> or <see cref="RamForStack"/>.</param>
+    public ReferenceBuildRig(string build = Assembly)
     {
+        _build = build;
         var mods = Mods.Value;
         var registry = new PartRegistry();
         foreach (var part in mods.Parts.Parts)
@@ -55,12 +67,12 @@ internal sealed class ReferenceBuildRig : IDisposable
                 registry.Register(part.Data, part.CreateChip() is null ? null : () => registered.CreateChip()!);
         }
 
-        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", CareerId);
+        var source = Path.Combine(AppContext.BaseDirectory, "ReferenceBuilds", build);
         var data = new DataFolder(_folder);
-        Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(CareerId, "main"))!);
-        File.Copy(Path.Combine(source, "career.json"), data.CareerFile(CareerId));
-        File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(CareerId, "main"));
-        Career = data.LoadCareer(CareerId, registry);
+        Directory.CreateDirectory(Path.GetDirectoryName(data.WorkbenchFile(build, "main"))!);
+        File.Copy(Path.Combine(source, "career.json"), data.CareerFile(build));
+        File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(build, "main"));
+        Career = data.LoadCareer(build, registry);
         Loop = new LogicLoop(registry, Career, _clock, () => 42, mods.Techs);
 
         Loop.Send(new SetPower(++_commandId, On: true));
@@ -70,11 +82,20 @@ internal sealed class ReferenceBuildRig : IDisposable
         Loop.Send(new SetControl(++_commandId, Button, "press", 0));
         for (var slice = 2; slice < WarmUpSlices; slice++)
             Slice();
+        ThrowIfRefused();
     }
 
     public LogicLoop Loop { get; }
 
     public Career Career { get; }
+
+    /// <summary>
+    /// Whether the build's program ran as the rig warmed up: <em>Assembly</em>'s completed a Rotation trial, and <em>RAM
+    /// for the stack</em>'s one of its subroutines, which only come back from the RAM.
+    /// </summary>
+    public bool RanItsProgram => _build == Assembly
+        ? Career.RecordsOf("core.assembly").ContainsKey(new RecordId("core.rotation", "work-units-per-second"))
+        : Career.RecordsOf("core.ram-for-stack").ContainsKey(new RecordId("core.subroutines", "work-units-per-second"));
 
     /// <summary>
     /// One slice as the logic thread runs it: 4 ms of simulated time, <see cref="CyclesPerSlice"/> cycles of the CPU, a
@@ -91,12 +112,26 @@ internal sealed class ReferenceBuildRig : IDisposable
     /// <summary>
     /// One recompilation while the build runs, as an edit makes one: the wire from j17 to bp2 is taken out and put back
     /// in the same batch of commands, which recompiles the build once and hands the circuit to the engine. No time passes.
+    /// The wire comes back under a new id each time: the loop refuses an id it has seen. The events raised so far are
+    /// taken.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The loop refused a command.</exception>
     public void Recompile()
     {
-        Loop.Send(new RemoveWire(++_commandId, RewiredId));
-        Loop.Send(new AddWire(++_commandId, RewiredId, Wire, null, CircuitPoint.AtHole(Breadboard, "j17"), CircuitPoint.AtHole(Breadboard, "bp2")));
+        Loop.Send(new RemoveWire(++_commandId, _wireId));
+        _wireId = _nextWireId++;
+        Loop.Send(new AddWire(++_commandId, _wireId, Wire, null, CircuitPoint.AtHole(Breadboard, "j17"), CircuitPoint.AtHole(Breadboard, "bp2")));
         Loop.RunSlice();
+        ThrowIfRefused();
+    }
+
+    private void ThrowIfRefused()
+    {
+        while (Loop.TryTakeEvent(out var gameEvent))
+        {
+            if (gameEvent is Rejected rejected)
+                throw new InvalidOperationException($"Command {rejected.CommandId} refused: {rejected.MessageKey}.");
+        }
     }
 
     public void Dispose()
