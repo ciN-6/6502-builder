@@ -129,6 +129,15 @@ In *A clean 1 MHz clock* the failure is provoked by the player, so sensible wiri
 
 It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
 
+**Speed before M4, measured, no threshold.** The CPU clocked at 1 MHz, the simulation run as fast as the machine allows. Measured on 2026-12-24, Release, .NET 10.0.15, on a shared 4-core Linux cloud container (Intel Xeon @ 2.10 GHz, Ubuntu 24.04), not on the reference machine, with `dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*ReferenceBuildBenchmark*'` (BenchmarkDotNet's default job):
+
+| Reference build | Per cycle (mean, ± standard deviation) | Speed | One recompilation |
+|---|---|---|---|
+| *Assembly* | 3.72 µs ± 0.37 | 0.27 MHz | 0.24 ms |
+| *RAM for the stack* | 3.38 µs ± 0.66 | 0.30 MHz | 0.38 ms |
+
+The machine is noisy: an earlier run the same day, started while other work loaded it, gave 6.29 and 4.90 µs a cycle. So the gap between the two builds means nothing, and only figures taken on one quiet machine compare. *RAM for the stack*'s program has written its message before the measure starts: it times the CPU waiting in `jmp loop`, the RAM and the LCD idle.
+
 *The order is indicative from here on.*
 
 ### Circuit boards (systems milestone)

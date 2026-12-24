@@ -41,10 +41,12 @@ public class CpuLoopBenchmark
 }
 
 /// <summary>
-/// The PC's margin: <em>Assembly</em>'s reference build on the real logic loop, engine and rules layer, validations
-/// included, its CPU clocked at 1 MHz and run as fast as the PC allows (<see cref="ReferenceBuildRig"/>). One operation
-/// is one clock cycle of the CPU, so the simulated cycles per real second are <c>1 / mean time</c>; the margin before
-/// 1 MHz is that over a million. Run in Release: Debug turns the JIT optimisations off.
+/// The PC's margin: a reference build on the real logic loop, engine and rules layer, validations included, its CPU
+/// clocked at 1 MHz and run as fast as the PC allows (<see cref="ReferenceBuildRig"/>): <em>Assembly</em>'s, whose program
+/// rotates the LEDs for good, and <em>RAM for the stack</em>'s, whose program has written its message and waits in
+/// <c>jmp loop</c> once the rig is warm. One operation of <see cref="Cycles"/> is one clock cycle of the CPU, so the
+/// simulated cycles per real second are <c>1 / mean time</c>; the margin before 1 MHz is that over a million. Run in
+/// Release: Debug turns the JIT optimisations off.
 /// </summary>
 public class ReferenceBuildBenchmark
 {
@@ -53,12 +55,15 @@ public class ReferenceBuildBenchmark
 
     private ReferenceBuildRig _rig = null!;
 
+    [Params(ReferenceBuildRig.Assembly, ReferenceBuildRig.RamForStack)]
+    public string Build { get; set; } = null!;
+
     [GlobalSetup]
     public void Setup()
     {
-        _rig = new ReferenceBuildRig();
-        if (!_rig.Career.RecordsOf("core.assembly").ContainsKey(new RetroComputer.Game.RecordId("core.rotation", "work-units-per-second")))
-            throw new InvalidOperationException("The reference build did not complete a Rotation trial while warming up: it is not running its program.");
+        _rig = new ReferenceBuildRig(Build);
+        if (!_rig.RanItsProgram)
+            throw new InvalidOperationException($"The reference build {Build} did not succeed its validation while warming up: it is not running its program.");
     }
 
     [GlobalCleanup]
