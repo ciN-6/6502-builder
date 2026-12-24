@@ -195,7 +195,20 @@ public sealed class RotationValidationTests : IDisposable
         Assert.Equal(1, career.Inventory.Count("core.clock-module", "slow"));
         Assert.Equal(0, career.Inventory.Count("core.clock-module", "fast"));
 
-        var events = Run(loop, clock, 2_000 * Millisecond);
+        var missed = 0.0;
+        var logged = 0.0;
+        var events = Run(loop, clock, 2_000 * Millisecond, snapshot =>
+        {
+            var arduino = snapshot.Topology.Parts.Single(each => each.Part.PartId == "core.arduino-mega");
+            var reading = snapshot.Readings.Slice(arduino.ReadingOffset, arduino.Data.Reading!.Size);
+            logged = reading[arduino.Data.Reading.Offset("count")];
+            var ring = arduino.Data.Reading.Fields.Single(field => field.Id == "missed").Length;
+            foreach (var each in reading.Slice(arduino.Data.Reading.Offset("missed"), ring))
+                missed = Math.Max(missed, each);
+        });
+        // At 500 Hz the Arduino has read each cycle long before the next one: it misses none.
+        Assert.True(logged > 900, $"{logged} cycles");
+        Assert.Equal(0, missed);
         Assert.Empty(events.OfType<Rejected>());
         // Eighteen steps of nine cycles at 500 Hz: 0.324 simulated seconds.
         Assert.Equal(18 / 0.324, career.RecordsOf("core.assembly")[RotationRecord], 6);

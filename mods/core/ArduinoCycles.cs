@@ -2,8 +2,11 @@ using RetroComputer.Modding;
 
 namespace RetroComputer.Mods.Core;
 
-/// <summary>One cycle the Arduino Mega's sketch logged: the address, the byte on the data bus and whether it was a read.</summary>
-public readonly record struct LoggedCycle(int Address, int Data, bool IsRead);
+/// <summary>
+/// One cycle the Arduino Mega's sketch logged: the address, the byte on the data bus, whether it was a read, and how many
+/// rising edges of the clock the sketch missed between the cycle read before and this one, busy reading that one.
+/// </summary>
+public readonly record struct LoggedCycle(int Address, int Data, bool IsRead, long Missed);
 
 /// <summary>What <see cref="ArduinoCycles.Update"/> found in the reading.</summary>
 public enum CycleUpdate
@@ -25,10 +28,18 @@ public enum CycleUpdate
 /// </summary>
 public sealed class ArduinoCycles
 {
-    private long _seen, _count;
+    private long _seen, _count, _missed;
+
+    /// <summary>Whether cycles were lost from the ring, so the edges missed before the next one cannot be told.</summary>
+    private bool _lost;
 
     /// <summary>Starts at the cycles logged so far: whatever the Arduino read before counts for nothing.</summary>
-    public void Begin(ReadOnlySpan<double> reading) => _seen = _count = Count(reading);
+    public void Begin(ReadOnlySpan<double> reading)
+    {
+        _seen = _count = Count(reading);
+        _missed = _count > 0 ? (long)reading[ArduinoMega.MissedOffset + Slot(_count - 1)] : 0;
+        _lost = false;
+    }
 
     /// <summary>
     /// Looks at the reading: how many cycles the sketch logged since the last look. When it logged more than its ring
@@ -42,7 +53,7 @@ public sealed class ArduinoCycles
         var count = Count(reading);
         if (count < _seen)
         {
-            _seen = _count = count;
+            Begin(reading);
             return CycleUpdate.Restarted;
         }
 
@@ -51,6 +62,7 @@ public sealed class ArduinoCycles
         {
             missed = count - _seen;
             _seen = count - ArduinoMega.RingLength;
+            _lost = true;
             return CycleUpdate.Missed;
         }
         return CycleUpdate.Continues;
@@ -65,14 +77,20 @@ public sealed class ArduinoCycles
             return false;
         }
 
-        var slot = (int)(_seen % ArduinoMega.RingLength);
+        var slot = Slot(_seen);
+        var missed = (long)reading[ArduinoMega.MissedOffset + slot];
         cycle = new LoggedCycle(
             (int)reading[ArduinoMega.AddressOffset + slot],
             (int)reading[ArduinoMega.DataOffset + slot],
-            reading[ArduinoMega.ReadWriteOffset + slot] == 1);
+            reading[ArduinoMega.ReadWriteOffset + slot] == 1,
+            _lost ? 0 : missed - _missed);
+        _missed = missed;
+        _lost = false;
         _seen++;
         return true;
     }
+
+    private static int Slot(long cycle) => (int)(cycle % ArduinoMega.RingLength);
 
     private static long Count(ReadOnlySpan<double> reading) =>
         reading.Length > ArduinoMega.CountOffset ? (long)reading[ArduinoMega.CountOffset] : 0;

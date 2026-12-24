@@ -23,6 +23,16 @@ public sealed class SubroutineJudgeTests
     }
 
     [Fact]
+    public void Cycles_the_sketch_missed_while_reading_break_the_trial_and_make_it_forget_the_stack()
+    {
+        _bus.Cycles(Jsr(at: 0x8000, s: 0xFF));
+        _bus.Miss(99);
+        _bus.Cycles(Rts(at: 0x9000, s: 0xFD));
+
+        Assert.Equal(["start", "break core.subroutines.gap.too-fast 0 99"], _bus.Said);
+    }
+
+    [Fact]
     public void The_trial_opens_at_the_first_jsr_which_is_no_work_unit()
     {
         _bus.Cycles(Jsr(at: 0x8000, s: 0xFF));

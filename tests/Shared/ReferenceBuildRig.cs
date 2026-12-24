@@ -91,11 +91,27 @@ internal sealed class ReferenceBuildRig : IDisposable
 
     /// <summary>
     /// Whether the build's program ran as the rig warmed up: <em>Assembly</em>'s completed a Rotation trial, and <em>RAM
-    /// for the stack</em>'s one of its subroutines, which only come back from the RAM.
+    /// for the stack</em>'s is in the <c>jmp</c> it ends on, past all its subroutines, which only come back from the RAM.
+    /// No validation can tell the latter at 1 MHz, where the Arduino misses most cycles: the rig reads the address of the
+    /// last one it logged, after one more slice.
     /// </summary>
     public bool RanItsProgram => _build == Assembly
         ? Career.RecordsOf("core.assembly").ContainsKey(new RecordId("core.rotation", "work-units-per-second"))
-        : Career.RecordsOf("core.ram-for-stack").ContainsKey(new RecordId("core.subroutines", "work-units-per-second"));
+        : LastAddressLogged() is >= ClosingJump and < ClosingJump + 3;
+
+    /// <summary>Where <em>RAM for the stack</em>'s program ends, on <c>loop: jmp loop</c>, three bytes.</summary>
+    private const int ClosingJump = 0x8067;
+
+    private int LastAddressLogged()
+    {
+        var snapshot = Slice(snapshot: true)!;
+        var arduino = snapshot.Topology.Parts.Single(part => part.Part.PartId == "core.arduino-mega");
+        var layout = arduino.Data.Reading!;
+        var reading = snapshot.Readings.Slice(arduino.ReadingOffset, layout.Size);
+        var count = (long)reading[layout.Offset("count")];
+        var address = layout.Fields.Single(field => field.Id == "address");
+        return count > 0 ? (int)reading[layout.Offset("address") + (int)((count - 1) % address.Length)] : -1;
+    }
 
     /// <summary>
     /// One slice as the logic thread runs it: 4 ms of simulated time, <see cref="CyclesPerSlice"/> cycles of the CPU, a

@@ -14,6 +14,16 @@ public sealed class StackJudgeTests
     private readonly ArduinoBus _bus = new(new StackJudge());
 
     [Fact]
+    public void Cycles_the_sketch_missed_while_reading_break_the_trial_and_drop_the_call_waiting()
+    {
+        _bus.Cycles(Jsr(at: 0x8000, s: 0xFF));
+        _bus.Miss(99);
+        _bus.Cycles(Rts(at: 0x9000, s: 0xFD));
+
+        Assert.Equal(["start", "unit", "break core.stack.gap.too-fast 0 99"], _bus.Said);
+    }
+
+    [Fact]
     public void A_jsr_writing_at_01FF_and_01FE_opens_the_trial_with_its_first_work_unit()
     {
         _bus.Cycles(Jsr(at: 0x8000, s: 0xFF));

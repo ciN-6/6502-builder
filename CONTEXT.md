@@ -184,7 +184,7 @@ What turns an assembly source into the bytes a chip holds, for one processor: th
 _Avoid_: Compiler, assembler engine, toolchain
 
 **Console**:
-Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when it missed some because the instrument wrote faster than it read. Nothing in it is kept.
+Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging the bus cycles it reads or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when some are missing: the instrument missed them, too slow for the clock, or wrote faster than the Console read. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log
 
 **Calculator**:
@@ -232,7 +232,7 @@ One of the two leads that come with an oscilloscope, bought and removed with it.
 _Avoid_: Sensor, clip, ground lead
 
 **Reading**:
-What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
+What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read and how many it has missed, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
 _Avoid_: Measurement, sample, log
 
 **LCD**:
@@ -256,7 +256,7 @@ The bit of an LCD's status, read with RS low and R/W high, that is 1 while the c
 _Avoid_: Ready bit
 
 **Sketch**:
-The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins. Later the player writes their own in the editor.
+The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins, and misses the edges that come while it reads. Later the player writes their own in the editor.
 _Avoid_: Firmware, script, program
 
 **Programmer**:
