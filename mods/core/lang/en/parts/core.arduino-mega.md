@@ -26,4 +26,4 @@ One of its [GND](pin:core.arduino-mega/74) pins must go to the ground rail of yo
 nothing to measure your levels against: every line it reads is noise, though the clock still arrives. A line you did not
 wire reads noise too.
 
-The other pins are drawn, but do nothing in this version.
+The other pins do nothing with this sketch.

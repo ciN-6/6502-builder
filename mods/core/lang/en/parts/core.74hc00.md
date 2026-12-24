@@ -40,4 +40,4 @@ Wire both inputs of a gate to the same signal: the output is its opposite. A15 i
 - The outputs are strong: they drive the line high or low, they do not let go.
 - The inputs switch around half the supply: below about 1.35 V a line reads low, above about 3.15 V it reads high at
   5 V. A signal between the two is noise for the gate.
-- It answers in about 10 ns. The game gives the gates no delay.
+- It answers in about 10 ns.

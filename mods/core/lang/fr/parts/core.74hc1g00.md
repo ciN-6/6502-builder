@@ -38,4 +38,4 @@ Reliez les deux entrées au même signal : la sortie en est l'opposé. A15 sur [
 - La sortie est forte : elle impose la ligne au haut ou au bas, elle ne la lâche pas.
 - Les entrées basculent vers la moitié de l'alimentation : sous environ 1,35 V une ligne se lit basse, au-dessus
   d'environ 3,15 V elle se lit haute sous 5 V. Un signal entre les deux est du bruit pour la porte.
-- Elle répond en une dizaine de ns. Le jeu ne donne aucun délai à la porte.
+- Elle répond en une dizaine de ns.

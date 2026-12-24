@@ -90,9 +90,9 @@ CGRAM holds 8 characters of 8 rows each, 5 dots a row (bits 4 to 0, bit 4 the le
 bits only. Write the character code `$00` to `$07` to DDRAM to show it. When the display comes up, CGRAM holds noise, not
 zeros: draw your characters before you use them.
 
-The character ROM holds the printable ASCII block `$20` to `$7F`, with the yen sign at `$5C` and arrows at `$7E` and `$7F`.
-The block from `$A0` (katakana, Greek letters and symbols of the real chip) is not drawn in this version: those codes show as
-a blank cell.
+The character ROM holds the printable ASCII block `$20` to `$7F`, with the yen sign at `$5C` and arrows at `$7E` and
+`$7F`. The block from `$A0` (katakana, Greek letters and symbols) is empty on this module: those codes show as a blank
+cell.
 
 ## Contrast
 

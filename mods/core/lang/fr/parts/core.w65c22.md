@@ -42,8 +42,8 @@ Avec le VIA en `$6000`, un registre est à `$6000` plus son numéro :
 | 14 | `$600E` | IER | Autorisation des interruptions |
 | 15 | `$600F` | ORA / IRA | Port A sans poignée de main |
 
-Dans cette version du jeu, les quatre registres de ports fonctionnent : ORB, ORA, DDRB et DDRA. Les autres lisent `$00`
-et ignorent ce que vous écrivez ; ils arrivent avec les techs qui en ont besoin.
+Dans ce montage, seuls les quatre registres de ports fonctionnent : ORB, ORA, DDRB et DDRA. Les autres lisent `$00` et
+ignorent ce que vous écrivez ; ils arrivent avec les techs qui en ont besoin.
 
 ## Les ports
 
@@ -58,10 +58,9 @@ Un reset vide tous les DDR : toutes les lignes démarrent en entrée. Pour allum
 
 ## Interruptions et lignes de contrôle
 
-[CA1](pin:core.w65c22/40), [CA2](pin:core.w65c22/39), [CB1](pin:core.w65c22/18) et [CB2](pin:core.w65c22/19) sont
-les lignes de contrôle. [IRQB](pin:core.w65c22/21) est la demande d'interruption, à drain ouvert : reliez-la à l'IRQB du
-processeur avec un rappel au haut. Ces lignes viennent avec les techs d'interruptions : ici, elles sont dessinées et pas
-encore simulées.
+[CA1](pin:core.w65c22/40), [CA2](pin:core.w65c22/39), [CB1](pin:core.w65c22/18) et [CB2](pin:core.w65c22/19) sont les
+lignes de contrôle. [IRQB](pin:core.w65c22/21) est la demande d'interruption, à drain ouvert : reliez-la à l'IRQB du
+processeur avec un rappel au haut. Ces lignes viennent avec les techs d'interruptions : d'ici là, elles ne font rien.
 
 ## Le bus de données quand personne ne le pilote
 

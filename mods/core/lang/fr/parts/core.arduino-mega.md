@@ -27,4 +27,4 @@ Une de ses broches [GND](pin:core.arduino-mega/74) doit aller au rail de masse d
 rien pour mesurer vos niveaux : chaque ligne qu'il lit est du bruit, bien que l'horloge arrive toujours. Une ligne que
 vous n'avez pas reliée lit du bruit aussi.
 
-Les autres broches sont dessinées, mais ne font rien dans cette version.
+Les autres broches ne servent à rien avec ce programme.
