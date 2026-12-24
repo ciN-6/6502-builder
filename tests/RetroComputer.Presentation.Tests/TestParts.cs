@@ -51,6 +51,7 @@ internal static class TestParts
         registry.Register(ClockModule.Data, () => new ClockModule());
         registry.Register(ArduinoMega.Data, () => new ArduinoMega());
         registry.Register(Potentiometer.Data);
+        registry.Register(Oscilloscope.Data, () => new Oscilloscope());
         return registry;
     }
 

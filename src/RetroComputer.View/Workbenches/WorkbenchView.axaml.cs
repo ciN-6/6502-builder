@@ -36,6 +36,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
     /// <summary>Whether an end of a cable is held by one of its plugs.</summary>
     private bool _endHeld;
+
+    /// <summary>Whether an end of a probe is held.</summary>
+    private bool _probeHeld;
     private bool _dragged;
 
     /// <summary>Whether Alt is held, which turns the Net trace on while the pointer is over the workbench.</summary>
@@ -222,6 +225,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             case nameof(WorkbenchViewModel.Preview):
                 Preview.Preview = _workbench!.Preview;
                 break;
+            case nameof(WorkbenchViewModel.ProbeInHand):
+                Effects.ProbeInHand = _workbench!.ProbeInHand;
+                Effects.InvalidateVisual();
+                break;
             case nameof(WorkbenchViewModel.Renaming):
                 ShowRenameBox();
                 break;
@@ -288,10 +295,11 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
         {
             _panningFrom = at;
         }
-        else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
+        else if (point.Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd || workbench.IsMovingProbe))
         {
             // A part being moved stays where it was, a wire being bent or whose end is being moved as it was.
             workbench.CancelEnd();
+            workbench.CancelProbe();
             workbench.CancelMove();
             workbench.CancelBend();
             EndGesture();
@@ -343,10 +351,12 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             var onWorkbench = workbench.ToWorkbench(at.X, at.Y);
             // A press on a wire's end takes it (on a pin, only the wire selected's); on the wire selected, it bends it, before the holes under it; on a
             // part's body, it grabs the part to move it; on a hole or a free pin, it draws a wire.
-            _endHeld = workbench.GrabEnd(onWorkbench);
-            _bending = !_endHeld && workbench.GrabWire(onWorkbench);
-            _partHeld = !_endHeld && !_bending && workbench.GrabPart(onWorkbench);
-            _wireFrom = _endHeld || _partHeld || _bending ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
+            // A probe's end first: it rests on its instrument's body, and its lead is drawn over the wires.
+            _probeHeld = workbench.GrabProbe(onWorkbench);
+            _endHeld = !_probeHeld && workbench.GrabEnd(onWorkbench);
+            _bending = !_probeHeld && !_endHeld && workbench.GrabWire(onWorkbench);
+            _partHeld = !_probeHeld && !_endHeld && !_bending && workbench.GrabPart(onWorkbench);
+            _wireFrom = _probeHeld || _endHeld || _partHeld || _bending ? null : workbench.Layout.ConnectionAt(onWorkbench)?.At;
         }
         else
         {
@@ -395,9 +405,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
 
         // A button pressed while another is held comes as a move, not as a press: a right click, with or without Shift,
         // cancels the move or the bend in progress there too, and opens no menu.
-        if (e.GetCurrentPoint(Viewport).Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
+        if (e.GetCurrentPoint(Viewport).Properties.IsRightButtonPressed && (workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd || workbench.IsMovingProbe))
         {
             workbench.CancelEnd();
+            workbench.CancelProbe();
             workbench.CancelMove();
             workbench.CancelBend();
             EndGesture();
@@ -447,6 +458,8 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             workbench.DragBendTo(onWorkbench);
         if (_dragged && _endHeld)
             workbench.DragEndTo(onWorkbench);
+        if (_dragged && _probeHeld)
+            workbench.DragProbeTo(onWorkbench);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -470,6 +483,9 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
                 DropPartHeld(workbench, e, at);
             else if (_dragged && _bending)
                 workbench.DropBend();
+            else if (_probeHeld)
+                // Dragged or not: an end only clicked selects its instrument.
+                workbench.DropProbe(workbench.ToWorkbench(at.X, at.Y));
             else if (!_dragged && _secondPress && !workbench.IsMovingCableEnd && workbench.DoubleClickAt(workbench.ToWorkbench(at.X, at.Y)))
             {
                 // A double click on the wire selected adds a Corner or turns a Bend into one and back, and selects nothing else.
@@ -642,7 +658,7 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
     /// <returns>Whether there was one.</returns>
     public bool CancelGesture()
     {
-        if (_workbench is not { } workbench || !(_pressed || _placing || workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd))
+        if (_workbench is not { } workbench || !(_pressed || _placing || workbench.IsMoving || workbench.IsBending || workbench.IsMovingEnd || workbench.IsMovingProbe))
             return false;
         workbench.Cancel();
         EndGesture();
@@ -667,7 +683,10 @@ public sealed partial class WorkbenchView : UserControl, IFrameTarget
             _workbench?.CancelBend();
         if (_endHeld)
             _workbench?.CancelEnd();
+        if (_probeHeld)
+            _workbench?.CancelProbe();
         _endHeld = false;
+        _probeHeld = false;
         _partHeld = false;
         _bending = false;
         Effects.WireInProgress = null;

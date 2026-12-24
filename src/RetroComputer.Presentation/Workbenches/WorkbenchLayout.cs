@@ -137,7 +137,7 @@ public sealed class WorkbenchLayout
         {
             for (var pin = 1; pin <= part.Pins.Count; pin++)
             {
-                if (part.IsPlanted(pin) || !part.Part.Data.HasLeg(pin))
+                if (part.IsPlanted(pin) || !part.Part.Data.HasLeg(pin) || part.Part.Data.IsProbePin(pin))
                     continue;
                 var distance = SquaredDistance(part.Pins[pin - 1], point);
                 if (distance <= best)
@@ -433,6 +433,9 @@ public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyLis
     public Orientation Orientation => Part.Part.Orientation;
 
     public bool IsPlanted(int pin) => Planted[pin - 1];
+
+    /// <summary>Where a pin is while planted in no hole: a probe's end rests there.</summary>
+    public PaintPoint RestOf(int pin) => Origin + Orientation.Rotate(PackageGeometry.PinOffsets(Part.Data)[pin - 1]);
 }
 
 /// <summary>A wire of the build and the path it follows on the workbench, end to end.</summary>

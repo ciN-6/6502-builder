@@ -216,6 +216,6 @@ public sealed class OscilloscopeDrawing : IPartDrawing
             path.LineTo(new PaintPoint(x, second));
             last = second;
         }
-        painter.Path(path!.Build(), null, new PaintStroke(colour, 10));
+        painter.Path(path!.Build(), null, new PaintStroke(colour, 14));
     }
 }
