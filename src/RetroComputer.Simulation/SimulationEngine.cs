@@ -69,6 +69,10 @@ public sealed class SimulationEngine
     /// <summary>The chips whose ground jumped, waiting for their pulses, a spare to swap with, and those the probes are to hear of.</summary>
     private PartSlot[] _struck = [];
     private PartSlot[] _striking = [];
+    private Ringing[] _ringings = [];
+    private Ringing[] _rung = [];
+    private int[] _ringingStart = [];
+    private int _rungCount;
     private PartSlot[] _bounced = [];
     private int _struckCount;
     private int _bouncedCount;
@@ -278,6 +282,7 @@ public sealed class SimulationEngine
             slot.RestartVisualSums();
         _probes = ProbesOf(circuit, compiled, slots);
         FindBounces(circuit, compiled, slots);
+        FindRingings(compiled, slots);
 
         foreach (var (slot, seen, volts) in seenBefore)
         {
@@ -643,7 +648,7 @@ public sealed class SimulationEngine
     private void Settle()
     {
         SettleNets();
-        if (_struckCount > 0)
+        if (_struckCount > 0 || _rungCount > 0)
             Strike();
         FollowCurrents();
         FollowSupplies();
@@ -654,9 +659,9 @@ public sealed class SimulationEngine
             TellBounces();
     }
 
-    // ---- Ground bounce. ----
+    // ---- False pulses: ringing and ground bounce. ----
 
-    /// <summary>How many times in a row pulses may make other chips bounce before the engine stops handing them out.</summary>
+    /// <summary>How many times in a row pulses may bring on other pulses before the engine stops handing them out.</summary>
     private const int MaxStrikePasses = 8;
 
     /// <summary>
@@ -753,20 +758,82 @@ public sealed class SimulationEngine
     }
 
     /// <summary>
-    /// Hands the false pulses of the grounds that jumped to the edge pins their chips hold low, then settles what follows,
-    /// which may make other grounds jump.
+    /// Works out where an edge rings (ADR-0002): each pair of an output that declares its edges and an edge pin on its net
+    /// that the wires between them make fall back, after the rise, under what that pin surely reads as 1. Computed once, from
+    /// the way by wires from the one to the other: a branch off the way counts for nothing.
+    /// </summary>
+    private void FindRingings(CompiledCircuit compiled, PartSlot[] slots)
+    {
+        var ringings = new List<Ringing>();
+        _ringingStart = new int[compiled.NetCount + 1];
+        for (var net = 0; net < compiled.NetCount; net++)
+        {
+            _ringingStart[net] = ringings.Count;
+            var (start, end) = (compiled.NetPinStart[net], compiled.NetPinStart[net + 1]);
+            for (var d = start; d < end; d++)
+            {
+                var driver = slots[compiled.NetPinPart[d]];
+                var output = driver.Data.Pins[compiled.NetPinIndex[d]];
+                // A perfect output never rings.
+                if (output.EdgeNanoseconds <= 0 || output.OutputOhms <= 0) continue;
+
+                for (var r = start; r < end; r++)
+                {
+                    var receiver = slots[compiled.NetPinPart[r]];
+                    var input = receiver.Data.Pins[compiled.NetPinIndex[r]];
+                    if (r == d || receiver.Chip is null || input.Edge is not { } thresholds) continue;
+
+                    var mils = compiled.PathMils(CircuitPoint.AtPin(driver.Id, output.Number), CircuitPoint.AtPin(receiver.Id, input.Number));
+                    var shape = new EdgeShape(output.EdgeNanoseconds, output.OutputOhms, mils);
+                    if (AnalogNets.NominalVolts(NetValue.Strong1) * shape.LowestAfterPeak() < thresholds.HighVolts)
+                        ringings.Add(new Ringing(driver, compiled.NetPinIndex[d], receiver, input.Number));
+                }
+            }
+        }
+        _ringingStart[compiled.NetCount] = ringings.Count;
+        _ringings = [.. ringings];
+        _rung = new Ringing[_ringings.Length];
+        _rungCount = 0;
+    }
+
+    /// <summary>A net went from low to high: queues the pins it rings at, if the output that rings there is what raised it.</summary>
+    private void Ring(int net)
+    {
+        for (var i = _ringingStart[net]; i < _ringingStart[net + 1]; i++)
+        {
+            var ringing = _ringings[i];
+            if (ringing.Queued || ringing.Driver.Drives[ringing.DriverPin] != NetValue.Strong1) continue;
+            ringing.Queued = true;
+            _rung[_rungCount++] = ringing;
+        }
+    }
+
+    /// <summary>
+    /// Hands the false pulses of the edges that rang to the pins they ring at, and of the grounds that jumped to the edge pins
+    /// their chips hold low, then settles what follows, which may make other edges ring and other grounds jump. A pin hears
+    /// of the edge itself first. Allocates nothing.
     /// </summary>
     private void Strike()
     {
-        for (var pass = 0; pass < MaxStrikePasses && _struckCount > 0; pass++)
+        for (var pass = 0; pass < MaxStrikePasses && (_struckCount > 0 || _rungCount > 0); pass++)
         {
+            // The grounds that jumped up to here: those the pulses of this pass make jump wait for the nets to settle.
             (_struck, _striking) = (_striking, _struck);
             var count = _struckCount;
             _struckCount = 0;
             for (var i = 0; i < count; i++)
+                _striking[i].Struck = false;
+
+            for (var i = 0; i < _rungCount; i++)
+            {
+                var ringing = _rung[i];
+                ringing.Queued = false;
+                Pulse(ringing.Receiver, ringing.ReceiverPin);
+            }
+            _rungCount = 0;
+            for (var i = 0; i < count; i++)
             {
                 var chip = _striking[i];
-                chip.Struck = false;
                 if (!chip.Bounced)
                 {
                     chip.Bounced = true;
@@ -776,21 +843,45 @@ public sealed class SimulationEngine
 
                 foreach (var (net, receiver, pin) in chip.Victims)
                 {
-                    if (!receiver.IsOn || receiver.WholeBurnt || LowOutput(chip, net) < 0) continue;
-                    _calling = receiver;
-                    receiver.Chip!.OnFalsePulse(receiver, pin);
-                    receiver.Observer?.Observe(receiver);
-                    _calling = null;
-                    CountRises(receiver);
+                    if (LowOutput(chip, net) >= 0)
+                        Pulse(receiver, pin);
                 }
             }
             SettleNets();
         }
 
         // Past the last pass, what still waits is dropped.
+        DropStrikes();
+    }
+
+    private void Pulse(PartSlot receiver, int pin)
+    {
+        if (!receiver.IsOn || receiver.WholeBurnt) return;
+        _calling = receiver;
+        receiver.Chip!.OnFalsePulse(receiver, pin);
+        receiver.Observer?.Observe(receiver);
+        _calling = null;
+        CountRises(receiver);
+    }
+
+    private void DropStrikes()
+    {
         for (var i = 0; i < _struckCount; i++)
             _struck[i].Struck = false;
         _struckCount = 0;
+        for (var i = 0; i < _rungCount; i++)
+            _rung[i].Queued = false;
+        _rungCount = 0;
+    }
+
+    /// <summary>An output and an edge pin of its net that its edges ring at, by the pin's index on the one and number on the other.</summary>
+    private sealed class Ringing(PartSlot driver, int driverPin, PartSlot receiver, int receiverPin)
+    {
+        public PartSlot Driver { get; } = driver;
+        public int DriverPin { get; } = driverPin;
+        public PartSlot Receiver { get; } = receiver;
+        public int ReceiverPin { get; } = receiverPin;
+        public bool Queued { get; set; }
     }
 
     /// <summary>The index of the pin by which a chip holds a net at 0 now, or −1 if it does not.</summary>
@@ -1328,7 +1419,7 @@ public sealed class SimulationEngine
         _calling = null;
         Fault = new PartFault(part.Data.ModId, part.Data.Id, part.Id, exception);
         Report(new SimulationReport(SimulationReportKind.PartException, Now, part.Id, 0, Fault));
-        _struckCount = 0;
+        DropStrikes();
         _bouncedCount = 0;
         while (_settleCount > 0)
             DequeueToSettle().QueuedToSettle = false;
@@ -1384,6 +1475,8 @@ public sealed class SimulationEngine
                 SetNetVolts(net, WorkedOutVolts(_analog, net, value));
             if (value == _netValues[net]) continue;
 
+            if (value.IsHigh() && _netValues[net].IsLow())
+                Ring(net);
             SetNetValue(net, value);
             _changedNets[_changedCount++] = net;
             for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
