@@ -5,20 +5,26 @@ using RetroComputer.Mods.Core.Cpu;
 namespace RetroComputer.Mods.Core;
 
 /// <summary>
-/// The ringing clock validation, <c>core.ringing-clock</c>: it sends nothing and reads, through the oscilloscope, a 1 MHz
-/// clock on the processor's PHI2 whose every high state dips below <see cref="ClockJudge.DipVolts"/>. A trial is
-/// <see cref="ClockJudge.Periods"/> periods; its metric is work units per simulated second.
+/// The two clock validations: they send nothing and read, through the oscilloscope, a 1 MHz clock on the processor's PHI2.
+/// A trial is <see cref="ClockJudge.Periods"/> periods; its metric is work units per simulated second. They differ in what
+/// each high state of the clock must do: dip below <see cref="ClockJudge.DipVolts"/>, or not.
 /// </summary>
-public sealed class RingingClockValidation : IValidation
+public abstract class ClockValidation : IValidation
 {
-    /// <summary>The id of the validation.</summary>
-    public const string ValidationId = "core.ringing-clock";
+    private readonly bool _rings;
+
+    private protected ClockValidation(string id, string nameKey, bool rings)
+    {
+        Id = id;
+        NameKey = nameKey;
+        _rings = rings;
+    }
 
     /// <inheritdoc/>
-    public string Id => ValidationId;
+    public string Id { get; }
 
     /// <inheritdoc/>
-    public string NameKey => "core.validation.ringing-clock";
+    public string NameKey { get; }
 
     /// <inheritdoc/>
     public string InterfacePart => Oscilloscope.Data.Id;
@@ -30,35 +36,27 @@ public sealed class RingingClockValidation : IValidation
     public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
 
     /// <inheritdoc/>
-    public IJudge CreateJudge() => new ClockJudge(rings: true);
+    public IJudge CreateJudge() => new ClockJudge(_rings);
 }
 
 /// <summary>
-/// The clean clock validation, <c>core.clean-clock</c>: the same as the <see cref="RingingClockValidation"/>, for a clock
-/// none of whose high states dips below <see cref="ClockJudge.DipVolts"/>.
+/// The ringing clock validation, <c>core.ringing-clock</c>: a <see cref="ClockValidation"/> for a clock whose every high
+/// state dips.
 /// </summary>
-public sealed class CleanClockValidation : IValidation
+public sealed class RingingClockValidation() : ClockValidation(ValidationId, "core.validation.ringing-clock", rings: true)
+{
+    /// <summary>The id of the validation.</summary>
+    public const string ValidationId = "core.ringing-clock";
+}
+
+/// <summary>
+/// The clean clock validation, <c>core.clean-clock</c>: a <see cref="ClockValidation"/> for a clock none of whose high
+/// states dips.
+/// </summary>
+public sealed class CleanClockValidation() : ClockValidation(ValidationId, "core.validation.clean-clock", rings: false)
 {
     /// <summary>The id of the validation.</summary>
     public const string ValidationId = "core.clean-clock";
-
-    /// <inheritdoc/>
-    public string Id => ValidationId;
-
-    /// <inheritdoc/>
-    public string NameKey => "core.validation.clean-clock";
-
-    /// <inheritdoc/>
-    public string InterfacePart => Oscilloscope.Data.Id;
-
-    /// <inheritdoc/>
-    public int TrialLength => ClockJudge.Periods;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<Metric> Metrics { get; } = [Metric.WorkUnitsPerSecond];
-
-    /// <inheritdoc/>
-    public IJudge CreateJudge() => new ClockJudge(rings: false);
 }
 
 /// <summary>
