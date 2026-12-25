@@ -109,11 +109,8 @@ public sealed class NopJudge : IJudge
 
         while (_cycles.TryNext(reading, out var cycle))
         {
-            if (cycle.Missed > 0)
-            {
-                context.Break(new Gap(TooFastGap, 0, cycle.Missed));
+            if (ArduinoCycles.BreakIfTooFast(context, cycle, TooFastGap))
                 _state = State.WaitingForReset;
-            }
             Cycle(context, cycle.Address, cycle.Data, cycle.IsRead);
         }
     }

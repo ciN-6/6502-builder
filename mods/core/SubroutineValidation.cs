@@ -100,9 +100,9 @@ public sealed class SubroutineJudge : IJudge
 
         while (_cycles.TryNext(reading, out var cycle))
         {
-            if (cycle.Missed > 0)
+            if (ArduinoCycles.BreakIfTooFast(context, cycle, TooFastGap))
             {
-                Break(context, new Gap(TooFastGap, 0, cycle.Missed));
+                _open = false;
                 Forget();
             }
             Cycle(context, cycle);

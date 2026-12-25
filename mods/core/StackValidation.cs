@@ -94,9 +94,8 @@ public sealed class StackJudge : IJudge
 
         while (_cycles.TryNext(reading, out var cycle))
         {
-            if (cycle.Missed > 0)
+            if (ArduinoCycles.BreakIfTooFast(context, cycle, TooFastGap))
             {
-                context.Break(new Gap(TooFastGap, 0, cycle.Missed));
                 _waiting = false;
                 _recognizer.Clear();
             }
