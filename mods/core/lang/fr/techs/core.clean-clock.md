@@ -11,9 +11,9 @@ remplit d'elle-même.
 
 ## Poser la sonde sur l'horloge
 
-1. La pointe de **CH1** doit aller dans la colonne de [PHI2](pin:core.w65c02s/37), sur la plaque du processeur. Si cette
-   colonne n'a plus de trou libre, faites-y de la place : glissez le bout du fil qui part de là vers la broche 2 de l'Arduino
-   jusqu'à un trou libre de la colonne de [PHI2](pin:core.w65c22/25) du 65C22. C'est le même signal.
+1. La pointe de **CH1** doit aller dans la strip de [PHI2](pin:core.w65c02s/37), sur la plaque du processeur. Si cette
+   strip n'a plus de trou libre, faites-y de la place : glissez le bout du fil qui part de là vers la broche 2 de l'Arduino
+   jusqu'à un trou libre de la strip de [PHI2](pin:core.w65c22/25) du 65C22. C'est le même signal.
 2. Glissez la pointe de **CH1** dans le trou libéré, et sa masse sur le rail **−** juste au-dessus, à quelques trous. À plus
    de 2 cm de la pointe, la masse déforme la mesure et aucune des deux Validations ne la lit.
 
@@ -36,7 +36,7 @@ réglée sur le module.
 ```
 
 6. Reliez [VCC](pin:core.crystal-oscillator-1mhz/14) à un rail **+**, [GND](pin:core.crystal-oscillator-1mhz/7) à un rail
-   **−**, et [OUT](pin:core.crystal-oscillator-1mhz/8) au trou que le fil du module a laissé dans la colonne de PHI2. Ce fil
+   **−**, et [OUT](pin:core.crystal-oscillator-1mhz/8) au trou que le fil du module a laissé dans la strip de PHI2. Ce fil
    d'horloge doit être court : droit, et de moins de 10 cm.
 
 ## Mesurer à 1 MHz

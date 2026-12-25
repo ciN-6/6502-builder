@@ -70,7 +70,7 @@ l'effacement est aussi lent, et chaque envoi attend autant que lui.
 
 ## Regarder E
 
-6. Glissez la pointe de **CH1** de l'[oscilloscope](part:core.oscilloscope) dans un trou libre de la colonne de
+6. Glissez la pointe de **CH1** de l'[oscilloscope](part:core.oscilloscope) dans un trou libre de la strip de
    [PA7](pin:core.w65c22/9), dont le fil va à E, et sa masse sur le rail **−** juste en dessous, à quelques trous.
 7. Sur la façade de l'oscilloscope ou dans son onglet, réglez la base de temps sur 5 ms par division, CH1 sur 2 V par
    division, la source du déclenchement sur CH1 et son mode sur **Monocoup**. Laissez le front sur **Montant**.

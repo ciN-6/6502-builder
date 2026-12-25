@@ -69,7 +69,7 @@ that slow, and every send waits as long as it does.
 
 ## Look at E
 
-6. Drag the tip of **CH1** of the [oscilloscope](part:core.oscilloscope) to a free hole in the column of
+6. Drag the tip of **CH1** of the [oscilloscope](part:core.oscilloscope) to a free hole in the strip of
    [PA7](pin:core.w65c22/9), whose wire goes to E, and its ground to the **−** rail just below, a few holes away.
 7. On the front of the oscilloscope or in its tab, set the time base to 5 ms a division, CH1 to 2 V a division, the
    trigger's source to CH1 and its mode to **Single**. Leave the slope on **Rising**.

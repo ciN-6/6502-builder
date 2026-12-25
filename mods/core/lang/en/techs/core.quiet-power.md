@@ -9,9 +9,9 @@ Both are now on sale. The clock module and the rest of the build stay as they ar
 ## Set up the oscilloscope
 
 1. Switch the workbench off. Buy the oscilloscope and put it beside the breadboards.
-2. Drag the tip of **CH1** to a free hole in the column of [PA7](pin:core.w65c22/9), whose wire goes to
+2. Drag the tip of **CH1** to a free hole in the strip of [PA7](pin:core.w65c22/9), whose wire goes to
    [E](pin:core.lcd-8x2/6) of the LCD. Drag its ground to the **−** rail just below, a few holes away.
-3. Drag the tip of **CH2** to a free hole in the column of [PB7](pin:core.w65c22/17), and its ground to the **−** rail
+3. Drag the tip of **CH2** to a free hole in the strip of [PB7](pin:core.w65c22/17), and its ground to the **−** rail
    too, close by. A ground more than 2 cm from its tip draws ripple your build does not have.
 
 E is what you want to watch. PB7 tells the oscilloscope when to look: every character of `Hello` leaves it at 0, and the
