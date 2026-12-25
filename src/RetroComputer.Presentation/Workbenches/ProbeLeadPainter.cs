@@ -9,15 +9,7 @@ namespace RetroComputer.Presentation.Workbenches;
 /// </summary>
 public static class ProbeLeadPainter
 {
-    private static readonly PaintColor[] Colours =
-    [
-        new(0xF2, 0xD0, 0x3C), new(0x4C, 0xC8, 0xF0), new(0xE8, 0x6A, 0xC8), new(0x6C, 0xD8, 0x6C),
-    ];
-
     private static readonly PaintColor Ground = new(0x20, 0x22, 0x26);
-
-    /// <summary>The colour of the probe at this index among its instrument's.</summary>
-    public static PaintColor ColourOf(int probe) => Colours[probe % Colours.Length];
 
     /// <summary>
     /// The leads of a part's planted ends; nothing for a part with no probe. Drawn before the instrument, so that each comes
@@ -59,8 +51,8 @@ public static class ProbeLeadPainter
     }
 
     private static void Cable(IPainter painter, PaintPoint from, PaintPoint to, int probe, bool isTip) =>
-        painter.Path(WireCurve.Through([from, to]).ToPath(), null, new PaintStroke(isTip ? ColourOf(probe) : Ground, isTip ? 26 : 20, RoundCaps: true));
+        painter.Path(WireCurve.Through([from, to]).ToPath(), null, new PaintStroke(isTip ? ProbeData.ColourOf(probe) : Ground, isTip ? 26 : 20, RoundCaps: true));
 
     private static void End(IPainter painter, PaintPoint at, int probe, bool isTip) =>
-        painter.Ellipse(at, 34, 34, isTip ? ColourOf(probe) : Ground, new PaintStroke(isTip ? Ground : ColourOf(probe), 10));
+        painter.Ellipse(at, 34, 34, isTip ? ProbeData.ColourOf(probe) : Ground, new PaintStroke(isTip ? Ground : ProbeData.ColourOf(probe), 10));
 }
