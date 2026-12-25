@@ -224,6 +224,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Potentiometer")]
     [InlineData("RetroComputer.Mods.Core.At28C256")]
     [InlineData("RetroComputer.Mods.Core.Programmer")]
+    [InlineData("RetroComputer.Mods.Core.Oscilloscope")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;

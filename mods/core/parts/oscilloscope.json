@@ -60,6 +60,8 @@
     {"id": "ch1-dip", "kind": "number", "length": 1},
     {"id": "ch1-span", "kind": "number", "length": 1},
     {"id": "ch1-grounded", "kind": "number", "length": 1},
+    {"id": "ch1-captured-dip", "kind": "number", "length": 1},
+    {"id": "ch1-captured-grounded", "kind": "number", "length": 1},
     {"id": "ch2-min", "kind": "number", "length": 500},
     {"id": "ch2-max", "kind": "number", "length": 500},
     {"id": "ch2-frequency", "kind": "number", "length": 1},
@@ -70,6 +72,8 @@
     {"id": "ch2-period", "kind": "number", "length": 1},
     {"id": "ch2-dip", "kind": "number", "length": 1},
     {"id": "ch2-span", "kind": "number", "length": 1},
-    {"id": "ch2-grounded", "kind": "number", "length": 1}
+    {"id": "ch2-grounded", "kind": "number", "length": 1},
+    {"id": "ch2-captured-dip", "kind": "number", "length": 1},
+    {"id": "ch2-captured-grounded", "kind": "number", "length": 1}
   ]
 }
