@@ -4,7 +4,7 @@ namespace RetroComputer.Presentation.Workbenches;
 
 /// <summary>
 /// The probes of an instrument, in thousandths of an inch on the workbench: for each, a lead from where its end rests on the
-/// instrument to the hole it is planted in, and a clip at each end. The tip is the probe's colour, the ground dark with a ring
+/// instrument to the hole it is planted in, and each of its two ends. The tip is the probe's colour, the ground dark with a ring
 /// of that colour, so that two probes are told apart.
 /// </summary>
 public static class ProbeLeadPainter
@@ -37,8 +37,8 @@ public static class ProbeLeadPainter
         }
     }
 
-    /// <summary>The clip of each end of a part's probes, in its hole or resting on the instrument: over everything.</summary>
-    public static void Clips(IPainter painter, LaidPart part)
+    /// <summary>Each end of a part's probes, in its hole or resting on the instrument: over everything.</summary>
+    public static void Ends(IPainter painter, LaidPart part)
     {
         var probes = part.Part.Data.Probes;
         for (var probe = 0; probe < probes.Count; probe++)
@@ -46,21 +46,21 @@ public static class ProbeLeadPainter
             foreach (var isTip in (ReadOnlySpan<bool>)[false, true])
             {
                 var pin = isTip ? probes[probe].TipPin : probes[probe].GroundPin;
-                Clip(painter, part.Pins[pin - 1], probe, isTip);
+                End(painter, part.Pins[pin - 1], probe, isTip);
             }
         }
     }
 
-    /// <summary>One lead, from the instrument to where its end is, with its clip.</summary>
+    /// <summary>One lead, from the instrument to where its end is, with its end.</summary>
     public static void Lead(IPainter painter, PaintPoint from, PaintPoint to, int probe, bool isTip)
     {
         Cable(painter, from, to, probe, isTip);
-        Clip(painter, to, probe, isTip);
+        End(painter, to, probe, isTip);
     }
 
     private static void Cable(IPainter painter, PaintPoint from, PaintPoint to, int probe, bool isTip) =>
         painter.Path(WireCurve.Through([from, to]).ToPath(), null, new PaintStroke(isTip ? ColourOf(probe) : Ground, isTip ? 26 : 20, RoundCaps: true));
 
-    private static void Clip(IPainter painter, PaintPoint at, int probe, bool isTip) =>
+    private static void End(IPainter painter, PaintPoint at, int probe, bool isTip) =>
         painter.Ellipse(at, 34, 34, isTip ? ColourOf(probe) : Ground, new PaintStroke(isTip ? Ground : ColourOf(probe), 10));
 }
