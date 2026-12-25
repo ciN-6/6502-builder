@@ -1063,8 +1063,7 @@ public sealed class SimulationEngine
         }
         if (!tipPlanted || !groundPlanted) return -1;
         if (part.PinPlaces is not { } places) return 0;
-        var (a, b) = (places[tip - 1], places[ground - 1]);
-        return Math.Sqrt((double)(a.XMils - b.XMils) * (a.XMils - b.XMils) + (double)(a.YMils - b.YMils) * (a.YMils - b.YMils));
+        return Distance(places[tip - 1], places[ground - 1]);
     }
 
     /// <summary>
