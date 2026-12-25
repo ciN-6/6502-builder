@@ -16,6 +16,8 @@ namespace RetroComputer.Integration.Tests;
 /// The clock module, too slow to run many cycles, gives its place to a 1 MHz square wave. The run: the reset held 20 µs,
 /// then 2 ms looked at every half period, then 80 ms looked at every 4 ms, a wire taken out and put back halfway, which
 /// recompiles the build, and the reset pressed again after it.
+/// The four builds with an oscilloscope took new values when its reading got the dip and grounding held with a capture
+/// (ticket #421): with that part's reading left out, the fingerprints were the same before and after.
 /// </remarks>
 public sealed class ReferenceBuildFingerprintTests
 {
@@ -25,18 +27,18 @@ public sealed class ReferenceBuildFingerprintTests
     public static TheoryData<string, ulong> Builds => new()
     {
         { "assembly", 0xE8FA40AC655042E7UL },
-        { "clean-clock", 0x0663010F05F426B5UL },
+        { "clean-clock", 0x03CAC29B8DA5AB65UL },
         { "hard-wired-nop", 0x8EB00B8B01D6D6CBUL },
         { "hello-one-line", 0xD8645C87F0CFAD33UL },
         { "hello-two-lines", 0x1B6FA3DAB1309AC7UL },
-        { "message-in-memory", 0x5E3F9C084BB836DBUL },
-        { "quiet-power", 0x3C17D33A323D1A96UL },
+        { "message-in-memory", 0xCD270E39F9A23134UL },
+        { "quiet-power", 0x68EBC50D202F7B7EUL },
         { "ram-for-stack", 0x4D912CCE1F31EF02UL },
         { "ram-for-stack-74hc00", 0xF070B6B8C7A960ABUL },
         { "rom-full-of-instructions", 0x93CA5E160B00BAE6UL },
         { "rom-full-of-instructions-1g00", 0xA0089351F4C4B318UL },
         { "subroutines-and-stack", 0xCCA8F6C1646B2F40UL },
-        { "waiting-on-lcd", 0x721BF13763B57D15UL },
+        { "waiting-on-lcd", 0x920E2E23D1C4C44AUL },
     };
 
     [Fact]
