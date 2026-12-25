@@ -63,8 +63,8 @@ public sealed class ReferenceBuildRigTests
         }
 
         var last = probed.Slice(snapshot: true)!;
-        var scope = last.Topology.Parts.Single(part => part.Part.Id == ReferenceBuildRig.ScopeId);
-        double Read(string field) => last.Readings[scope.ReadingOffset + Oscilloscope.Reading.Offset(field)];
+        var oscilloscope = last.Topology.Parts.Single(part => part.Part.Id == ReferenceBuildRig.OscilloscopeId);
+        double Read(string field) => last.Readings[oscilloscope.ReadingOffset + Oscilloscope.Reading.Offset(field)];
         Assert.True(Read("capture") > 0);
         Assert.Equal(1_000_000, Read("ch1-frequency"), 1.0);
         Assert.Equal((1.0, 1.0), (Read("ch1-grounded"), Read("ch2-grounded")));

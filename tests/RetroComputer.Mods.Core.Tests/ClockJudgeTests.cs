@@ -170,7 +170,7 @@ public sealed class ClockJudgeTests
     private sealed class Bed : IJudgeContext
     {
         private readonly PartTestBench _bench = new(1);
-        private readonly BenchPart _scope;
+        private readonly BenchPart _oscilloscope;
         private readonly IJudge _judge;
         private readonly int _length;
         private readonly string _probe;
@@ -181,13 +181,13 @@ public sealed class ClockJudgeTests
             int onClock = Oscilloscope.Tip1, string probe = "ch1")
         {
             (OnClock, _probe, _length) = (onClock, probe, validation.TrialLength);
-            _scope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
+            _oscilloscope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
             var (tip, earth) = (_bench.AddNet(), _bench.AddNet());
             var channel = probe == "ch1" ? 0 : 1;
-            _bench.Connect(_scope, Oscilloscope.Data.Probes[channel].TipPin, tip);
-            _bench.Connect(_scope, Oscilloscope.Data.Probes[channel].GroundPin, earth);
+            _bench.Connect(_oscilloscope, Oscilloscope.Data.Probes[channel].TipPin, tip);
+            _bench.Connect(_oscilloscope, Oscilloscope.Data.Probes[channel].GroundPin, earth);
             _bench.Drive(earth, ground);
-            _bench.SetProbe(_scope, probe, span, new EdgeShape(100, 0, 0));
+            _bench.SetProbe(_oscilloscope, probe, span, new EdgeShape(100, 0, 0));
             _judge = validation.CreateJudge();
             _judge.Begin(this);
         }
@@ -204,10 +204,10 @@ public sealed class ClockJudgeTests
         {
             for (var i = 0; i < periods; i++)
             {
-                _bench.Signal(_scope, _probe, new SignalEdge(_bench.Now, 0, 5, shape));
+                _bench.Signal(_oscilloscope, _probe, new SignalEdge(_bench.Now, 0, 5, shape));
                 _judge.Observe(this);
                 _bench.Advance(periodNanoseconds / 2);
-                _bench.Signal(_scope, _probe, new SignalEdge(_bench.Now, 5, 0, shape));
+                _bench.Signal(_oscilloscope, _probe, new SignalEdge(_bench.Now, 5, 0, shape));
                 _judge.Observe(this);
                 _bench.Advance(periodNanoseconds - periodNanoseconds / 2);
             }
@@ -225,7 +225,7 @@ public sealed class ClockJudgeTests
 
         public long Now => _bench.Now;
 
-        public ReadOnlySpan<double> Reading => _bench.Reading(_scope);
+        public ReadOnlySpan<double> Reading => _bench.Reading(_oscilloscope);
 
         public NetValue Read(int pin) => NetValue.Z;
 

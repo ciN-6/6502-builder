@@ -23,7 +23,7 @@ namespace RetroComputer.View.Tests;
 public sealed class GroundBounceViewTests : IDisposable
 {
     private const string CareerId = "hello-one-line";
-    private const int Board = 93, Via = 94, Clock = 4, ResetButton = 6, Rom = 90, Lcd = 600, ScopeId = 900, CapacitorId = 901;
+    private const int Board = 93, Via = 94, Clock = 4, ResetButton = 6, Rom = 90, Lcd = 600, OscilloscopeId = 900, CapacitorId = 901;
 
     private const string Program = """
         PORTB = $6000
@@ -101,8 +101,8 @@ public sealed class GroundBounceViewTests : IDisposable
         Render();
         Screenshots.Save(window, $"423-bench-{name}-capacitor.png");
 
-        var scope = workbench.Layout.Part(ScopeId)!;
-        var (x, y) = workbench.ToViewport(scope.Bounds.Centre);
+        var oscilloscope = workbench.Layout.Part(OscilloscopeId)!;
+        var (x, y) = workbench.ToViewport(oscilloscope.Bounds.Centre);
         workbench.ZoomAround(5, x, y);
         workbench.PanBy(0, -140);
         Render();
@@ -130,7 +130,7 @@ public sealed class GroundBounceViewTests : IDisposable
             Frames++;
             foreach (var part in snapshot.Topology.Parts)
             {
-                if (part.Part.Id != ScopeId) continue;
+                if (part.Part.Id != OscilloscopeId) continue;
                 Captures = snapshot.Readings[part.ReadingOffset + Oscilloscope.Reading.Offset("capture")];
                 Highest = snapshot.Readings[part.ReadingOffset + Oscilloscope.Reading.Offset("ch1-highest")];
             }
@@ -161,7 +161,7 @@ public sealed class GroundBounceViewTests : IDisposable
         // CH1 on E, which PA7 holds at 0 (column 18); CH2 on PB7 (column 26); each ground on the rail just below.
         parts.Add(new JsonObject
         {
-            ["id"] = ScopeId,
+            ["id"] = OscilloscopeId,
             ["part"] = Oscilloscope.Data.Id,
             ["grade"] = "100-mhz",
             ["shape"] = ShapeFingerprint.Of(Oscilloscope.Data, "100-mhz"),
@@ -174,7 +174,7 @@ public sealed class GroundBounceViewTests : IDisposable
             ("timebase", 3), ("ch1-scale", 1), ("ch2-scale", 2), ("trigger-source", 1), ("trigger-mode", Oscilloscope.Single),
             ("ch1-position", 50), ("ch2-position", 5), ("trigger-level", 70),
         })
-            controls.Add(new JsonObject { ["part"] = ScopeId, ["control"] = name, ["value"] = value });
+            controls.Add(new JsonObject { ["part"] = OscilloscopeId, ["control"] = name, ["value"] = value });
 
         if (capacitor)
         {

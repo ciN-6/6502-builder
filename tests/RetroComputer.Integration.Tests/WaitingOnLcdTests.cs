@@ -16,7 +16,7 @@ namespace RetroComputer.Integration.Tests;
 /// </summary>
 public sealed class WaitingOnLcdTests : IDisposable
 {
-    private const string TechId = "core.waiting-on-lcd", ScopePart = "core.oscilloscope";
+    private const string TechId = "core.waiting-on-lcd", OscilloscopePart = "core.oscilloscope";
     private const string Message = "Hello,\nworld!";
 
     /// <summary>A division of the oscilloscope's screen, in columns.</summary>
@@ -158,7 +158,7 @@ public sealed class WaitingOnLcdTests : IDisposable
     {
         var run = Run(WithNops(nops), armed: true, milliseconds: 100);
 
-        Assert.Equal(1e6 / microseconds, Scope(run.Snapshot, "ch1-frequency"), 0.01);
+        Assert.Equal(1e6 / microseconds, Measured(run.Snapshot, "ch1-frequency"), 0.01);
     }
 
     [Fact]
@@ -206,8 +206,8 @@ public sealed class WaitingOnLcdTests : IDisposable
         Snapshot snapshot = null!;
         for (var slice = 0; slice < milliseconds / 4; slice++)
         {
-            if (armed && slice == 9) loop.Send(new SetControl(2, Scope_, "arm", 1));
-            if (armed && slice == 10) loop.Send(new SetControl(3, Scope_, "arm", 0));
+            if (armed && slice == 9) loop.Send(new SetControl(2, OscilloscopeId, "arm", 1));
+            if (armed && slice == 10) loop.Send(new SetControl(3, OscilloscopeId, "arm", 0));
             if (slice == 11) loop.Send(new SetControl(4, Button, "press", 1));
             if (slice == 12) loop.Send(new SetControl(5, Button, "press", 0));
             snapshot = Slice(loop, clock);
@@ -225,7 +225,7 @@ public sealed class WaitingOnLcdTests : IDisposable
         return new Result(shown, events, career, snapshot);
     }
 
-    private const int Scope_ = ReferenceBuildRecipes.Scope;
+    private const int OscilloscopeId = ReferenceBuildRecipes.OscilloscopeId;
 
     private double Rate(Career career) =>
         career.RecordsOf(TechId)[new RecordId(Tech.SuccessConditions[0].ValidationKey, "work-units-per-second")];
@@ -237,10 +237,10 @@ public sealed class WaitingOnLcdTests : IDisposable
         return snapshot.Readings.Slice(part.ReadingOffset + registered.Data.Reading!.Offset(field), length).ToArray();
     }
 
-    private static double Scope(Snapshot snapshot, string field) => Reading(snapshot, Scope_, ScopePart, field, 1)[0];
+    private static double Measured(Snapshot snapshot, string field) => Reading(snapshot, OscilloscopeId, OscilloscopePart, field, 1)[0];
 
     /// <summary>The columns of CH1's capture where E went high.</summary>
     private static int[] High(Snapshot snapshot) =>
-        Reading(snapshot, Scope_, ScopePart, "ch1-max", Columns).Select((volts, column) => (volts, column))
+        Reading(snapshot, OscilloscopeId, OscilloscopePart, "ch1-max", Columns).Select((volts, column) => (volts, column))
             .Where(each => each.volts > 2.5).Select(each => each.column).ToArray();
 }

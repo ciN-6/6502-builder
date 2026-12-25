@@ -17,7 +17,7 @@ public sealed class OscilloscopeScreen : Control
     /// <summary>The room beside the plot for the 0 V marks on the left and the trigger's level on the right.</summary>
     private const double LeftMargin = 14, RightMargin = 20;
 
-    private OscilloscopeViewModel? _scope;
+    private OscilloscopeViewModel? _face;
 
     public OscilloscopeScreen()
     {
@@ -47,13 +47,13 @@ public sealed class OscilloscopeScreen : Control
         Follow(DataContext as OscilloscopeViewModel);
     }
 
-    private void Follow(OscilloscopeViewModel? scope)
+    private void Follow(OscilloscopeViewModel? face)
     {
-        if (_scope is not null)
-            _scope.Changed -= OnChanged;
-        _scope = scope;
-        if (_scope is not null)
-            _scope.Changed += OnChanged;
+        if (_face is not null)
+            _face.Changed -= OnChanged;
+        _face = face;
+        if (_face is not null)
+            _face.Changed += OnChanged;
         InvalidateVisual();
     }
 
@@ -62,10 +62,10 @@ public sealed class OscilloscopeScreen : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_scope is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (_face is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         var at = e.GetPosition(this) - Plot.TopLeft;
-        _scope.Press(at.X, at.Y, Plot.Width, Plot.Height);
+        _face.Press(at.X, at.Y, Plot.Width, Plot.Height);
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -73,26 +73,26 @@ public sealed class OscilloscopeScreen : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_scope is null || !ReferenceEquals(e.Pointer.Captured, this))
+        if (_face is null || !ReferenceEquals(e.Pointer.Captured, this))
             return;
         var at = e.GetPosition(this) - Plot.TopLeft;
-        _scope.Drag(at.X, at.Y, Plot.Width, Plot.Height);
+        _face.Drag(at.X, at.Y, Plot.Width, Plot.Height);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
         e.Pointer.Capture(null);
-        _scope?.Release();
+        _face?.Release();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
         // With Ctrl it is the panel's Zoom.
-        if (_scope is null || e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (_face is null || e.KeyModifiers.HasFlag(KeyModifiers.Control))
             return;
-        _scope.Wheel(e.Delta.Y);
+        _face.Wheel(e.Delta.Y);
         e.Handled = true;
     }
 
@@ -115,31 +115,31 @@ public sealed class OscilloscopeScreen : Control
             context.DrawLine(y == OscilloscopeScales.DivisionsUp / 2 ? axis : grid, new Point(plot.Left, at), new Point(plot.Right, at));
         }
 
-        if (_scope is not { PlacedId: not null } scope || plot.Width <= 0)
+        if (_face is not { PlacedId: not null } face || plot.Width <= 0)
             return;
 
         for (var channel = 1; channel >= 0; channel--)
         {
-            if (!scope.IsShown(channel))
+            if (!face.IsShown(channel))
                 continue;
-            var brush = Roles.Of(channel == 0 ? PaletteRole.ScopeChannel1 : PaletteRole.ScopeChannel2);
-            var zero = plot.Bottom - scope.ZeroDivisions(channel) * division;
-            var volts = scope.VoltsPerDivision(channel);
+            var brush = Roles.Of(channel == 0 ? PaletteRole.OscilloscopeChannel1 : PaletteRole.OscilloscopeChannel2);
+            var zero = plot.Bottom - face.ZeroDivisions(channel) * division;
+            var volts = face.VoltsPerDivision(channel);
             double Height(double value) => Math.Clamp(zero - value / volts * division, plot.Top + 1, plot.Bottom - 1);
 
             // Where its 0 V is: a pointer beside the plot.
             var ground = Math.Clamp(zero, plot.Top, plot.Bottom);
             Triangle(context, brush, new Point(1, ground - 5), new Point(plot.Left - 1, ground), new Point(1, ground + 5));
-            if (scope.HasCapture)
-                Trace(context, new Pen(brush, 1.5), plot, scope.Lows(channel), scope.Highs(channel), Height);
+            if (face.HasCapture)
+                Trace(context, new Pen(brush, 1.5), plot, face.Lows(channel), face.Highs(channel), Height);
         }
 
-        TriggerMarks(context, scope, plot);
-        CursorLines(context, scope, plot);
+        TriggerMarks(context, face, plot);
+        CursorLines(context, face, plot);
 
-        var state = Formatted(scope.StateText.Text, Roles.Of(PaletteRole.Highlight));
+        var state = Formatted(face.StateText.Text, Roles.Of(PaletteRole.Highlight));
         context.DrawText(state, new Point(plot.Right - state.Width - 4, 4));
-        var time = Formatted(scope.TimeBaseText?.Text ?? "", Roles.Of(PaletteRole.Text));
+        var time = Formatted(face.TimeBaseText?.Text ?? "", Roles.Of(PaletteRole.Text));
         context.DrawText(time, new Point(plot.Left + 4, 4));
     }
 
@@ -173,37 +173,37 @@ public sealed class OscilloscopeScreen : Control
         context.DrawGeometry(null, pen, geometry);
     }
 
-    private static void TriggerMarks(DrawingContext context, OscilloscopeViewModel scope, Rect plot)
+    private static void TriggerMarks(DrawingContext context, OscilloscopeViewModel face, Rect plot)
     {
         var brush = Roles.Of(PaletteRole.Highlight);
-        var level = plot.Y + scope.LevelY(plot.Height);
+        var level = plot.Y + face.LevelY(plot.Height);
         context.DrawLine(new Pen(brush, 1, new DashStyle([5, 5], 0)), new Point(plot.Left, level), new Point(plot.Right, level));
         context.FillRectangle(brush, new Rect(plot.Right + 2, level - 8, RightMargin - 3, 16));
         var t = Formatted("T", Roles.Of(PaletteRole.InputBackground));
         context.DrawText(t, new Point(plot.Right + 2 + (RightMargin - 3 - t.Width) / 2, level - t.Height / 2));
 
-        var place = plot.X + plot.Width * scope.TriggerPosition / 100;
+        var place = plot.X + plot.Width * face.TriggerPosition / 100;
         Triangle(context, brush, new Point(place - 7, 0), new Point(place + 7, 0), new Point(place, 11));
     }
 
-    private static void CursorLines(DrawingContext context, OscilloscopeViewModel scope, Rect plot)
+    private static void CursorLines(DrawingContext context, OscilloscopeViewModel face, Rect plot)
     {
-        if (scope.Cursors == CursorKind.Off)
+        if (face.Cursors == CursorKind.Off)
             return;
-        var brush = Roles.Of(PaletteRole.ScopeCursor);
+        var brush = Roles.Of(PaletteRole.OscilloscopeCursor);
         var pen = new Pen(brush, 1);
         for (var i = 0; i < 2; i++)
         {
             var name = Formatted(i == 0 ? "A" : "B", brush);
-            if (scope.Cursors == CursorKind.Time)
+            if (face.Cursors == CursorKind.Time)
             {
-                var x = plot.X + scope.CursorPlaces[i] * plot.Width;
+                var x = plot.X + face.CursorPlaces[i] * plot.Width;
                 context.DrawLine(pen, new Point(x, plot.Top), new Point(x, plot.Bottom));
                 context.DrawText(name, new Point(x + 3, plot.Bottom - name.Height - 2));
             }
             else
             {
-                var y = plot.Bottom - scope.CursorPlaces[i] * plot.Height;
+                var y = plot.Bottom - face.CursorPlaces[i] * plot.Height;
                 context.DrawLine(pen, new Point(plot.Left, y), new Point(plot.Right, y));
                 context.DrawText(name, new Point(plot.Left + 4, y - name.Height));
             }

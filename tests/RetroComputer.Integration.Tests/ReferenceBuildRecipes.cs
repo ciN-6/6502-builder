@@ -6,7 +6,7 @@ namespace RetroComputer.Integration.Tests;
 internal static class ReferenceBuildRecipes
 {
     /// <summary>The ids of what <em>Quiet power</em> adds.</summary>
-    public const int Scope = 900_100, Capacitor = 800;
+    public const int OscilloscopeId = 900_100, Capacitor = 800;
 
     /// <summary>The ids of what <em>A clean 1 MHz clock</em> adds.</summary>
     public const int Oscillator = 850, OscillatorVcc = 851, OscillatorGround = 852, OscillatorOut = 853;
@@ -43,10 +43,10 @@ internal static class ReferenceBuildRecipes
         Parts =
         [
             new(Capacitor, "core.capacitor-100n", 0, 0, Board, ["bp13", "bn13"]),
-            new(Scope, "core.oscilloscope", 7400, 2600, Board, ["h18", "bn16", "h26", "bn22"], "100-mhz"),
+            new(OscilloscopeId, "core.oscilloscope", 7400, 2600, Board, ["h18", "bn16", "h26", "bn22"], "100-mhz"),
         ],
         // 10 ns/div, 1 V/div on CH1, a Single capture triggered as PB7 rises.
-        Controls = [(Scope, "timebase", 3), (Scope, "ch1-scale", 1), (Scope, "trigger-source", 1), (Scope, "trigger-mode", 2)],
+        Controls = [(OscilloscopeId, "timebase", 3), (OscilloscopeId, "ch1-scale", 1), (OscilloscopeId, "trigger-source", 1), (OscilloscopeId, "trigger-mode", 2)],
     };
 
     /// <summary>
@@ -68,7 +68,7 @@ internal static class ReferenceBuildRecipes
         // The column of PHI2 is full: the Arduino's wire moves from it to the 65C22's PHI2, the same signal, and leaves
         // its hole to the tip of CH1.
         Replugged = [(ArduinoClockWire, Board, "b25")],
-        Moved = [(Scope, 1, FirstBoard, "b13"), (Scope, 2, FirstBoard, "tn10")],
+        Moved = [(OscilloscopeId, 1, FirstBoard, "b13"), (OscilloscopeId, 2, FirstBoard, "tn10")],
         Wires =
         [
             new(OscillatorVcc, FirstBoard, "a38", FirstBoard, "tp32"),
@@ -76,7 +76,7 @@ internal static class ReferenceBuildRecipes
             new(OscillatorOut, FirstBoard, "a44", FirstBoard, "a13"),
         ],
         // 50 ns/div, 2 V/div on CH1, a Normal capture at each rise of the clock. CH2 stays where it was.
-        Controls = [(Scope, "timebase", 5), (Scope, "ch1-scale", 2), (Scope, "trigger-source", 0), (Scope, "trigger-mode", 1)],
+        Controls = [(OscilloscopeId, "timebase", 5), (OscilloscopeId, "ch1-scale", 2), (OscilloscopeId, "trigger-source", 0), (OscilloscopeId, "trigger-mode", 1)],
     };
 
     /// <summary>
@@ -133,9 +133,9 @@ internal static class ReferenceBuildRecipes
             ("core.clean-clock", "core.ringing-clock", "work-units-per-second", 1_000_000.0),
         ],
         Program = program => WaitingForTheBusyFlag(WithoutFullBlock(program)),
-        Moved = [(Scope, 1, Board, "h18"), (Scope, 2, Board, "bn16")],
+        Moved = [(OscilloscopeId, 1, Board, "h18"), (OscilloscopeId, 2, Board, "bn16")],
         // 5 ms/div, 2 V/div and source CH1 as they were, a Single capture triggered as E rises.
-        Controls = [(Scope, "timebase", 20), (Scope, "trigger-mode", 2)],
+        Controls = [(OscilloscopeId, "timebase", 20), (OscilloscopeId, "trigger-mode", 2)],
     };
 
     /// <summary>The loop the explanation of <em>A message in memory</em> has the player write in place of the character by character sends.</summary>

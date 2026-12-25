@@ -54,7 +54,7 @@ internal sealed class ReferenceBuildRig : IDisposable
     private int _wireId = RewiredId, _nextWireId = FirstNewWireId;
 
     /// <summary>The oscilloscope <see cref="ReferenceBuildRig(string, bool)"/> plants its probes from, by its id in the build.</summary>
-    public const int ScopeId = 900_000;
+    public const int OscilloscopeId = 900_000;
 
     private const string Oscilloscope = "core.oscilloscope";
 
@@ -89,9 +89,9 @@ internal sealed class ReferenceBuildRig : IDisposable
 
         if (probed)
         {
-            Loop.Send(new PlacePart(++_commandId, ScopeId, Oscilloscope, "100-mhz", new WorkbenchPoint(0, 6000), null));
-            Loop.Send(new PlaceProbe(++_commandId, ScopeId, 0, Hole("g42"), Hole("g40")));
-            Loop.Send(new PlaceProbe(++_commandId, ScopeId, 1, Hole("j18"), Hole("bn2")));
+            Loop.Send(new PlacePart(++_commandId, OscilloscopeId, Oscilloscope, "100-mhz", new WorkbenchPoint(0, 6000), null));
+            Loop.Send(new PlaceProbe(++_commandId, OscilloscopeId, 0, Hole("g42"), Hole("g40")));
+            Loop.Send(new PlaceProbe(++_commandId, OscilloscopeId, 1, Hole("j18"), Hole("bn2")));
         }
         Loop.Send(new SetPower(++_commandId, On: true));
         Slice();

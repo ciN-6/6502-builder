@@ -12,14 +12,14 @@ namespace RetroComputer.Presentation.Tests;
 public sealed class ProbeGestureTests
 {
     private const int BoardId = 1;
-    private const int ScopeId = 2;
+    private const int OscilloscopeId = 2;
 
-    private readonly LoopChannels _channels = new(TestParts.Registry(), CareerWithScope());
+    private readonly LoopChannels _channels = new(TestParts.Registry(), CareerWithOscilloscope());
     private readonly Localizer _localizer = new();
     private readonly List<Message> _refusals = [];
     private readonly WorkbenchViewModel _workbench;
 
-    private static Career CareerWithScope()
+    private static Career CareerWithOscilloscope()
     {
         var career = TestParts.Career();
         career.Inventory.Add(TestParts.Wire.Id, 2);
@@ -44,14 +44,14 @@ public sealed class ProbeGestureTests
         _workbench.TakeEvents();
     }
 
-    private LaidPart Scope => _workbench.Layout.Part(ScopeId)!;
+    private LaidPart LaidOscilloscope => _workbench.Layout.Part(OscilloscopeId)!;
 
     /// <summary>Where a pin's probe end rests while planted nowhere.</summary>
-    private PaintPoint Rest(int pin) => Scope.Origin + Scope.Orientation.Rotate(PackageGeometry.PinOffsets(Oscilloscope.Data)[pin - 1]);
+    private PaintPoint Rest(int pin) => LaidOscilloscope.Origin + LaidOscilloscope.Orientation.Rotate(PackageGeometry.PinOffsets(Oscilloscope.Data)[pin - 1]);
 
     private PaintPoint Hole(string name) => _workbench.Layout.PointOf(CircuitPoint.AtHole(BoardId, name))!.Value;
 
-    private IEnumerable<(int Pin, string Hole)> Planted => Scope.Part.Part.PlantedPins.Select(pin => (pin.Pin, pin.Hole));
+    private IEnumerable<(int Pin, string Hole)> Planted => LaidOscilloscope.Part.Part.PlantedPins.Select(pin => (pin.Pin, pin.Hole));
 
     private void Drag(PaintPoint from, PaintPoint to)
     {
@@ -68,7 +68,7 @@ public sealed class ProbeGestureTests
         Drag(Rest(Oscilloscope.Ground1), Hole("a7"));
 
         Assert.Equal([(1, "a5"), (2, "a7")], Planted.Order());
-        Assert.Equal(Hole("a5"), Scope.Pins[0]);
+        Assert.Equal(Hole("a5"), LaidOscilloscope.Pins[0]);
         Assert.Empty(_refusals);
     }
 
@@ -92,7 +92,7 @@ public sealed class ProbeGestureTests
 
         Assert.True(_workbench.GrabProbe(Rest(Oscilloscope.Tip2)));
         _workbench.DragProbeTo(Hole("a9"));
-        Assert.Equal(new ProbeInHand(ScopeId, 1, true, Rest(Oscilloscope.Tip2), Hole("a9"), false), _workbench.ProbeInHand);
+        Assert.Equal(new ProbeInHand(OscilloscopeId, 1, true, Rest(Oscilloscope.Tip2), Hole("a9"), false), _workbench.ProbeInHand);
         _workbench.DragProbeTo(Hole("a5"));
         Assert.True(_workbench.ProbeInHand!.IsBlocked);
         _workbench.DropProbe(Hole("a5"));
@@ -116,7 +116,7 @@ public sealed class ProbeGestureTests
         _workbench.DropProbe(Rest(Oscilloscope.Tip1));
 
         Assert.Equal(sent, _channels.Sent.Count);
-        Assert.Equal(new WorkbenchItem(ScopeId, IsWire: false), _workbench.Selected);
+        Assert.Equal(new WorkbenchItem(OscilloscopeId, IsWire: false), _workbench.Selected);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class ProbeGestureTests
     public void Moving_and_turning_the_instrument_leaves_its_probes_in_their_holes()
     {
         Drag(Rest(Oscilloscope.Tip1), Hole("a5"));
-        var origin = Scope.Origin;
+        var origin = LaidOscilloscope.Origin;
         var grab = origin + new PaintPoint(3500, 2300);
 
         Assert.True(_workbench.GrabPart(grab));
@@ -139,13 +139,13 @@ public sealed class ProbeGestureTests
         Assert.False(_workbench.Preview.IsBlocked);
         _workbench.DropGrabbed(grab + new PaintPoint(500, 200));
         Frame();
-        Assert.Equal(origin + new PaintPoint(500, 200), Scope.Origin);
+        Assert.Equal(origin + new PaintPoint(500, 200), LaidOscilloscope.Origin);
         Assert.Equal([(1, "a5")], Planted);
 
-        _workbench.Select(Scope.Origin + new PaintPoint(3500, 2300));
+        _workbench.Select(LaidOscilloscope.Origin + new PaintPoint(3500, 2300));
         _workbench.Turn();
         Frame();
-        Assert.NotEqual(Orientation.None, Scope.Orientation);
+        Assert.NotEqual(Orientation.None, LaidOscilloscope.Orientation);
         Assert.Equal([(1, "a5")], Planted);
         Assert.Empty(_refusals);
     }
@@ -154,7 +154,7 @@ public sealed class ProbeGestureTests
     public void Moving_the_breadboard_takes_the_probes_ends_along_and_not_the_instrument()
     {
         Drag(Rest(Oscilloscope.Tip1), Hole("a5"));
-        var origin = Scope.Origin;
+        var origin = LaidOscilloscope.Origin;
         var board = _workbench.Layout.Part(BoardId)!;
         var grab = new PaintPoint(board.Bounds.X + 5, board.Bounds.Y + 5);
 
@@ -164,8 +164,8 @@ public sealed class ProbeGestureTests
         _workbench.DropGrabbed(grab + new PaintPoint(1000, 0));
         Frame();
 
-        Assert.Equal(origin, Scope.Origin);
+        Assert.Equal(origin, LaidOscilloscope.Origin);
         Assert.Equal([(1, "a5")], Planted);
-        Assert.Equal(Hole("a5"), Scope.Pins[0]);
+        Assert.Equal(Hole("a5"), LaidOscilloscope.Pins[0]);
     }
 }

@@ -17,34 +17,34 @@ public sealed class OscilloscopeTests
     private sealed class Bed
     {
         public PartTestBench Bench { get; } = new(1);
-        public BenchPart Scope { get; }
+        public BenchPart Part { get; }
         public BenchNet Tip { get; }
         public BenchNet Ground { get; }
 
         public Bed(string grade = "100-mhz", double span = 200)
         {
-            Scope = Bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
+            Part = Bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
             (Tip, Ground) = (Bench.AddNet(), Bench.AddNet());
-            Bench.Connect(Scope, Oscilloscope.Tip1, Tip);
-            Bench.Connect(Scope, Oscilloscope.Ground1, Ground);
+            Bench.Connect(Part, Oscilloscope.Tip1, Tip);
+            Bench.Connect(Part, Oscilloscope.Ground1, Ground);
             Bench.Drive(Ground, NetValue.Strong0);
-            Bench.SetProbe(Scope, "ch1", span, new EdgeShape(100, 0, 0));
+            Bench.SetProbe(Part, "ch1", span, new EdgeShape(100, 0, 0));
         }
 
-        public void Set(string control, int value) => Bench.SetControl(Scope, control, value);
+        public void Set(string control, int value) => Bench.SetControl(Part, control, value);
 
-        public double Read(string field, int index = 0) => Bench.Reading(Scope)[Oscilloscope.Reading.Offset(field) + index];
+        public double Read(string field, int index = 0) => Bench.Reading(Part)[Oscilloscope.Reading.Offset(field) + index];
 
-        public double[] Columns(string field) => Bench.Reading(Scope).Slice(Oscilloscope.Reading.Offset(field), Oscilloscope.Columns).ToArray();
+        public double[] Columns(string field) => Bench.Reading(Part).Slice(Oscilloscope.Reading.Offset(field), Oscilloscope.Columns).ToArray();
 
         /// <summary>A square wave on the tip, by edges handed to the probe: high from the start of each period, for a time.</summary>
         public void Wave(long periodNanoseconds, long highNanoseconds, int periods, EdgeShape shape)
         {
             for (var i = 0; i < periods; i++)
             {
-                Bench.Signal(Scope, "ch1", new SignalEdge(Bench.Now, 0, 5, shape));
+                Bench.Signal(Part, "ch1", new SignalEdge(Bench.Now, 0, 5, shape));
                 Bench.Advance(highNanoseconds);
-                Bench.Signal(Scope, "ch1", new SignalEdge(Bench.Now, 5, 0, shape));
+                Bench.Signal(Part, "ch1", new SignalEdge(Bench.Now, 5, 0, shape));
                 Bench.Advance(periodNanoseconds - highNanoseconds);
             }
         }
@@ -140,9 +140,9 @@ public sealed class OscilloscopeTests
         bed.Set("trigger-mode", Oscilloscope.Normal);
         bed.Bench.Advance(60_000_000);
 
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, Oscillator(0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, Oscillator(0)));
         bed.Bench.Advance(30);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5, 0, Oscillator(0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5, 0, Oscillator(0)));
         bed.Bench.Advance(60_000_000);
 
         var (max, min) = (bed.Columns("ch1-max"), bed.Columns("ch1-min"));
@@ -167,8 +167,8 @@ public sealed class OscilloscopeTests
 
         // As the engine tells it: up, and back down 10 ns later, at once.
         var shape = new EdgeShape(8, 50, 0);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 1.9, shape));
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now + 10, 1.9, 0, shape));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 1.9, shape));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now + 10, 1.9, 0, shape));
         bed.Bench.Advance(60_000_000);
 
         Assert.Equal(1, bed.Read("capture"));
@@ -187,11 +187,11 @@ public sealed class OscilloscopeTests
         bed.Bench.Advance(60_000_000);
 
         // A slow rise, and while it lasts two quick edges, the first over before the second starts.
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, new EdgeShape(1000, 0, 0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, new EdgeShape(1000, 0, 0)));
         bed.Bench.Advance(100);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5, 4, new EdgeShape(3, 0, 0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5, 4, new EdgeShape(3, 0, 0)));
         bed.Bench.Advance(200);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 4, 0, new EdgeShape(3, 0, 0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 4, 0, new EdgeShape(3, 0, 0)));
         bed.Bench.Advance(60_000_000);
 
         Assert.InRange(bed.Read("ch1-highest"), 0.2, 1.5);
@@ -214,11 +214,11 @@ public sealed class OscilloscopeTests
                 bed.Set("trigger-mode", Oscilloscope.Single);
             foreach (var level in (ReadOnlySpan<double>)[5, 0])
             {
-                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5 - level, level, shape));
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5 - level, level, shape));
                 bed.Bench.Advance(200);
-                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, level, level + 1, shape));
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, level, level + 1, shape));
                 bed.Bench.Advance(10);
-                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, level + 1, level, shape));
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, level + 1, level, shape));
                 bed.Bench.Advance(290);
             }
         }
@@ -278,7 +278,7 @@ public sealed class OscilloscopeTests
         bed.Set("trigger-edge", 1);
         bed.Set("timebase", Us500);
         bed.Bench.Advance(48_000_000);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, ClockModuleShape));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, ClockModuleShape));
         bed.Bench.Advance(1_000_000);
         bed.Set("timebase", Ms1);
 
