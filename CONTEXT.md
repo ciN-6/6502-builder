@@ -340,6 +340,10 @@ _Avoid_: Rail, column, row
 A line of holes along a long edge of a breadboard, joined by one piece of metal from end to end and marked + or −, that brings the supply or ground to whatever stands on the board.
 _Avoid_: Strip, bus, power line
 
+**Piece of metal**:
+The metal of one part that joins holes or pins with no wire: a **Strip**, a **Rail**, or the legs a part joins inside it, with the pins plugged into it. What shares one is on the same **Net**, which may hold several, joined by wires. Where only wires apart matter, such as where a probe's tip is planted, the game asks for this, not for the Net.
+_Avoid_: Strip (for a rail or a part's inner joint), node
+
 **Hole**:
 A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.
 _Avoid_: Socket, slot, contact, tie point

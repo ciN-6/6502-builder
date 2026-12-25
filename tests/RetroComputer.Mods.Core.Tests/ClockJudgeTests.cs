@@ -131,6 +131,17 @@ public sealed class ClockJudgeTests
     }
 
     [Fact]
+    public void A_processor_powered_on_after_the_judge_began_is_judged()
+    {
+        var bed = new Bed(new CleanClockValidation(), onClock: 0);
+
+        bed.OnClock = Oscilloscope.Tip1;
+        bed.Wave(Microsecond, 1100, Oscillator(8));
+
+        Assert.Equal(1, bed.Trials);
+    }
+
+    [Fact]
     public void The_second_channel_judges_as_well_as_the_first()
     {
         var bed = new Bed(new CleanClockValidation(), onClock: Oscilloscope.Tip2, probe: "ch2");
@@ -159,9 +170,9 @@ public sealed class ClockJudgeTests
     private sealed class Bed : IJudgeContext
     {
         private readonly PartTestBench _bench = new(1);
-        private readonly BenchPart _scope;
+        private readonly BenchPart _oscilloscope;
         private readonly IJudge _judge;
-        private readonly int _onClock, _length;
+        private readonly int _length;
         private readonly string _probe;
         private bool _open;
         private int _progress;
@@ -169,17 +180,20 @@ public sealed class ClockJudgeTests
         public Bed(IValidation validation, string grade = "100-mhz", double span = 200, NetValue ground = NetValue.Strong0,
             int onClock = Oscilloscope.Tip1, string probe = "ch1")
         {
-            (_onClock, _probe, _length) = (onClock, probe, validation.TrialLength);
-            _scope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
+            (OnClock, _probe, _length) = (onClock, probe, validation.TrialLength);
+            _oscilloscope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
             var (tip, earth) = (_bench.AddNet(), _bench.AddNet());
             var channel = probe == "ch1" ? 0 : 1;
-            _bench.Connect(_scope, Oscilloscope.Data.Probes[channel].TipPin, tip);
-            _bench.Connect(_scope, Oscilloscope.Data.Probes[channel].GroundPin, earth);
+            _bench.Connect(_oscilloscope, Oscilloscope.Data.Probes[channel].TipPin, tip);
+            _bench.Connect(_oscilloscope, Oscilloscope.Data.Probes[channel].GroundPin, earth);
             _bench.Drive(earth, ground);
-            _bench.SetProbe(_scope, probe, span, new EdgeShape(100, 0, 0));
+            _bench.SetProbe(_oscilloscope, probe, span, new EdgeShape(100, 0, 0));
             _judge = validation.CreateJudge();
             _judge.Begin(this);
         }
+
+        /// <summary>The tip pin on the row of a powered processor's clock pin; 0 for none.</summary>
+        public int OnClock { get; set; }
 
         public int Trials { get; private set; }
 
@@ -190,10 +204,10 @@ public sealed class ClockJudgeTests
         {
             for (var i = 0; i < periods; i++)
             {
-                _bench.Signal(_scope, _probe, new SignalEdge(_bench.Now, 0, 5, shape));
+                _bench.Signal(_oscilloscope, _probe, new SignalEdge(_bench.Now, 0, 5, shape));
                 _judge.Observe(this);
                 _bench.Advance(periodNanoseconds / 2);
-                _bench.Signal(_scope, _probe, new SignalEdge(_bench.Now, 5, 0, shape));
+                _bench.Signal(_oscilloscope, _probe, new SignalEdge(_bench.Now, 5, 0, shape));
                 _judge.Observe(this);
                 _bench.Advance(periodNanoseconds - periodNanoseconds / 2);
             }
@@ -211,12 +225,12 @@ public sealed class ClockJudgeTests
 
         public long Now => _bench.Now;
 
-        public ReadOnlySpan<double> Reading => _bench.Reading(_scope);
+        public ReadOnlySpan<double> Reading => _bench.Reading(_oscilloscope);
 
         public NetValue Read(int pin) => NetValue.Z;
 
-        public bool SharesStrip(int pin, string partId, int otherPin) =>
-            pin == _onClock && partId == W65C02S.Data.Id && otherPin == 37;
+        public bool SharesPieceOfMetal(int pin, string partId, int otherPin) =>
+            pin == OnClock && partId == W65C02S.Data.Id && otherPin == 37;
 
         public void StartTrial() => _open = true;
 

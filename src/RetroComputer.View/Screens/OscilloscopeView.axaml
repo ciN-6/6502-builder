@@ -35,7 +35,7 @@
        scrolls, the settings' first row still in sight. -->
   <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
-      <views:OscilloscopeScreen x:Name="ScopeScreen" MinWidth="320" />
+      <views:OscilloscopeScreen x:Name="Screen" MinWidth="320" />
       <StackPanel x:Name="Under" Margin="0,6,0,0" Spacing="2">
         <WrapPanel>
           <StackPanel Classes="group">
@@ -48,13 +48,13 @@
             <Button x:Name="TimeBaseUp" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.longer}" Command="{Binding TimeBaseUpCommand}" />
           </StackPanel>
           <StackPanel Classes="group">
-            <ToggleButton x:Name="Shown1" Content="CH1" Foreground="{StaticResource ScopeChannel1Brush}" IsChecked="{Binding IsShown1, Mode=OneWay}" Command="{Binding ToggleShown1Command}" />
+            <ToggleButton x:Name="Shown1" Content="CH1" Foreground="{StaticResource OscilloscopeChannel1Brush}" IsChecked="{Binding IsShown1, Mode=OneWay}" Command="{Binding ToggleShown1Command}" />
             <Button x:Name="Scale1Down" Content="−" ToolTip.Tip="{l:T core.ui.oscilloscope.finer}" Command="{Binding Scale1DownCommand}" />
             <TextBlock x:Name="Scale1Value" Text="{Binding Scale1Text.Text}" />
             <Button x:Name="Scale1Up" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.coarser}" Command="{Binding Scale1UpCommand}" />
           </StackPanel>
           <StackPanel Classes="group">
-            <ToggleButton x:Name="Shown2" Content="CH2" Foreground="{StaticResource ScopeChannel2Brush}" IsChecked="{Binding IsShown2, Mode=OneWay}" Command="{Binding ToggleShown2Command}" />
+            <ToggleButton x:Name="Shown2" Content="CH2" Foreground="{StaticResource OscilloscopeChannel2Brush}" IsChecked="{Binding IsShown2, Mode=OneWay}" Command="{Binding ToggleShown2Command}" />
             <Button x:Name="Scale2Down" Content="−" ToolTip.Tip="{l:T core.ui.oscilloscope.finer}" Command="{Binding Scale2DownCommand}" />
             <TextBlock x:Name="Scale2Value" Text="{Binding Scale2Text.Text}" />
             <Button x:Name="Scale2Up" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.coarser}" Command="{Binding Scale2UpCommand}" />
@@ -75,7 +75,7 @@
             <Button x:Name="CursorButton" Content="{Binding CursorButtonText.Text}" Command="{Binding NextCursorsCommand}" />
           </StackPanel>
         </WrapPanel>
-        <TextBlock x:Name="CursorReadout" Classes="measure" Foreground="{StaticResource ScopeCursorBrush}" Text="{Binding CursorText.Text}"
+        <TextBlock x:Name="CursorReadout" Classes="measure" Foreground="{StaticResource OscilloscopeCursorBrush}" Text="{Binding CursorText.Text}"
                    IsVisible="{Binding CursorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock x:Name="Measures1" Classes="measure" Text="{Binding Measures1.Text}" />
         <TextBlock x:Name="Measures2" Classes="measure" Text="{Binding Measures2.Text}" />

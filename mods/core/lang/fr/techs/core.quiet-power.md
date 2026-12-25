@@ -10,9 +10,9 @@ Les deux sont maintenant en vente. Le module d'horloge et le reste du montage ne
 ## Poser l'oscilloscope
 
 1. Mettez la Workbench hors tension. Achetez l'oscilloscope et posez-le à côté des plaques.
-2. Glissez la pointe de **CH1** dans un trou libre de la colonne de [PA7](pin:core.w65c22/9), dont le fil va à
+2. Glissez la pointe de **CH1** dans un trou libre de la strip de [PA7](pin:core.w65c22/9), dont le fil va à
    [E](pin:core.lcd-8x2/6) du LCD. Glissez sa masse sur le rail **−** juste en dessous, à quelques trous.
-3. Glissez la pointe de **CH2** dans un trou libre de la colonne de [PB7](pin:core.w65c22/17), et sa masse sur le rail
+3. Glissez la pointe de **CH2** dans un trou libre de la strip de [PB7](pin:core.w65c22/17), et sa masse sur le rail
    **−** aussi, tout près. Une masse à plus de 2 cm de sa pointe dessine des ondulations que votre montage n'a pas.
 
 E est ce que vous voulez observer. PB7 dit à l'oscilloscope quand regarder : chaque caractère de `Hello` le laisse à 0,

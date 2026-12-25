@@ -26,8 +26,8 @@ public sealed class OscilloscopeDrawing : IPartDrawing
     private static readonly PaintColor Metal = new(0xB8, 0xBC, 0xC2);
     private static readonly PaintColor Marker = new(0xF0, 0xA0, 0x40);
 
-    /// <summary>The colour of each channel: its trace, its socket and its probe.</summary>
-    public static readonly PaintColor Channel1 = new(0xF2, 0xD0, 0x3C), Channel2 = new(0x4C, 0xC8, 0xF0);
+    /// <summary>The colour of each channel, its probe's: of its trace and its socket.</summary>
+    public static readonly PaintColor Channel1 = ProbeData.ColourOf(0), Channel2 = ProbeData.ColourOf(1);
 
     /// <summary>The case and where each probe's end rests while planted nowhere: under its socket.</summary>
     public static HeaderPackage Case { get; } = new(Width, Height,

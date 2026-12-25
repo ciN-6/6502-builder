@@ -16,5 +16,5 @@ public sealed partial class OscilloscopeView : UserControl
     }
 
     private void FitScreen() =>
-        ScopeScreen.Height = Math.Max(LowestScreen, Scroller.Bounds.Height - Under.Bounds.Height - Under.Margin.Top);
+        Screen.Height = Math.Max(LowestScreen, Scroller.Bounds.Height - Under.Bounds.Height - Under.Margin.Top);
 }

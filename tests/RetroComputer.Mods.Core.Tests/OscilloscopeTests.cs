@@ -9,39 +9,42 @@ public sealed class OscilloscopeTests
     private const double MilsPerCentimetre = 1000 / 2.54;
 
     /// <summary>The time base's positions.</summary>
-    private const int Ns5 = 2, Ns100 = 6, Us1 = 9, Us500 = 17, Ms1 = 18, Ms5 = 20;
+    private const int Ns5 = 2, Ns10 = 3, Ns100 = 6, Us1 = 9, Us50 = 14, Us100 = 15, Us500 = 17, Ms1 = 18, Ms5 = 20;
+
+    /// <summary>What a 1.9 V bounce of 10 ns reaches through 100 MHz, as the finest time base draws it.</summary>
+    private const double BounceVolts = 1.67;
 
     private sealed class Bed
     {
         public PartTestBench Bench { get; } = new(1);
-        public BenchPart Scope { get; }
+        public BenchPart Part { get; }
         public BenchNet Tip { get; }
         public BenchNet Ground { get; }
 
         public Bed(string grade = "100-mhz", double span = 200)
         {
-            Scope = Bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
+            Part = Bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
             (Tip, Ground) = (Bench.AddNet(), Bench.AddNet());
-            Bench.Connect(Scope, Oscilloscope.Tip1, Tip);
-            Bench.Connect(Scope, Oscilloscope.Ground1, Ground);
+            Bench.Connect(Part, Oscilloscope.Tip1, Tip);
+            Bench.Connect(Part, Oscilloscope.Ground1, Ground);
             Bench.Drive(Ground, NetValue.Strong0);
-            Bench.SetProbe(Scope, "ch1", span, new EdgeShape(100, 0, 0));
+            Bench.SetProbe(Part, "ch1", span, new EdgeShape(100, 0, 0));
         }
 
-        public void Set(string control, int value) => Bench.SetControl(Scope, control, value);
+        public void Set(string control, int value) => Bench.SetControl(Part, control, value);
 
-        public double Read(string field, int index = 0) => Bench.Reading(Scope)[Oscilloscope.Reading.Offset(field) + index];
+        public double Read(string field, int index = 0) => Bench.Reading(Part)[Oscilloscope.Reading.Offset(field) + index];
 
-        public double[] Columns(string field) => Bench.Reading(Scope).Slice(Oscilloscope.Reading.Offset(field), Oscilloscope.Columns).ToArray();
+        public double[] Columns(string field) => Bench.Reading(Part).Slice(Oscilloscope.Reading.Offset(field), Oscilloscope.Columns).ToArray();
 
         /// <summary>A square wave on the tip, by edges handed to the probe: high from the start of each period, for a time.</summary>
         public void Wave(long periodNanoseconds, long highNanoseconds, int periods, EdgeShape shape)
         {
             for (var i = 0; i < periods; i++)
             {
-                Bench.Signal(Scope, "ch1", new SignalEdge(Bench.Now, 0, 5, shape));
+                Bench.Signal(Part, "ch1", new SignalEdge(Bench.Now, 0, 5, shape));
                 Bench.Advance(highNanoseconds);
-                Bench.Signal(Scope, "ch1", new SignalEdge(Bench.Now, 5, 0, shape));
+                Bench.Signal(Part, "ch1", new SignalEdge(Bench.Now, 5, 0, shape));
                 Bench.Advance(periodNanoseconds - highNanoseconds);
             }
         }
@@ -137,14 +140,93 @@ public sealed class OscilloscopeTests
         bed.Set("trigger-mode", Oscilloscope.Normal);
         bed.Bench.Advance(60_000_000);
 
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, Oscillator(0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, Oscillator(0)));
         bed.Bench.Advance(30);
-        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5, 0, Oscillator(0)));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5, 0, Oscillator(0)));
         bed.Bench.Advance(60_000_000);
 
         var (max, min) = (bed.Columns("ch1-max"), bed.Columns("ch1-min"));
         Assert.Single(Enumerable.Range(0, Oscilloscope.Columns), k => max[k] > 4.5);
         Assert.Equal(0, min.Max(), 0.01);
+    }
+
+    [Theory]
+    [InlineData(Ns10)]
+    [InlineData(Ns100)]
+    [InlineData(Us1)]
+    [InlineData(Us50)]
+    [InlineData(Us100)]
+    [InlineData(Ms1)]
+    public void A_bounce_of_10_ns_has_the_same_maximum_at_every_time_base(int timeBase)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", timeBase);
+        bed.Set("trigger-mode", Oscilloscope.Normal);
+        bed.Set("trigger-level", 20);
+        bed.Bench.Advance(60_000_000);
+
+        // As the engine tells it: up, and back down 10 ns later, at once.
+        var shape = new EdgeShape(8, 50, 0);
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 1.9, shape));
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now + 10, 1.9, 0, shape));
+        bed.Bench.Advance(60_000_000);
+
+        Assert.Equal(1, bed.Read("capture"));
+        Assert.Equal(BounceVolts, bed.Read("ch1-highest"), 0.02);
+    }
+
+    [Theory]
+    [InlineData(Ns100)]
+    [InlineData(Ms1)]
+    public void An_edge_an_older_one_is_still_rising_under_reads_no_higher_at_one_time_base_than_at_another(int timeBase)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", timeBase);
+        bed.Set("trigger-mode", Oscilloscope.Normal);
+        bed.Set("trigger-level", 4);
+        bed.Bench.Advance(60_000_000);
+
+        // A slow rise, and while it lasts two quick edges, the first over before the second starts.
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, new EdgeShape(1000, 0, 0)));
+        bed.Bench.Advance(100);
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5, 4, new EdgeShape(3, 0, 0)));
+        bed.Bench.Advance(200);
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 4, 0, new EdgeShape(3, 0, 0)));
+        bed.Bench.Advance(60_000_000);
+
+        Assert.InRange(bed.Read("ch1-highest"), 0.2, 1.5);
+    }
+
+    [Fact]
+    public void A_busy_line_at_50_us_a_division_is_drawn_from_the_left_edge()
+    {
+        var bed = new Bed();
+        bed.Set("timebase", Us50);
+        bed.Set("trigger-position", 100);
+        bed.Bench.Advance(20_000_000);
+
+        // 1 MHz with a bounce up and back in each half: six edges a cycle, over more than the screen's 500 us.
+        var shape = Oscillator(0);
+        for (var cycle = 0; cycle < 600; cycle++)
+        {
+            // Armed once it has run longer than the screen: what is on the left was read.
+            if (cycle == 520)
+                bed.Set("trigger-mode", Oscilloscope.Single);
+            foreach (var level in (ReadOnlySpan<double>)[5, 0])
+            {
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 5 - level, level, shape));
+                bed.Bench.Advance(200);
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, level, level + 1, shape));
+                bed.Bench.Advance(10);
+                bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, level + 1, level, shape));
+                bed.Bench.Advance(290);
+            }
+        }
+
+        // Each column lasts a whole cycle: the first one swings as far as any.
+        Assert.Equal((double)Oscilloscope.Held, bed.Read("state"));
+        Assert.True(bed.Columns("ch1-max")[0] > 4);
+        Assert.True(bed.Columns("ch1-min")[0] < 1);
     }
 
     [Fact]
@@ -169,6 +251,62 @@ public sealed class OscilloscopeTests
         bed.Set("arm", 0);
         bed.Wave(2_000_000, 1_000_000, 100, ClockModuleShape);
         Assert.Equal(before + 2, bed.Read("capture"));
+    }
+
+    [Theory]
+    [InlineData(Us500, Ms1)]
+    [InlineData(Us1, Ms1)]
+    public void A_Single_armed_across_a_change_of_time_base_holds_only_what_the_probe_read(int from, int to)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", from);
+        bed.Wave(2_000_000, 1_000_000, 10, ClockModuleShape);
+        bed.Set("trigger-mode", Oscilloscope.Single);
+
+        bed.Set("timebase", to);
+        bed.Wave(2_000_000, 1_000_000, 20, ClockModuleShape);
+
+        // 2 ms before the trigger at column 100: the pulse before is there, high from column 0 to 50, then low.
+        Assert.Equal((double)Oscilloscope.Held, bed.Read("state"));
+        Assert.Equal((5.0, 0.0), (Math.Round(bed.Columns("ch1-min")[25], 2), Math.Round(bed.Columns("ch1-max")[75], 2)));
+    }
+
+    [Fact]
+    public void Auto_draws_nothing_older_than_the_time_base_just_chosen()
+    {
+        var bed = new Bed();
+        bed.Set("trigger-edge", 1);
+        bed.Set("timebase", Us500);
+        bed.Bench.Advance(48_000_000);
+        bed.Bench.Signal(bed.Part, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, ClockModuleShape));
+        bed.Bench.Advance(1_000_000);
+        bed.Set("timebase", Ms1);
+
+        // The tick at 50 ms comes 1 ms after the change, its screen 10 ms long: nothing is drawn yet.
+        bed.Bench.Advance(2_000_000);
+        Assert.Equal(0, bed.Read("capture"));
+
+        bed.Bench.Advance(50_000_000);
+        Assert.Equal((1.0, 5.0), (bed.Read("capture"), Math.Round(bed.Columns("ch1-min")[0], 2)));
+    }
+
+    [Fact]
+    public void The_measures_of_a_capture_held_stay_with_it_while_the_live_ones_go_on_for_the_judges()
+    {
+        var bed = new Bed();
+        bed.Set("trigger-mode", Oscilloscope.Single);
+        bed.Bench.Advance(20_000_000);
+        bed.Wave(2_000_000, 1_000_000, 10, Oscillator(30));
+        var held = (bed.Read("ch1-highest"), bed.Read("ch1-captured-dip"), bed.Read("ch1-captured-grounded"));
+        Assert.Equal((4.65, 1.0), (Math.Round(held.Item2, 2), held.Item3));
+
+        // The wire shortened, then the probe's ground taken off: the image is held, its measures with it.
+        bed.Wave(2_000_000, 1_000_000, 5, Oscillator(0));
+        Assert.Equal(5, bed.Read("ch1-dip"), 0.01);
+        bed.Bench.Drive(bed.Ground, NetValue.Strong1);
+        Assert.Equal(0, bed.Read("ch1-grounded"));
+
+        Assert.Equal(held, (bed.Read("ch1-highest"), bed.Read("ch1-captured-dip"), bed.Read("ch1-captured-grounded")));
     }
 
     [Theory]

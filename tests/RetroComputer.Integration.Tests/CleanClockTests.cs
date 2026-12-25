@@ -15,7 +15,7 @@ namespace RetroComputer.Integration.Tests;
 /// </summary>
 public sealed class CleanClockTests : IDisposable
 {
-    private const string TechId = "core.clean-clock", ScopePart = "core.oscilloscope", OscillatorPart = "core.crystal-oscillator-1mhz";
+    private const string TechId = "core.clean-clock", OscilloscopePart = "core.oscilloscope", OscillatorPart = "core.crystal-oscillator-1mhz";
     private const int Via = 94, Arduino = 7, FirstBoard = 1;
 
     /// <summary>A breadboard's length, how far the explanation has the player pull the middle of the clock wire.</summary>
@@ -49,7 +49,7 @@ public sealed class CleanClockTests : IDisposable
             [("core.ringing-clock", "work-units-per-second", 0d), ("core.clean-clock", "work-units-per-second", 0d)],
             Tech.SuccessConditions.Select(condition => (condition.ValidationId, condition.Metric, condition.Threshold)));
         Assert.Equal(
-            [new UnlockedPart(OscillatorPart, null, SaleMoment.Unlock), new UnlockedPart(ScopePart, "200-mhz", SaleMoment.Completion)],
+            [new UnlockedPart(OscillatorPart, null, SaleMoment.Unlock), new UnlockedPart(OscilloscopePart, "200-mhz", SaleMoment.Completion)],
             Tech.UnlockedParts);
         Assert.Equal([new PartToPlace(OscillatorPart, 1)], Tech.PartsToPlace);
         Assert.Equal(Enumerable.Range(1, 5).Select(hint => $"core.tech.clean-clock.hint.{hint}"), Tech.Hints);
@@ -61,12 +61,12 @@ public sealed class CleanClockTests : IDisposable
         var follower = new TechData("test.after", "test.tech.after", [new SucceededTech(TechId)]);
         var shop = new Shop(CoreMod.Loaded.Parts, new TechTree([.. CoreMod.Loaded.Techs.Techs, follower], CoreMod.Loaded.Parts, CoreMod.Validations));
         var before = CoreMod.Loaded.Techs.Techs.Select(tech => tech.Id).TakeWhile(id => id != TechId).ToArray();
-        IEnumerable<string> Scopes(params string[] unlocked) => shop.Offers(unlocked).Where(offer => offer.PartId == ScopePart).Select(offer => offer.Grade);
+        IEnumerable<string> Grades(params string[] unlocked) => shop.Offers(unlocked).Where(offer => offer.PartId == OscilloscopePart).Select(offer => offer.Grade);
 
         Assert.DoesNotContain(shop.Offers(before), offer => offer.PartId == OscillatorPart);
         Assert.Contains(shop.Offers([.. before, TechId]), offer => offer.PartId == OscillatorPart);
-        Assert.Equal(["100-mhz"], Scopes([.. before, TechId]));
-        Assert.Equal(["100-mhz", "200-mhz"], Scopes([.. before, TechId, follower.Id]));
+        Assert.Equal(["100-mhz"], Grades([.. before, TechId]));
+        Assert.Equal(["100-mhz", "200-mhz"], Grades([.. before, TechId, follower.Id]));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class CleanClockTests : IDisposable
     public void CH1_is_on_the_column_of_PHI2_which_was_full_its_ground_on_the_rail_above_within_2_cm()
     {
         var workbench = ReferenceBuildRecipe.Read("clean-clock", "workbenches", "main.json");
-        var planted = Part(workbench, Scope)["pins"]!.AsArray();
+        var planted = Part(workbench, OscilloscopeId)["pins"]!.AsArray();
         var holes = new[] { 1, 2 }.Select(pin => (string)planted.Single(each => (int)each!["pin"]! == pin)!["hole"]!).ToArray();
         Assert.Equal(["b13", "tn10"], holes);
         Assert.True(CoreMod.Loaded.Parts.TryGet("core.breadboard", out var board));
@@ -171,7 +171,7 @@ public sealed class CleanClockTests : IDisposable
         var career = _before.Load(change: workbench =>
         {
             Wire(workbench, 66)["from"]!["plugs"]![0] = new JsonObject { ["part"] = 93, ["hole"] = "b25" };
-            var planted = Part(workbench, Scope)["pins"]!.AsArray();
+            var planted = Part(workbench, OscilloscopeId)["pins"]!.AsArray();
             foreach (var (pin, hole) in new[] { (1, "b13"), (2, "tn10") })
             {
                 var each = planted.Single(node => (int)node!["pin"]! == pin)!;
@@ -259,9 +259,9 @@ public sealed class CleanClockTests : IDisposable
         foreach (var (name, value) in settings)
         {
             var controls = workbench["controls"]!.AsArray();
-            foreach (var old in controls.Where(each => (int)each!["part"]! == Scope && (string)each["control"]! == name).ToList())
+            foreach (var old in controls.Where(each => (int)each!["part"]! == OscilloscopeId && (string)each["control"]! == name).ToList())
                 controls.Remove(old);
-            controls.Add(new JsonObject { ["part"] = Scope, ["control"] = name, ["value"] = value });
+            controls.Add(new JsonObject { ["part"] = OscilloscopeId, ["control"] = name, ["value"] = value });
         }
     }
 
@@ -299,9 +299,9 @@ public sealed class CleanClockTests : IDisposable
 
     private static double Reading(Snapshot snapshot, string field)
     {
-        Assert.True(CoreMod.Loaded.Parts.TryGet(ScopePart, out var scope));
-        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Scope);
-        return snapshot.Readings[part.ReadingOffset + scope.Data.Reading!.Offset(field)];
+        Assert.True(CoreMod.Loaded.Parts.TryGet(OscilloscopePart, out var oscilloscope));
+        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == OscilloscopeId);
+        return snapshot.Readings[part.ReadingOffset + oscilloscope.Data.Reading!.Offset(field)];
     }
 
     private sealed record Cycle(int Address, int Data, bool IsRead, long Missed);

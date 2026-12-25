@@ -440,13 +440,13 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Wires the pins to the nets of a new compilation.</summary>
     public void Rewire(int[] netOfPin) => NetOfPin = netOfPin;
 
-    /// <summary>The strip of each pin (<see cref="CompiledCircuit.StripsOf"/>), set at each compilation.</summary>
-    public int[] StripOfPin { get; set; } = [];
+    /// <summary>The piece of metal of each pin (<see cref="CompiledCircuit.PiecesOfMetalOf"/>), set at each compilation.</summary>
+    public int[] PieceOfPin { get; set; } = [];
 
-    public bool SharesStrip(int pin, string partId, int otherPin) =>
-        (uint)(pin - 1) < (uint)StripOfPin.Length
-            ? _engine.StripHolds(StripOfPin[pin - 1], partId, otherPin)
-            : throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {StripOfPin.Length}.");
+    public bool SharesPieceOfMetal(int pin, string partId, int otherPin) =>
+        (uint)(pin - 1) < (uint)PieceOfPin.Length
+            ? _engine.PieceOfMetalHolds(PieceOfPin[pin - 1], partId, otherPin)
+            : throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {PieceOfPin.Length}.");
 
     public long Now => _engine.Now;
 

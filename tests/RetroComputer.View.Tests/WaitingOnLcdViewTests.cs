@@ -23,7 +23,7 @@ namespace RetroComputer.View.Tests;
 /// </summary>
 public sealed class WaitingOnLcdViewTests : IDisposable
 {
-    private const int ResetButton = 6, Rom = 90, Lcd = 700, ScopeId = 900_100;
+    private const int ResetButton = 6, Rom = 90, Lcd = 700, OscilloscopeId = 900_100;
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
 
@@ -128,7 +128,7 @@ public sealed class WaitingOnLcdViewTests : IDisposable
         Click(_window, Find<Button>(_window, "ContinueButton"));
         Until(() => _window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
         _career = Assert.IsType<CareerViewModel>(((ShellViewModel)_window.DataContext!).CurrentScreen);
-        Until(() => Workbench.Layout.Part(Lcd) is not null && Workbench.Layout.Part(ScopeId) is not null);
+        Until(() => Workbench.Layout.Part(Lcd) is not null && Workbench.Layout.Part(OscilloscopeId) is not null);
         CloseDrawers();
         return logic;
     }
@@ -180,7 +180,7 @@ public sealed class WaitingOnLcdViewTests : IDisposable
     {
         var face = _window.GetVisualDescendants().OfType<OscilloscopeView>().Single();
         Click(_window, Find<Button>(face, button));
-        Until(() => Workbench.Layout.Part(ScopeId)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)] == value);
+        Until(() => Workbench.Layout.Part(OscilloscopeId)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)] == value);
     }
 
     private string Measures() =>

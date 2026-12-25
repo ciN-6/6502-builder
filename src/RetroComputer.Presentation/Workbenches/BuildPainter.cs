@@ -96,9 +96,9 @@ public sealed class BuildPainter(ViewLog log)
                 PackagePainter.Wire(workbench, wire.Curve, wire.Wire.Wire.Id);
         }
 
-        // The probes' clips over the wires: they are what the player moves about.
+        // The probes' ends over the wires: they are what the player moves about.
         foreach (var part in layout.Parts)
-            ProbeLeadPainter.Clips(workbench, part);
+            ProbeLeadPainter.Ends(workbench, part);
 
         return threw;
     }

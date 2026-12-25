@@ -88,11 +88,11 @@ public enum PaletteRole
     CodeComment,
 
     /// <summary>Oscilloscope: channel 1, the colour of its probe.</summary>
-    ScopeChannel1,
+    OscilloscopeChannel1,
 
     /// <summary>Oscilloscope: channel 2, the colour of its probe.</summary>
-    ScopeChannel2,
+    OscilloscopeChannel2,
 
     /// <summary>Oscilloscope: cursors.</summary>
-    ScopeCursor,
+    OscilloscopeCursor,
 }

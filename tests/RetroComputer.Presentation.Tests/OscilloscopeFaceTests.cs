@@ -46,7 +46,8 @@ public sealed class OscilloscopeFaceTests : IDisposable
     private readonly Sent _sent = new();
     private readonly OscilloscopeViewModel _face;
     private readonly PartTestBench _bench = new(1);
-    private readonly BenchPart _scope;
+    private readonly BenchPart _oscilloscope;
+    private readonly BenchNet _ground;
     private int _applied;
 
     public OscilloscopeFaceTests()
@@ -55,12 +56,13 @@ public sealed class OscilloscopeFaceTests : IDisposable
         _face = new OscilloscopeViewModel(new ViewChannels(_sent), _localizer);
         _face.Follow(Id, Oscilloscope.Data);
 
-        _scope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), "100-mhz");
+        _oscilloscope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), "100-mhz");
         var (tip, ground) = (_bench.AddNet(), _bench.AddNet());
-        _bench.Connect(_scope, Oscilloscope.Tip1, tip);
-        _bench.Connect(_scope, Oscilloscope.Ground1, ground);
+        _ground = ground;
+        _bench.Connect(_oscilloscope, Oscilloscope.Tip1, tip);
+        _bench.Connect(_oscilloscope, Oscilloscope.Ground1, ground);
         _bench.Drive(ground, NetValue.Strong0);
-        _bench.SetProbe(_scope, "ch1", 200, new EdgeShape(100, 0, 0));
+        _bench.SetProbe(_oscilloscope, "ch1", 200, new EdgeShape(100, 0, 0));
     }
 
     public void Dispose() => _face.Dispose();
@@ -69,7 +71,7 @@ public sealed class OscilloscopeFaceTests : IDisposable
     private void Apply()
     {
         for (; _applied < _sent.Commands.Count; _applied++)
-            _bench.SetControl(_scope, _sent.Commands[_applied].ControlId, _sent.Commands[_applied].Value);
+            _bench.SetControl(_oscilloscope, _sent.Commands[_applied].ControlId, _sent.Commands[_applied].Value);
     }
 
     /// <summary>A clock of this period on CH1 for 60 ms, then its reading handed to the face.</summary>
@@ -81,13 +83,13 @@ public sealed class OscilloscopeFaceTests : IDisposable
         var shape = new EdgeShape(period > 10_000 ? 100 : 3, 0, 0);
         for (var i = 0; i < periods; i++)
         {
-            _bench.Signal(_scope, "ch1", new SignalEdge(_bench.Now, 0, 5, shape));
+            _bench.Signal(_oscilloscope, "ch1", new SignalEdge(_bench.Now, 0, 5, shape));
             _bench.Advance(period / 2);
-            _bench.Signal(_scope, "ch1", new SignalEdge(_bench.Now, 5, 0, shape));
+            _bench.Signal(_oscilloscope, "ch1", new SignalEdge(_bench.Now, 5, 0, shape));
             _bench.Advance(period - period / 2);
         }
 
-        _face.Read(new OscilloscopeReading(Oscilloscope.Reading, _bench.Reading(_scope)));
+        _face.Read(new OscilloscopeReading(Oscilloscope.Reading, _bench.Reading(_oscilloscope)));
     }
 
     private (string, int) Last => (_sent.Commands[^1].ControlId, _sent.Commands[^1].Value);
@@ -210,6 +212,22 @@ public sealed class OscilloscopeFaceTests : IDisposable
         Assert.Equal("CH1   A 5.00 V   B 0.00 V   ΔV 5.00 V", _face.CursorText!.Text);
         // The cursors are the face's alone.
         Assert.Equal(sent, _sent.Commands.Count);
+    }
+
+    [Fact]
+    public void The_measures_shown_are_those_of_the_image_held()
+    {
+        _face.SetTimeBase(18);
+        _face.ChooseSingleCommand.Execute(null);
+        Run(2_000_000);
+        var held = _face.Measures1!.Text;
+
+        // The probe's ground taken off after the capture: the image stays, so do its measures.
+        _bench.Drive(_ground, NetValue.Strong1);
+        Run(2_000_000);
+
+        Assert.Equal(held, _face.Measures1!.Text);
+        Assert.StartsWith("CH1  500.00 Hz", held);
     }
 
     [Fact]

@@ -68,8 +68,8 @@ public sealed class OscilloscopeViewTests : IDisposable
 
         var below = workbench.Layout.Parts.Max(part => part.Bounds.Bottom);
         workbench.DropPart(Oscilloscope.Data.Id, new PaintPoint(3000, below + 1500));
-        Until(() => Scope(workbench) is not null);
-        var id = Scope(workbench)!.Part.Part.Id;
+        Until(() => LaidOscilloscope(workbench) is not null);
+        var id = LaidOscilloscope(workbench)!.Part.Part.Id;
         workbench.ZoomToFitCommand.Execute(null);
         Render();
 
@@ -112,10 +112,10 @@ public sealed class OscilloscopeViewTests : IDisposable
     {
         using var session = Open();
         var (_, window, _, workbench, _) = session;
-        var scope = Scope(workbench)!;
+        var oscilloscope = LaidOscilloscope(workbench)!;
         var screen = OscilloscopeDrawing.Screen;
-        var corner = OnScreen(window, scope.Origin + new PaintPoint(screen.X, screen.Y));
-        var far = OnScreen(window, scope.Origin + new PaintPoint(screen.Right, screen.Bottom));
+        var corner = OnScreen(window, oscilloscope.Origin + new PaintPoint(screen.X, screen.Y));
+        var far = OnScreen(window, oscilloscope.Origin + new PaintPoint(screen.Right, screen.Bottom));
         var area = new Rect(corner, far);
         Render();
         // The probes' leads come out from behind the case: nothing of a channel's colour is on the screen before power.
@@ -130,7 +130,7 @@ public sealed class OscilloscopeViewTests : IDisposable
         Screenshots.Save(window, "420-oscilloscope.png");
 
         // Closer, on the instrument.
-        var (x, y) = workbench.ToViewport(scope.Bounds.Centre);
+        var (x, y) = workbench.ToViewport(oscilloscope.Bounds.Centre);
         workbench.ZoomAround(5, x, y);
         workbench.PanBy(0, -140);
         Render();
@@ -150,7 +150,7 @@ public sealed class OscilloscopeViewTests : IDisposable
 
     /// <summary>A setting as the small front on the workbench has it, which is what it draws from.</summary>
     private static int Setting(Session session, string control) =>
-        Scope(session.Workbench)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)];
+        LaidOscilloscope(session.Workbench)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)];
 
     private static OscilloscopeView Face(Session session) => session.Window.GetVisualDescendants().OfType<OscilloscopeView>().Single();
 
@@ -164,7 +164,7 @@ public sealed class OscilloscopeViewTests : IDisposable
     /// <summary>A point of the face's plot: columns from its left, divisions from its bottom.</summary>
     private static Point At(Session session, double column, double divisionsUp)
     {
-        var screen = Find<OscilloscopeScreen>(Face(session), "ScopeScreen");
+        var screen = Find<OscilloscopeScreen>(Face(session), "Screen");
         var plot = screen.Plot;
         return screen.TranslatePoint(
             new Point(plot.X + column / Oscilloscope.Columns * plot.Width, plot.Bottom - divisionsUp / Oscilloscope.DivisionsUp * plot.Height),
@@ -300,7 +300,7 @@ public sealed class OscilloscopeViewTests : IDisposable
         Render();
 
         var face = Face(session);
-        var screen = Find<OscilloscopeScreen>(face, "ScopeScreen");
+        var screen = Find<OscilloscopeScreen>(face, "Screen");
         var button = Find<Button>(face, "TimeBaseUp");
         Assert.True(screen.Bounds.Height >= 100);
         // The button is what a click there reaches: nothing is painted over it, and it is not scrolled away.
@@ -346,7 +346,7 @@ public sealed class OscilloscopeViewTests : IDisposable
         }
     }
 
-    private static LaidPart? Scope(WorkbenchViewModel workbench) =>
+    private static LaidPart? LaidOscilloscope(WorkbenchViewModel workbench) =>
         workbench.Layout.Parts.SingleOrDefault(part => part.Part.Part.PartId == Oscilloscope.Data.Id);
 
     private static Point OnScreen(Window window, PaintPoint point)
@@ -359,9 +359,9 @@ public sealed class OscilloscopeViewTests : IDisposable
     /// <summary>Drags the end of a probe from where it rests on the instrument to a hole of the breadboard.</summary>
     private static void DragProbe(Window window, WorkbenchViewModel workbench, int id, int pin, string hole)
     {
-        var scope = workbench.Layout.Part(id)!;
+        var oscilloscope = workbench.Layout.Part(id)!;
         var target = workbench.Layout.PointOf(CircuitPoint.AtHole(Board, hole))!.Value;
-        Drag(window, OnScreen(window, scope.Pins[pin - 1]), OnScreen(window, target));
+        Drag(window, OnScreen(window, oscilloscope.Pins[pin - 1]), OnScreen(window, target));
         Until(() => workbench.Layout.Part(id)!.Part.Part.PlantedPins.Any(planted => planted.Pin == pin && planted.Hole == hole));
     }
 

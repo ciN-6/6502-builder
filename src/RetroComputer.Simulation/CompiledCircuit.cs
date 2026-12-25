@@ -18,7 +18,7 @@ internal sealed class CompiledCircuit
     private readonly int[] _netOfNode;
 
     /// <summary>The strip each node is on: the metal of a part and the pins planted in it, wires apart.</summary>
-    private readonly int[] _stripOfNode;
+    private readonly int[] _pieceOfNode;
     private readonly IReadOnlyList<CircuitWire> _wires;
     private Dictionary<int, List<(int Strip, int Mils)>>? _wiresFrom;
 
@@ -67,9 +67,9 @@ internal sealed class CompiledCircuit
             }
         }
 
-        _stripOfNode = new int[nodeCount];
+        _pieceOfNode = new int[nodeCount];
         for (var node = 0; node < nodeCount; node++)
-            _stripOfNode[node] = sets.Find(node);
+            _pieceOfNode[node] = sets.Find(node);
         _wires = circuit.Wires;
 
         foreach (var wire in circuit.Wires)
@@ -243,11 +243,11 @@ internal sealed class CompiledCircuit
     /// <summary>The level each held hole group of each net drives: <see cref="NetValue.Strong1"/> for 5 V, <see cref="NetValue.Strong0"/> for ground.</summary>
     public NetValue[] NetHeldLevel { get; }
 
-    /// <summary>For one part, by its index in the circuit, the strip of each of its pins: the metal and the pins planted in it, wires apart.</summary>
-    public int[] StripsOf(Circuit circuit, int part)
+    /// <summary>For one part, by its index in the circuit, the piece of metal of each of its pins: the metal and the pins planted in it, wires apart.</summary>
+    public int[] PiecesOfMetalOf(Circuit circuit, int part)
     {
         var nodes = _nodesOfPart[circuit.Parts[part].Id];
-        return _stripOfNode.AsSpan(nodes.PinBase, circuit.Parts[part].Data.Pins.Count).ToArray();
+        return _pieceOfNode.AsSpan(nodes.PinBase, circuit.Parts[part].Data.Pins.Count).ToArray();
     }
 
     /// <summary>The net a hole or pin is on, or −1 if no pin is on it and no hole group a grade holds.</summary>
@@ -271,7 +271,7 @@ internal sealed class CompiledCircuit
     /// </summary>
     public int PathMils(CircuitPoint from, CircuitPoint to)
     {
-        var (start, goal) = (_stripOfNode[NodeOf(from)], _stripOfNode[NodeOf(to)]);
+        var (start, goal) = (_pieceOfNode[NodeOf(from)], _pieceOfNode[NodeOf(to)]);
         if (start == goal) return 0;
 
         if (_wiresFrom is null)
@@ -281,7 +281,7 @@ internal sealed class CompiledCircuit
             {
                 for (var conductor = 0; conductor < wire.From.Count; conductor++)
                 {
-                    var (first, second) = (_stripOfNode[NodeOf(wire.From[conductor])], _stripOfNode[NodeOf(wire.To[conductor])]);
+                    var (first, second) = (_pieceOfNode[NodeOf(wire.From[conductor])], _pieceOfNode[NodeOf(wire.To[conductor])]);
                     Lead(first, second, wire.LengthMils);
                     Lead(second, first, wire.LengthMils);
                 }

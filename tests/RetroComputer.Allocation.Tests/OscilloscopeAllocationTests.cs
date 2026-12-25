@@ -18,14 +18,14 @@ public sealed class OscilloscopeAllocationTests
     [InlineData(18)]
     public void Capturing_does_not_allocate(int timeBase)
     {
-        const int board = 1, source = 2, scope = 3;
+        const int board = 1, source = 2, oscilloscopeId = 3;
         var oscilloscope = new Counted();
         var engine = new SimulationEngine(seed: 5);
         engine.Load(new Circuit(
             [
                 new CircuitPart(board, Breadboard.Data, null),
                 new CircuitPart(source, SourceData, new Square()),
-                new CircuitPart(scope, Oscilloscope.Data, oscilloscope,
+                new CircuitPart(oscilloscopeId, Oscilloscope.Data, oscilloscope,
                     [new PlantedPin(Oscilloscope.Tip1, board, "b1"), new PlantedPin(Oscilloscope.Ground1, board, "b30")])
                 {
                     PinPlaces = [new(100, 0), new(3000, 0), new(0, 0), new(0, 0)],
@@ -35,7 +35,7 @@ public sealed class OscilloscopeAllocationTests
                 new CircuitWire(10, CircuitPoint.AtPin(source, 1), CircuitPoint.AtHole(board, "a1")) { LengthMils = 4000 },
                 new CircuitWire(11, CircuitPoint.AtPin(source, 2), CircuitPoint.AtHole(board, "a30")) { LengthMils = 100 },
             ]));
-        engine.SetControl(scope, Oscilloscope.TimeBase, timeBase);
+        engine.SetControl(oscilloscopeId, Oscilloscope.TimeBase, timeBase);
         engine.Advance(200_000_000);
         var captured = oscilloscope.Captures;
 
@@ -71,21 +71,21 @@ public sealed class OscilloscopeAllocationTests
     /// <summary>The oscilloscope, its captures counted from its reading.</summary>
     private sealed class Counted : IChip
     {
-        private readonly Oscilloscope _scope = new();
+        private readonly Oscilloscope _oscilloscope = new();
 
         public double Captures { get; private set; }
 
-        public void OnPowerOn(IChipContext context) => _scope.OnPowerOn(context);
+        public void OnPowerOn(IChipContext context) => _oscilloscope.OnPowerOn(context);
 
-        public void OnInputsChanged(IChipContext context) => _scope.OnInputsChanged(context);
+        public void OnInputsChanged(IChipContext context) => _oscilloscope.OnInputsChanged(context);
 
-        public void OnControlChanged(IChipContext context, int control) => _scope.OnControlChanged(context, control);
+        public void OnControlChanged(IChipContext context, int control) => _oscilloscope.OnControlChanged(context, control);
 
-        public void OnSignal(IChipContext context, int probe, in SignalEdge edge) => _scope.OnSignal(context, probe, edge);
+        public void OnSignal(IChipContext context, int probe, in SignalEdge edge) => _oscilloscope.OnSignal(context, probe, edge);
 
         public void OnScheduledEvent(IChipContext context, int eventId)
         {
-            _scope.OnScheduledEvent(context, eventId);
+            _oscilloscope.OnScheduledEvent(context, eventId);
             Captures = context.Reading[0];
         }
     }

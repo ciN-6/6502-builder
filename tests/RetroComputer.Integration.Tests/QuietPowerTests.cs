@@ -14,7 +14,7 @@ namespace RetroComputer.Integration.Tests;
 /// </summary>
 public sealed class QuietPowerTests : IDisposable
 {
-    private const string TechId = "core.quiet-power", ScopePart = "core.oscilloscope", CapacitorPart = "core.capacitor-100n";
+    private const string TechId = "core.quiet-power", OscilloscopePart = "core.oscilloscope", CapacitorPart = "core.capacitor-100n";
     private const string Message = "\u00FFHello,\nworld!", Lost = "Hello,\nworld!";
 
     private const int PowerModule = 2, Via = 94, Lcd = 700;
@@ -41,8 +41,8 @@ public sealed class QuietPowerTests : IDisposable
         Assert.Equal(
             [("core.whole-message", "work-units-per-second", 0d, "core.whole-message{message=\"\\u2588Hello, \\nworld!\"}")],
             Tech.SuccessConditions.Select(condition => (condition.ValidationId, condition.Metric, condition.Threshold, condition.ValidationKey)));
-        Assert.Equal([new UnlockedPart(ScopePart, null, SaleMoment.Unlock), new UnlockedPart(CapacitorPart, null, SaleMoment.Unlock)], Tech.UnlockedParts);
-        Assert.Equal([new PartToPlace(ScopePart, 1), new PartToPlace(CapacitorPart, 1)], Tech.PartsToPlace);
+        Assert.Equal([new UnlockedPart(OscilloscopePart, null, SaleMoment.Unlock), new UnlockedPart(CapacitorPart, null, SaleMoment.Unlock)], Tech.UnlockedParts);
+        Assert.Equal([new PartToPlace(OscilloscopePart, 1), new PartToPlace(CapacitorPart, 1)], Tech.PartsToPlace);
         Assert.Equal(Enumerable.Range(1, 5).Select(hint => $"core.tech.quiet-power.hint.{hint}"), Tech.Hints);
     }
 
@@ -52,9 +52,9 @@ public sealed class QuietPowerTests : IDisposable
         var shop = new Shop(CoreMod.Loaded.Parts, CoreMod.Loaded.Techs);
         var before = CoreMod.Loaded.Techs.Techs.Select(tech => tech.Id).TakeWhile(id => id != TechId).ToArray();
 
-        Assert.DoesNotContain(shop.Offers(before), offer => offer.PartId is ScopePart or CapacitorPart);
+        Assert.DoesNotContain(shop.Offers(before), offer => offer.PartId is OscilloscopePart or CapacitorPart);
         var offers = shop.Offers([.. before, TechId]);
-        Assert.Equal(["100-mhz"], offers.Where(offer => offer.PartId == ScopePart).Select(offer => offer.Grade));
+        Assert.Equal(["100-mhz"], offers.Where(offer => offer.PartId == OscilloscopePart).Select(offer => offer.Grade));
         Assert.Single(offers, offer => offer.PartId == CapacitorPart);
     }
 
@@ -64,7 +64,7 @@ public sealed class QuietPowerTests : IDisposable
         var before = Placed("ram-for-stack");
         var added = Placed("quiet-power").Where(pair => !before.ContainsKey(pair.Key)).Select(pair => pair.Value).Order().ToList();
 
-        Assert.Equal([CapacitorPart, ScopePart], added);
+        Assert.Equal([CapacitorPart, OscilloscopePart], added);
         Assert.Equal(10010, Cost(added));
         Assert.True(Cost(added) <= Tech.Money.Cents);
     }
@@ -107,10 +107,10 @@ public sealed class QuietPowerTests : IDisposable
     {
         var topology = Start(_bench.Load()).Snapshot.Topology;
         int Net(int part, int number) => topology.Parts.Single(each => each.Part.Id == part).NetOfPin[number - 1];
-        Assert.Equal(Net(onThe65C22 ? Via : Lcd, pin), Net(Scope, tip));
-        Assert.Equal(Net(PowerModule, 2), Net(Scope, ground));
+        Assert.Equal(Net(onThe65C22 ? Via : Lcd, pin), Net(OscilloscopeId, tip));
+        Assert.Equal(Net(PowerModule, 2), Net(OscilloscopeId, ground));
 
-        var planted = Part(ReferenceBuildRecipe.Read("quiet-power", "workbenches", "main.json"), Scope)["pins"]!.AsArray();
+        var planted = Part(ReferenceBuildRecipe.Read("quiet-power", "workbenches", "main.json"), OscilloscopeId)["pins"]!.AsArray();
         Assert.True(CoreMod.Loaded.Parts.TryGet("core.breadboard", out var board));
         var (from, to) = (At(tip), At(ground));
         Assert.InRange(double.Hypot(from.XMils - to.XMils, from.YMils - to.YMils) * 0.00254, 0, 2);
@@ -164,19 +164,19 @@ public sealed class QuietPowerTests : IDisposable
     [InlineData(true, 0.2, 0.9)]
     public void Armed_after_the_reset_it_keeps_the_spike_on_E_19_seconds_later_again_after_another_reset(bool capacitor, double low, double high)
     {
-        // A scope as it comes from the Shop: only the four settings the explanation names are changed, then ARM.
+        // An oscilloscope as it comes from the Shop: only the four settings the explanation names are changed, then ARM.
         var career = _bench.Load(change: workbench =>
         {
             if (!capacitor) TakeCapacitorOff(workbench);
             foreach (var control in workbench["controls"]!.AsArray()
-                .Where(control => (int)control!["part"]! == Scope && (string)control["control"]! is "timebase" or "ch1-scale" or "trigger-source" or "trigger-mode").ToList())
+                .Where(control => (int)control!["part"]! == OscilloscopeId && (string)control["control"]! is "timebase" or "ch1-scale" or "trigger-source" or "trigger-mode").ToList())
             {
                 control!["value"] = (string)control["control"]! switch { "timebase" => 18, "ch1-scale" => 2, _ => 0 };
             }
         });
         var (loop, clock, _) = Start(career);
         long command = 10;
-        void Set(string control, int value) => loop.Send(new SetControl(++command, Scope, control, value));
+        void Set(string control, int value) => loop.Send(new SetControl(++command, OscilloscopeId, control, value));
         Set("timebase", 3);
         Set("ch1-scale", 1);
         Set("trigger-source", 1);
@@ -218,9 +218,9 @@ public sealed class QuietPowerTests : IDisposable
 
     private static double Reading(Snapshot snapshot, string field)
     {
-        Assert.True(CoreMod.Loaded.Parts.TryGet(ScopePart, out var scope));
-        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == Scope);
-        return snapshot.Readings[part.ReadingOffset + scope.Data.Reading!.Offset(field)];
+        Assert.True(CoreMod.Loaded.Parts.TryGet(OscilloscopePart, out var oscilloscope));
+        var part = snapshot.Topology.Parts.Single(each => each.Part.Id == OscilloscopeId);
+        return snapshot.Readings[part.ReadingOffset + oscilloscope.Data.Reading!.Offset(field)];
     }
 
     private static (LogicLoop Loop, HandClock Clock, Snapshot Snapshot) Start(Career career)

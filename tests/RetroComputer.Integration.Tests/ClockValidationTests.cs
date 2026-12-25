@@ -14,10 +14,10 @@ namespace RetroComputer.Integration.Tests;
 /// </summary>
 public sealed class ClockValidationTests : IDisposable
 {
-    private const string CareerId = "assembly", Oscillator = "core.crystal-oscillator-1mhz", Scope = "core.oscilloscope";
+    private const string CareerId = "assembly", Oscillator = "core.crystal-oscillator-1mhz", OscilloscopePart = "core.oscilloscope";
     private const string Ringing = "core.ringing-clock", Clean = "core.clean-clock";
     private const int Board = 1, OtherBoard = 93, ClockPlaced = 4, Reset = 6, ClockWire = 32;
-    private const int OscillatorId = 800, VccWire = 801, GndWire = 802, OutWire = 803, ScopeId = 810;
+    private const int OscillatorId = 800, VccWire = 801, GndWire = 802, OutWire = 803, OscilloscopeId = 810;
 
     /// <summary>10 and 25 cm, in thousandths of an inch: the holes joined are more than 8 cm apart.</summary>
     private const int Cm10 = 3937, Cm25 = 9843;
@@ -47,7 +47,7 @@ public sealed class ClockValidationTests : IDisposable
         File.Copy(Path.Combine(source, "workbenches", "main.json"), data.WorkbenchFile(CareerId, "main"));
         var career = data.LoadCareer(CareerId, CoreMod.Loaded.Parts);
         career.Inventory.Add(Oscillator, null);
-        career.Inventory.Add(Scope, grade);
+        career.Inventory.Add(OscilloscopePart, grade);
         var clock = new HandClock();
         var techs = new TechTree([.. CoreMod.Loaded.Techs.Techs, Judged], CoreMod.Loaded.Parts, CoreMod.Validations);
         var loop = new LogicLoop(CoreMod.Loaded.Parts, career, clock, () => 42, techs);
@@ -63,8 +63,8 @@ public sealed class ClockValidationTests : IDisposable
             Draw(loop, GndWire, "a44", "bn40", null);
             Draw(loop, OutWire, "g44", "a13", mils);
         }
-        loop.Send(new PlacePart(++_command, ScopeId, Scope, grade, new WorkbenchPoint(9000, 0)));
-        loop.Send(new PlaceProbe(++_command, ScopeId, 0, Hole(tip), ground is null ? null : Hole(ground)));
+        loop.Send(new PlacePart(++_command, OscilloscopeId, OscilloscopePart, grade, new WorkbenchPoint(9000, 0)));
+        loop.Send(new PlaceProbe(++_command, OscilloscopeId, 0, Hole(tip), ground is null ? null : Hole(ground)));
 
         loop.Send(new SetPower(++_command, On: true));
         var events = new List<GameEvent>();

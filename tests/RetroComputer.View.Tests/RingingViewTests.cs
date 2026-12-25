@@ -24,7 +24,7 @@ namespace RetroComputer.View.Tests;
 public sealed class RingingViewTests : IDisposable
 {
     private const string CareerId = "assembly";
-    private const int Board = 1, Clock = 4, ClockWire = 32, ScopeId = 900, OscillatorId = 800;
+    private const int Board = 1, Clock = 4, ClockWire = 32, OscilloscopeId = 900, OscillatorId = 800;
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "retrocomputer-tests", Guid.NewGuid().ToString("N"));
 
@@ -51,7 +51,7 @@ public sealed class RingingViewTests : IDisposable
         Until(() => window.GetVisualDescendants().OfType<CareerView>().Any(view => view.Opacity == 1));
         var career = Assert.IsType<CareerViewModel>(((ShellViewModel)window.DataContext!).CurrentScreen);
         var workbench = career.Workbench;
-        Until(() => workbench.Layout.Part(ScopeId) is not null);
+        Until(() => workbench.Layout.Part(OscilloscopeId) is not null);
         career.Drawers.Left.IsOpen = false;
         career.Drawers.Right.IsOpen = false;
 
@@ -87,7 +87,7 @@ public sealed class RingingViewTests : IDisposable
         {
             foreach (var part in snapshot.Topology.Parts)
             {
-                if (part.Part.Id != ScopeId) continue;
+                if (part.Part.Id != OscilloscopeId) continue;
                 Captures = snapshot.Readings[part.ReadingOffset + Oscilloscope.Reading.Offset("capture")];
                 Dip = snapshot.Readings[part.ReadingOffset + Oscilloscope.Reading.Offset("ch1-dip")];
             }
@@ -149,7 +149,7 @@ public sealed class RingingViewTests : IDisposable
         wires.Add(Wire(804, "a9", "bn8"));
         parts.Add(new JsonObject
         {
-            ["id"] = ScopeId,
+            ["id"] = OscilloscopeId,
             ["part"] = Oscilloscope.Data.Id,
             ["grade"] = "100-mhz",
             ["shape"] = ShapeFingerprint.Of(Oscilloscope.Data, "100-mhz"),
@@ -162,7 +162,7 @@ public sealed class RingingViewTests : IDisposable
         {
             ("timebase", 2), ("ch1-scale", 1), ("ch1-position", 10), ("ch1-shown", 1), ("ch2-shown", 0), ("trigger-level", 50), ("trigger-position", 20),
         })
-            controls.Add(new JsonObject { ["part"] = ScopeId, ["control"] = name, ["value"] = value });
+            controls.Add(new JsonObject { ["part"] = OscilloscopeId, ["control"] = name, ["value"] = value });
         File.WriteAllText(data.WorkbenchFile(CareerId, "main"), bench.ToJsonString());
 
         static JsonObject Planted(int pin, string hole) => new() { ["pin"] = pin, ["holder"] = Board, ["hole"] = hole };

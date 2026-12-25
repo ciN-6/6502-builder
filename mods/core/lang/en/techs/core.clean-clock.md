@@ -10,9 +10,9 @@ oscilloscope's probe on [PHI2](pin:core.w65c02s/37), for 1,000 periods at 1 MHz,
 
 ## Put the probe on the clock
 
-1. The tip of **CH1** goes to the column of [PHI2](pin:core.w65c02s/37), on the processor's breadboard. If that column has no
+1. The tip of **CH1** goes to the strip of [PHI2](pin:core.w65c02s/37), on the processor's breadboard. If that strip has no
    free hole left, make room: drag the end of the wire that goes from there to pin 2 of the Arduino to a free hole in the
-   column of [PHI2](pin:core.w65c22/25) of the 65C22. It is the same signal.
+   strip of [PHI2](pin:core.w65c22/25) of the 65C22. It is the same signal.
 2. Drag the tip of **CH1** to the freed hole, and its ground to the **−** rail just above, a few holes away. More than 2 cm
    from the tip, the ground distorts the measure and neither validation reads it.
 
@@ -34,7 +34,7 @@ on the module.
 ```
 
 6. Wire [VCC](pin:core.crystal-oscillator-1mhz/14) to a **+** rail, [GND](pin:core.crystal-oscillator-1mhz/7) to a **−** rail,
-   and [OUT](pin:core.crystal-oscillator-1mhz/8) to the hole the module's wire left in the column of PHI2. This clock wire must
+   and [OUT](pin:core.crystal-oscillator-1mhz/8) to the hole the module's wire left in the strip of PHI2. This clock wire must
    be short: straight, and under 10 cm.
 
 ## Measure at 1 MHz

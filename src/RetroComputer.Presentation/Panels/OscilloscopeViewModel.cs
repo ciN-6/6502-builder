@@ -32,6 +32,9 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
     /// <summary>How near the pointer takes a cursor, a marker or a trace, in pixels.</summary>
     private const double Reach = 8;
 
+    /// <summary>The channels as the instrument's front writes them, in any language.</summary>
+    private static readonly string[] ChannelNames = ["CH1", "CH2"];
+
     private readonly ViewChannels _channels;
     private readonly Localizer _localizer;
     private readonly Dictionary<string, int> _values = new(StringComparer.Ordinal);
@@ -41,7 +44,8 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
     private readonly double[][] _highs = [new double[Scales.Columns], new double[Scales.Columns]];
     private readonly double[] _frequency = new double[2], _rise = new double[2], _highest = new double[2], _lowest = new double[2],
         _period = new double[2], _dip = new double[2];
-    private readonly bool[] _grounded = new bool[2];
+    /// <summary>Whether each probe is grounded now, which Auto goes by, and whether it was when the image shown was taken.</summary>
+    private readonly bool[] _grounded = new bool[2], _capturedGrounded = new bool[2];
     private readonly double[] _timeCursors = [0.3, 0.7], _voltageCursors = [0.6, 0.2];
 
     private PartData? _data;
@@ -167,7 +171,7 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
         double Volts(double place) => Math.Round((place * Scales.DivisionsUp - ZeroDivisions(Source)) * VoltsPerDivision(Source), 3) + 0.0;
         var (a, b) = (Volts(_voltageCursors[0]), Volts(_voltageCursors[1]));
         return new Message("core.ui.oscilloscope.delta-volts",
-            MessageArgument.Raw("channel", Source == 0 ? "CH1" : "CH2"),
+            MessageArgument.Raw("channel", ChannelNames[Source]),
             MessageArgument.Quantity("a", a, new Unit("V")),
             MessageArgument.Quantity("b", b, new Unit("V")),
             MessageArgument.Quantity("delta", Math.Abs(a - b), new Unit("V")));
@@ -180,11 +184,11 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
 
     private MessageText? Measures(int channel)
     {
-        var name = MessageArgument.Raw("channel", channel == 0 ? "CH1" : "CH2");
+        var name = MessageArgument.Raw("channel", ChannelNames[channel]);
         Message? message = null;
         if (_data is not null && HasCapture && IsShown(channel))
         {
-            message = !_grounded[channel]
+            message = !_capturedGrounded[channel]
                 ? new Message("core.ui.oscilloscope.unprobed", name)
                 : new Message("core.ui.oscilloscope.measures", name,
                     MessageArgument.Quantity("frequency", _frequency[channel], new Unit("Hz")),
@@ -263,8 +267,9 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
             _highest[channel] = reading.Highest(channel);
             _lowest[channel] = reading.Lowest(channel);
             _period[channel] = reading.PeriodNanoseconds(channel);
-            _dip[channel] = reading.Dip(channel);
+            _dip[channel] = reading.CapturedDip(channel);
             _grounded[channel] = reading.Grounded(channel);
+            _capturedGrounded[channel] = reading.CapturedGrounded(channel);
         }
 
         Show();

@@ -70,7 +70,7 @@ public sealed class ReferenceBuildAllocationTests
 
     private static double Rises(Game.Logic.Snapshot snapshot)
     {
-        var scope = snapshot.Topology.Parts.Single(part => part.Part.PartId == Oscilloscope.Data.Id);
-        return snapshot.Readings[scope.ReadingOffset + Oscilloscope.Reading.Offset("ch1-rises")];
+        var oscilloscope = snapshot.Topology.Parts.Single(part => part.Part.PartId == Oscilloscope.Data.Id);
+        return snapshot.Readings[oscilloscope.ReadingOffset + Oscilloscope.Reading.Offset("ch1-rises")];
     }
 }

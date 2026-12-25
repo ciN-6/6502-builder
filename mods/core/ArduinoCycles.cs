@@ -90,6 +90,18 @@ public sealed class ArduinoCycles
         return true;
     }
 
+    /// <summary>
+    /// Says to a judge that the sketch missed edges before this cycle, when it did: the gap <paramref name="gapKey"/>, none
+    /// expected and as many received.
+    /// </summary>
+    /// <returns>Whether it did: the judge then forgets what it was following.</returns>
+    public static bool BreakIfTooFast(IJudgeContext context, in LoggedCycle cycle, string gapKey)
+    {
+        if (cycle.Missed <= 0) return false;
+        context.Break(new Gap(gapKey, 0, cycle.Missed));
+        return true;
+    }
+
     private static int Slot(long cycle) => (int)(cycle % ArduinoMega.RingLength);
 
     private static long Count(ReadOnlySpan<double> reading) =>

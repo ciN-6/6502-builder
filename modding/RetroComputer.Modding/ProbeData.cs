@@ -10,4 +10,16 @@ namespace RetroComputer.Modding;
 /// <param name="NameKey">The key of its translated name.</param>
 /// <param name="TipPin">The number of the pin that is its tip.</param>
 /// <param name="GroundPin">The number of the pin that is its ground.</param>
-public sealed record ProbeData(string Id, string NameKey, int TipPin, int GroundPin);
+public sealed record ProbeData(string Id, string NameKey, int TipPin, int GroundPin)
+{
+    private static readonly PaintColor[] Colours =
+    [
+        new(0xF2, 0xD0, 0x3C), new(0x4C, 0xC8, 0xF0), new(0xE8, 0x6A, 0xC8), new(0x6C, 0xD8, 0x6C),
+    ];
+
+    /// <summary>
+    /// The colour of the probe at this index among its instrument's, from 0: the game draws its lead in it, and the
+    /// instrument draws in it what that probe reads. Four differ, then they come round again.
+    /// </summary>
+    public static PaintColor ColourOf(int probe) => Colours[probe % Colours.Length];
+}

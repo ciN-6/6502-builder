@@ -27,7 +27,7 @@ namespace RetroComputer.View.Tests;
 /// </summary>
 public sealed class CleanClockViewTests : IDisposable
 {
-    private const int FirstBoard = 1, OtherBoard = 93, Clock = 4, ResetButton = 6, ArduinoClockWire = 66, Lcd = 700, ScopeId = 900_100;
+    private const int FirstBoard = 1, OtherBoard = 93, Clock = 4, ResetButton = 6, ArduinoClockWire = 66, Lcd = 700, OscilloscopeId = 900_100;
 
     /// <summary>The clock module's three wires, and how far a breadboard's length is.</summary>
     private static readonly int[] ModuleWires = [30, 31, 32];
@@ -222,9 +222,9 @@ public sealed class CleanClockViewTests : IDisposable
 
     private void DragProbe(int pin, string hole)
     {
-        var scope = Workbench.Layout.Part(ScopeId)!;
-        Drag(_window, OnScreen(scope.Pins[pin - 1]), OnScreen(Hole(FirstBoard, hole)));
-        Until(() => Workbench.Layout.Part(ScopeId)!.Part.Part.PlantedPins.Any(planted => planted.Pin == pin && planted.Hole == hole));
+        var oscilloscope = Workbench.Layout.Part(OscilloscopeId)!;
+        Drag(_window, OnScreen(oscilloscope.Pins[pin - 1]), OnScreen(Hole(FirstBoard, hole)));
+        Until(() => Workbench.Layout.Part(OscilloscopeId)!.Part.Part.PlantedPins.Any(planted => planted.Pin == pin && planted.Hole == hole));
     }
 
     /// <summary>Shift and a right click on a wire, where it is the one the pointer takes.</summary>
@@ -288,7 +288,7 @@ public sealed class CleanClockViewTests : IDisposable
     {
         var face = _window.GetVisualDescendants().OfType<OscilloscopeView>().Single();
         Click(_window, Find<Button>(face, button));
-        Until(() => Workbench.Layout.Part(ScopeId)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)] == value);
+        Until(() => Workbench.Layout.Part(OscilloscopeId)!.Part.ControlValues[Oscilloscope.Data.ControlIndex(control)] == value);
     }
 
     private IEnumerable<string> PanelTexts() =>
