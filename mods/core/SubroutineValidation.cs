@@ -51,7 +51,7 @@ public sealed class SubroutineValidation : IValidation
 /// <para>
 /// A reset of the processor breaks nothing, the trial staying open: the judge only forgets what it knows of the stack, the
 /// calls waiting, so a program of fewer calls than a trial can finish it after another reset. Cycles the Arduino logged
-/// faster than they were read break the trial and make the judge forget the stack too.
+/// faster than they were read, or clock edges its sketch missed, break the trial and make the judge forget the stack too.
 /// </para>
 /// <para>
 /// Accepted limit: without RAM, the 65C22 holds the last byte of the data bus, and the <c>rts</c> reads the same byte
@@ -62,7 +62,8 @@ public sealed class SubroutineValidation : IValidation
 public sealed class SubroutineJudge : IJudge
 {
     /// <summary>The gaps it keeps: what it compared.</summary>
-    public const string AddressGap = "core.subroutines.gap.address", MissedGap = "core.subroutines.gap.missed";
+    public const string AddressGap = "core.subroutines.gap.address", MissedGap = "core.subroutines.gap.missed",
+        TooFastGap = "core.subroutines.gap.too-fast";
 
     private const int Page = 256;
 
@@ -98,7 +99,14 @@ public sealed class SubroutineJudge : IJudge
         }
 
         while (_cycles.TryNext(reading, out var cycle))
+        {
+            if (ArduinoCycles.BreakIfTooFast(context, cycle, TooFastGap))
+            {
+                _open = false;
+                Forget();
+            }
             Cycle(context, cycle);
+        }
     }
 
     private void Cycle(IJudgeContext context, in LoggedCycle cycle)

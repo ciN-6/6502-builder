@@ -77,7 +77,7 @@
     },
     {
       "name": "E",
-      "kind": "input"
+      "kind": "input", "edge": { "lowVolts": 0.6, "highVolts": 2.2 }
     },
     {
       "name": "DB0",

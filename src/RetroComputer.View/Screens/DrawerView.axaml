@@ -201,6 +201,9 @@
                         <DataTemplate DataType="panels:ArduinoFaceViewModel">
                           <views:ArduinoFaceView />
                         </DataTemplate>
+                        <DataTemplate DataType="panels:OscilloscopeViewModel">
+                          <views:OscilloscopeView />
+                        </DataTemplate>
                       </ContentControl.DataTemplates>
                     </ContentControl>
                     </views:ZoomHost>

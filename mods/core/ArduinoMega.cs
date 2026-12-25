@@ -12,6 +12,11 @@ namespace RetroComputer.Mods.Core;
 /// </summary>
 /// <remarks>
 /// <para>
+/// Reading a cycle takes it <see cref="ReadNanoseconds"/>, so it cannot follow a clock much above 10 kHz. From the edge
+/// it reads at until it has finished, it ignores the clock's edges, only counting them as missed, and does not look at
+/// its other pins: each cycle it logs is read whole, at one edge.
+/// </para>
+/// <para>
 /// Pins are numbered as on its silkscreen where it can be: part pin <c>n</c> is digital pin <c>n</c> for 1 to 53.
 /// Digital pin 0 is part pin 54, A0 to A15 are 55 to 70, and the other pins follow (<see cref="PinNames"/>).
 /// </para>
@@ -25,7 +30,8 @@ namespace RetroComputer.Mods.Core;
 /// the sketch read since power-on; <c>address</c>, <c>data</c> and <c>rw</c>, a ring of the last
 /// <see cref="RingLength"/> cycles, cycle <c>k</c> (counted from 1) at index <c>(k − 1) mod</c>
 /// <see cref="RingLength"/>, R/W 1 for a read and 0 for a write; <c>levels</c>, each pin's level as the board reads it,
-/// 1 or 0, and −1 for a pin the sketch does not read.
+/// 1 or 0, and −1 for a pin the sketch does not read; <c>missed</c>, a ring alongside the cycles', how many rising edges
+/// the sketch had missed since power-on when it read each.
 /// </para>
 /// </remarks>
 public sealed class ArduinoMega : IChip
@@ -39,9 +45,13 @@ public sealed class ArduinoMega : IChip
     /// <summary>How many pins the board has.</summary>
     public const int PinCount = 86;
 
+    /// <summary>How long the sketch takes to read one cycle: 100 µs, what its 26 <c>digitalRead</c> cost.</summary>
+    public const long ReadNanoseconds = 100_000;
+
     /// <summary>Where each field of the reading starts.</summary>
     public const int CountOffset = 0, AddressOffset = 1, DataOffset = AddressOffset + RingLength,
-        ReadWriteOffset = DataOffset + RingLength, LevelsOffset = ReadWriteOffset + RingLength;
+        ReadWriteOffset = DataOffset + RingLength, LevelsOffset = ReadWriteOffset + RingLength,
+        MissedOffset = LevelsOffset + PinCount;
 
     /// <summary>The level of a pin the sketch does not read, in the reading's <c>levels</c>.</summary>
     public const double NotRead = -1;
@@ -72,6 +82,7 @@ public sealed class ArduinoMega : IChip
         new("data", ReadingFieldKind.Bytes, RingLength),
         new("rw", ReadingFieldKind.Number, RingLength),
         new("levels", ReadingFieldKind.Number, PinCount),
+        new("missed", ReadingFieldKind.Number, RingLength),
     ]);
 
     /// <summary>Its board, 4 by 2.1 inches, and where its headers sit on it, as on the real one.</summary>
@@ -102,7 +113,19 @@ public sealed class ArduinoMega : IChip
     /// <summary>The pins the sketch reads, in the order it reads them: the clock, R/W, the address and data lines.</summary>
     private static readonly ImmutableArray<int> SketchPins = [Clock, ReadWrite, .. Every(22, 53, 1)];
 
+    /// <summary>The events it schedules: the read of the bus, and the end of the time the read takes.</summary>
+    private const int SampleBus = 0, ReadDone = 1;
+
     private bool _clockHigh;
+
+    /// <summary>The simulated time the read under way ends at: the sketch is busy before it.</summary>
+    private long _busyUntil;
+
+    /// <summary>Whether an input changed during the read under way, so that the pins' levels are to be read again.</summary>
+    private bool _stale;
+
+    /// <summary>The rising edges missed since power-on, and how many had been at the edge of the read under way.</summary>
+    private long _missed, _missedBeforeRead;
 
     /// <summary>What a pin does: the sketch's pins and GND are inputs, every other pin is inert.</summary>
     public static PinKind KindOf(int pin) =>
@@ -139,10 +162,41 @@ public sealed class ArduinoMega : IChip
         reading.Clear();
         reading.Slice(LevelsOffset, PinCount).Fill(NotRead);
         _clockHigh = false;
+        _busyUntil = 0;
+        _stale = false;
+        _missed = _missedBeforeRead = 0;
     }
 
     /// <inheritdoc/>
     public void OnInputsChanged(IChipContext context)
+    {
+        if (context.Now < _busyUntil)
+        {
+            // Busy: it looks at nothing but the clock, to count the edges it misses.
+            var high = Bit(context, Clock, grounded: false) == 1;
+            if (high && !_clockHigh)
+                _missed++;
+            _clockHigh = high;
+            _stale = true;
+            return;
+        }
+
+        ReadLevels(context);
+
+        // The clock's interrupt fires on a rising edge; the sketch reads the bus once the edge has settled.
+        var clockHigh = context.Reading[LevelsOffset + Clock - 1] == 1;
+        if (clockHigh && !_clockHigh)
+        {
+            _busyUntil = context.Now + ReadNanoseconds;
+            _missedBeforeRead = _missed;
+            context.Schedule(0, SampleBus);
+            context.Schedule(ReadNanoseconds, ReadDone);
+        }
+        _clockHigh = clockHigh;
+    }
+
+    /// <summary>Writes into the reading the level of each pin the sketch reads, as the board reads it now.</summary>
+    private void ReadLevels(IChipContext context)
     {
         var grounded = IsGrounded(context);
         var levels = context.Reading.Slice(LevelsOffset, PinCount);
@@ -150,17 +204,23 @@ public sealed class ArduinoMega : IChip
             levels[pin - 1] = Bit(context, pin, grounded);
         foreach (var pin in GroundPins)
             levels[pin - 1] = grounded ? 0 : NotRead;
-
-        // The clock's interrupt fires on a rising edge; the sketch reads the bus once the edge has settled.
-        var clockHigh = levels[Clock - 1] == 1;
-        if (clockHigh && !_clockHigh)
-            context.Schedule(0, 0);
-        _clockHigh = clockHigh;
+        _stale = false;
     }
 
     /// <inheritdoc/>
     public void OnScheduledEvent(IChipContext context, int eventId)
     {
+        if (eventId == ReadDone)
+        {
+            // Unless another read has started meanwhile, the pins show what they have become.
+            if (_stale && context.Now >= _busyUntil)
+            {
+                ReadLevels(context);
+                _clockHigh = context.Reading[LevelsOffset + Clock - 1] == 1;
+            }
+            return;
+        }
+
         var grounded = IsGrounded(context);
         var address = 0;
         foreach (var pin in AddressPins)
@@ -174,6 +234,7 @@ public sealed class ArduinoMega : IChip
         reading[AddressOffset + slot] = address;
         reading[DataOffset + slot] = data;
         reading[ReadWriteOffset + slot] = Bit(context, ReadWrite, grounded);
+        reading[MissedOffset + slot] = _missedBeforeRead;
         reading[CountOffset]++;
     }
 

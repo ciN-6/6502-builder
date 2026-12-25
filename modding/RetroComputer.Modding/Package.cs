@@ -35,6 +35,37 @@ public sealed record DipPackage : Package
 
     /// <summary>The distance between the rows.</summary>
     public DipWidth Width { get; }
+
+    /// <summary>
+    /// The pins that have a leg, in order, for a package that lacks some, such as an oscillator's metal can with only the
+    /// four corner legs of a DIP-14; <see langword="null"/>, the default, when every pin has one. A pin without a leg keeps
+    /// its number and is <see cref="PinKind.NotConnected"/>: nothing draws it, no hole takes it and no wire plugs onto it.
+    /// Pin 1, the part's origin, always has one.
+    /// </summary>
+    /// <exception cref="ArgumentException">The list lacks pin 1, names a pin the package does not have, or names one twice.</exception>
+    public IReadOnlyList<int>? Legs
+    {
+        get => _legs;
+        init
+        {
+            if (value is null) return;
+            if (!value.Contains(1) || value.Any(pin => pin < 1 || pin > PinCount) || value.Distinct().Count() != value.Count)
+                throw new ArgumentException($"The legs of a DIP are some of its pins, 1 to {PinCount}, each once, pin 1 among them.", nameof(Legs));
+            _legs = value.Count == PinCount ? null : [.. value.Order()];
+        }
+    }
+
+    private readonly int[]? _legs;
+
+    /// <summary>Whether a pin, by its number from 1, has a leg. Allocates nothing.</summary>
+    public bool HasLeg(int pin) => _legs is null || Array.IndexOf(_legs, pin) >= 0;
+
+    /// <inheritdoc/>
+    public bool Equals(DipPackage? other) =>
+        other is not null && PinCount == other.PinCount && Width == other.Width && (_legs ?? []).AsSpan().SequenceEqual(other._legs ?? []);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(PinCount, Width, _legs?.Length ?? 0);
 }
 
 /// <summary>The distance between the two rows of a DIP.</summary>

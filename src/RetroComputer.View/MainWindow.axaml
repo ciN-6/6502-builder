@@ -8,10 +8,6 @@
         Width="1280" Height="720" MinWidth="800" MinHeight="500"
         Background="{StaticResource PanelBackgroundBrush}">
 
-  <!-- The current screen, faded in over the previous one. -->
-  <TransitioningContentControl x:Name="Screen" Content="{Binding CurrentScreen}">
-    <TransitioningContentControl.PageTransition>
-      <CrossFade Duration="0:0:0.25" />
-    </TransitioningContentControl.PageTransition>
-  </TransitioningContentControl>
+  <!-- The current screen, faded in over the previous one: a ScreenFade, set by the window with the game's clock. -->
+  <TransitioningContentControl x:Name="Screen" Content="{Binding CurrentScreen}" />
 </Window>

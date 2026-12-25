@@ -37,11 +37,13 @@ public static class CorePanels
     /// <summary>The Control panel: what the player operates by hand on the workbench, there from the start of a career.</summary>
     public const string ControlPanel = "core.control-panel";
     public const string ArduinoMegaFace = "core.face.arduino-mega";
+    public const string OscilloscopeFace = "core.face.oscilloscope";
 
     /// <summary>The face a placed part makes useful, by part id: the instruments'.</summary>
     public static IReadOnlyDictionary<string, string> Faces { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["core.arduino-mega"] = ArduinoMegaFace,
+        ["core.oscilloscope"] = OscilloscopeFace,
     };
 
     public static IReadOnlyList<PanelDefinition> All { get; } =
@@ -56,5 +58,6 @@ public static class CorePanels
         new(Console, "core.ui.panel.console", DrawerSide.Bottom),
         new(ControlPanel, "core.ui.panel.control-panel", DrawerSide.Top),
         new(ArduinoMegaFace, "core.ui.panel.arduino-mega", DrawerSide.Top),
+        new(OscilloscopeFace, "core.ui.panel.oscilloscope", DrawerSide.Bottom),
     ];
 }

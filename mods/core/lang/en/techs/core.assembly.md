@@ -93,8 +93,8 @@ The reset vector, `$00 $80`, lands at `$FFFC`, chip address `$7FFC`.
 An assembler writes a file from the first byte to the last, the gaps filled with zeros. With the vector at
 `$FFFC`–`$FFFD`, the file would stop two bytes short of the end of the chip. Add one more `.word $0000` after the
 vector, for the interrupt vector at `$FFFE`, and the file covers `$8000` to `$FFFF`: exactly the 32,768 bytes of the
-EEPROM. In the game the Editor's image is always 32,768 bytes, so the line changes nothing here, but it keeps the
-listing the same as you would burn it.
+EEPROM. The Editor's image is always 32,768 bytes, so here the line changes nothing in the EEPROM, but the listing
+then covers the whole chip.
 
 ## Labels
 

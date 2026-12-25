@@ -53,6 +53,8 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         ConflictSeen = new bool[Drives.Length];
         ConflictSince = new long[Drives.Length];
         ConflictTotal = new long[Drives.Length];
+        ConflictEnded = new long[Drives.Length];
+        Array.Fill(ConflictEnded, -SimulationEngine.ShortCircuitQuietNanoseconds);
         NetOfPin = new int[part.Data.Pins.Count];
         Array.Fill(NetOfPin, Unwired);
 
@@ -96,6 +98,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
                 Overloads[e] = new ElementOverload(maxAmperes);
         }
 
+        ProbeSpans = new double[part.Data.Probes.Count];
         _powerPins = [.. power];
         _groundPins = [.. ground];
 
@@ -161,6 +164,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>How long each pin was in conflict before the one going on now, in simulated nanoseconds.</summary>
     public long[] ConflictTotal { get; }
 
+    /// <summary>When each pin's last conflict ended, in simulated nanoseconds; long enough before power-on for a pin never in conflict.</summary>
+    public long[] ConflictEnded { get; }
+
     /// <summary>Puts a pin in conflict or ends its conflict, at the simulated time <paramref name="now"/>.</summary>
     public void SetConflict(int index, bool on, long now)
     {
@@ -179,6 +185,7 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             FoldHeat(now);
             Conflicting[index] = false;
             ConflictTotal[index] += now - ConflictSince[index];
+            ConflictEnded[index] = now;
             ConflictCount--;
         }
         else
@@ -354,6 +361,9 @@ internal sealed class PartSlot : IChipContext, IObservedPart
     /// <summary>Whether the chip is powered on.</summary>
     public bool IsOn { get; set; }
 
+    /// <summary>Whether the part is no longer in the circuit.</summary>
+    public bool Detached { get; set; }
+
     /// <summary>Whether its supply pins are at the right level: power pins at 1, ground pins at 0.</summary>
     public bool SupplyIsRight()
     {
@@ -380,10 +390,43 @@ internal sealed class PartSlot : IChipContext, IObservedPart
         }
     }
 
+    /// <summary>Whether its outputs that go up are counted: a bounce of its ground could be felt or seen somewhere.</summary>
+    public bool WatchesRises { get; set; }
+
+    /// <summary>How many of its outputs went from 0 to 1 during the call of its chip under way.</summary>
+    public int Rising { get; set; }
+
+    /// <summary>The edge pins a bounce of its ground reaches, each with the net it shares with one of the chip's outputs.</summary>
+    public (int Net, PartSlot Receiver, int Pin)[] Victims { get; set; } = [];
+
+    /// <summary>How far its ground jumps when it bounces, in volts, with the capacitor that protects it (<see cref="GroundBounce"/>).</summary>
+    public double BounceVolts { get; set; }
+
+    /// <summary>Its ground jumped and the pulses are still to hand out.</summary>
+    public bool Struck { get; set; }
+
+    /// <summary>Its ground jumped and the probes are still to be told.</summary>
+    public bool Bounced { get; set; }
+
     public bool QueuedToSettle { get; set; }
 
     /// <summary>What watches the part for a validation, called after its chip; none by default.</summary>
     public IPartObserver? Observer { get; set; }
+
+    /// <summary>How far apart the two ends of each probe are planted, in thousandths of an inch; −1 while one is nowhere.</summary>
+    public double[] ProbeSpans { get; }
+
+    public double ProbeSpanMils(int probe) => ProbeSpans[CheckProbe(probe)];
+
+    public bool ProbeIsGrounded(int probe)
+    {
+        var net = NetOfPin[Data.Probes[CheckProbe(probe)].GroundPin - 1];
+        return net != Unwired && _engine.ValueOfNet(net).IsLow();
+    }
+
+    private int CheckProbe(int probe) => (uint)probe < (uint)ProbeSpans.Length
+        ? probe
+        : throw new ArgumentOutOfRangeException(nameof(probe), probe, $"'{Data.Id}' has {ProbeSpans.Length} probes.");
 
     NetValue IInterfacePart.Read(int pin)
     {
@@ -396,6 +439,14 @@ internal sealed class PartSlot : IChipContext, IObservedPart
 
     /// <summary>Wires the pins to the nets of a new compilation.</summary>
     public void Rewire(int[] netOfPin) => NetOfPin = netOfPin;
+
+    /// <summary>The piece of metal of each pin (<see cref="CompiledCircuit.PiecesOfMetalOf"/>), set at each compilation.</summary>
+    public int[] PieceOfPin { get; set; } = [];
+
+    public bool SharesPieceOfMetal(int pin, string partId, int otherPin) =>
+        (uint)(pin - 1) < (uint)PieceOfPin.Length
+            ? _engine.PieceOfMetalHolds(PieceOfPin[pin - 1], partId, otherPin)
+            : throw new ArgumentOutOfRangeException(nameof(pin), pin, $"'{Data.Id}' has pins 1 to {PieceOfPin.Length}.");
 
     public long Now => _engine.Now;
 
@@ -502,10 +553,18 @@ internal sealed class PartSlot : IChipContext, IObservedPart
             value = Flawed(value);
         if (Drives[pin - 1] == value) return;
 
+        if (WatchesRises && value == NetValue.Strong1 && Drives[pin - 1] == NetValue.Strong0)
+            Rising++;
+        var before = Drives[pin - 1];
         Drives[pin - 1] = value;
         var net = NetOfPin[pin - 1];
         if (net != Unwired)
+        {
+            // A part taken out of the circuit keeps the nets it had, which are no longer the engine's.
+            if (!Detached)
+                _engine.DriveChanged(net, before, value);
             _engine.MarkDirty(net);
+        }
     }
 
     /// <summary>What comes out of an output asked for <paramref name="value"/> by a damaged chip: the inverse level at the rate of its step, a draw each time.</summary>

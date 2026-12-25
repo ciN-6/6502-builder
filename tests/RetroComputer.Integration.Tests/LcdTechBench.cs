@@ -192,6 +192,9 @@ internal sealed class LcdTechBench(string techId, string referenceCareer, LcdOnT
             if (pressed == 500 * Millisecond) loop.Send(new SetControl(3, Button, "press", 0));
             var snapshot = Slice(loop, clock);
             simulated = snapshot.SimulatedTime;
+            // A short still flickering raises no new event: the pins say whether one goes on, from the first whole slice after the reset.
+            if (simulated - 4 * Millisecond >= ReleasedAt)
+                Assert.DoesNotContain(true, snapshot.PinConflicts.ToArray());
             if (lcd.IsOn(snapshot) && (screens.Count == 0 || screens[^1].Text != lcd.Shown(snapshot)))
                 screens.Add(new Screen(lcd.Shown(snapshot), simulated));
             while (loop.TryTakeEvent(out var gameEvent))

@@ -8,7 +8,7 @@ namespace RetroComputer.Presentation.Panels;
 
 /// <summary>
 /// The section of the Control panel of one placed part that has a control: its name, numbered when several copies of the
-/// part are placed, and a widget for each of its controls.
+/// part are placed, and a widget for each of its controls, or, when a face follows it, for each its front has.
 /// </summary>
 public sealed partial class ControlSectionViewModel : ObservableObject, IDisposable
 {
@@ -18,8 +18,9 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 
     internal ControlSectionViewModel(
         ViewChannels channels, Localizer localizer, TopologyPart part, Action<int?> highlight, InventoryViewModel inventory, Func<int> nextPlacedId,
-        WorkbenchViewModel? workbench = null)
+        WorkbenchViewModel? workbench = null, bool faced = false)
     {
+        IsFaced = faced;
         _localizer = localizer;
         _highlight = highlight;
         _workbench = workbench;
@@ -29,8 +30,11 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
         PartId = part.Part.PartId;
         NameKey = part.Data.NameKey;
         var grade = part.Data.Grade(part.Part.Grade);
-        Controls = [.. part.Data.Controls.Select((control, index) =>
+        // Where each control shown stands among the part's: its value is at that index.
+        _indices = [.. Enumerable.Range(0, part.Data.Controls.Count).Where(index => !faced || part.Data.Controls[index].Bounds is not null)];
+        Controls = [.. _indices.Select(index =>
         {
+            var control = part.Data.Controls[index];
             var open = control.ValueCount;
             if (control.Kind == ControlKind.Selector && grade is not null)
                 open = grade.OpenPositions(control.Id, open);
@@ -41,6 +45,11 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
         if (part.Data.Socket is not null)
             Socket = new ControlSocketViewModel(channels, localizer, PlacedId, inventory, nextPlacedId);
     }
+
+    private readonly int[] _indices;
+
+    /// <summary>Whether it is the copy a face follows, which shows only the controls its front has.</summary>
+    internal bool IsFaced { get; }
 
     /// <summary>The id of the placed part.</summary>
     public int PlacedId { get; }
@@ -103,8 +112,8 @@ public sealed partial class ControlSectionViewModel : ObservableObject, IDisposa
 
     internal void OnSnapshot(Snapshot snapshot, TopologyPart part)
     {
-        for (var i = 0; i < Controls.Count && i < part.ControlValues.Length; i++)
-            Controls[i].OnSnapshot(snapshot, part.ControlValues[i]);
+        for (var i = 0; i < Controls.Count && _indices[i] < part.ControlValues.Length; i++)
+            Controls[i].OnSnapshot(snapshot, part.ControlValues[_indices[i]]);
     }
 
     /// <summary>The pointer is over the section, or left it: its part is highlighted on the workbench.</summary>

@@ -160,6 +160,30 @@ internal sealed class Clock : IChip
     }
 }
 
+/// <summary>OUT starts low at power-on and toggles at each of the times given, in order, in nanoseconds since power-on.</summary>
+internal sealed class Toggles(params long[] times) : IChip
+{
+    private bool _high;
+    private int _next;
+
+    public void OnPowerOn(IChipContext context)
+    {
+        (_high, _next) = (false, 0);
+        context.Drive(1, NetValue.Strong0);
+        context.Schedule(times[0], 0);
+    }
+
+    public void OnInputsChanged(IChipContext context) { }
+
+    public void OnScheduledEvent(IChipContext context, int eventId)
+    {
+        _high = !_high;
+        context.Drive(1, _high ? NetValue.Strong1 : NetValue.Strong0);
+        if (++_next < times.Length)
+            context.Schedule(times[_next] - times[_next - 1], 0);
+    }
+}
+
 /// <summary>Reads IN every <see cref="PeriodNs"/> from power-on and keeps what it read.</summary>
 internal sealed class Probe : IChip
 {

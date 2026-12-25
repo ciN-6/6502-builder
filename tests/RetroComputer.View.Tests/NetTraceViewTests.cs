@@ -71,8 +71,7 @@ public sealed class NetTraceViewTests
     {
         for (var i = 0; i < count; i++)
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
+            Tick();
         }
     }
 

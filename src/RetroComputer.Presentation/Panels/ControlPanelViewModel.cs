@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RetroComputer.Game.Logic;
+using RetroComputer.Presentation.Drawers;
 using RetroComputer.Presentation.Localization;
 using RetroComputer.Presentation.Workbenches;
 
@@ -10,7 +11,8 @@ namespace RetroComputer.Presentation.Panels;
 /// The Control panel: the power switch first, then one section for each placed part that has a control or a socket, in the
 /// order the parts were placed. A part gets its section from what its data declares (<c>PartData.Controls</c>,
 /// <c>PartData.Socket</c>), a mod's part included:
-/// nothing here names a part.
+/// nothing here names a part. A part whose face sets it whole (<see cref="CorePanels.Faces"/>) keeps here only the controls
+/// its front has on the workbench.
 /// </summary>
 public sealed class ControlPanelViewModel : ObservableObject, IDisposable
 {
@@ -71,10 +73,16 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
             .Where(part => part.Standing == PartStanding.Installed && (part.Data.Controls.Count > 0 || part.Data.Socket is not null))
             .OrderBy(part => part.Part.Id)
             .ToList();
+        // The copy of an instrument its face follows: the face sets all of it, so here only what its front has.
+        var faced = topology.Parts
+            .Where(part => part.Standing == PartStanding.Installed && CorePanels.Faces.ContainsKey(part.Part.PartId))
+            .GroupBy(part => part.Part.PartId)
+            .Select(copies => copies.Min(part => part.Part.Id))
+            .ToHashSet();
 
         if (changed)
         {
-            Synchronize(wanted);
+            Synchronize(wanted, faced);
             Retitle(wanted);
             foreach (var section in Sections)
                 section.Socket?.OnTopology(topology);
@@ -86,11 +94,12 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Synchronize(List<TopologyPart> wanted)
+    private void Synchronize(List<TopologyPart> wanted, HashSet<int> faced)
     {
         for (var i = Sections.Count - 1; i >= 0; i--)
         {
-            if (wanted.All(part => part.Part.Id != Sections[i].PlacedId))
+            // Gone, or now the copy a face follows, or no longer: its section is made again.
+            if (wanted.All(part => part.Part.Id != Sections[i].PlacedId) || faced.Contains(Sections[i].PlacedId) != Sections[i].IsFaced)
             {
                 Sections[i].Dispose();
                 Sections.RemoveAt(i);
@@ -101,7 +110,7 @@ public sealed class ControlPanelViewModel : ObservableObject, IDisposable
         {
             var existing = Sections.FirstOrDefault(section => section.PlacedId == wanted[i].Part.Id);
             if (existing is null)
-                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight, _inventory, _nextPlacedId, _workbench));
+                Sections.Insert(i, new ControlSectionViewModel(_channels, _localizer, wanted[i], _highlight, _inventory, _nextPlacedId, _workbench, faced.Contains(wanted[i].Part.Id)));
             else if (Sections.IndexOf(existing) != i)
                 Sections.Move(Sections.IndexOf(existing), i);
         }

@@ -1,0 +1,15 @@
+{
+  "id": "core.message-in-memory",
+  "nameKey": "core.tech.message-in-memory",
+  "unlockConditions": [ { "succeeded": "core.waiting-on-lcd" } ],
+  "money": 10,
+  "simulationSpeedCeiling": 1,
+  "successConditions": [ { "validation": "core.whole-message", "message": "6502\nBuilder", "metric": "work-units-per-second", "threshold": 0 } ],
+  "hints": [
+    "core.tech.message-in-memory.hint.1",
+    "core.tech.message-in-memory.hint.2",
+    "core.tech.message-in-memory.hint.3",
+    "core.tech.message-in-memory.hint.4",
+    "core.tech.message-in-memory.hint.5"
+  ]
+}

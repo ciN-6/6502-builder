@@ -21,6 +21,26 @@ public sealed class W65C02SPinTests
     ];
 
     [Fact]
+    public void A_false_pulse_on_PHI2_ends_the_cycle_early_with_the_byte_the_cycle_before_left_on_the_bus()
+    {
+        var cpu = new CpuOnBench().PowerOn();
+        cpu.Memory[0xFFFC] = 0x00;
+        cpu.Memory[0xFFFD] = 0x80;
+        new byte[] { 0xA9, 0x42, 0xEA }.CopyTo(cpu.Memory, 0x8000);   // LDA #$42, NOP
+        cpu.Reset();
+        cpu.Cycles(7);
+        var fetch = cpu.Cycle();
+        Assert.Equal((0x8000, 0xA9, true), (fetch.Address, fetch.Data, fetch.Sync));
+
+        // The operand's cycle: the edge strikes before memory answers, so LDA takes the opcode left on the bus.
+        cpu.Bench.FalsePulse(cpu.Part, 37);
+
+        Assert.Equal(0x8002, cpu.AddressBus);
+        Assert.Equal(0xA9, cpu.Cpu.Registers.A);
+        Assert.Equal(new EdgeThresholds(0.4, 4.6), W65C02S.Data.Pins[36].Edge);
+    }
+
+    [Fact]
     public void Without_power_every_output_floats()
     {
         var cpu = new CpuOnBench();

@@ -45,8 +45,9 @@ public sealed class NopValidation : IValidation
 /// any read at n + 1, and the next fetch at n + 2, one address further, also of <c>$EA</c>; every cycle a read.
 /// </para>
 /// <para>
-/// A write, another byte where a NOP was expected, a fetch at another address, or cycles the Arduino logged faster
-/// than they could be read, break the trial; it starts again only from another reset. Nothing counts before a reset.
+/// A write, another byte where a NOP was expected, a fetch at another address, cycles the Arduino logged faster
+/// than they could be read, or clock edges its sketch missed, break the trial; it starts again only from another reset.
+/// Nothing counts before a reset.
 /// </para>
 /// </remarks>
 public sealed class NopJudge : IJudge
@@ -56,7 +57,7 @@ public sealed class NopJudge : IJudge
 
     /// <summary>The gaps it keeps: what it compared.</summary>
     public const string ReadWriteGap = "core.nop.gap.read-write", AddressGap = "core.nop.gap.address",
-        OpcodeGap = "core.nop.gap.opcode", MissedGap = "core.nop.gap.missed";
+        OpcodeGap = "core.nop.gap.opcode", MissedGap = "core.nop.gap.missed", TooFastGap = "core.nop.gap.too-fast";
 
     private const int VectorLow = 0xFFFC, VectorHigh = 0xFFFD;
 
@@ -107,7 +108,11 @@ public sealed class NopJudge : IJudge
         }
 
         while (_cycles.TryNext(reading, out var cycle))
+        {
+            if (ArduinoCycles.BreakIfTooFast(context, cycle, TooFastGap))
+                _state = State.WaitingForReset;
             Cycle(context, cycle.Address, cycle.Data, cycle.IsRead);
+        }
     }
 
     /// <summary>One cycle the Arduino logged, in order.</summary>

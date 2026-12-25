@@ -184,7 +184,7 @@ What turns an assembly source into the bytes a chip holds, for one processor: th
 _Avoid_: Compiler, assembler engine, toolchain
 
 **Console**:
-Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging each bus cycle or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when it missed some because the instrument wrote faster than it read. Nothing in it is kept.
+Where the machine writes: the live stream of characters an instrument sends out, such as the Arduino logging the bus cycles it reads or the build talking through a serial adapter, and the keys the player types back to it. It shows only its last lines, and says so when some are missing: the instrument missed them, too slow for the clock, or wrote faster than the Console read. Nothing in it is kept.
 _Avoid_: Terminal, serial monitor, log
 
 **Calculator**:
@@ -212,7 +212,7 @@ A part that serves on the workbench and is never put into a product, such as an 
 _Avoid_: Tool, device, gear
 
 **Face**:
-The enlarged front of an instrument, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build; it only shows what the part's reading says.
+The enlarged front of an instrument, shown as a panel in a drawer. Its tab appears once the part is placed, and the player opens it by that tab; a click on the part on the workbench only selects it. The Arduino Mega's shows each of its pins with its live level and the text of the sketch it runs. It changes nothing in the build. The Arduino Mega's only shows what the part's reading says; the oscilloscope's, its screen, also sets the instrument's controls, the same as those on its front.
 _Avoid_: Front panel, inspector, detail view
 
 **Grade**:
@@ -232,7 +232,7 @@ One of the two leads that come with an oscilloscope, bought and removed with it.
 _Avoid_: Sensor, clip, ground lead
 
 **Reading**:
-What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
+What an instrument has measured or a display shows, of a fixed size its part declares, which it writes as the build runs and its face and the console show: the Arduino Mega's last bus cycles, how many it has read and how many it has missed, and the level of each of its pins; the character in each visible cell of an LCD and its contrast. Skipping one loses nothing; what must be printed in full is read from it before it is overwritten.
 _Avoid_: Measurement, sample, log
 
 **LCD**:
@@ -256,7 +256,7 @@ The bit of an LCD's status, read with RS low and R/W high, that is 1 while the c
 _Avoid_: Ready bit
 
 **Sketch**:
-The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins. Later the player writes their own in the editor.
+The program an Arduino runs. In the first milestone it is fixed, supplied by the tech that hands the Arduino out: the bus monitor, which reads the address, the data and R/W at each rising edge of the clock on its pins, and misses the edges that come while it reads. Later the player writes their own in the editor.
 _Avoid_: Firmware, script, program
 
 **Programmer**:
@@ -339,6 +339,10 @@ _Avoid_: Rail, column, row
 **Rail**:
 A line of holes along a long edge of a breadboard, joined by one piece of metal from end to end and marked + or −, that brings the supply or ground to whatever stands on the board.
 _Avoid_: Strip, bus, power line
+
+**Piece of metal**:
+The metal of one part that joins holes or pins with no wire: a **Strip**, a **Rail**, or the legs a part joins inside it, with the pins plugged into it. What shares one is on the same **Net**, which may hold several, joined by wires. Where only wires apart matter, such as where a probe's tip is planted, the game asks for this, not for the Net.
+_Avoid_: Strip (for a rail or a part's inner joint), node
 
 **Hole**:
 A place on a part where a pin or the end of a wire plugs in, such as one of a breadboard's 830. Holes joined by the same piece of metal, a strip or a rail, are on the same net; the part declares which holes each piece of metal joins.

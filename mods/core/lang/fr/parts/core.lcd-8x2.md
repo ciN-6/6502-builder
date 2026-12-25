@@ -85,10 +85,10 @@ pas).
 | 1 | `$00` à `$27` | La première ligne, 40 caractères : la première rangée en montre 8 |
 | 1 | `$40` à `$67` | La seconde ligne, 40 caractères : la seconde rangée en montre 8 |
 
-Avec N = 1, le compteur d'adresse boucle dans sa ligne : après `$27` vient `$00`, après `$67` vient `$40`. `$C0` (adresse
-`$40`) place la suite sur la seconde rangée. Avec N = 0 (`$30`), la seconde rangée reste vide, quoi que vous écriviez. Une adresse sans
-mémoire derrière elle lit `$FF` et ne prend aucune écriture. Décaler l'affichage fait glisser
-les deux rangées ensemble le long de leurs lignes, et « retour au début » les ramène.
+Avec N = 1, le compteur d'adresse passe d'une ligne à l'autre : après `$27` vient `$40`, après `$67` vient `$00`, et
+l'inverse quand il descend. `$C0` (adresse `$40`) place la suite sur la seconde rangée. Avec N = 0 (`$30`), la seconde
+rangée reste vide, quoi que vous écriviez. Une adresse sans mémoire derrière elle lit `$FF` et ne prend aucune écriture.
+Décaler l'affichage fait glisser les deux rangées ensemble le long de leurs lignes, et « retour au début » les ramène.
 
 Le curseur est à l'adresse du compteur. Si le compteur est hors des cases visibles, aucun curseur n'est dessiné.
 
@@ -100,9 +100,9 @@ octet écrit dans la CGRAM ne garde que ses 5 bits de poids faible. Écrivez le 
 l'afficher. À la mise en route, la CGRAM contient du bruit, pas des zéros : dessinez vos caractères avant de vous en
 servir.
 
-La ROM de caractères contient le bloc ASCII imprimable `$20` à `$7F`, avec le symbole yen en `$5C` et des flèches en `$7E`
-et `$7F`. Le bloc à partir de `$A0` (katakana, lettres grecques et symboles de la vraie puce) n'est pas dessiné dans cette
-version : ces codes donnent une case vide.
+La ROM de caractères contient le bloc ASCII imprimable `$20` à `$7F`, avec le symbole yen en `$5C` et des flèches en
+`$7E` et `$7F`. Le bloc à partir de `$A0` (katakana, lettres grecques et symboles) est vide sur ce module : ces codes
+donnent une case vide.
 
 ## Contraste
 

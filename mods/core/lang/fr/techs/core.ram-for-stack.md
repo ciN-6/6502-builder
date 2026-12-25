@@ -49,9 +49,9 @@ RAM, que rien ne relit.
 
 ## Attendre l'horloge
 
-[CE](pin:core.as6c62256/20) dit à la RAM qu'elle est choisie. Il doit être à 0 quand A15 l'est, pour que la RAM réponde sous
-`$8000`, et seulement quand l'horloge est à 1. La vidéo appelle cette broche CS, pour *chip select*. La fiche l'appelle CE, comme
-votre EEPROM.
+[CE](pin:core.as6c62256/20) dit à la RAM qu'elle est choisie. Il doit être à 0 quand A15 l'est, pour que la RAM
+réponde sous `$8000`, et seulement quand l'horloge est à 1. Des fiches d'autres RAM appellent cette broche CS, pour
+*chip select*. Celle-ci l'appelle CE, comme votre EEPROM.
 
 8. Trouvez une porte NAND libre. C'est un troisième 74HC1G00, posé et alimenté comme les autres, ou une porte libre du 74HC00 si
    vous êtes passé à lui : retirez d'abord les fils qui tiennent ses entrées à 1. Reliez ses deux entrées à des sources
@@ -61,11 +61,10 @@ votre EEPROM.
 
 La RAM est maintenant choisie quand A15 est à 0 et que l'horloge est à 1.
 
-L'horloge est là pour une raison que le jeu ne vous montre pas. La fiche demande que l'adresse reste fixe pendant l'écriture. Un
-vrai processeur change son adresse au rythme de l'horloge, et une RAM choisie en permanence pourrait écrire un octet parasite en
-chemin. Avec CE qui suit l'horloge, la RAM est sourde pendant que l'adresse change. Le jeu ne simule pas ce délai : ses puces
-répondent aussitôt et l'adresse change d'un seul coup, si bien qu'une RAM dont CE est câblé sur A15 seul marche aussi, et la
-Tech peut réussir ainsi. Sur une vraie carte, ce serait risqué.
+L'horloge est là parce que la fiche demande que l'adresse reste fixe pendant l'écriture. Le processeur change son
+adresse au rythme de l'horloge, et une RAM choisie en permanence pourrait écrire un octet parasite en chemin. Avec CE
+qui suit l'horloge, la RAM est sourde pendant que l'adresse change. Une RAM dont CE est câblé sur A15 seul peut
+sembler marcher, et la Tech peut réussir ainsi, mais rien ne garantit qu'elle n'écrive que là où il faut.
 
 ## Le même programme
 

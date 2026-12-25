@@ -398,6 +398,44 @@ public sealed class ModLoaderTests
     }
 
     [Fact]
+    public void A_part_file_declares_the_legs_of_a_DIP_and_the_edges_of_an_output()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/can.json", """
+            {
+              "id": "full.can", "nameKey": "full.part.can", "package": { "kind": "dip", "pins": 4, "width": "narrow", "legs": [1, 4] },
+              "pins": [ { "name": "OUT", "kind": "push-pull", "edgeNanoseconds": 3 }, { "name": "NC", "kind": "not-connected" },
+                        { "name": "NC", "kind": "not-connected" }, { "name": "VCC", "kind": "power" } ]
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(new DipPackage(4, DipWidth.Narrow) { Legs = [1, 4] }, data.Package);
+        Assert.Equal((3, 0), (data.Pins[0].EdgeNanoseconds, data.Pins[3].EdgeNanoseconds));
+    }
+
+    [Fact]
+    public void A_part_file_declares_the_thresholds_of_an_edge_pin_and_a_decoupling_capacitor()
+    {
+        using var mods = new TestMods();
+        mods.Mod("full");
+        mods.Write("full", "parts/cap.json", """
+            {
+              "id": "full.cap", "nameKey": "full.part.cap", "package": { "kind": "two-lead", "maxSpan": 3 },
+              "pins": [ { "name": "1", "kind": "passive" }, { "name": "2", "kind": "passive", "edge": { "lowVolts": 1, "highVolts": 4 } } ],
+              "decoupling": { "pins": [1, 2], "reachMils": 1500 }
+            }
+            """);
+
+        var data = Assert.Single(ModLoader.Load(mods.Path).Parts.Parts).Data;
+
+        Assert.Equal(new DecouplingData(1, 2, 1500), data.Decoupling);
+        Assert.Equal((null, new EdgeThresholds(1, 4)), (data.Pins[0].Edge, data.Pins[1].Edge));
+    }
+
+    [Fact]
     public void A_part_file_declares_a_knob_a_variable_resistor_and_a_pin_pattern()
     {
         using var mods = new TestMods();

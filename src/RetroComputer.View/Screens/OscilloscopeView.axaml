@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:RetroComputer.View.Localization"
+             xmlns:panels="using:RetroComputer.Presentation.Panels"
+             xmlns:views="using:RetroComputer.View.Screens"
+             x:Class="RetroComputer.View.Screens.OscilloscopeView"
+             x:DataType="panels:OscilloscopeViewModel"
+             Margin="0,6,0,6">
+
+  <!-- The oscilloscope's face: its screen, and under it the discrete settings, what each channel measures and what the
+       cursors measure. The settings wrap, so a narrow drawer clips none. -->
+  <UserControl.Styles>
+    <Style Selector="Button, ToggleButton">
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.group">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="2" />
+      <Setter Property="Margin" Value="0,0,10,4" />
+    </Style>
+    <Style Selector="StackPanel.group > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="4,0" />
+    </Style>
+    <Style Selector="TextBlock.measure">
+      <Setter Property="FontFamily" Value="{StaticResource ReadingFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The screen takes the height the settings leave it, never less than it can be read at; in a lower drawer the whole
+       scrolls, the settings' first row still in sight. -->
+  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <views:OscilloscopeScreen x:Name="Screen" MinWidth="320" />
+      <StackPanel x:Name="Under" Margin="0,6,0,0" Spacing="2">
+        <WrapPanel>
+          <StackPanel Classes="group">
+            <Button x:Name="AutoButton" Content="{l:T core.ui.oscilloscope.auto}" ToolTip.Tip="{l:T core.ui.oscilloscope.auto-tip}"
+                    Command="{Binding AutoFrameCommand}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <Button x:Name="TimeBaseDown" Content="−" ToolTip.Tip="{l:T core.ui.oscilloscope.shorter}" Command="{Binding TimeBaseDownCommand}" />
+            <TextBlock x:Name="TimeBaseValue" Text="{Binding TimeBaseText.Text}" />
+            <Button x:Name="TimeBaseUp" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.longer}" Command="{Binding TimeBaseUpCommand}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <ToggleButton x:Name="Shown1" Content="CH1" Foreground="{StaticResource OscilloscopeChannel1Brush}" IsChecked="{Binding IsShown1, Mode=OneWay}" Command="{Binding ToggleShown1Command}" />
+            <Button x:Name="Scale1Down" Content="−" ToolTip.Tip="{l:T core.ui.oscilloscope.finer}" Command="{Binding Scale1DownCommand}" />
+            <TextBlock x:Name="Scale1Value" Text="{Binding Scale1Text.Text}" />
+            <Button x:Name="Scale1Up" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.coarser}" Command="{Binding Scale1UpCommand}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <ToggleButton x:Name="Shown2" Content="CH2" Foreground="{StaticResource OscilloscopeChannel2Brush}" IsChecked="{Binding IsShown2, Mode=OneWay}" Command="{Binding ToggleShown2Command}" />
+            <Button x:Name="Scale2Down" Content="−" ToolTip.Tip="{l:T core.ui.oscilloscope.finer}" Command="{Binding Scale2DownCommand}" />
+            <TextBlock x:Name="Scale2Value" Text="{Binding Scale2Text.Text}" />
+            <Button x:Name="Scale2Up" Content="+" ToolTip.Tip="{l:T core.ui.oscilloscope.coarser}" Command="{Binding Scale2UpCommand}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <Button x:Name="SourceButton" Content="{Binding SourceText.Text}" Command="{Binding ToggleSourceCommand}" />
+            <Button x:Name="EdgeButton" Content="{Binding EdgeText.Text}" Command="{Binding ToggleEdgeCommand}" />
+            <TextBlock x:Name="LevelValue" Text="{Binding LevelText.Text}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <TextBlock Text="{l:T core.ui.oscilloscope.mode}" />
+            <ToggleButton x:Name="ModeAuto" Content="{l:T core.part.oscilloscope.trigger-mode.auto}" IsChecked="{Binding IsAutoMode, Mode=OneWay}" Command="{Binding ChooseAutoCommand}" />
+            <ToggleButton x:Name="ModeNormal" Content="{l:T core.part.oscilloscope.trigger-mode.normal}" IsChecked="{Binding IsNormalMode, Mode=OneWay}" Command="{Binding ChooseNormalCommand}" />
+            <ToggleButton x:Name="ModeSingle" Content="{l:T core.part.oscilloscope.trigger-mode.single}" IsChecked="{Binding IsSingleMode, Mode=OneWay}" Command="{Binding ChooseSingleCommand}" />
+            <Button x:Name="ArmButton" Content="{l:T core.ui.oscilloscope.arm}" Command="{Binding ArmCommand}" />
+          </StackPanel>
+          <StackPanel Classes="group">
+            <Button x:Name="CursorButton" Content="{Binding CursorButtonText.Text}" Command="{Binding NextCursorsCommand}" />
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock x:Name="CursorReadout" Classes="measure" Foreground="{StaticResource OscilloscopeCursorBrush}" Text="{Binding CursorText.Text}"
+                   IsVisible="{Binding CursorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="Measures1" Classes="measure" Text="{Binding Measures1.Text}" />
+        <TextBlock x:Name="Measures2" Classes="measure" Text="{Binding Measures2.Text}" />
+        <TextBlock Classes="measure" Foreground="{StaticResource SecondaryTextBrush}" Text="{l:T core.ui.oscilloscope.hint}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

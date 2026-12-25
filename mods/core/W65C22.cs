@@ -83,7 +83,7 @@ public sealed class W65C22 : IChip
             new(18, "CB1", PinKind.Bidirectional) { OutputOhms = PortOhms }, new(19, "CB2", PinKind.Bidirectional) { OutputOhms = PortOhms },
             new(20, "VDD", PinKind.Power),
             new(21, "IRQB", PinKind.OpenDrain), new(22, "R/WB", PinKind.Input), new(23, "CS2B", PinKind.Input),
-            new(24, "CS1", PinKind.Input), new(25, "PHI2", PinKind.Input),
+            new(24, "CS1", PinKind.Input), new(25, "PHI2", PinKind.Input) { Edge = new EdgeThresholds(1.0, 4.0) },
             new(26, "D7", PinKind.Bidirectional), new(27, "D6", PinKind.Bidirectional), new(28, "D5", PinKind.Bidirectional),
             new(29, "D4", PinKind.Bidirectional), new(30, "D3", PinKind.Bidirectional), new(31, "D2", PinKind.Bidirectional),
             new(32, "D1", PinKind.Bidirectional), new(33, "D0", PinKind.Bidirectional),
@@ -101,6 +101,12 @@ public sealed class W65C22 : IChip
     /// <summary>The level held on each data line, bit 0 for D0, and the lines the chip let go of because they read <see cref="NetValue.X"/>.</summary>
     private byte _held, _letGo;
 
+    // What the pins were last driven with, so that a call that changes none of it drives nothing: the chip is called at
+    // every change of the buses, selected or not.
+    private long _onPorts;
+    private byte _heldOnData, _letGoOnData;
+    private bool _holding;
+
     /// <summary>Powered on: the port registers come from the seed until the first reset.</summary>
     public void OnPowerOn(IChipContext context)
     {
@@ -112,11 +118,24 @@ public sealed class W65C22 : IChip
         _clockHigh = context.Read(Phi2).IsHigh();
         _held = (byte)random.NextInt32(0x100);
         _letGo = 0;
+        // Every pin was just released: none holds what it was last driven with.
+        _onPorts = -1;
+        _holding = false;
         DriveData(context, 0, 0, release: true, sample: false);
     }
 
     /// <inheritdoc/>
-    public void OnInputsChanged(IChipContext context)
+    public void OnInputsChanged(IChipContext context) => Follow(context, pulsed: false);
+
+    /// <summary>A false pulse on PHI2 is a falling edge: a write under way is taken, and the data bus held.</summary>
+    public void OnFalsePulse(IChipContext context, int pin)
+    {
+        if (pin == Phi2)
+            Follow(context, pulsed: true);
+    }
+
+    /// <summary>Reads the pins and drives what they ask for; <paramref name="pulsed"/> says PHI2 fell although its level did not move.</summary>
+    private void Follow(IChipContext context, bool pulsed)
     {
         var reset = context.Read(Resb).IsLow();
         if (reset)
@@ -127,13 +146,19 @@ public sealed class W65C22 : IChip
         var readWrite = context.Read(Rwb);
 
         // The data bus is still the processor's on the falling edge: the chip takes it in this same round.
-        var fell = _clockHigh && !clockHigh;
+        var fell = pulsed || (_clockHigh && !clockHigh);
         if (fell && selected && readWrite.IsLow())
             Write(context);
         _clockHigh = clockHigh;
 
-        DrivePort(context, PortAPins, _ora, _ddra);
-        DrivePort(context, PortBPins, _orb, _ddrb);
+        // The port lines follow the registers alone, so they are driven only when one of these changed.
+        var ports = _ora | (long)_ddra << 8 | (long)_orb << 16 | (long)_ddrb << 24;
+        if (ports != _onPorts)
+        {
+            DrivePort(context, PortAPins, _ora, _ddra);
+            DrivePort(context, PortBPins, _orb, _ddrb);
+            _onPorts = ports;
+        }
 
         if (selected && clockHigh && readWrite.IsHigh())
             DriveRegister(context);
@@ -251,6 +276,7 @@ public sealed class W65C22 : IChip
             }
 
             _letGo &= (byte)~mask;
+            _holding = false;
             if ((unknown & mask) != 0)
             {
                 context.Drive(data[bit], NetValue.X);
@@ -260,6 +286,9 @@ public sealed class W65C22 : IChip
             _held = (byte)(high ? _held | mask : _held & ~mask);
             context.Drive(data[bit], high ? NetValue.Strong1 : NetValue.Strong0);
         }
+        if (!release) return;
+
+        (_heldOnData, _letGoOnData, _holding) = (_held, _letGo, true);
     }
 
     /// <summary>Holds one data line at the last level seen: what another driver sets on it is the new level.</summary>
@@ -281,7 +310,10 @@ public sealed class W65C22 : IChip
                 _letGo &= (byte)~mask;
                 break;
         }
-        context.Drive(pin, (_letGo & mask) != 0 ? NetValue.Z : (_held & mask) != 0 ? NetValue.Weak1 : NetValue.Weak0);
+        // Each line is read at every call, idle or not: an input left in the air draws from the seed at each read, and a
+        // resistor or a short that shows for an instant makes the chip let go. It is driven only when what it asks changes.
+        if (!_holding || (((_held ^ _heldOnData) | (_letGo ^ _letGoOnData)) & mask) != 0)
+            context.Drive(pin, (_letGo & mask) != 0 ? NetValue.Z : (_held & mask) != 0 ? NetValue.Weak1 : NetValue.Weak0);
     }
 }
 

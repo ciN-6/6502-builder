@@ -32,6 +32,7 @@ public sealed class BuildPainter(ViewLog log)
             var id = part.Part.Part.Id;
             var drawsItself = data.Drawing is not null && !_failed.Contains(id);
             var name = part.Part.Part.Name;
+            ProbeLeadPainter.Leads(workbench, part);
             // A chip the player named has that Name written on it in place of what its own drawing writes (its marking, its grade).
             var chipNamed = name is not null && drawsItself && data.Package is DipPackage;
             var written = PackagePainter.Draw(painter, data, marked: !drawsItself, name: name, zoom: zoom) || chipNamed;
@@ -94,6 +95,10 @@ public sealed class BuildPainter(ViewLog log)
             else
                 PackagePainter.Wire(workbench, wire.Curve, wire.Wire.Wire.Id);
         }
+
+        // The probes' ends over the wires: they are what the player moves about.
+        foreach (var part in layout.Parts)
+            ProbeLeadPainter.Ends(workbench, part);
 
         return threw;
     }

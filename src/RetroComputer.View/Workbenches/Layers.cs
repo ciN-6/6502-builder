@@ -277,6 +277,9 @@ public sealed class EffectsLayer : WorkbenchLayer
     /// <summary>The wire being drawn, from the hole it started at to the pointer.</summary>
     public (PaintPoint From, PaintPoint To)? WireInProgress { get; set; }
 
+    /// <summary>The probe's end dragged, drawn with its lead where it is now.</summary>
+    public ProbeInHand? ProbeInHand { get; set; }
+
     /// <summary>The Bends of the wire selected, shown only on it.</summary>
     public IReadOnlyList<BendHandle> Bends { get; set; } = [];
 
@@ -313,6 +316,12 @@ public sealed class EffectsLayer : WorkbenchLayer
             // Along the same curve as a wire of the build.
             painter.Path(WireCurve.Through([wire.From, wire.To]).ToPath(), null, new PaintStroke(Highlight.WithAlpha(0xC0), 24, RoundCaps: true));
             painter.Ellipse(wire.From, 30, 30, null, new PaintStroke(Highlight, 8));
+        }
+
+        if (ProbeInHand is { } probe)
+        {
+            ProbeLeadPainter.Lead(painter, probe.From, probe.At, probe.Probe, probe.IsTip);
+            painter.Ellipse(probe.At, 44, 44, null, new PaintStroke(probe.IsBlocked ? new PaintColor(0xE0, 0x30, 0x30) : Highlight, 10));
         }
 
         if (Hovered is { } hovered)

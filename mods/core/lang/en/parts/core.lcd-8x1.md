@@ -77,9 +77,9 @@ it).
 | 1 | `$00` to `$27` | The first line, 40 characters: the screen shows 8 of them |
 | 1 | `$40` to `$67` | The second line, 40 characters: this module has no row to show it, but the memory is there |
 
-With N = 1 the address counter wraps inside its line: after `$27` comes `$00`, after `$67` comes `$40`. An address with no
-memory behind it reads `$FF` and takes no write. Shifting the display slides the window along the line, and `Return home`
-brings it back.
+With N = 1 the address counter goes from one line to the other: after `$27` comes `$40`, after `$67` comes `$00`, and
+the reverse when it moves down. An address with no memory behind it reads `$FF` and takes no write. Shifting the display
+slides the window along the line, and `Return home` brings it back.
 
 The cursor lives at the address counter. If the counter is outside the 8 cells shown, no cursor is drawn.
 
@@ -90,9 +90,9 @@ CGRAM holds 8 characters of 8 rows each, 5 dots a row (bits 4 to 0, bit 4 the le
 bits only. Write the character code `$00` to `$07` to DDRAM to show it. When the display comes up, CGRAM holds noise, not
 zeros: draw your characters before you use them.
 
-The character ROM holds the printable ASCII block `$20` to `$7F`, with the yen sign at `$5C` and arrows at `$7E` and `$7F`.
-The block from `$A0` (katakana, Greek letters and symbols of the real chip) is not drawn in this version: those codes show as
-a blank cell.
+The character ROM holds the printable ASCII block `$20` to `$7F`, with the yen sign at `$5C` and arrows at `$7E` and
+`$7F`. The block from `$A0` (katakana, Greek letters and symbols) is empty on this module: those codes show as a blank
+cell.
 
 ## Contrast
 

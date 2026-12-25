@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -55,18 +54,7 @@ public sealed class ArduinoFaceViewTests
     {
         var inWindow = control.TranslatePoint(at, window)!.Value;
         using var frame = window.CaptureRenderedFrame()!;
-        var pixel = new byte[4];
-        var pinned = GCHandle.Alloc(pixel, GCHandleType.Pinned);
-        try
-        {
-            frame.CopyPixels(new PixelRect((int)inWindow.X, (int)inWindow.Y, 1, 1), pinned.AddrOfPinnedObject(), 4, 4);
-        }
-        finally
-        {
-            pinned.Free();
-        }
-
-        return Color.FromArgb(pixel[3], pixel[0], pixel[1], pixel[2]);
+        return ColourAt(frame, (int)inWindow.X, (int)inWindow.Y);
     }
 
     private static Border Marker(ArduinoFaceView view, int pin) =>

@@ -177,6 +177,59 @@ public sealed class Lcd8x1Tests
 
     public static TheoryData<bool> Modes => new() { false, true };
 
+    [Fact]
+    public void E_declares_the_thresholds_it_acts_on()
+    {
+        Assert.Equal(new EdgeThresholds(0.6, 2.2), Lcd8x1.Data.Pins[St7066U.Enable - 1].Edge);
+        Assert.Equal(new EdgeThresholds(0.6, 2.2), Lcd8x2.Data.Pins[St7066U.Enable - 1].Edge);
+    }
+
+    [Fact]
+    public void A_false_pulse_on_E_takes_the_byte_on_the_pins_as_an_instruction()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        rig.Bench.Drive(rig.Rs, NetValue.Strong0);
+        for (var bit = 0; bit < 8; bit++)
+            rig.Bench.Drive(rig.Db[bit], NetValue.Strong1);   // $FF: set the DDRAM address to $7F
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Enable);
+        rig.Bench.Advance(Millisecond);
+
+        Assert.Equal((0x7F, -1), (rig.Counter, rig.Cursor.Cell));
+        Assert.Equal("H       ", rig.Text);
+    }
+
+    [Fact]
+    public void A_false_pulse_on_E_while_the_program_reads_the_busy_flag_does_no_harm()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        foreach (var net in rig.Db)
+            rig.Bench.Drive(net, NetValue.Z);
+        rig.Bench.Drive(rig.Rs, NetValue.Strong0);
+        rig.Bench.Drive(rig.Rw, NetValue.Strong1);
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Enable);
+        rig.Bench.Drive(rig.Rw, NetValue.Strong0);
+
+        Assert.Equal((1, "H       "), (rig.Counter, rig.Text));
+    }
+
+    [Fact]
+    public void A_false_pulse_on_another_pin_does_nothing()
+    {
+        var rig = new Rig();
+        rig.InitialiseAndWriteH();
+        for (var bit = 0; bit < 8; bit++)
+            rig.Bench.Drive(rig.Db[bit], NetValue.Strong1);
+
+        rig.Bench.FalsePulse(rig.Lcd, St7066U.Rs);
+        rig.Bench.Advance(Millisecond);
+
+        Assert.Equal(1, rig.Counter);
+    }
+
     private static Rig Started(bool fourBit)
     {
         var rig = new Rig();
@@ -506,20 +559,53 @@ public sealed class Lcd8x1Tests
         Assert.Equal("!       ", rig.Text);
     }
 
-    [Fact]
-    public void The_counter_wraps_at_80_characters_in_one_line_mode_and_in_the_line_in_two_line_mode()
+    [Theory]
+    [InlineData(0x06, 0x27, 0x40)]
+    [InlineData(0x06, 0x67, 0x00)]
+    [InlineData(0x04, 0x40, 0x27)]
+    [InlineData(0x04, 0x00, 0x67)]
+    public void In_two_line_mode_a_write_at_the_end_of_a_line_takes_the_counter_to_the_other_line(int entryMode, int from, int to)
     {
         var rig = new Rig();
-        rig.Instruction(0x80 | 0x4F);
-        rig.Data('A');
-        Assert.Equal(0, rig.Counter);
-
         rig.Instruction(0x38);
-        rig.Instruction(0x80 | 0x27);
+        rig.Instruction(entryMode);
+        rig.Instruction(0x80 | from);
+
         rig.Data('B');
-        Assert.Equal(0, rig.Counter);
-        rig.Instruction(0x80 | 0x40);
-        Assert.Equal(0x40, rig.Counter);
+
+        Assert.Equal(to, rig.Counter);
+    }
+
+    [Theory]
+    [InlineData(0x14, 0x27, 0x40)]
+    [InlineData(0x14, 0x67, 0x00)]
+    [InlineData(0x10, 0x40, 0x27)]
+    [InlineData(0x10, 0x00, 0x67)]
+    public void In_two_line_mode_a_cursor_move_past_the_end_of_a_line_goes_to_the_other_line(int move, int from, int to)
+    {
+        var rig = new Rig();
+        rig.Instruction(0x38);
+        rig.Instruction(0x80 | from);
+
+        rig.Instruction(move);
+
+        Assert.Equal(to, rig.Counter);
+    }
+
+    [Theory]
+    [InlineData(0x06, 0x4F, 0x00)]
+    [InlineData(0x04, 0x00, 0x4F)]
+    [InlineData(0x06, 0x27, 0x28)]
+    [InlineData(0x04, 0x40, 0x3F)]
+    public void In_one_line_mode_the_counter_runs_through_the_80_characters(int entryMode, int from, int to)
+    {
+        var rig = new Rig();
+        rig.Instruction(entryMode);
+        rig.Instruction(0x80 | from);
+
+        rig.Data('A');
+
+        Assert.Equal(to, rig.Counter);
     }
 
     [Fact]

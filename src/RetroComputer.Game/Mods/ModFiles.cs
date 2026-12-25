@@ -68,6 +68,10 @@ internal sealed class PartFile
 
     /// <summary>What it is when it is a supply.</summary>
     public SupplyFile? Supply { get; init; }
+
+    public List<ProbeFile>? Probes { get; init; }
+
+    public DecouplingFile? Decoupling { get; init; }
 }
 
 /// <summary>A supply: a name, the most current it stands and the current it carries shorted.</summary>
@@ -160,6 +164,9 @@ internal sealed class PackageFile
 
     public string? Width { get; init; }
 
+    /// <summary>For a DIP that lacks some legs, the pins that have one.</summary>
+    public List<int>? Legs { get; init; }
+
     /// <summary>For two leads, how many pin pitches apart they reach at most.</summary>
     public int? MaxSpan { get; init; }
 
@@ -200,6 +207,18 @@ internal sealed class HeaderFile
     public required List<int> Pins { get; init; }
 }
 
+internal sealed class ProbeFile
+{
+    public required string Id { get; init; }
+
+    public required string NameKey { get; init; }
+
+    /// <summary>The number of the pin that is its tip.</summary>
+    public required int Tip { get; init; }
+
+    public required int Ground { get; init; }
+}
+
 internal sealed class PinFile
 {
     public required string Name { get; init; }
@@ -208,6 +227,27 @@ internal sealed class PinFile
 
     /// <summary>For an output, its internal resistance; 0, the default, for a perfect one.</summary>
     public double OutputOhms { get; init; }
+
+    /// <summary>For an output, how long its edges last; 0, the default, when the part says nothing of it.</summary>
+    public double EdgeNanoseconds { get; init; }
+
+    /// <summary>For a pin that acts on an edge, the voltages it crosses.</summary>
+    public EdgeFile? Edge { get; init; }
+}
+
+internal sealed class EdgeFile
+{
+    public required double LowVolts { get; init; }
+
+    public required double HighVolts { get; init; }
+}
+
+internal sealed class DecouplingFile
+{
+    /// <summary>The numbers of the pins of its two leads.</summary>
+    public required List<int> Pins { get; init; }
+
+    public required int ReachMils { get; init; }
 }
 
 internal sealed class GradeFile

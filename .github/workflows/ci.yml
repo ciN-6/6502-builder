@@ -30,11 +30,15 @@ env:
     RetroComputer.View.Tests.NoticesViewTests
     RetroComputer.View.Tests.OpcodeSheetViewTests
     RetroComputer.View.Tests.RenamePartViewTests
+    RetroComputer.View.Tests.RingingViewTests
     RetroComputer.View.Tests.SearchViewTests
     RetroComputer.View.Tests.UndoGestureViewTests
+    RetroComputer.View.Tests.WaitingOnLcdViewTests
   VIEW_TESTS_2: >-
     RetroComputer.View.Tests.BusMonitorViewTests
+    RetroComputer.View.Tests.CleanClockViewTests
     RetroComputer.View.Tests.ControlPanelViewTests
+    RetroComputer.View.Tests.GroundBounceViewTests
     RetroComputer.View.Tests.HardWiredNopViewTests
     RetroComputer.View.Tests.InstructionProgressLayoutTests
     RetroComputer.View.Tests.Lcd8x2ViewTests
@@ -52,6 +56,7 @@ env:
     RetroComputer.View.Tests.HintsAndTechTreeViewTests
     RetroComputer.View.Tests.InstructionPanelViewTests
     RetroComputer.View.Tests.NetTraceViewTests
+    RetroComputer.View.Tests.OscilloscopeViewTests
     RetroComputer.View.Tests.ProgrammerViewTests
     RetroComputer.View.Tests.WorkbenchViewTests
 

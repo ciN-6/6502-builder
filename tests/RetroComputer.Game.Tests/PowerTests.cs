@@ -130,6 +130,22 @@ public sealed class PowerTests
     }
 
     [Fact]
+    public void A_short_circuit_is_told_afresh_after_the_power_is_cut()
+    {
+        var driver = new LoopDriver();
+        driver.PlaceInverterCircuit();
+        driver.Send(id => new PlacePart(id, 5, TestParts.Low.Id, null, default, [new(1, Board, "a3")]));
+        foreach (var on in (bool[])[true, false, true])
+        {
+            driver.Send(id => new SetPower(id, on));
+            driver.Slice();
+            driver.Slice();
+        }
+
+        Assert.Equal([0, 0], driver.Events().OfType<ShortCircuit>().Select(shortCircuit => shortCircuit.Time));
+    }
+
+    [Fact]
     public void A_part_exception_switches_the_workbench_off_and_is_told()
     {
         var driver = new LoopDriver();

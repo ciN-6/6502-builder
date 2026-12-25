@@ -23,8 +23,8 @@ Une puce coûte {core.as6c62256.price}.
 
 ## Les trois commandes
 
-Toutes sont actives à l'état bas. La fiche appelle la première `CE` ; la vidéo du montage l'appelle `CS`, pour
-« chip select ». C'est la même broche, [CE](pin:core.as6c62256/20).
+Toutes sont actives à l'état bas. La fiche appelle la première `CE` ; d'autres fiches de RAM l'appellent `CS`, pour «
+chip select ». C'est la même broche, [CE](pin:core.as6c62256/20).
 
 | [CE](pin:core.as6c62256/20) | [OE](pin:core.as6c62256/22) | [WE](pin:core.as6c62256/27) | Ce que fait la puce |
 |---|---|---|---|
@@ -33,14 +33,14 @@ Toutes sont actives à l'état bas. La fiche appelle la première `CE` ; la vid�
 | haut | indifférent | indifférent | Non sélectionnée : lâche le bus de données |
 | bas | haut | haut | Sortie coupée : lâche le bus de données |
 
-Une écriture dure tant que CE et WE sont bas, quel que soit OE. Dans le jeu, l'octet du bus entre aussitôt à l'adresse,
-suit chacun de ses changements, et si l'adresse change pendant l'écriture, la nouvelle adresse est écrite aussi. La
-puce veut une adresse stable pendant toute l'écriture : c'est pourquoi l'horloge entre dans CE, qui tient la puce
-tranquille pendant que l'adresse change.
+Une écriture dure tant que CE et WE sont bas, quel que soit OE. L'octet du bus entre aussitôt à l'adresse, suit chacun
+de ses changements, et si l'adresse change pendant l'écriture, la nouvelle adresse est écrite aussi. La puce veut une
+adresse stable pendant toute l'écriture, sinon un octet parasite peut être écrit : c'est pourquoi l'horloge entre dans
+CE, qui tient la puce tranquille pendant que l'adresse change.
 
-Si l'une des trois commandes n'a aucun niveau, ni la lecture ni l'écriture n'en dépendent : la puce ne fait rien. OE ne
-compte pas pour une écriture. Si une ligne d'adresse ou de donnée n'a aucun niveau pendant une écriture, chaque bit
-douteux est tiré du Seed, et l'octet va à une seule adresse, peut-être la mauvaise. Si une ligne d'adresse n'a aucun
+Si l'une des trois commandes n'a aucun niveau, ni la lecture ni l'écriture n'en dépendent : la puce ne fait rien. OE
+ne compte pas pour une écriture. Si une ligne d'adresse ou de donnée n'a aucun niveau pendant une écriture, chaque bit
+douteux est tiré au hasard, et l'octet va à une seule adresse, peut-être la mauvaise. Si une ligne d'adresse n'a aucun
 niveau pendant une lecture, les broches de données n'en ont pas non plus.
 
 ## Le même brochage que l'EEPROM
@@ -52,10 +52,10 @@ processeur, et non au haut comme pour la ROM.
 
 ## N'importe quoi à l'allumage
 
-La puce ne garde rien d'elle-même. Chaque fois qu'elle reçoit son alimentation, même si seul son fil VCC a été débranché
-puis rebranché, ses 32 768 octets valent n'importe quoi, et ils sont perdus à la coupure. Ils ne font pas partie de
-votre montage et le jeu ne les sauvegarde pas : un programme qui compte sur un zéro se trompera, celui qui écrit avant
-de lire non.
+La puce ne garde rien d'elle-même. Chaque fois qu'elle reçoit son alimentation, même si seul son fil VCC a été
+débranché puis rebranché, ses 32 768 octets valent n'importe quoi, et ils sont perdus à la coupure. Ils ne font pas
+partie de votre montage et rien ne les sauvegarde : un programme qui compte sur un zéro se trompera, celui qui écrit
+avant de lire non.
 
 ## Temps
 
@@ -65,10 +65,4 @@ de lire non.
 | Adresse stable pendant une écriture | Au moins 50 ns avant la fin |
 | Largeur de l'impulsion d'écriture | Au moins 45 ns |
 
-## Ce que le jeu ne simule pas
-
-- Le temps : la puce répond et écrit aussitôt, sans délai. Aux vitesses du jeu, 55 ns ne sont jamais une limite.
-- Une vraie puce peut écrire un octet parasite si l'adresse bouge pendant que CE et WE sont bas. Dans le jeu, la puce
-  écrit ce qu'elle voit, et le processeur du jeu change toute son adresse d'un coup, si bien que la puce ne voit jamais
-  d'adresse de passage : un montage sans l'horloge dans CE marche, là où une vraie carte pourrait échouer.
-- Le courant consommé, le bruit, et la tension de conservation des données de la vraie puce.
+Aux vitesses de ce montage, 55 ns ne sont jamais une limite.

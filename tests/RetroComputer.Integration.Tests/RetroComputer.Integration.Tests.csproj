@@ -7,6 +7,11 @@
     <ProjectReference Include="..\..\src\RetroComputer.Presentation\RetroComputer.Presentation.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The reference builds on the real logic loop at 1 MHz, shared with the zero-allocation guard and the benchmark. -->
+    <Compile Include="..\Shared\ReferenceBuildRig.cs" Link="ReferenceBuildRig.cs" />
+  </ItemGroup>
+
   <!-- A saved career per tech of core whose main build completes a trial on each of its validations. -->
   <ItemGroup>
     <None Include="ReferenceBuilds\**\*.json" CopyToOutputDirectory="PreserveNewest" />

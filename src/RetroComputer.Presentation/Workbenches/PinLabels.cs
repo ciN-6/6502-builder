@@ -129,6 +129,8 @@ public static class PinLabels
         var size = SizeMils(data);
         for (var pin = 1; pin <= offsets.Length; pin++)
         {
+            if (!dip.HasLeg(pin))
+                continue;
             // From the edge by its leg, inwards: up from the bottom row, down from the top one, before the part is turned.
             var offset = offsets[pin - 1];
             var bottom = offset.Y > -rows / 2.0;

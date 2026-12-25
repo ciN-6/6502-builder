@@ -123,6 +123,48 @@ public sealed class HeldHoleGroupTests
     }
 
     [Fact]
+    public void A_pin_flickering_against_a_held_group_is_reported_once_not_the_group_after_it()
+    {
+        var circuit = new CircuitBuilder();
+        var board = circuit.AddBoard(BoardData, Powered);
+        var clock = circuit.AddModule(TestParts.ClockData, new Clock());
+        circuit.Wire(Pin(clock, 1), Hole(board, "pos1"));
+        var engine = new SimulationEngine(seed: 1);
+        engine.Load(circuit.Build());
+
+        engine.Advance(20 * Clock.HalfPeriodNs);
+
+        var report = Assert.Single(engine.Reports.ToArray());
+        Assert.Equal((clock, 1), (report.PartId, report.Pin));
+    }
+
+    [Fact]
+    public void A_short_between_held_groups_removed_and_made_again_is_one_short_until_the_pause_has_passed()
+    {
+        var circuit = new CircuitBuilder();
+        var board = circuit.AddBoard(BoardData, Powered);
+        var wire = circuit.Wire(Hole(board, "pos1"), Hole(board, "neg1"));
+        var engine = new SimulationEngine(seed: 1);
+        engine.Load(circuit.Build());
+        engine.ClearReports();
+        void Remake(long pause)
+        {
+            circuit.RemoveWire(wire);
+            engine.Load(circuit.Build());
+            engine.Advance(pause);
+            wire = circuit.Wire(Hole(board, "pos1"), Hole(board, "neg1"));
+            engine.Load(circuit.Build());
+        }
+
+        Remake(SimulationEngine.ShortCircuitQuietNanoseconds - 1);
+        Assert.Equal(0, engine.Reports.Length);
+
+        Remake(SimulationEngine.ShortCircuitQuietNanoseconds);
+        var report = Assert.Single(engine.Reports.ToArray());
+        Assert.Equal((board, 0, "pos1"), (report.PartId, report.Pin, report.Hole));
+    }
+
+    [Fact]
     public void A_short_between_held_groups_that_lasts_through_a_recompilation_is_not_reported_again()
     {
         var circuit = new CircuitBuilder();

@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 2,
+  "mode": "career",
+  "savedAt": "2026-12-15T00:00:00+00:00",
+  "money": 13505,
+  "inventory": [
+    {
+      "part": "core.lcd-8x1",
+      "count": 1
+    },
+    {
+      "part": "core.wire",
+      "count": 20
+    }
+  ],
+  "unlockedTechs": [
+    "core.assembly",
+    "core.clean-clock",
+    "core.hard-wired-nop",
+    "core.hello-one-line",
+    "core.hello-two-lines",
+    "core.message-in-memory",
+    "core.quiet-power",
+    "core.ram-for-stack",
+    "core.rom-full-of-instructions",
+    "core.subroutines-and-stack",
+    "core.waiting-on-lcd"
+  ],
+  "workbenches": [
+    "main"
+  ],
+  "records": {
+    "core.assembly": {
+      "met": {
+        "core.rotation": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.rotation": {
+          "work-units-per-second": 1.1111111111111112
+        }
+      }
+    },
+    "core.hard-wired-nop": {
+      "met": {
+        "core.nop": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.nop": {
+          "work-units-per-second": 5
+        }
+      }
+    },
+    "core.hello-one-line": {
+      "met": {
+        "core.scrolling-message{message=\"Hello, world!\"}": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.scrolling-message{message=\"Hello, world!\"}": {
+          "work-units-per-second": 0.24509803921568626
+        }
+      }
+    },
+    "core.rom-full-of-instructions": {
+      "met": {
+        "core.blink": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.blink": {
+          "work-units-per-second": 1.3333333333333333
+        }
+      }
+    },
+    "core.hello-two-lines": {
+      "met": {
+        "core.whole-message{message=\"Hello, \\nworld!\"}": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.whole-message{message=\"Hello, \\nworld!\"}": {
+          "work-units-per-second": 0.3125
+        }
+      }
+    },
+    "core.subroutines-and-stack": {
+      "met": {
+        "core.stack": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.stack": {
+          "work-units-per-second": 1.0
+        }
+      }
+    },
+    "core.ram-for-stack": {
+      "met": {
+        "core.subroutines": [
+          "work-units-per-second"
+        ],
+        "core.whole-message{message=\"Hello, \\nworld!\"}": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.subroutines": {
+          "work-units-per-second": 1
+        },
+        "core.whole-message{message=\"Hello, \\nworld!\"}": {
+          "work-units-per-second": 0.3125
+        }
+      }
+    },
+    "core.quiet-power": {
+      "met": {
+        "core.whole-message{message=\"█Hello, \\nworld!\"}": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.whole-message{message=\"█Hello, \\nworld!\"}": {
+          "work-units-per-second": 0.1875
+        }
+      }
+    },
+    "core.clean-clock": {
+      "met": {
+        "core.clean-clock": [
+          "work-units-per-second"
+        ],
+        "core.ringing-clock": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.clean-clock": {
+          "work-units-per-second": 1000000
+        },
+        "core.ringing-clock": {
+          "work-units-per-second": 1000000
+        }
+      }
+    },
+    "core.waiting-on-lcd": {
+      "met": {
+        "core.whole-message{message=\"Hello, \\nworld!\"}": [
+          "work-units-per-second"
+        ]
+      },
+      "values": {
+        "core.whole-message{message=\"Hello, \\nworld!\"}": {
+          "work-units-per-second": 4028
+        }
+      }
+    }
+  }
+}

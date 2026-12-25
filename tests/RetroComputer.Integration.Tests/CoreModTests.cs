@@ -25,10 +25,10 @@ public sealed class CoreModTests
         Assert.Empty(Loaded.Refused);
         Assert.Empty(Loaded.Conflicts);
         Assert.Equal(
-            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.clock-module", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
+            ["core.74hc00", "core.74hc1g00", "core.arduino-mega", "core.as6c62256", "core.at28c256", "core.breadboard", "core.cable-2", "core.cable-4", "core.cable-8", "core.capacitor-100n", "core.clock-module", "core.crystal-oscillator-1mhz", "core.lcd-8x1", "core.lcd-8x2", "core.led", "core.oscilloscope", "core.potentiometer-10k", "core.power-module", "core.programmer", "core.push-button", "core.resistor-15", "core.resistor-1k", "core.resistor-220", "core.w65c02s", "core.w65c22", "core.wire"],
             Loaded.Parts.Parts.Select(part => part.Data.Id));
         Assert.Equal(
-            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack"],
+            ["core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack", "core.quiet-power", "core.clean-clock", "core.waiting-on-lcd", "core.message-in-memory"],
             Loaded.Techs.Techs.Select(tech => tech.Id));
     }
 
@@ -52,6 +52,7 @@ public sealed class CoreModTests
         Assert.Equal("10.00", Price("core.clock-module"));
         Assert.Equal("10.00", Price("core.clock-module", "slow"));
         Assert.Equal("30.00", Price("core.clock-module", "fast"));
+        Assert.Equal("0.10", Price("core.capacitor-100n"));
         Assert.Equal("0.10", Price("core.resistor-15"));
         Assert.Equal("0.10", Price("core.resistor-1k"));
         Assert.Equal("0.10", Price("core.resistor-220"));
@@ -61,11 +62,14 @@ public sealed class CoreModTests
         Assert.Equal("8.50", Price("core.lcd-8x1"));
         Assert.Equal("8.00", Price("core.lcd-8x2"));
         Assert.Equal("2.50", Price("core.potentiometer-10k"));
+        Assert.Equal("100.00", Price("core.oscilloscope", "100-mhz"));
+        Assert.Equal("250.00", Price("core.oscilloscope", "200-mhz"));
         Assert.Equal("10.00", Price("core.at28c256"));
         Assert.Equal("10.00", Price("core.as6c62256"));
         Assert.Equal("30.00", Price("core.programmer"));
         Assert.Equal("0.50", Price("core.74hc00"));
         Assert.Equal("0.25", Price("core.74hc1g00"));
+        Assert.Equal("2.50", Price("core.crystal-oscillator-1mhz"));
         Assert.Equal("7.00", Price("core.w65c22"));
         Assert.True(Loaded.Values.TryGet("core.clock-module.grade.fast.price", out var fast));
         Assert.Equal(new Money(3000), fast.Amount);
@@ -148,13 +152,17 @@ public sealed class CoreModTests
     [Fact]
     public void The_techs_unlock_in_a_chain_from_A_hard_wired_NOP()
     {
-        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack" }, Loaded.Techs.Techs.Select(tech => tech.Id));
+        Assert.Equal(new[] { "core.hard-wired-nop", "core.rom-full-of-instructions", "core.assembly", "core.hello-one-line", "core.hello-two-lines", "core.subroutines-and-stack", "core.ram-for-stack", "core.quiet-power", "core.clean-clock", "core.waiting-on-lcd", "core.message-in-memory" }, Loaded.Techs.Techs.Select(tech => tech.Id));
         Assert.Empty(Loaded.Techs.PrerequisitesOf("core.hard-wired-nop"));
         Assert.Equal(["core.hard-wired-nop"], Loaded.Techs.PrerequisitesOf("core.rom-full-of-instructions"));
         Assert.Equal(["core.assembly"], Loaded.Techs.PrerequisitesOf("core.hello-one-line"));
         Assert.Equal(["core.hello-one-line"], Loaded.Techs.PrerequisitesOf("core.hello-two-lines"));
         Assert.Equal(["core.hello-two-lines"], Loaded.Techs.PrerequisitesOf("core.subroutines-and-stack"));
         Assert.Equal(["core.subroutines-and-stack"], Loaded.Techs.PrerequisitesOf("core.ram-for-stack"));
+        Assert.Equal(["core.ram-for-stack"], Loaded.Techs.PrerequisitesOf("core.quiet-power"));
+        Assert.Equal(["core.quiet-power"], Loaded.Techs.PrerequisitesOf("core.clean-clock"));
+        Assert.Equal(["core.clean-clock"], Loaded.Techs.PrerequisitesOf("core.waiting-on-lcd"));
+        Assert.Equal(["core.waiting-on-lcd"], Loaded.Techs.PrerequisitesOf("core.message-in-memory"));
     }
 
     [Fact]
@@ -204,6 +212,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Breadboard")]
     [InlineData("RetroComputer.Mods.Core.PowerModule")]
     [InlineData("RetroComputer.Mods.Core.ClockModule")]
+    [InlineData("RetroComputer.Mods.Core.CrystalOscillator")]
     [InlineData("RetroComputer.Mods.Core.Resistor")]
     [InlineData("RetroComputer.Mods.Core.Resistor220")]
     [InlineData("RetroComputer.Mods.Core.Resistor15")]
@@ -215,6 +224,7 @@ public sealed class CoreModTests
     [InlineData("RetroComputer.Mods.Core.Potentiometer")]
     [InlineData("RetroComputer.Mods.Core.At28C256")]
     [InlineData("RetroComputer.Mods.Core.Programmer")]
+    [InlineData("RetroComputer.Mods.Core.Oscilloscope")]
     public void A_core_part_s_data_file_and_its_class_describe_the_same_part(string type)
     {
         var assembly = Loaded.Parts.Parts.Select(part => part.CreateChip()).OfType<IChip>().First().GetType().Assembly;
@@ -297,6 +307,8 @@ public sealed class CoreModTests
         Assert.Equal([new("core.lcd-8x2", 1), new("core.resistor-15", 1)], PartsOf("core.hello-two-lines"));
         Assert.Empty(PartsOf("core.subroutines-and-stack"));
         Assert.Equal([new("core.as6c62256", 1)], PartsOf("core.ram-for-stack"));
+        Assert.Equal([new("core.oscilloscope", 1), new("core.capacitor-100n", 1)], PartsOf("core.quiet-power"));
+        Assert.Equal([new("core.crystal-oscillator-1mhz", 1)], PartsOf("core.clean-clock"));
     }
 
     [Fact]
@@ -560,6 +572,24 @@ public sealed class CoreModTests
         [
             [new("core.as6c62256")], [new("core.as6c62256", 22), new("core.as6c62256", 20)], [new("core.as6c62256", 27)], [], [],
         ],
+        ["core.quiet-power"] =
+        [
+            [new("core.lcd-8x2", 6), new("core.oscilloscope")], [new("core.w65c22", 17)],
+            [new("core.w65c22"), new("core.capacitor-100n")], [], [],
+        ],
+        ["core.clean-clock"] =
+        [
+            [new("core.oscilloscope"), new("core.w65c02s", 37), new("core.w65c22", 25)],
+            [new("core.crystal-oscillator-1mhz"), new("core.crystal-oscillator-1mhz", 8), new("core.w65c02s", 37)], [], [], [],
+        ],
+        ["core.waiting-on-lcd"] =
+        [
+            [new("core.lcd-8x2"), new("core.lcd-8x2", 6)], [], [new("core.lcd-8x2", 14)], [], [],
+        ],
+        ["core.message-in-memory"] =
+        [
+            [new("core.lcd-8x2")], [], [], [new("core.lcd-8x2")], [],
+        ],
     };
 
     [Theory]
@@ -571,6 +601,14 @@ public sealed class CoreModTests
     [InlineData("core.subroutines-and-stack", "fr")]
     [InlineData("core.ram-for-stack", "en")]
     [InlineData("core.ram-for-stack", "fr")]
+    [InlineData("core.quiet-power", "en")]
+    [InlineData("core.quiet-power", "fr")]
+    [InlineData("core.clean-clock", "en")]
+    [InlineData("core.clean-clock", "fr")]
+    [InlineData("core.waiting-on-lcd", "en")]
+    [InlineData("core.waiting-on-lcd", "fr")]
+    [InlineData("core.message-in-memory", "en")]
+    [InlineData("core.message-in-memory", "fr")]
     public void The_name_and_the_hints_of_the_techs_of_the_LCD_are_written_in_each_language_and_read_with_no_error(string techId, string language)
     {
         var localizer = new Localizer();
@@ -589,6 +627,7 @@ public sealed class CoreModTests
     [InlineData("core.nop.gap.opcode", 0xEA, 0xFF, "What the judge of NOP saw: expected the opcode $EA, a NOP, and saw $FF.")]
     [InlineData("core.nop.gap.address", 0x8001, 0x8005, "What the judge of NOP saw: expected the next fetch at $8001 and saw a cycle at $8005.")]
     [InlineData("core.nop.gap.read-write", 1, 0, "What the judge of NOP saw: expected a read, R/W high, and saw a write, R/W low.")]
+    [InlineData("core.nop.gap.too-fast", 0, 99, "What the judge of NOP saw: the Arduino missed 99 cycles: it takes 100 µs to read one, and the clock does not wait for it.")]
     [InlineData("core.nop.gap.missed", 64, 130, "What the judge of NOP saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
     public void What_the_NOP_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
     {
@@ -600,6 +639,7 @@ public sealed class CoreModTests
     [Theory]
     [InlineData("core.stack.gap.address", 0x01FF, 0x01FD, "What the judge of Stack saw: expected a jsr to write its return address at $01FF and the address below it, and saw it write at $01FD.")]
     [InlineData("core.stack.gap.unreturned", 0x01FF, 0, "What the judge of Stack saw: the return address written at $01FF was never read back by an rts: the processor started again, or called again, first.")]
+    [InlineData("core.stack.gap.too-fast", 0, 99, "What the judge of Stack saw: the Arduino missed 99 cycles: it takes 100 µs to read one, and the clock does not wait for it.")]
     [InlineData("core.stack.gap.missed", 64, 130, "What the judge of Stack saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
     public void What_the_Stack_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
     {
@@ -613,6 +653,7 @@ public sealed class CoreModTests
     [InlineData("fr", "core.validation.stack", 0, 0, "Pile")]
     [InlineData("fr", "core.stack.gap.address", 0x01FF, 0x01FD, "une sous-routine appelée par `jsr` devait écrire son adresse de retour en `$01FF` et à l'adresse en dessous ; l'écriture vue était en `$01FD`.")]
     [InlineData("fr", "core.stack.gap.unreturned", 0x01FF, 0, "l'adresse de retour écrite en `$01FF` n'a jamais été relue par un `rts` : le processeur a redémarré, ou rappelé la sous-routine, avant.")]
+    [InlineData("fr", "core.stack.gap.too-fast", 0, 99, "l'Arduino a manqué 99 cycles : il met 100 µs à en lire un, et l'horloge ne l'attend pas.")]
     [InlineData("fr", "core.stack.gap.missed", 64, 130, "l'Arduino a noté 130 cycles entre deux lectures, plus que les 64 qu'il garde.")]
     public void The_Stack_validation_speaks_in_both_languages(string language, string key, int expected, int received, string text)
     {
@@ -625,6 +666,7 @@ public sealed class CoreModTests
 
     [Theory]
     [InlineData("core.subroutines.gap.address", 0x800E, 0x8D8D, "What the judge of Subroutines saw: expected an rts to read back the return address $800E a jsr wrote on the stack, and saw it read $8D8D.")]
+    [InlineData("core.subroutines.gap.too-fast", 0, 99, "What the judge of Subroutines saw: the Arduino missed 99 cycles: it takes 100 µs to read one, and the clock does not wait for it.")]
     [InlineData("core.subroutines.gap.missed", 64, 130, "What the judge of Subroutines saw: the Arduino logged 130 cycles between two reads, more than the 64 it keeps.")]
     public void What_the_Subroutines_judge_saw_reads_for_each_of_its_gaps(string key, long expected, long received, string text)
     {
@@ -637,6 +679,7 @@ public sealed class CoreModTests
     [InlineData("en", "core.validation.subroutines", 0, 0, "Subroutines")]
     [InlineData("fr", "core.validation.subroutines", 0, 0, "Sous-routines")]
     [InlineData("fr", "core.subroutines.gap.address", 0x800E, 0x8D8D, "un `rts` devait relire l'adresse de retour `$800E` qu'un `jsr` avait écrite sur la pile ; l'adresse relue était `$8D8D`.")]
+    [InlineData("fr", "core.subroutines.gap.too-fast", 0, 99, "l'Arduino a manqué 99 cycles : il met 100 µs à en lire un, et l'horloge ne l'attend pas.")]
     [InlineData("fr", "core.subroutines.gap.missed", 64, 130, "l'Arduino a noté 130 cycles entre deux lectures, plus que les 64 qu'il garde.")]
     public void The_Subroutines_validation_speaks_in_both_languages(string language, string key, int expected, int received, string text)
     {
@@ -682,9 +725,9 @@ public sealed class CoreModTests
         var keys = Loaded.Parts.Parts.Select(part => part.Data.NameKey)
             .Concat(Loaded.Techs.Techs.SelectMany(tech => tech.Hints.Prepend(tech.NameKey)))
             .Concat(Loaded.Techs.Validations.Select(instance => instance.Validation).SelectMany(validation => validation.Metrics.Select(metric => metric.ValueKey).Prepend(validation.NameKey)))
-            .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed"])
-            .Concat(["core.validation.stack", "core.stack.gap.address", "core.stack.gap.unreturned", "core.stack.gap.missed"])
-            .Concat(["core.validation.subroutines", "core.subroutines.gap.address", "core.subroutines.gap.missed"])
+            .Concat(["core.nop.gap.read-write", "core.nop.gap.address", "core.nop.gap.opcode", "core.nop.gap.missed", "core.nop.gap.too-fast"])
+            .Concat(["core.validation.stack", "core.stack.gap.address", "core.stack.gap.unreturned", "core.stack.gap.missed", "core.stack.gap.too-fast"])
+            .Concat(["core.validation.subroutines", "core.subroutines.gap.address", "core.subroutines.gap.missed", "core.subroutines.gap.too-fast"])
             .Concat(["core.blink.gap.leds", "core.blink.gap.pattern"])
             .Concat(["core.validation.scrolling-message", "core.validation.whole-message", "core.lcd.gap.unreadable", "core.lcd.gap.character", "core.scrolling-message.gap.duration", "core.format.character.space"])
             .Concat(RejectionKeys.All)

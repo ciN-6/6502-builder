@@ -1,6 +1,6 @@
 # Roadmap
 
-The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 to M3 are done, so stages 1 to 7 are playable (there is no stage 6 transcript); the milestones after them are only sketched and are cut when their turn comes.
+The milestones of 6502 Builder, from the bare processor to 1.0, and what each one delivers. M1 to M3 are done and the techs of M4 are built, so stages 1 to 9 are playable (there is no stage 6 transcript); the milestones after them are only sketched and are cut when their turn comes.
 
 Charted on the map [Carte : plan d'implémentation de 6502 Builder](https://github.com/ciN-6/6502-builder/issues/44); the reasons live in its tickets, named below. The architecture it builds on is `Docs/architecture.md`, its words `CONTEXT.md`, its reasons `Docs/adr/`.
 
@@ -92,7 +92,7 @@ Simulation speed stays at ×1 throughout M1; the clock module's 10 Hz grade star
 
 ## After M1
 
-M2 and M3 are done; the rest is sketched only. Each milestone lists the decisions to take before cutting it into issues.
+M2 and M3 are done and the techs of M4 are built; the rest is sketched only. Each milestone lists the decisions to take before cutting it into issues.
 
 ### M2 — Hello, world on an LCD (stage 4) — done
 
@@ -116,18 +116,64 @@ M2 and M3 are done; the rest is sketched only. Each milestone lists the decision
 
 ### M4 — 1 MHz (stages 8 and 9)
 
-**Delivers.** Four techs, one after the other, from *RAM for the stack* on. Decisions: [map #395](https://github.com/ciN-6/6502-builder/issues/395). Not built.
+**Delivers.** Four techs, one after the other, from *RAM for the stack* on. Decisions: [map #395](https://github.com/ciN-6/6502-builder/issues/395) and [the techs of stages 8 and 9](https://github.com/ciN-6/6502-builder/issues/404). *Built: the four techs, each with its explanation and five Hints in English and French and its reference build, the oscilloscope and its probes, the crystal oscillator, the capacitor, ground bounce and ringing.*
 
 | Tech | Stage | What the player lives | Success | Money |
 |---|---|---|---|---|
-| *Quiet power* | 8 | With the clock module still in place, a full block sent to the LCD gets lost. The oscilloscope shows the false pulse on E, and a capacitor close to the 65C22 stops it. | The LCD shows `█Hello, ` then `world!` | 110 |
-| *A clean 1 MHz clock* | 8 | The crystal oscillator takes the clock module's place. The player lengthens its wire, sees the ringing and the program derail, then shortens it. | The oscilloscope sees a 1 MHz clock that rings (under 4.75 V while high), and a clean one, 1,000 periods each, in any order | 10 |
-| *Waiting on the LCD* | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. | `Hello, ` then `world!` at more than 2,000 characters per second (simulated: 488 with 750 `nop`, 4,028 with the busy flag) | 10 |
-| *A message in memory* | 9 | Prints a zero-ended string in a loop, padded so that character 41 starts the second line. | `6502` then `Builder` | 10 |
+| *Quiet power* (`core.quiet-power`) | 8 | With the clock module still in place, a full block sent to the LCD gets lost. The oscilloscope shows the false pulse on E, and a capacitor close to the 65C22 stops it. | The LCD shows `█Hello, ` then `world!` | 110 |
+| *A clean 1 MHz clock* (`core.clean-clock`) | 8 | The crystal oscillator takes the clock module's place. The player lengthens its wire, sees the ringing and the program derail, then shortens it. | The oscilloscope sees a 1 MHz clock that rings (under 4.75 V while high), and a clean one, 1,000 periods each, in any order | 10 |
+| *Waiting on the LCD* (`core.waiting-on-lcd`) | 9 | The clock is clean but the LCD loses instructions: `nop` padding, then polling the busy flag. | `Hello, ` then `world!` at more than 2,000 characters per second (simulated: 488 with 750 `nop`, 4,028 with the busy flag) | 10 |
+| *A message in memory* (`core.message-in-memory`) | 9 | Prints a zero-ended string in a loop, padded so that character 41 starts the second line. | `6502` then `Builder` | 10 |
 
 In *A clean 1 MHz clock* the failure is provoked by the player, so sensible wiring still never fails (ADR-0002).
 
-It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, capacitance and harmonics go into the explanation. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
+**Intended gaps** (where stages 8 and 9 depart from the videos, `Docs/scenarios.md` has the detail):
+
+- *Quiet power* succeeds with no capacitor if the program skips putting port B at `$00` before `$FF`: only seven outputs rise, and nothing bounces. The explanation insists on the step.
+- *A message in memory* succeeds with a message written character by character, with no loop: the validation reads the screen, not the program.
+- The Arduino Mega cannot follow 1 MHz: it reads one cycle in a hundred, and its validations judge nothing at that clock.
+- A probe's ground, the capacitor's reach and the length from which a wire rings are fixed figures of the game, not those of any one breadboard.
+
+It brings the **oscilloscope** and its two grades (100 MHz, then 200 MHz on sale when *A clean 1 MHz clock* is completed), the crystal oscillator, the 0.1 µF capacitor, and the ringing and ground bounce of ADR-0002. No new wire or breadboard grade. Stage 8's lessons on breadboard quality, attenuation, phase and harmonics are told at the end of *A clean 1 MHz clock*, not played. Exit criterion: 1.5 MHz on the bench with the build of *Waiting on the LCD*, oscilloscope included, on the reference machine (Ryzen 7 5800X, Windows 11). If it stays out of reach, M4 ships anyway: the simulation slows down and the top bar shows its real speed.
+
+**Speed before M4, measured, no threshold.** The CPU clocked at 1 MHz, the simulation run as fast as the machine allows. Measured on 2026-12-24, Release, .NET 10.0.15, on a shared 4-core Linux cloud container (Intel Xeon @ 2.10 GHz, Ubuntu 24.04), not on the reference machine, with `dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*ReferenceBuildBenchmark*'` (BenchmarkDotNet's default job):
+
+| Reference build | Per cycle (mean, ± standard deviation) | Speed | One recompilation |
+|---|---|---|---|
+| *Assembly* | 3.72 µs ± 0.37 | 0.27 MHz | 0.24 ms |
+| *RAM for the stack* | 3.38 µs ± 0.66 | 0.30 MHz | 0.38 ms |
+
+The machine is noisy: an earlier run the same day, started while other work loaded it, gave 6.29 and 4.90 µs a cycle. So the gap between the two builds means nothing, and only figures taken on one quiet machine compare. *RAM for the stack*'s program has written its message before the measure starts: it times the CPU waiting in `jmp loop`, the RAM and the LCD idle.
+
+**First optimisation of the net resolution (ticket #430), not the reference machine.** The engine counts what drives each net instead of walking its pins (`Docs/architecture.md`), with the same results on every reference build. Measured on 2026-12-24, Release, .NET 10.0.15, on a shared 4-core Linux cloud container (Intel Xeon @ 2.10 GHz, Ubuntu 24.04), on *Waiting on the LCD*'s build, oscilloscope included, its program waiting in `jmp loop`; before and after interleaved, under one lock:
+
+| Measure, µs per cycle (median over the runs) | Before | After |
+|---|---|---|
+| Throwaway probe, 10 runs of 5 s each: median of each run | 2.18 | 1.74 |
+| Same runs: fastest 100 ms of each run | 1.90 | 1.44 |
+| `WaitingOnLcdBenchmark`, 4 runs each: median of each run | 2.40 | 2.41 |
+| Same runs: minimum of each run | 1.88 | 1.55 |
+
+The probe's median was lower after in 9 pairs of 10 (median ratio 0.73). BenchmarkDotNet's medians, spread from 1.8 to 3.0 µs on either side, show nothing: this machine is too noisy for them. Work counted per cycle, which noise does not touch: 18.7 nets resolved and 21 chip calls, both unchanged; pins walked to resolve them and call their parts, 177 before, 51 after. In the profile, `ResolveDirtyNets` goes from 45 % of the time to 27 %. What is left: the 65C22, 24 %; the LEDs' analog nets, under 1 % on this build at rest (11 % on *Assembly*'s, whose LEDs rotate).
+
+**Second optimisation (ticket #431, its 65C22 part), not the reference machine.** The 65C22 drives its pins only when what it asks changes (`Docs/architecture.md`), with the same results on every reference build. It is still called 4 times a cycle on *Waiting on the LCD*'s build, 2 of them with no clock edge and no selection, and still reads 12 pins a call; the pins it drives go from 96 a cycle to 4.7 (from 98.7 to 5.3 on *Assembly*'s). Measured on 2026-12-24, on the same kind of machine as above, before and after interleaved, under one lock:
+
+| Measure, µs per cycle (median over the runs) | Before | After |
+|---|---|---|
+| Throwaway probe, *Waiting on the LCD*, 10 runs of 5 s each: median of each run | 2.04 | 1.75 |
+| Same runs: fastest 100 ms of each run | 1.54 | 1.31 |
+| Same probe, *Assembly*: median of each run | 3.04 | 2.68 |
+| Same runs: fastest 100 ms of each run | 2.19 | 1.91 |
+| `WaitingOnLcdBenchmark`, 4 runs each: median of each run | 2.13 | 1.80 |
+| Same runs: minimum of each run | 1.60 | 1.38 |
+
+On *Waiting on the LCD*, the fastest 100 ms were lower after in 10 pairs of 10 (median ratio 0.84; the old code against itself, run in the same series: 0.997) and the median in 9 of 10. So about 15 % less time a cycle. Medians on this machine spread too widely to say more. **Still open in #431**: the LEDs' analog nets (under 1 % on *Waiting on the LCD* at rest, 11 % on *Assembly*), not touched, and the result on the reference machine.
+
+**1.5 MHz is not shown to be met**: it is asked of the reference machine (Ryzen 7 5800X, Windows 11), where nothing was measured. To measure it there, from the repository root, on a quiet machine:
+
+    dotnet run -c Release --project bench/RetroComputer.Benchmarks -- --filter '*WaitingOnLcdBenchmark*'
+
+The threshold is held if the `Mean` of `Cycles` is 0.667 µs or less.
 
 *The order is indicative from here on.*
 

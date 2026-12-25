@@ -17,6 +17,11 @@ internal sealed class CompiledCircuit
     private readonly Dictionary<int, PartNodes> _nodesOfPart = [];
     private readonly int[] _netOfNode;
 
+    /// <summary>The strip each node is on: the metal of a part and the pins planted in it, wires apart.</summary>
+    private readonly int[] _pieceOfNode;
+    private readonly IReadOnlyList<CircuitWire> _wires;
+    private Dictionary<int, List<(int Strip, int Mils)>>? _wiresFrom;
+
     /// <param name="circuit">The circuit to compile.</param>
     /// <exception cref="ArgumentException">A pin or a wire names a part, a pin or a hole that does not exist, or a pin is planted twice.</exception>
     public CompiledCircuit(Circuit circuit)
@@ -61,6 +66,11 @@ internal sealed class CompiledCircuit
                 sets.Union(NodeOf(CircuitPoint.AtPin(part.Id, pin.Pin)), NodeOf(CircuitPoint.AtHole(pin.HolderId, pin.Hole)));
             }
         }
+
+        _pieceOfNode = new int[nodeCount];
+        for (var node = 0; node < nodeCount; node++)
+            _pieceOfNode[node] = sets.Find(node);
+        _wires = circuit.Wires;
 
         foreach (var wire in circuit.Wires)
         {
@@ -233,6 +243,13 @@ internal sealed class CompiledCircuit
     /// <summary>The level each held hole group of each net drives: <see cref="NetValue.Strong1"/> for 5 V, <see cref="NetValue.Strong0"/> for ground.</summary>
     public NetValue[] NetHeldLevel { get; }
 
+    /// <summary>For one part, by its index in the circuit, the piece of metal of each of its pins: the metal and the pins planted in it, wires apart.</summary>
+    public int[] PiecesOfMetalOf(Circuit circuit, int part)
+    {
+        var nodes = _nodesOfPart[circuit.Parts[part].Id];
+        return _pieceOfNode.AsSpan(nodes.PinBase, circuit.Parts[part].Data.Pins.Count).ToArray();
+    }
+
     /// <summary>The net a hole or pin is on, or −1 if no pin is on it and no hole group a grade holds.</summary>
     /// <exception cref="ArgumentException">The part, the pin or the hole does not exist.</exception>
     public int NetOf(CircuitPoint point) => _netOfNode[NodeOf(point)];
@@ -245,6 +262,55 @@ internal sealed class CompiledCircuit
             return false;
         net = _netOfNode[nodes.HoleBase + index];
         return net != NoNet;
+    }
+
+    /// <summary>
+    /// The shortest way by wires from the strip of one point to the strip of another, in thousandths of an inch: strips and
+    /// rails cost nothing, a branch off the way adds nothing. 0 on one strip, and where no wire leads there (nets a made contact
+    /// joins). Allocates: for a recompilation only.
+    /// </summary>
+    public int PathMils(CircuitPoint from, CircuitPoint to)
+    {
+        var (start, goal) = (_pieceOfNode[NodeOf(from)], _pieceOfNode[NodeOf(to)]);
+        if (start == goal) return 0;
+
+        if (_wiresFrom is null)
+        {
+            _wiresFrom = [];
+            foreach (var wire in _wires)
+            {
+                for (var conductor = 0; conductor < wire.From.Count; conductor++)
+                {
+                    var (first, second) = (_pieceOfNode[NodeOf(wire.From[conductor])], _pieceOfNode[NodeOf(wire.To[conductor])]);
+                    Lead(first, second, wire.LengthMils);
+                    Lead(second, first, wire.LengthMils);
+                }
+            }
+        }
+
+        var best = new Dictionary<int, int> { [start] = 0 };
+        var open = new PriorityQueue<int, int>();
+        open.Enqueue(start, 0);
+        while (open.TryDequeue(out var strip, out var mils))
+        {
+            if (strip == goal) return mils;
+            if (mils > best[strip] || !_wiresFrom.TryGetValue(strip, out var leads)) continue;
+            foreach (var (next, length) in leads)
+            {
+                var far = mils + length;
+                if (best.TryGetValue(next, out var known) && known <= far) continue;
+                best[next] = far;
+                open.Enqueue(next, far);
+            }
+        }
+        return 0;
+
+        void Lead(int first, int second, int length)
+        {
+            if (!_wiresFrom.TryGetValue(first, out var list))
+                _wiresFrom.Add(first, list = []);
+            list.Add((second, length));
+        }
     }
 
     private int NodeOf(CircuitPoint point)

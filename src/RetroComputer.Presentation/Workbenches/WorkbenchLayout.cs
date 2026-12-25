@@ -137,7 +137,7 @@ public sealed class WorkbenchLayout
         {
             for (var pin = 1; pin <= part.Pins.Count; pin++)
             {
-                if (part.IsPlanted(pin))
+                if (part.IsPlanted(pin) || !part.Part.Data.HasLeg(pin) || part.Part.Data.IsProbePin(pin))
                     continue;
                 var distance = SquaredDistance(part.Pins[pin - 1], point);
                 if (distance <= best)
@@ -163,6 +163,8 @@ public sealed class WorkbenchLayout
         {
             for (var pin = 1; pin <= part.Pins.Count; pin++)
             {
+                if (!part.Part.Data.HasLeg(pin))
+                    continue;
                 var distance = SquaredDistance(part.Pins[pin - 1], point);
                 if (distance <= best)
                 {
@@ -272,7 +274,7 @@ public sealed class WorkbenchLayout
             if (distance > bestDistance)
                 continue;
 
-            if (TryPlant(start.At, offsets) is { } planted)
+            if (TryPlant(data, start.At, offsets) is { } planted)
             {
                 bestDistance = distance;
                 best = new PinPlacement(new WorkbenchPoint((int)Math.Round(start.At.X), (int)Math.Round(start.At.Y)), planted);
@@ -292,29 +294,31 @@ public sealed class WorkbenchLayout
         var offsets = PackageGeometry.PinOffsets(data);
         for (var i = 0; i < offsets.Length; i++)
             offsets[i] = orientation.Rotate(offsets[i]);
-        var planted = TryPlant(origin, offsets);
+        var planted = TryPlant(data, origin, offsets);
         return planted is not null && planted.All(pin => !IsTakenByOther(pin.HolderId, pin.Hole, placedId)) ? planted : null;
     }
 
     /// <summary>The hole exactly at a point of the workbench, if any.</summary>
     public LaidHole? HoleExactlyAt(PaintPoint point) => _holesAt.TryGetValue(Key(point), out var holes) ? holes[0] : null;
 
-    private PlantedPin[]? TryPlant(PaintPoint start, PaintPoint[] offsets)
+    private PlantedPin[]? TryPlant(PartData data, PaintPoint start, PaintPoint[] offsets)
     {
-        var planted = new PlantedPin[offsets.Length];
+        var planted = new List<PlantedPin>(offsets.Length);
         var metal = new HashSet<(int, int)>();
         for (var pin = 1; pin <= offsets.Length; pin++)
         {
+            if (!data.HasLeg(pin))
+                continue;
             var at = start + offsets[pin - 1];
             if (!_holesAt.TryGetValue(Key(at), out var holes))
                 return null;
             var hole = holes[0];
             if (!metal.Add((hole.HolderId, hole.Group)))
                 return null;
-            planted[pin - 1] = new PlantedPin(pin, hole.HolderId, hole.Name);
+            planted.Add(new PlantedPin(pin, hole.HolderId, hole.Name));
         }
 
-        return planted;
+        return [.. planted];
     }
 
     private LaidPart LayHolder(TopologyPart part, List<LaidHole> holes)
@@ -429,6 +433,9 @@ public sealed record LaidPart(TopologyPart Part, PaintPoint Origin, IReadOnlyLis
     public Orientation Orientation => Part.Part.Orientation;
 
     public bool IsPlanted(int pin) => Planted[pin - 1];
+
+    /// <summary>Where a pin is while planted in no hole: a probe's end rests there.</summary>
+    public PaintPoint RestOf(int pin) => Origin + Orientation.Rotate(PackageGeometry.PinOffsets(Part.Data)[pin - 1]);
 }
 
 /// <summary>A wire of the build and the path it follows on the workbench, end to end.</summary>

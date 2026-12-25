@@ -44,9 +44,8 @@ decoding drive [CE](pin:core.at28c256/20). With the 74HC00, an inverter on A15 g
 | Page write | Up to 64 bytes in one cycle, with at most 150 µs between two bytes |
 | Endurance | 10,000 write cycles |
 
-In this game you do not write it in the circuit. Keep WE high and put the chip in the
-[programmer](part:core.programmer), which writes and reads its 32,768 bytes for you. At the processor's speeds in the
-game, the read access time is never a limit.
+Do not write it in the circuit. Keep WE high and put the chip in the [programmer](part:core.programmer), which writes
+and reads its 32,768 bytes for you. At the speeds of this build, the read access time is never a limit.
 
 ## Where the vectors go
 

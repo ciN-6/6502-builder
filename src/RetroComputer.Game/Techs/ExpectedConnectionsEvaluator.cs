@@ -129,6 +129,9 @@ public static class ExpectedConnectionsEvaluator
                 {
                     if (other == self || IsTarget(declared, other))
                         continue;
+                    // Two pins that may each go to either rail, the legs of a capacitor, belong on one each: together they do nothing.
+                    if (directPlus && directMinus && _expected.TryGetPin(other, out var twin) && twin.Key == declared.Key)
+                        return true;
                     if (!_expected.TryGetPin(other, out var otherDeclared))
                         return true;
                     // Two pins of a chip that both accept a rail meet on it: CE tied low shares the minus rail with GND and OE.

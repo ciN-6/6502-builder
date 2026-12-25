@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Linq;
 using RetroComputer.Modding;
 
 namespace RetroComputer.Simulation;
@@ -24,6 +26,9 @@ public sealed class SimulationEngine
     /// <summary>Rounds of settling after which a net that still changes goes <see cref="NetValue.X"/>.</summary>
     public const int MaxSettlingRounds = 1000;
 
+    /// <summary>How long a pin or a held hole group stays free of conflict before a short circuit it enters is reported again: a game value.</summary>
+    public const long ShortCircuitQuietNanoseconds = 100_000_000;
+
     /// <summary>Room in the event queue reserved for each part, so that scheduling does not allocate.</summary>
     public const int EventsReservedPerPart = 64;
 
@@ -34,6 +39,17 @@ public sealed class SimulationEngine
     private PartSlot[] _slots = [];
     private NetValue[] _netValues = [];
     private NetDrivers[] _own = [];
+
+    /// <summary>
+    /// How many pins of each net drive each value, at <c>net × <see cref="Values"/> + value</c>, and which values any does,
+    /// one bit each: kept as the parts drive (<see cref="DriveChanged"/>), so that a net's drivers are known without
+    /// walking its pins. Counted again at each compilation.
+    /// </summary>
+    private int[] _driveCounts = [];
+    private byte[] _driven = [];
+
+    /// <summary>The parts on each net, each once, in the order of its pins; and those of them that read it in volts.</summary>
+    private NetParts _parts = NetParts.None(), _voltReaders = NetParts.None();
     private NetLinks? _links;
 
     /// <summary>The analog nets, and what they need; <see langword="null"/> when the circuit has none.</summary>
@@ -62,7 +78,24 @@ public sealed class SimulationEngine
     private PartSlot[] _supplies = [];
     private long _nextSupplyBurn = ElementOverload.Never;
 
+    /// <summary>The probes of the circuit's instruments, which are told of the voltage at their tips.</summary>
+    private ProbeLine[] _probes = [];
+
+    /// <summary>The chips whose ground jumped, waiting for their pulses, a spare to swap with, and those the probes are to hear of.</summary>
+    private PartSlot[] _struck = [];
+    private PartSlot[] _striking = [];
+    private Ringing[] _ringings = [];
+    private Ringing[] _rung = [];
+    private int[] _ringingStart = [];
+    private int _rungCount;
+    private PartSlot[] _bounced = [];
+    private int _struckCount;
+    private int _bouncedCount;
+
     private bool[] _netShorted = [];
+
+    /// <summary>When the last short of each held hole group ended, by its place in <see cref="CompiledCircuit.NetHeldPart"/>, as <see cref="PartSlot.ConflictEnded"/> for a pin.</summary>
+    private long[] _heldConflictEnded = [];
     private long[] _netAtOneSince = [];
     private long[] _netTimeAtOne = [];
     private bool[] _netDirty = [];
@@ -94,7 +127,7 @@ public sealed class SimulationEngine
     internal SeededRandom Random { get; }
 
     /// <summary>
-    /// What happened since the reports were last cleared, in order: short circuits as they start, elements
+    /// What happened since the reports were last cleared, in order: short circuits as they start (a flickering one once), elements
     /// as they burn out, a part's exception. The caller reads them after each call and clears them.
     /// </summary>
     public ReadOnlySpan<SimulationReport> Reports => _reports.AsSpan(0, _reportCount);
@@ -175,24 +208,32 @@ public sealed class SimulationEngine
                 newSlots.Add(slots[p]);
             }
             slots[p].Rewire(compiled.NetOfPin[p]);
+            slots[p].PieceOfPin = compiled.PiecesOfMetalOf(circuit, p);
         }
 
         // A short between hole groups held at a level has no pin to remember it by: name it by a hole.
         var heldShortedBefore = new List<(int PartId, string Hole)>();
+        var heldEndedBefore = new Dictionary<(int PartId, string Hole), long>();
         if (_circuit is { } before)
         {
             for (var net = 0; net < before.NetCount; net++)
             {
-                if (!_netShorted[net]) continue;
                 for (var h = before.NetHeldStart[net]; h < before.NetHeldStart[net + 1]; h++)
-                    heldShortedBefore.Add((_slots[before.NetHeldPart[h]].Id, before.NetHeldHole[h]));
+                {
+                    var held = (_slots[before.NetHeldPart[h]].Id, before.NetHeldHole[h]);
+                    if (_netShorted[net])
+                        heldShortedBefore.Add(held);
+                    // As a pin's, the conflict ends here; it starts again if the new circuit still has it.
+                    heldEndedBefore[held] = _netShorted[net] ? Now : _heldConflictEnded[h];
+                }
             }
         }
 
         foreach (var old in _slots)
         {
-            if (!kept.Contains(old))
-                old.Generation++;
+            if (kept.Contains(old)) continue;
+            old.Generation++;
+            old.Detached = true;
         }
 
         // Each conflict ends and starts again where the new circuit still has it: a pin may have moved to another net.
@@ -216,6 +257,12 @@ public sealed class SimulationEngine
         var netCount = compiled.NetCount;
         _netValues = new NetValue[netCount];
         _netShorted = new bool[netCount];
+        _heldConflictEnded = new long[compiled.NetHeldPart.Length];
+        for (var h = 0; h < _heldConflictEnded.Length; h++)
+        {
+            _heldConflictEnded[h] = heldEndedBefore.GetValueOrDefault(
+                (slots[compiled.NetHeldPart[h]].Id, compiled.NetHeldHole[h]), -ShortCircuitQuietNanoseconds);
+        }
         _netAtOneSince = new long[netCount];
         _netTimeAtOne = new long[netCount];
         _netDirty = new bool[netCount];
@@ -228,6 +275,9 @@ public sealed class SimulationEngine
         _settleCount = 0;
         _events.EnsureCapacity(slots.Length * EventsReservedPerPart);
         _own = new NetDrivers[netCount];
+        CountDrives(compiled, slots);
+        _parts = NetParts.Of(compiled, slots, static (_, _) => true);
+        _voltReaders = NetParts.Of(compiled, slots, static (slot, pin) => slot.ReadsVolts[pin]);
         _links = LinksOf(compiled, slots);
         _analog = AnalogNetsOf(compiled, slots, _links);
         _outputs = new NetSources[_analog is null ? 0 : netCount];
@@ -265,6 +315,9 @@ public sealed class SimulationEngine
         }
         foreach (var slot in slots)
             slot.RestartVisualSums();
+        _probes = ProbesOf(circuit, compiled, slots);
+        FindBounces(circuit, compiled, slots);
+        FindRingings(compiled, slots);
 
         foreach (var (slot, seen, volts) in seenBefore)
         {
@@ -339,6 +392,7 @@ public sealed class SimulationEngine
                 part.Chip!.OnScheduledEvent(part, due.EventId);
                 part.Observer?.Observe(part);
                 _calling = null;
+                CountRises(part);
                 Settle();
             }
             Now = target;
@@ -390,6 +444,17 @@ public sealed class SimulationEngine
         if (!_slotById.TryGetValue(partId, out var slot)) return null;
         slot.Observer = observer;
         return slot;
+    }
+
+    /// <summary>Whether a pin of some copy of a part lies on a piece of metal: a copy with a chip only while it is powered on.</summary>
+    internal bool PieceOfMetalHolds(int piece, string partId, int pin)
+    {
+        foreach (var slot in _slots)
+        {
+            if (slot.Data.Id == partId && (slot.IsOn || slot.Chip is null) && (uint)(pin - 1) < (uint)slot.PieceOfPin.Length && slot.PieceOfPin[pin - 1] == piece)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Whether the circuit loaded last holds a part with this id.</summary>
@@ -453,6 +518,7 @@ public sealed class SimulationEngine
                 part.Chip!.OnControlChanged(part, control);
                 part.Observer?.Observe(part);
                 _calling = null;
+                CountRises(part);
             }
             Settle();
         }
@@ -551,6 +617,9 @@ public sealed class SimulationEngine
         return hash;
     }
 
+    /// <summary>How many values a <see cref="NetValue"/> takes.</summary>
+    private const int Values = (int)NetValue.X + 1;
+
     private const ulong FnvOffset = 0xCBF29CE484222325UL, FnvPrime = 0x100000001B3UL;
 
     private static ulong Mix(ulong hash, ulong value)
@@ -601,6 +670,27 @@ public sealed class SimulationEngine
         MarkLimits(net);
     }
 
+    /// <summary>A pin on a net went from driving one value to another.</summary>
+    internal void DriveChanged(int net, NetValue from, NetValue to)
+    {
+        var at = net * Values;
+        if (from != NetValue.Z && --_driveCounts[at + (int)from] == 0)
+            _driven[net] &= (byte)~(1 << (int)from);
+        if (to != NetValue.Z && _driveCounts[at + (int)to]++ == 0)
+            _driven[net] |= (byte)(1 << (int)to);
+    }
+
+    private void CountDrives(CompiledCircuit compiled, PartSlot[] slots)
+    {
+        _driveCounts = new int[compiled.NetCount * Values];
+        _driven = new byte[compiled.NetCount];
+        for (var net = 0; net < compiled.NetCount; net++)
+        {
+            for (var p = compiled.NetPinStart[net]; p < compiled.NetPinStart[net + 1]; p++)
+                DriveChanged(net, NetValue.Z, slots[compiled.NetPinPart[p]].Drives[compiled.NetPinIndex[p]]);
+        }
+    }
+
     internal void MarkDirty(int net)
     {
         if (_netDirty[net]) return;
@@ -628,10 +718,398 @@ public sealed class SimulationEngine
     private void Settle()
     {
         SettleNets();
+        if (_struckCount > 0 || _rungCount > 0)
+            Strike();
         FollowCurrents();
         FollowSupplies();
         if (_heatMoved)
             FindNextHeat();
+        TellProbes();
+        if (_bouncedCount > 0)
+            TellBounces();
+    }
+
+    // ---- False pulses: ringing and ground bounce. ----
+
+    /// <summary>How many times in a row pulses may bring on other pulses before the engine stops handing them out.</summary>
+    private const int MaxStrikePasses = 8;
+
+    /// <summary>
+    /// Works out, for each chip with outputs enough to bounce, the edge pins they reach, how near its capacitor is, and whether
+    /// its rises are worth counting: only where a pulse would be felt by a pin or seen by a probe.
+    /// </summary>
+    private void FindBounces(Circuit circuit, CompiledCircuit compiled, PartSlot[] slots)
+    {
+        _struck = new PartSlot[slots.Length];
+        _striking = new PartSlot[slots.Length];
+        _bounced = new PartSlot[slots.Length];
+        _struckCount = 0;
+        _bouncedCount = 0;
+
+        var probed = new HashSet<int>();
+        foreach (var line in _probes)
+            probed.Add(line.Part.NetOfPin[line.TipPin - 1]);
+
+        for (var p = 0; p < slots.Length; p++)
+        {
+            var slot = slots[p];
+            (slot.Victims, slot.WatchesRises, slot.Rising, slot.Struck, slot.Bounced) = ([], false, 0, false, false);
+            if (slot.Chip is null) continue;
+
+            var outputs = slot.Data.Pins.Where(pin => pin.Kind is PinKind.PushPull or PinKind.TriState or PinKind.OpenDrain or PinKind.Bidirectional).ToList();
+            if (outputs.Count < GroundBounce.Outputs) continue;
+
+            var victims = new List<(int Net, PartSlot Receiver, int Pin)>();
+            var watched = false;
+            foreach (var net in outputs.Select(pin => slot.NetOfPin[pin.Number - 1]).Distinct())
+            {
+                watched |= probed.Contains(net);
+                for (var i = compiled.NetPinStart[net]; i < compiled.NetPinStart[net + 1]; i++)
+                {
+                    var receiver = slots[compiled.NetPinPart[i]];
+                    var pin = compiled.NetPinIndex[i] + 1;
+                    if (receiver.Chip is not null && receiver.Data.Pins[pin - 1].Edge is not null)
+                        victims.Add((net, receiver, pin));
+                }
+            }
+            slot.Victims = [.. victims];
+            slot.WatchesRises = watched || victims.Count > 0;
+            if (slot.WatchesRises)
+                slot.BounceVolts = GroundBounce.Volts(CapacitorMils(circuit, p));
+        }
+    }
+
+    /// <summary>
+    /// How far the nearest capacitor that protects a part is, from the nearest of its leads to the nearest pin of the part; none
+    /// if no capacitor within reach lies between the nets of the part's power and ground pins.
+    /// </summary>
+    private double? CapacitorMils(Circuit circuit, int chip)
+    {
+        if (circuit.Parts[chip].PinPlaces is not { } places) return null;
+
+        var data = circuit.Parts[chip].Data;
+        var power = data.Pins.Where(pin => pin.Kind == PinKind.Power).Select(pin => _slots[chip].NetOfPin[pin.Number - 1]).ToHashSet();
+        var ground = data.Pins.Where(pin => pin.Kind == PinKind.Ground).Select(pin => _slots[chip].NetOfPin[pin.Number - 1]).ToHashSet();
+        double? nearest = null;
+        for (var c = 0; c < circuit.Parts.Count; c++)
+        {
+            var capacitor = circuit.Parts[c];
+            if (capacitor.Data.Decoupling is not { } leads || capacitor.PinPlaces is not { } leadPlaces) continue;
+
+            var (first, second) = (_slots[c].NetOfPin[leads.FirstPin - 1], _slots[c].NetOfPin[leads.SecondPin - 1]);
+            if (!(power.Contains(first) && ground.Contains(second)) && !(power.Contains(second) && ground.Contains(first))) continue;
+
+            foreach (var lead in (ReadOnlySpan<int>)[leads.FirstPin, leads.SecondPin])
+            {
+                foreach (var pin in data.Pins)
+                {
+                    if (!data.HasLeg(pin.Number)) continue;
+                    var mils = Distance(leadPlaces[lead - 1], places[pin.Number - 1]);
+                    if (mils <= leads.ReachMils && (nearest is null || mils < nearest))
+                        nearest = mils;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    private static double Distance(WorkbenchPoint a, WorkbenchPoint b) =>
+        Math.Sqrt((double)(a.XMils - b.XMils) * (a.XMils - b.XMils) + (double)(a.YMils - b.YMils) * (a.YMils - b.YMils));
+
+    /// <summary>A call of a part's chip ended: its ground jumped if enough of its outputs went up during it.</summary>
+    private void CountRises(PartSlot part)
+    {
+        if (part.Rising >= GroundBounce.Outputs && !part.Struck)
+        {
+            part.Struck = true;
+            _struck[_struckCount++] = part;
+        }
+        part.Rising = 0;
+    }
+
+    /// <summary>
+    /// Works out where an edge rings (ADR-0002): each pair of an output that declares its edges and an edge pin on its net
+    /// that the wires between them make fall back, after the rise, under what that pin surely reads as 1. Computed once, from
+    /// the way by wires from the one to the other: a branch off the way counts for nothing.
+    /// </summary>
+    private void FindRingings(CompiledCircuit compiled, PartSlot[] slots)
+    {
+        var ringings = new List<Ringing>();
+        _ringingStart = new int[compiled.NetCount + 1];
+        for (var net = 0; net < compiled.NetCount; net++)
+        {
+            _ringingStart[net] = ringings.Count;
+            var (start, end) = (compiled.NetPinStart[net], compiled.NetPinStart[net + 1]);
+            for (var d = start; d < end; d++)
+            {
+                var driver = slots[compiled.NetPinPart[d]];
+                var output = driver.Data.Pins[compiled.NetPinIndex[d]];
+                // A perfect output never rings.
+                if (output.EdgeNanoseconds <= 0 || output.OutputOhms <= 0) continue;
+
+                for (var r = start; r < end; r++)
+                {
+                    var receiver = slots[compiled.NetPinPart[r]];
+                    var input = receiver.Data.Pins[compiled.NetPinIndex[r]];
+                    if (r == d || receiver.Chip is null || input.Edge is not { } thresholds) continue;
+
+                    var mils = compiled.PathMils(CircuitPoint.AtPin(driver.Id, output.Number), CircuitPoint.AtPin(receiver.Id, input.Number));
+                    var shape = new EdgeShape(output.EdgeNanoseconds, output.OutputOhms, mils);
+                    if (AnalogNets.NominalVolts(NetValue.Strong1) * shape.LowestAfterPeak() < thresholds.HighVolts)
+                        ringings.Add(new Ringing(driver, compiled.NetPinIndex[d], receiver, input.Number));
+                }
+            }
+        }
+        _ringingStart[compiled.NetCount] = ringings.Count;
+        _ringings = [.. ringings];
+        _rung = new Ringing[_ringings.Length];
+        _rungCount = 0;
+    }
+
+    /// <summary>A net went from low to high: queues the pins it rings at, if the output that rings there is what raised it.</summary>
+    private void Ring(int net)
+    {
+        for (var i = _ringingStart[net]; i < _ringingStart[net + 1]; i++)
+        {
+            var ringing = _ringings[i];
+            if (ringing.Queued || ringing.Driver.Drives[ringing.DriverPin] != NetValue.Strong1) continue;
+            ringing.Queued = true;
+            _rung[_rungCount++] = ringing;
+        }
+    }
+
+    /// <summary>
+    /// Hands the false pulses of the edges that rang to the pins they ring at, and of the grounds that jumped to the edge pins
+    /// their chips hold low, then settles what follows, which may make other edges ring and other grounds jump. A pin hears
+    /// of the edge itself first. Allocates nothing.
+    /// </summary>
+    private void Strike()
+    {
+        for (var pass = 0; pass < MaxStrikePasses && (_struckCount > 0 || _rungCount > 0); pass++)
+        {
+            // The grounds that jumped up to here: those the pulses of this pass make jump wait for the nets to settle.
+            (_struck, _striking) = (_striking, _struck);
+            var count = _struckCount;
+            _struckCount = 0;
+            for (var i = 0; i < count; i++)
+                _striking[i].Struck = false;
+
+            for (var i = 0; i < _rungCount; i++)
+            {
+                var ringing = _rung[i];
+                ringing.Queued = false;
+                Pulse(ringing.Receiver, ringing.ReceiverPin);
+            }
+            _rungCount = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var chip = _striking[i];
+                if (!chip.Bounced)
+                {
+                    chip.Bounced = true;
+                    _bounced[_bouncedCount++] = chip;
+                }
+                if (chip.BounceVolts < GroundBounce.StrikeVolts) continue;
+
+                foreach (var (net, receiver, pin) in chip.Victims)
+                {
+                    if (LowOutput(chip, net) >= 0)
+                        Pulse(receiver, pin);
+                }
+            }
+            SettleNets();
+        }
+
+        // Past the last pass, what still waits is dropped.
+        DropStrikes();
+    }
+
+    private void Pulse(PartSlot receiver, int pin)
+    {
+        if (!receiver.IsOn || receiver.WholeBurnt) return;
+        _calling = receiver;
+        receiver.Chip!.OnFalsePulse(receiver, pin);
+        receiver.Observer?.Observe(receiver);
+        _calling = null;
+        CountRises(receiver);
+    }
+
+    private void DropStrikes()
+    {
+        for (var i = 0; i < _struckCount; i++)
+            _struck[i].Struck = false;
+        _struckCount = 0;
+        for (var i = 0; i < _rungCount; i++)
+            _rung[i].Queued = false;
+        _rungCount = 0;
+    }
+
+    /// <summary>An output and an edge pin of its net that its edges ring at, by the pin's index on the one and number on the other.</summary>
+    private sealed class Ringing(PartSlot driver, int driverPin, PartSlot receiver, int receiverPin)
+    {
+        public PartSlot Driver { get; } = driver;
+        public int DriverPin { get; } = driverPin;
+        public PartSlot Receiver { get; } = receiver;
+        public int ReceiverPin { get; } = receiverPin;
+        public bool Queued { get; set; }
+    }
+
+    /// <summary>The index of the pin by which a chip holds a net at 0 now, or −1 if it does not.</summary>
+    private int LowOutput(PartSlot chip, int net)
+    {
+        if (!_netValues[net].IsLow()) return -1;
+        for (var pin = 0; pin < chip.Drives.Length; pin++)
+        {
+            if (chip.NetOfPin[pin] == net && chip.Drives[pin] == NetValue.Strong0)
+                return pin;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Tells each probe on an output that a jumping ground holds low of the spike there: up by what the ground jumps, and back
+    /// down <see cref="GroundBounce.PulseNanoseconds"/> later. Allocates nothing.
+    /// </summary>
+    private void TellBounces()
+    {
+        var circuit = _circuit!;
+        foreach (var line in _probes)
+        {
+            var part = line.Part;
+            if (!part.IsOn || part.WholeBurnt) continue;
+
+            var net = part.NetOfPin[line.TipPin - 1];
+            var (volts, shape) = (0.0, default(EdgeShape));
+            for (var i = 0; i < _bouncedCount; i++)
+            {
+                var chip = _bounced[i];
+                var pin = LowOutput(chip, net);
+                if (pin < 0 || chip.BounceVolts <= volts) continue;
+
+                volts = chip.BounceVolts;
+                for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+                {
+                    if (_slots[circuit.NetPinPart[p]] == chip && circuit.NetPinIndex[p] == pin)
+                        shape = line.Shapes[p - circuit.NetPinStart[net]];
+                }
+            }
+            if (volts == 0) continue;
+
+            var low = line.Volts;
+            Tell(line, new SignalEdge(Now, low, low + volts, shape));
+            Tell(line, new SignalEdge(Now + GroundBounce.PulseNanoseconds, low + volts, low, shape));
+        }
+
+        for (var i = 0; i < _bouncedCount; i++)
+            _bounced[i].Bounced = false;
+        _bouncedCount = 0;
+    }
+
+    private void Tell(ProbeLine line, in SignalEdge edge)
+    {
+        _calling = line.Part;
+        line.Part.Chip!.OnSignal(line.Part, line.Probe, in edge);
+        line.Part.Observer?.Observe(line.Part);
+        _calling = null;
+    }
+
+    // ---- Probes. ----
+
+    /// <summary>What an output whose part says nothing of its edges draws as, in nanoseconds: it never rings.</summary>
+    private const double UndeclaredEdgeNanoseconds = 8;
+
+    /// <summary>
+    /// The probes of a new compilation, each to be read again: with the shape each pin of its tip's net would give an edge
+    /// there, by the wires on the way, and how far apart its two ends are planted.
+    /// </summary>
+    private static ProbeLine[] ProbesOf(Circuit circuit, CompiledCircuit compiled, PartSlot[] slots)
+    {
+        var lines = new List<ProbeLine>();
+        for (var p = 0; p < slots.Length; p++)
+        {
+            var slot = slots[p];
+            var part = circuit.Parts[p];
+            for (var probe = 0; probe < slot.Data.Probes.Count; probe++)
+            {
+                var (tip, ground) = (slot.Data.Probes[probe].TipPin, slot.Data.Probes[probe].GroundPin);
+                slot.ProbeSpans[probe] = SpanMils(part, tip, ground);
+                if (slot.Chip is null) continue;
+
+                var net = slot.NetOfPin[tip - 1];
+                var shapes = new EdgeShape[compiled.NetPinStart[net + 1] - compiled.NetPinStart[net]];
+                for (var i = 0; i < shapes.Length; i++)
+                {
+                    var at = compiled.NetPinStart[net] + i;
+                    var (driver, pin) = (slots[compiled.NetPinPart[at]], compiled.NetPinIndex[at] + 1);
+                    var data = driver.Data.Pins[pin - 1];
+                    shapes[i] = data.EdgeNanoseconds > 0
+                        ? new EdgeShape(data.EdgeNanoseconds, data.OutputOhms,
+                            compiled.PathMils(CircuitPoint.AtPin(driver.Id, pin), CircuitPoint.AtPin(slot.Id, tip)))
+                        : new EdgeShape(UndeclaredEdgeNanoseconds, data.OutputOhms, 0);
+                }
+                lines.Add(new ProbeLine(slot, probe, tip, shapes));
+            }
+        }
+        return [.. lines];
+    }
+
+    private static double SpanMils(CircuitPart part, int tip, int ground)
+    {
+        bool tipPlanted = false, groundPlanted = false;
+        foreach (var planted in part.PlantedPins ?? [])
+        {
+            tipPlanted |= planted.Pin == tip;
+            groundPlanted |= planted.Pin == ground;
+        }
+        if (!tipPlanted || !groundPlanted) return -1;
+        if (part.PinPlaces is not { } places) return 0;
+        return Distance(places[tip - 1], places[ground - 1]);
+    }
+
+    /// <summary>
+    /// Tells each probe whose tip moved in voltage since it was last told, with the shape of the output that drives the new
+    /// level; one to be read again is told a change from its voltage to itself. Allocates nothing.
+    /// </summary>
+    private void TellProbes()
+    {
+        if (_probes.Length == 0) return;
+        var circuit = _circuit!;
+        foreach (var line in _probes)
+        {
+            var part = line.Part;
+            if (!part.IsOn || part.WholeBurnt)
+            {
+                line.Volts = double.NaN;
+                continue;
+            }
+
+            var net = part.NetOfPin[line.TipPin - 1];
+            var volts = VoltageOfNet(net);
+            var before = line.Volts;
+            if (Math.Abs(volts - before) <= AnalogNets.VoltsTolerance) continue;
+            line.Volts = volts;
+
+            var shape = new EdgeShape(UndeclaredEdgeNanoseconds, 0, 0);
+            var level = volts >= 2.5 ? NetValue.Strong1 : NetValue.Strong0;
+            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
+            {
+                if (_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]] != level) continue;
+                shape = line.Shapes[p - circuit.NetPinStart[net]];
+                break;
+            }
+
+            Tell(line, new SignalEdge(Now, double.IsNaN(before) ? volts : before, volts, shape));
+        }
+    }
+
+    /// <summary>A probe of an instrument: its tip's pin, the shape each pin of its net gives an edge, and the voltage last told.</summary>
+    private sealed class ProbeLine(PartSlot part, int probe, int tipPin, EdgeShape[] shapes)
+    {
+        public PartSlot Part { get; } = part;
+        public int Probe { get; } = probe;
+        public int TipPin { get; } = tipPin;
+        public EdgeShape[] Shapes { get; } = shapes;
+        public double Volts { get; set; } = double.NaN;
     }
 
     // ---- Chips that burn out from heat. ----
@@ -985,6 +1463,7 @@ public sealed class SimulationEngine
             part.ReleaseAll();
             chip.OnPowerOn(part);
             chip.OnInputsChanged(part);
+            CountRises(part);
         }
         else if (!supplyIsRight && part.IsOn)
         {
@@ -996,6 +1475,7 @@ public sealed class SimulationEngine
         else if (part.IsOn)
         {
             chip.OnInputsChanged(part);
+            CountRises(part);
         }
         part.Observer?.Observe(part);
         _calling = null;
@@ -1008,6 +1488,8 @@ public sealed class SimulationEngine
         _calling = null;
         Fault = new PartFault(part.Data.ModId, part.Data.Id, part.Id, exception);
         Report(new SimulationReport(SimulationReportKind.PartException, Now, part.Id, 0, Fault));
+        DropStrikes();
+        _bouncedCount = 0;
         while (_settleCount > 0)
             DequeueToSettle().QueuedToSettle = false;
     }
@@ -1031,7 +1513,6 @@ public sealed class SimulationEngine
     private void ResolveDirtyNets()
     {
         _changedCount = 0;
-        var circuit = _circuit!;
 
         // A net's drivers reach the nets linked to it by contacts and resistors: they are resolved again with it. From an
         // analog net, the calculation of the voltages says how far.
@@ -1047,10 +1528,16 @@ public sealed class SimulationEngine
                 }
             }
         }
+        var analogDirty = false;
         for (var i = 0; i < _dirtyCount; i++)
-            _own[_dirtyNets[i]] = OwnDrivers(_dirtyNets[i]);
-        if (_analog is not null)
-            SolveDirtyAnalogNets(_analog);
+        {
+            var net = _dirtyNets[i];
+            _own[net] = OwnDrivers(net);
+            analogDirty |= _analog is not null && _analog.IsAnalog(net);
+        }
+        // Most rounds of a running program move logic nets only: there are then no voltages to work out.
+        if (analogDirty)
+            SolveDirtyAnalogNets(_analog!);
 
         for (var i = 0; i < _dirtyCount; i++)
         {
@@ -1062,10 +1549,12 @@ public sealed class SimulationEngine
                 SetNetVolts(net, WorkedOutVolts(_analog, net, value));
             if (value == _netValues[net]) continue;
 
+            if (value.IsHigh() && _netValues[net].IsLow())
+                Ring(net);
             SetNetValue(net, value);
             _changedNets[_changedCount++] = net;
-            for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-                QueueToSettle(_slots[circuit.NetPinPart[p]]);
+            foreach (var part in _parts.On(net))
+                QueueToSettle(part);
         }
         _dirtyCount = 0;
     }
@@ -1106,13 +1595,8 @@ public sealed class SimulationEngine
         if (Math.Abs(volts - _netVolts[net]) <= AnalogNets.VoltsTolerance) return;
         _netVolts[net] = volts;
         MarkLimits(net);
-        var circuit = _circuit!;
-        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-        {
-            var part = _slots[circuit.NetPinPart[p]];
-            if (part.ReadsVolts[circuit.NetPinIndex[p]])
-                QueueToSettle(part);
-        }
+        foreach (var part in _voltReaders.On(net))
+            QueueToSettle(part);
     }
 
     /// <summary>What the net's own pins bring to it in volts.</summary>
@@ -1134,13 +1618,25 @@ public sealed class SimulationEngine
         return outputs;
     }
 
+    /// <summary>The drivers that pins driving each set of values make, by that set's bits, the bit of <see cref="NetValue.Z"/> left out.</summary>
+    private static readonly ImmutableArray<NetDrivers> DriversOfValues = [.. Enumerable.Range(0, 1 << (Values - 1)).Select(DriversOf)];
+
+    private static NetDrivers DriversOf(int values)
+    {
+        var drivers = new NetDrivers();
+        for (var value = 1; value < Values; value++)
+        {
+            if ((values & 1 << (value - 1)) != 0)
+                drivers.Add((NetValue)value);
+        }
+        return drivers;
+    }
+
     /// <summary>What the net's own pins drive onto it.</summary>
     private NetDrivers OwnDrivers(int net)
     {
         var circuit = _circuit!;
-        var drivers = new NetDrivers();
-        for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
-            drivers.Add(_slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]]);
+        var drivers = DriversOfValues[_driven[net] >> 1];
         for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
         {
             if (!_slots[circuit.NetHeldPart[h]].WholeBurnt)
@@ -1152,7 +1648,7 @@ public sealed class SimulationEngine
     /// <summary>
     /// The net's value from the drivers of every net (<see cref="_own"/>, up to date for this net and those linked to
     /// it) and the links between them; a short circuit starting on it, or on the nets made contacts join it to, is
-    /// reported once.
+    /// reported once, and not again while it flickers (<see cref="ReportShort"/>).
     /// </summary>
     private NetValue Resolve(int net)
     {
@@ -1201,6 +1697,9 @@ public sealed class SimulationEngine
             var index = circuit.NetPinIndex[p];
             slot.SetConflict(index, shorted && slot.Drives[index] is NetValue.Strong0 or NetValue.Strong1, Now);
         }
+        if (shorted) return;
+        for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            _heldConflictEnded[h] = Now;
     }
 
     /// <summary>Whether a pin of a part drives strongly a net whose strong drivers disagree, now; false for no part with that id in the circuit.</summary>
@@ -1239,8 +1738,9 @@ public sealed class SimulationEngine
     }
 
     /// <summary>
-    /// Reports a short circuit starting on the nets, naming the first pin that drives them strongly or, when none does,
-    /// the first hole group held at a level, by its part and its first hole.
+    /// Reports a short circuit starting on the nets, naming the first pin that drives them strongly or, failing one, the
+    /// first hole group held at a level, by its part and its first hole, among those free of conflict for
+    /// <see cref="ShortCircuitQuietNanoseconds"/>; none of them, and it is the same short flickering: nothing is reported.
     /// </summary>
     private void ReportShort(ReadOnlySpan<int> nets)
     {
@@ -1249,20 +1749,26 @@ public sealed class SimulationEngine
         {
             for (var p = circuit.NetPinStart[net]; p < circuit.NetPinStart[net + 1]; p++)
             {
-                var drive = _slots[circuit.NetPinPart[p]].Drives[circuit.NetPinIndex[p]];
-                if (drive is not (NetValue.Strong0 or NetValue.Strong1)) continue;
-                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetPinPart[p]].Id, circuit.NetPinIndex[p] + 1, null));
+                var slot = _slots[circuit.NetPinPart[p]];
+                var index = circuit.NetPinIndex[p];
+                if (slot.Drives[index] is not (NetValue.Strong0 or NetValue.Strong1) || !WasQuiet(slot.ConflictEnded[index])) continue;
+                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, slot.Id, index + 1, null));
                 return;
             }
         }
         foreach (var net in nets)
         {
-            if (circuit.NetHeldStart[net] == circuit.NetHeldStart[net + 1]) continue;
-            var held = circuit.NetHeldStart[net];
-            Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, _slots[circuit.NetHeldPart[held]].Id, 0, null, Hole: circuit.NetHeldHole[held]));
-            return;
+            for (var h = circuit.NetHeldStart[net]; h < circuit.NetHeldStart[net + 1]; h++)
+            {
+                var slot = _slots[circuit.NetHeldPart[h]];
+                if (slot.WholeBurnt || !WasQuiet(_heldConflictEnded[h])) continue;
+                Report(new SimulationReport(SimulationReportKind.ShortCircuit, Now, slot.Id, 0, null, Hole: circuit.NetHeldHole[h]));
+                return;
+            }
         }
     }
+
+    private bool WasQuiet(long conflictEnded) => Now - conflictEnded >= ShortCircuitQuietNanoseconds;
 
     /// <summary>
     /// The links of a new compilation between its nets, its contacts made as their controls are set, and each part's

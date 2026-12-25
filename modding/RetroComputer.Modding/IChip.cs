@@ -42,4 +42,25 @@ public interface IChip
     /// <param name="context">The chip's view of its pins, controls, time and randomness.</param>
     /// <param name="control">The control's index, in the order the part's data declares them.</param>
     void OnControlChanged(IChipContext context, int control) { }
+
+    /// <summary>
+    /// Called, while the chip is powered on, after a settling that changed the voltage at the tip of one of its part's probes
+    /// (<see cref="PartData.Probes"/>), with what the edge that got there looks like. Also called once after the build changes,
+    /// with <see cref="SignalEdge.FromVolts"/> equal to <see cref="SignalEdge.ToVolts"/>, so the chip reads again the tip, the
+    /// span (<see cref="IChipContext.ProbeSpanMils"/>) and the ground (<see cref="IChipContext.ProbeIsGrounded"/>). The chip
+    /// only reads here: what it drives is followed at the next settling. Does nothing by default.
+    /// </summary>
+    /// <param name="context">The chip's view of its pins, controls, time and randomness.</param>
+    /// <param name="probe">The probe's index, in the order the part's data declares them.</param>
+    /// <param name="edge">The change of voltage at its tip.</param>
+    void OnSignal(IChipContext context, int probe, in SignalEdge edge) { }
+
+    /// <summary>
+    /// Called, while the chip is powered on, when a pin that acts on an edge (<see cref="PinData.Edge"/>) took a pulse that no
+    /// output asked for, such as the one ground bounce puts on an output held low (<see cref="GroundBounce"/>). The level of its
+    /// net does not move: the chip does here what the pulse makes it do, and drives what follows. Does nothing by default.
+    /// </summary>
+    /// <param name="context">The chip's view of its pins, controls, time and randomness.</param>
+    /// <param name="pin">The number of the pin that took the pulse.</param>
+    void OnFalsePulse(IChipContext context, int pin) { }
 }

@@ -5,4 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!--
+    The simulation is optimised in Debug too: the tests run Debug, and at 1 MHz a view test spent nine tenths of its
+    frames running these four assemblies unoptimised. Build with -p:OptimizeSimulation=false to step through them in a debugger.
+  -->
+  <PropertyGroup Condition="'$(OptimizeSimulation)' != 'false' And ('$(MSBuildProjectName)' == 'RetroComputer.Modding' Or '$(MSBuildProjectName)' == 'RetroComputer.Simulation' Or '$(MSBuildProjectName)' == 'RetroComputer.Game' Or '$(MSBuildProjectName)' == 'RetroComputer.Mods.Core')">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
 </Project>

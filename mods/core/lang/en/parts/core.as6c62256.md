@@ -22,7 +22,7 @@ The chip you buy costs {core.as6c62256.price}.
 
 ## The three controls
 
-All three are active low. The sheet calls the first one `CE`; the video of the build calls it `CS`, for chip select. It
+All three are active low. The sheet calls the first one `CE`; other RAM data sheets call it `CS`, for chip select. It
 is the same pin, [CE](pin:core.as6c62256/20).
 
 | [CE](pin:core.as6c62256/20) | [OE](pin:core.as6c62256/22) | [WE](pin:core.as6c62256/27) | What the chip does |
@@ -32,15 +32,15 @@ is the same pin, [CE](pin:core.as6c62256/20).
 | high | any | any | Not selected: lets go of the data bus |
 | low | high | high | Output off: lets go of the data bus |
 
-A write lasts as long as CE and WE are both low, whatever OE. In the game, the byte on the bus goes in at the address
-at once, follows every change of the byte, and if the address changes during the write, the new address is written
-too. The chip wants the address steady for the whole write: that is why the clock goes into CE, which keeps the chip
-quiet while the address is changing.
+A write lasts as long as CE and WE are both low, whatever OE. The byte on the bus goes in at the address at once,
+follows every change of the byte, and if the address changes during the write, the new address is written too. The
+chip wants the address steady for the whole write, or a stray byte may be written: that is why the clock goes into CE,
+which keeps the chip quiet while the address is changing.
 
 If one of the three controls is at no level, neither a read nor a write depends on it: the chip does nothing. OE does
-not matter to a write. If an address or data line is at no level during a write, each doubtful bit is drawn from the
-Seed, and the byte goes to one address only, perhaps the wrong one. If an address line is at no level during a read, the
-data pins show no level either.
+not matter to a write. If an address or data line is at no level during a write, each doubtful bit comes out at
+random, and the byte goes to one address only, perhaps the wrong one. If an address line is at no level during a read,
+the data pins show no level either.
 
 ## It pins out like the EEPROM
 
@@ -53,7 +53,7 @@ high as for the ROM.
 
 The chip holds nothing of its own. Each time it gets its power, even if only its VCC wire was unplugged and plugged
 back, its 32,768 bytes are anything at all, and they are lost when the power goes off. They are not part of your build
-and the game does not save them: a program that counts on a zero will be wrong, one that writes before it reads will not.
+and nothing saves them: a program that counts on a zero will be wrong, one that writes before it reads will not.
 
 ## Timings
 
@@ -63,10 +63,4 @@ and the game does not save them: a program that counts on a zero will be wrong, 
 | Address steady during a write | At least 50 ns before the end |
 | Pulse width of a write | At least 45 ns |
 
-## What the game does not simulate
-
-- Time: the chip answers and writes at once, with no delay. At the speeds of the game, 55 ns is never a limit.
-- A real chip may write a stray byte if the address moves while CE and WE are both low. In the game, the chip writes
-  what it sees, and the processor of the game changes its whole address at once, so the chip never sees an address in
-  transit: a circuit without the clock in CE works, where a real board might not.
-- Supply current, noise, and the real chip's data retention voltage.
+At the speeds of this build, 55 ns is never a limit.

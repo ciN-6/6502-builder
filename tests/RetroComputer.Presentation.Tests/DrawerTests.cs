@@ -11,7 +11,9 @@ public sealed class DrawerTests
     private static DrawersViewModel AllCorePanelsShown(DrawerLayout? layout = null)
     {
         var drawers = new DrawersViewModel(new Localizer(), CorePanels.All, layout);
-        foreach (var panel in CorePanels.All)
+        // Every panel but the oscilloscope's face, which only the default arrangement's test shows: the others move the
+        // Console about as the one panel of the bottom drawer.
+        foreach (var panel in CorePanels.All.Where(panel => panel.Id != CorePanels.OscilloscopeFace))
             drawers.ShowPanel(panel.Id);
         return drawers;
     }
@@ -22,6 +24,7 @@ public sealed class DrawerTests
     public void The_default_arrangement_puts_each_panel_in_its_drawer()
     {
         var drawers = AllCorePanelsShown();
+        drawers.ShowPanel(CorePanels.OscilloscopeFace);
 
         Assert.Equal([CorePanels.Inventory, CorePanels.Shop], TabIds(drawers.Left));
         Assert.Equal(CorePanels.Inventory, drawers.Left.ActiveTab?.Id);
@@ -31,7 +34,7 @@ public sealed class DrawerTests
         Assert.Equal(CorePanels.Instruction, drawers.Right.ActiveTab?.Id);
         Assert.True(drawers.Right.IsOpen);
 
-        Assert.Equal([CorePanels.Console], TabIds(drawers.Bottom));
+        Assert.Equal([CorePanels.Console, CorePanels.OscilloscopeFace], TabIds(drawers.Bottom));
         Assert.True(drawers.Bottom.IsOpen);
 
         Assert.Equal([CorePanels.ControlPanel, CorePanels.ArduinoMegaFace], TabIds(drawers.Top));

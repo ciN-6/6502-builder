@@ -31,10 +31,7 @@ public sealed class IconViewTests
     {
         Dispatcher.UIThread.RunJobs();
         var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No frame.");
-        using var buffer = frame.Lock();
-        var bytes = new byte[4];
-        System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, bytes, 0, 4);
-        return Color.FromArgb(bytes[3], bytes[0], bytes[1], bytes[2]);
+        return Ui.ColourAt(frame, x, y);
     }
 
     [AvaloniaFact]

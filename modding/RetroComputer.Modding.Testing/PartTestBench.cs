@@ -248,6 +248,77 @@ public sealed class PartTestBench
     /// <summary>Whether the part is powered: always, unless the bench models supplies.</summary>
     public bool IsPowered(BenchPart part) => _parts[part.Index].IsOn;
 
+    /// <summary>
+    /// Places the two ends of a part's probe, by its id: from now on the chip is told each change of the voltage at its tip
+    /// (<see cref="IChip.OnSignal"/>), with the shape given, after first being told to read it again. The span is what
+    /// <see cref="IChipContext.ProbeSpanMils"/> answers, −1 for an end planted nowhere; the probe is grounded while its ground
+    /// pin is on a net at 0.
+    /// </summary>
+    /// <exception cref="ArgumentException">The part has no such probe.</exception>
+    public void SetProbe(BenchPart part, string probeId, double spanMils, EdgeShape shape)
+    {
+        var placed = _parts[part.Index];
+        var probe = ProbeIndex(placed, probeId);
+        placed.ProbeSpans[probe] = spanMils;
+        placed.ProbeShapes[probe] = shape;
+        placed.ProbeVolts[probe] = double.NaN;
+        placed.ProbeSet[probe] = true;
+        Settle();
+    }
+
+    /// <summary>Hands a powered part's chip an edge on one of its probes, by its id, whatever its tip is wired to, and settles.</summary>
+    /// <exception cref="ArgumentException">The part has no such probe.</exception>
+    public void Signal(BenchPart part, string probeId, SignalEdge edge)
+    {
+        var placed = _parts[part.Index];
+        var probe = ProbeIndex(placed, probeId);
+        if (placed.IsOn)
+            placed.Chip!.OnSignal(placed, probe, in edge);
+        Settle();
+    }
+
+    /// <summary>
+    /// Hands a powered part's chip a false pulse on one of its pins (<see cref="IChip.OnFalsePulse"/>), such as the one the
+    /// engine gives for ground bounce, and settles. The bench works out no ground bounce by itself.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
+    public void FalsePulse(BenchPart part, int pin)
+    {
+        var placed = _parts[part.Index];
+        placed.CheckPin(pin);
+        if (placed.IsOn)
+            placed.Chip?.OnFalsePulse(placed, pin);
+        Settle();
+    }
+
+    private static int ProbeIndex(PlacedPart part, string probeId)
+    {
+        for (var i = 0; i < part.Data.Probes.Count; i++)
+        {
+            if (part.Data.Probes[i].Id == probeId) return i;
+        }
+        throw new ArgumentException($"'{part.Data.Id}' has no probe '{probeId}'.", nameof(probeId));
+    }
+
+    /// <summary>Tells each probe set whose tip changed voltage.</summary>
+    private void TellProbes()
+    {
+        foreach (var part in _parts)
+        {
+            if (!part.IsOn) continue;
+            for (var probe = 0; probe < part.ProbeSet.Length; probe++)
+            {
+                if (!part.ProbeSet[probe]) continue;
+                var volts = part.Voltage(part.Data.Probes[probe].TipPin);
+                var before = part.ProbeVolts[probe];
+                if (Math.Abs(volts - before) <= AnalogNets.VoltsTolerance) continue;
+                part.ProbeVolts[probe] = volts;
+                var edge = new SignalEdge(Now, double.IsNaN(before) ? volts : before, volts, part.ProbeShapes[probe]);
+                part.Chip!.OnSignal(part, probe, in edge);
+            }
+        }
+    }
+
     /// <summary>Wires a pin, by its number, to a net, and settles.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The part has no such pin.</exception>
     /// <exception cref="InvalidOperationException">The pin is already wired.</exception>
@@ -255,6 +326,8 @@ public sealed class PartTestBench
     {
         var placed = _parts[part.Index];
         placed.CheckPin(pin);
+        if (!placed.Data.HasLeg(pin))
+            throw new ArgumentException($"Pin {pin} of '{placed.Data.Id}' has no leg to wire.", nameof(pin));
         var state = _nets[net.Index];
         if (placed.NetOfPin[pin - 1] != Unwired)
             throw new InvalidOperationException($"Pin {pin} of '{placed.Data.Id}' is already wired.");
@@ -379,6 +452,7 @@ public sealed class PartTestBench
     {
         SettleNets();
         FollowSupplies();
+        TellProbes();
         if (!_currentsMoved) return;
 
         _currentsMoved = false;
@@ -857,6 +931,10 @@ public sealed class PartTestBench
             Array.Fill(NetOfPin, Unwired);
             ReachedNetOfPin = [.. NetOfPin];
             Controls = [.. data.Controls.Select(control => control.InitialValue)];
+            ProbeSpans = [.. data.Probes.Select(_ => -1.0)];
+            ProbeShapes = new EdgeShape[data.Probes.Count];
+            ProbeVolts = new double[data.Probes.Count];
+            ProbeSet = new bool[data.Probes.Count];
             _reading = new double[data.Reading?.Size ?? 0];
             _visuals = new double[data.VisualChannels.Count];
             _visualSince = new long[_visuals.Length];
@@ -869,6 +947,22 @@ public sealed class PartTestBench
         private readonly double[] _visuals;
         private readonly long[] _visualSince;
         private readonly double[] _visualSums;
+
+        public double[] ProbeSpans { get; }
+        public EdgeShape[] ProbeShapes { get; }
+
+        /// <summary>The voltage last told of each probe; NaN while it is only to be read again.</summary>
+        public double[] ProbeVolts { get; }
+
+        public bool[] ProbeSet { get; }
+
+        public double ProbeSpanMils(int probe) => ProbeSpans[probe];
+
+        public bool ProbeIsGrounded(int probe)
+        {
+            var net = NetOfPin[Data.Probes[probe].GroundPin - 1];
+            return net != Unwired && _bench._nets[net].Value.IsLow();
+        }
 
         public void SetVisual(int channel, double value)
         {

@@ -39,6 +39,21 @@ public sealed class W65C22Tests
     }
 
     [Fact]
+    public void A_false_pulse_on_PHI2_is_a_falling_edge_the_chip_takes_a_write_on()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x00);
+        via.Select(W65C22.Orb, write: true);
+        via.DriveData(0x5A);
+
+        via.Bench.FalsePulse(via.Part, W65C22.Phi2);
+
+        Assert.Equal(new EdgeThresholds(1.0, 4.0), W65C22.Data.Pins[W65C22.Phi2 - 1].Edge);
+        Assert.Equal(0x5A, via.PortValue(via.PortB));
+    }
+
+    [Fact]
     public void Writing_DDRB_then_ORB_drives_port_B_and_the_lines_left_as_inputs_float()
     {
         var via = new Via();
@@ -416,15 +431,206 @@ public sealed class W65C22Tests
         Assert.All(nets, net => Assert.Equal(NetValue.Z, bench.Read(net)));
     }
 
+    // ---- The work the chip leaves out, idle, changes nothing (ticket #431). ----
+
+    [Fact]
+    public void Unselected_and_with_no_clock_edge_it_drives_none_of_its_pins()
+    {
+        var via = new Via(counted: true);
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        via.Write(W65C22.Orb, 0x00, cs1: false);
+        var drives = via.Drives;
+
+        via.DriveData(0x3C);
+        via.Bench.Drive(via.Rs[0], NetValue.Strong1);
+        via.Bench.Drive(via.PortA[0], NetValue.Strong1);
+
+        Assert.Equal(drives, via.Drives);
+        via.EndCycle();
+        via.ReleaseData();
+        Assert.Equal(0x3C, via.HeldValue());
+        Assert.Equal(0x55, via.PortValue(via.PortB));
+    }
+
+    [Fact]
+    public void Selected_and_deselected_while_PHI2_is_high_the_data_bus_follows_and_keeps_the_byte_read()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xC3);
+        via.Write(W65C22.Ddra, 0x5A, cs1: false);
+        via.StartRead(W65C22.Ddrb, cs1: false);
+        Assert.Equal(0x5A, via.HeldValue());
+
+        for (var time = 0; time < 2; time++)
+        {
+            via.Bench.Drive(via.Cs1, NetValue.Strong1);
+            Assert.Equal(0xC3, via.DataValue());
+            via.Bench.Drive(via.Cs2b, NetValue.Strong1);
+            Assert.Equal(0xC3, via.HeldValue());
+            via.Bench.Drive(via.Cs2b, NetValue.Strong0);
+            Assert.Equal(0xC3, via.DataValue());
+            via.Bench.Drive(via.Cs1, NetValue.Strong0);
+            Assert.Equal(0xC3, via.HeldValue());
+        }
+    }
+
+    [Theory]
+    [InlineData(NetValue.X)]
+    [InlineData(NetValue.Z)]
+    public void A_select_line_at_no_level_selects_nothing_and_takes_no_write(NetValue level)
+    {
+        foreach (var select in new Func<Via, BenchNet>[] { via => via.Cs1, via => via.Cs2b })
+        {
+            var via = new Via();
+            via.Write(W65C22.Ddrb, 0xFF);
+            via.Write(W65C22.Orb, 0x11);
+
+            via.Select(W65C22.Orb, write: true);
+            via.Bench.Drive(select(via), level);
+            via.DriveData(0x99);
+            via.EndCycle();
+            Assert.Equal(0x11, via.PortValue(via.PortB));
+
+            via.ReleaseData();
+            via.Bench.Drive(via.Rwb, NetValue.Strong1);
+            via.Bench.Drive(via.Phi2, NetValue.Strong1);
+            Assert.Equal(0x99, via.HeldValue());
+            via.Bench.Drive(select(via), select(via) == via.Cs1 ? NetValue.Strong1 : NetValue.Strong0);
+            Assert.Equal(0x11, via.DataValue());
+        }
+    }
+
+    [Fact]
+    public void RESB_low_in_the_middle_of_a_read_releases_the_ports_and_the_bus_and_the_next_writes_drive_again()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        via.StartRead(W65C22.Ddrb);
+
+        via.Bench.Drive(via.Resb, NetValue.Strong0);
+        Assert.All(via.PortB, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        Assert.Equal(0xFF, via.HeldValue());
+        via.Bench.Drive(via.Resb, NetValue.Strong1);
+        Assert.All(via.PortB, net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        Assert.Equal(0x00, via.DataValue());
+
+        via.Bench.Drive(via.Phi2, NetValue.Strong0);
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x55);
+        Assert.Equal(0x55, via.PortValue(via.PortB));
+    }
+
+    [Fact]
+    public void A_direction_changed_drives_or_releases_the_lines_at_once()
+    {
+        var via = new Via();
+        via.Write(W65C22.Orb, 0xA5);
+        via.Write(W65C22.Ora, 0x3C);
+
+        foreach (var direction in new[] { 0xFF, 0x0F, 0x00, 0xF0, 0xFF })
+        {
+            via.Write(W65C22.Ddrb, direction);
+            via.Write(W65C22.Ddra, direction);
+            for (var bit = 0; bit < 8; bit++)
+            {
+                NetValue Level(int output) => (direction >> bit & 1) == 0 ? NetValue.Z
+                    : (output >> bit & 1) != 0 ? NetValue.Strong1 : NetValue.Strong0;
+                Assert.Equal(Level(0xA5), via.Bench.Read(via.PortB[bit]));
+                Assert.Equal(Level(0x3C), via.Bench.Read(via.PortA[bit]));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(W65C22.Ora)]
+    [InlineData(W65C22.Orb)]
+    public void An_input_pin_that_moves_while_it_is_read_moves_the_data_line(int register)
+    {
+        var via = new Via();
+        var port = register == W65C22.Ora ? via.PortA : via.PortB;
+        foreach (var net in port)
+            via.Bench.Drive(net, NetValue.Strong0);
+        via.StartRead(register);
+        Assert.Equal(0x00, via.DataValue());
+
+        via.Bench.Drive(port[2], NetValue.Strong1);
+        Assert.Equal(0x04, via.DataValue());
+        via.Bench.Drive(port[2], NetValue.X);
+        Assert.Equal(NetValue.X, via.Bench.Read(via.Data[2]));
+        via.Bench.Drive(port[2], NetValue.Strong0);
+        Assert.Equal(0x00, via.DataValue());
+    }
+
+    [Fact]
+    public void At_each_power_on_the_ports_and_the_bus_are_driven_again_even_at_the_levels_of_before()
+    {
+        // A twin with the same seed says what the second power-on draws: the ports, then the byte on the bus.
+        var (ports, held) = DrawnAtSecondPowerOn();
+        var via = new Via(seed: 3, modelsSupplies: true);
+        via.Bench.Drive(via.Resb, NetValue.Strong1);
+        via.PowerOn();
+        via.Write(W65C22.Orb, ports.Orb);
+        via.Write(W65C22.Ora, ports.Ora);
+        via.Write(W65C22.Ddrb, ports.Ddrb);
+        via.Write(W65C22.Ddra, ports.Ddra);
+        via.Write(W65C22.Orb, held, cs1: false);
+        Assert.Equal(held, via.HeldValue());
+        var before = via.PortA.Concat(via.PortB).Select(via.Bench.Read).ToArray();
+
+        via.Bench.Drive(via.Vdd, NetValue.Strong0);
+        Assert.All([.. via.PortA, .. via.PortB, .. via.Data], net => Assert.Equal(NetValue.Z, via.Bench.Read(net)));
+        via.Bench.Drive(via.Vdd, NetValue.Strong1);
+
+        Assert.Equal(before, via.PortA.Concat(via.PortB).Select(via.Bench.Read).ToArray());
+        Assert.Equal(held, via.HeldValue());
+    }
+
+    private static ((int Orb, int Ora, int Ddrb, int Ddra) Ports, int Held) DrawnAtSecondPowerOn()
+    {
+        var twin = new Via(seed: 3, modelsSupplies: true);
+        twin.Bench.Drive(twin.Resb, NetValue.Strong1);
+        twin.PowerOn();
+        twin.Bench.Drive(twin.Vdd, NetValue.Strong0);
+        twin.Bench.Drive(twin.Vdd, NetValue.Strong1);
+        var held = twin.HeldValue();
+        twin.Bench.Drive(twin.Phi2, NetValue.Strong0);
+        var (ddrb, ddra) = (twin.Read(W65C22.Ddrb), twin.Read(W65C22.Ddra));
+        twin.ReleaseData();
+        twin.Write(W65C22.Ddrb, 0xFF);
+        twin.Write(W65C22.Ddra, 0xFF);
+        return ((twin.PortValue(twin.PortB), twin.PortValue(twin.PortA), ddrb, ddra), held);
+    }
+
+    [Fact]
+    public void A_false_pulse_on_PHI2_changes_no_port_of_an_unselected_chip_and_takes_the_byte_on_the_bus()
+    {
+        var via = new Via();
+        via.Write(W65C22.Ddrb, 0xFF);
+        via.Write(W65C22.Orb, 0x42);
+        via.Select(W65C22.Orb, write: true, cs1: false);
+        via.DriveData(0x99);
+
+        via.Bench.FalsePulse(via.Part, W65C22.Phi2);
+        via.ReleaseData();
+
+        Assert.Equal(0x42, via.PortValue(via.PortB));
+        Assert.Equal(0x99, via.HeldValue());
+    }
+
     private static PartData ResistorOf(double ohms) =>
         new("test.resistor", "test.part.resistor", Resistor.Data.Pins, Resistor.Data.Package, new Money(1), resistors: [new ResistorData(1, 2, ohms)]);
 
     private sealed class Via
     {
-        public Via(ulong seed = 1, bool modelsSupplies = false)
+        private readonly DriveCounter? _counter;
+
+        public Via(ulong seed = 1, bool modelsSupplies = false, bool counted = false)
         {
             Bench = new PartTestBench(seed, modelsSupplies);
-            Part = Bench.Place(W65C22.Data, new W65C22());
+            _counter = counted ? new DriveCounter(new W65C22()) : null;
+            Part = Bench.Place(W65C22.Data, (IChip?)_counter ?? new W65C22());
             PortA = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.PortAPins[bit]))];
             PortB = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.PortBPins[bit]))];
             Data = [.. Enumerable.Range(0, 8).Select(bit => Wire(W65C22.DataPins[bit]))];
@@ -451,6 +657,9 @@ public sealed class W65C22Tests
             Bench.Drive(Vdd, NetValue.Strong1);
             Bench.Drive(Vss, NetValue.Strong0);
         }
+
+        /// <summary>How many times a counted chip has driven a pin.</summary>
+        public int Drives => _counter!.Drives;
 
         public PartTestBench Bench { get; }
         public BenchPart Part { get; }
@@ -565,5 +774,35 @@ public sealed class W65C22Tests
         }
 
         private static NetValue Strong(bool high) => high ? NetValue.Strong1 : NetValue.Strong0;
+    }
+
+    /// <summary>The chip, its context wrapped to count the pins it drives.</summary>
+    private sealed class DriveCounter(IChip chip) : IChip, IChipContext
+    {
+        private IChipContext _context = null!;
+
+        public int Drives { get; private set; }
+
+        public void OnPowerOn(IChipContext context) => chip.OnPowerOn(Wrap(context));
+        public void OnInputsChanged(IChipContext context) => chip.OnInputsChanged(Wrap(context));
+        public void OnScheduledEvent(IChipContext context, int eventId) => chip.OnScheduledEvent(Wrap(context), eventId);
+        public void OnFalsePulse(IChipContext context, int pin) => chip.OnFalsePulse(Wrap(context), pin);
+
+        private DriveCounter Wrap(IChipContext context)
+        {
+            _context = context;
+            return this;
+        }
+
+        long IChipContext.Now => _context.Now;
+        SeededRandom IChipContext.Random => _context.Random;
+        NetValue IChipContext.Read(int pin) => _context.Read(pin);
+        void IChipContext.Schedule(long delayNanoseconds, int eventId) => _context.Schedule(delayNanoseconds, eventId);
+
+        void IChipContext.Drive(int pin, NetValue value)
+        {
+            Drives++;
+            _context.Drive(pin, value);
+        }
     }
 }

@@ -46,6 +46,9 @@
     <SolidColorBrush x:Key="CodeNumberBrush" />
     <SolidColorBrush x:Key="CodeStringBrush" />
     <SolidColorBrush x:Key="CodeCommentBrush" />
+    <SolidColorBrush x:Key="OscilloscopeChannel1Brush" />
+    <SolidColorBrush x:Key="OscilloscopeChannel2Brush" />
+    <SolidColorBrush x:Key="OscilloscopeCursorBrush" />
     <SolidColorBrush x:Key="WorkbenchBrush" Color="#2A2B2E" />
     <!-- Fields and lists: one line of 2 pixels under, square, in place of the theme's frame. -->
     <Thickness x:Key="TextControlBorderThemeThickness">0,0,0,2</Thickness>

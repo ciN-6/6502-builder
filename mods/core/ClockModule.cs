@@ -37,7 +37,7 @@ public sealed class ClockModule : IChip
         [
             new(Gnd, "GND", PinKind.Ground),
             new(Vcc, "+5V", PinKind.Power),
-            new(Clk, "CLK", PinKind.PushPull),
+            new(Clk, "CLK", PinKind.PushPull) { EdgeNanoseconds = 100 },
         ],
         new ModulePackage(3),
         new Money(1000),

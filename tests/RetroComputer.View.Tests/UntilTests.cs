@@ -1,4 +1,7 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using RetroComputer.Presentation.Screens;
+using RetroComputer.View.Screens;
 using Xunit.Sdk;
 
 namespace RetroComputer.View.Tests;
@@ -59,5 +62,37 @@ public sealed class UntilTests
         Ui.Settle(1);
 
         Assert.False(logic.TryTakeSnapshot(out _));
+    }
+
+    [AvaloniaFact]
+    public void Each_frame_runs_the_window_s_frame_loop_even_when_nothing_on_screen_changes()
+    {
+        var window = Ui.OpenMainWindow();
+        Ui.Settle();
+
+        for (var frame = 0; frame < 50; frame++)
+        {
+            var before = window.FrameLoop.Frames;
+            Ui.Frame();
+            Assert.True(window.FrameLoop.Frames > before, $"Frame {frame} ran without the frame loop.");
+        }
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_change_of_screen_fades_in_the_same_simulated_time_whatever_the_machine_s_speed()
+    {
+        var window = Ui.OpenMainWindow();
+        Ui.Settle();
+        // No click here: the input helpers tick the render timer themselves.
+        ((MainMenuViewModel)((ShellViewModel)window.DataContext!).CurrentScreen).NewCareerCommand.Execute(null);
+        var before = Ui.Clock.GetTimestamp();
+
+        Ui.Until(() => !window.GetVisualDescendants().OfType<MainMenuView>().Any());
+
+        // The fade starts at the first frame that shows the new screen, and lasts 0.25 s: four frames of 64 ms more.
+        Assert.InRange(Ui.Clock.GetElapsedTime(before), 4 * SteppedLogic.FrameTime, 6 * SteppedLogic.FrameTime);
+        window.Close();
     }
 }

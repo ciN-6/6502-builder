@@ -41,6 +41,11 @@ public sealed class PartData
     /// Whether it is equipment, such as an instrument: bought once at a grade and kept, placed at the grade the career
     /// owns. A part used up in a build, the default, is paid for at its grade each time.
     /// </param>
+    /// <param name="probes">
+    /// For an instrument, its probes, ids unique within the part, each with two passive pins of its own, its tip and its
+    /// ground; none by default.
+    /// </param>
+    /// <param name="decoupling">What makes it a decoupling capacitor, on two passive pins; none by default.</param>
     /// <exception cref="ArgumentException">The data breaks one of the rules above.</exception>
     public PartData(
         string id,
@@ -63,7 +68,9 @@ public sealed class PartData
         ContentData? content = null,
         SocketData? socket = null,
         IReadOnlyList<AnalogElementData>? analogElements = null,
-        SupplyData? supply = null)
+        SupplyData? supply = null,
+        IReadOnlyList<ProbeData>? probes = null,
+        DecouplingData? decoupling = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(nameKey);
@@ -83,6 +90,16 @@ public sealed class PartData
         if (package.PinCount != pins.Count)
             throw new ArgumentException($"The package of '{id}' has {package.PinCount} pins, the part {pins.Count}.", nameof(package));
 
+        foreach (var pin in pins)
+        {
+            if (!(pin.EdgeNanoseconds >= 0) || !double.IsFinite(pin.EdgeNanoseconds))
+                throw new ArgumentException($"The edges of the pin {pin.Number} of '{id}' last {pin.EdgeNanoseconds} ns: 0 or more, and finite.", nameof(pins));
+            if (pin.Edge is { } edge && !(edge.LowVolts >= 0 && edge.HighVolts > edge.LowVolts && double.IsFinite(edge.HighVolts)))
+                throw new ArgumentException($"The pin {pin.Number} of '{id}' reads 0 up to {edge.LowVolts} V and 1 from {edge.HighVolts} V: 0 or more, the second above the first.", nameof(pins));
+            if (package is DipPackage dip && !dip.HasLeg(pin.Number) && pin.Kind != PinKind.NotConnected)
+                throw new ArgumentException($"The pin {pin.Number} of '{id}' has no leg, so it is not connected.", nameof(pins));
+        }
+
         HasImplicitGrade = grades is not { Count: > 0 };
         grades = HasImplicitGrade ? [new GradeData(StandardGradeId, StandardGradeNameKey, price)] : grades!;
         controls ??= [];
@@ -98,6 +115,13 @@ public sealed class PartData
         RequireLinksOfKnownPins(id, pins.Count, contacts, resistors, controls);
         analogElements ??= [];
         RequireAnalogDataWithinPins(id, pins, analogElements, controls);
+
+        probes ??= [];
+        RequireProbesOfTheirOwnPassivePins(id, pins, probes);
+
+        if (decoupling is { } capacitor && !(capacitor.FirstPin != capacitor.SecondPin && IsPassive(pins, capacitor.FirstPin)
+            && IsPassive(pins, capacitor.SecondPin) && capacitor.ReachMils > 0))
+            throw new ArgumentException($"The capacitor '{id}' takes two passive pins of its own and reaches farther than 0.", nameof(decoupling));
 
         holes ??= [];
         holeGroups ??= [];
@@ -131,7 +155,28 @@ public sealed class PartData
         Content = content;
         Socket = socket;
         Supply = supply;
+        Probes = [.. probes];
+        Decoupling = decoupling;
         AnalogElements = [.. analogElements];
+    }
+
+    /// <summary>
+    /// Its probes, such as an oscilloscope's: leads whose two ends the player plants in holes, each a pin of the part. A part
+    /// with probes is moved without them, and no wire goes onto their pins.
+    /// </summary>
+    public IReadOnlyList<ProbeData> Probes { get; }
+
+    /// <summary>What makes it a decoupling capacitor, which protects the chips near it from their ground bounce; <see langword="null"/> for a part that is none.</summary>
+    public DecouplingData? Decoupling { get; }
+
+    /// <summary>Whether a pin, by its number from 1, is an end of one of its probes.</summary>
+    public bool IsProbePin(int pin)
+    {
+        foreach (var probe in Probes)
+        {
+            if (probe.TipPin == pin || probe.GroundPin == pin) return true;
+        }
+        return false;
     }
 
     /// <summary>The id of the single grade a part that declares none has.</summary>
@@ -154,6 +199,9 @@ public sealed class PartData
 
     /// <summary>The package.</summary>
     public Package Package { get; }
+
+    /// <summary>Whether a pin, by its number from 1, has a leg: every pin, but those a DIP lacks (<see cref="DipPackage.Legs"/>).</summary>
+    public bool HasLeg(int pin) => Package is not DipPackage dip || dip.HasLeg(pin);
 
     /// <summary>The price of the part's first grade.</summary>
     public Money Price { get; }
@@ -306,6 +354,8 @@ public sealed class PartData
         return -1;
     }
 
+    private static bool IsPassive(IReadOnlyList<PinData> pins, int pin) => pin >= 1 && pin <= pins.Count && pins[pin - 1].Kind == PinKind.Passive;
+
     private static void RequireGradesFromLowest(string partId, IReadOnlyList<GradeData> grades)
     {
         for (var i = 1; i < grades.Count; i++)
@@ -357,6 +407,20 @@ public sealed class PartData
         {
             RequirePin(resistor.FirstPin, "A resistor");
             RequirePin(resistor.SecondPin, "A resistor");
+        }
+    }
+
+    private static void RequireProbesOfTheirOwnPassivePins(string partId, IReadOnlyList<PinData> pins, IReadOnlyList<ProbeData> probes)
+    {
+        RequireUniqueIds(partId, probes.Select(probe => probe.Id), "probe", nameof(probes));
+        var taken = new HashSet<int>();
+        foreach (var probe in probes)
+        {
+            foreach (var pin in (ReadOnlySpan<int>)[probe.TipPin, probe.GroundPin])
+            {
+                if (pin < 1 || pin > pins.Count || pins[pin - 1].Kind != PinKind.Passive || !taken.Add(pin))
+                    throw new ArgumentException($"The probe '{probe.Id}' of '{partId}' takes the pin {pin}: each end is a passive pin of its own.", nameof(probes));
+            }
         }
     }
 
@@ -420,6 +484,19 @@ public sealed record PinData(int Number, string Name, PinKind Kind)
     /// one that no load moves, such as a supply's.
     /// </summary>
     public double OutputOhms { get; init; }
+
+    /// <summary>
+    /// For an output, how long one of its edges lasts, rising or falling, in nanoseconds: what a part that shows the signal or
+    /// works out what a long wire does to it reads. 0, the default, when the part says nothing of it. The levels and the
+    /// times of the simulation do not change with it.
+    /// </summary>
+    public double EdgeNanoseconds { get; init; }
+
+    /// <summary>
+    /// For an input that acts on an edge, such as a clock, the voltages it crosses; <see langword="null"/>, the default, for a
+    /// pin that does not. Only such a pin takes a false pulse (<see cref="IChip.OnFalsePulse"/>).
+    /// </summary>
+    public EdgeThresholds? Edge { get; init; }
 }
 
 /// <summary>What a pin does electrically.</summary>
