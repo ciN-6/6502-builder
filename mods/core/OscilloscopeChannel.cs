@@ -5,13 +5,20 @@ namespace RetroComputer.Mods.Core;
 /// <summary>
 /// One channel of the <see cref="Oscilloscope"/>: the level its probe reads, the edges that led to it, and what is drawn of
 /// them in columns. Fast time bases keep the last edges and draw them when a capture ends; slow ones, whose column is far
-/// longer than an edge, mark each edge into its column as it comes, peaks included, so no pulse is lost. Everything is made
-/// once.
+/// longer than an edge, mark each edge into its column once the next one comes or the capture ends, peaks included, so no
+/// pulse is lost. Both read the same signal, the sum of the edges' responses, so a maximum is the same at every time base.
+/// Everything is made once.
 /// </summary>
 internal sealed class OscilloscopeChannel
 {
-    /// <summary>How many edges are kept, and how many columns of a slow time base.</summary>
-    private const int Edges = 1024, Columns = 1000;
+    /// <summary>
+    /// How many edges are kept, and how many columns of a slow time base. A fast one draws from the edges alone: they must
+    /// cover its longest screen, 500 µs, of a 1 MHz line that bounces, six edges a cycle.
+    /// </summary>
+    private const int Edges = 4096, Columns = 1000;
+
+    /// <summary>How many instants after an edge the signal is looked at, an eighth of its rise apart.</summary>
+    private const int Instants = 64;
 
     private readonly Edge[] _edges = new Edge[Edges];
     private int _first, _count;
@@ -64,34 +71,105 @@ internal sealed class OscilloscopeChannel
             _first = (_first + 1) % Edges;
             _count--;
         }
-        _edges[(_first + _count) % Edges] = new Edge(time, Level, volts, response);
-        _count++;
-
         if (_columnNanoseconds > 0)
         {
-            var column = (long)(time / _columnNanoseconds);
-            FillTo(column);
-            var swing = volts - Level;
-            var index = (int)(column % Columns);
-            Mark(index, volts);
-            Mark(index, Level + swing * response.Peak);
-            Mark(index, Level + swing * response.Trough);
+            MarkLastEdge(time);
+            FillTo((long)(time / _columnNanoseconds));
         }
+        _edges[(_first + _count) % Edges] = new Edge(time, Level, volts, response);
+        _count++;
         Level = volts;
     }
 
-    private void Mark(int index, double volts)
+    /// <summary>Marks into the slow time base's columns what the last edge did, up to an instant.</summary>
+    private void MarkLastEdge(double until)
     {
+        if (_count == 0) return;
+        ref readonly var edge = ref At(_count - 1);
+        if (until <= edge.Time) return;
+
+        var response = edge.Response;
+        var over = edge.Time + response.DurationNanoseconds;
+        var settled = SettledBefore(edge.Time);
+        if (over <= until && AreOver(settled, _count - 1, edge.Time))
+        {
+            // Nothing else moves while it does: its response's own extremes are the signal's, at no cost.
+            var swing = edge.To - edge.From;
+            Mark(edge.Time, edge.From);
+            Mark(edge.Time, edge.To);
+            Mark(edge.Time, edge.From + swing * response.Peak);
+            Mark(edge.Time, edge.From + swing * response.Trough);
+            return;
+        }
+
+        for (var k = 0; k < Instants + 2; k++)
+        {
+            var time = edge.Time + Instant(response, k);
+            if (time < until)
+                Mark(time, Value(time, settled));
+        }
+        if (until < over)
+            Mark(until, Value(until, settled));
+    }
+
+    /// <summary>Whether every edge of a range, whatever its response's length, is over at an instant.</summary>
+    private bool AreOver(int from, int to, double time)
+    {
+        for (var i = from; i < to; i++)
+        {
+            if (At(i).Time + At(i).Response.DurationNanoseconds > time) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The instants after an edge to look at, the signal turning there: evenly, then where its own response does.</summary>
+    private static double Instant(StepResponse response, int index)
+    {
+        if (index >= Instants)
+            return index == Instants ? response.PeakAt : response.TroughAt;
+        var apart = response.RiseNanoseconds > 0 ? response.RiseNanoseconds / 8 : response.DurationNanoseconds / Instants;
+        return index * apart;
+    }
+
+    private void Mark(double time, double volts)
+    {
+        var column = (long)(time / _columnNanoseconds);
+        FillTo(column);
+        if (column <= _column - Columns) return;
+        var index = (int)(column % Columns);
         _low[index] = Math.Min(_low[index], volts);
         _high[index] = Math.Max(_high[index], volts);
     }
 
-    /// <summary>The columns since the last one written held the level.</summary>
+    /// <summary>The columns since the last one written start from what the signal was as each began.</summary>
     private void FillTo(long column)
     {
+        if (column <= _column) return;
+        var over = _count == 0 ? double.MinValue : At(_count - 1).Time + Longest();
         for (var c = Math.Max(_column + 1, column - Columns + 1); c <= column; c++)
-            _low[c % Columns] = _high[c % Columns] = Level;
-        _column = Math.Max(_column, column);
+        {
+            var start = c * _columnNanoseconds;
+            _low[c % Columns] = _high[c % Columns] = start >= over ? Level : Value(start, SettledBefore(start));
+        }
+        _column = column;
+    }
+
+    private double Longest()
+    {
+        var longest = 0.0;
+        foreach (var each in _responses)
+            longest = Math.Max(longest, each.DurationNanoseconds);
+        return longest;
+    }
+
+    /// <summary>How many of the oldest edges are surely over at an instant, looking back from the newest.</summary>
+    private int SettledBefore(double time)
+    {
+        var longest = Longest();
+        var settled = _count;
+        while (settled > 0 && At(settled - 1).Time + longest > time)
+            settled--;
+        return settled;
     }
 
     /// <summary>
@@ -103,6 +181,7 @@ internal sealed class OscilloscopeChannel
         if (_columnNanoseconds > 0)
         {
             var first = (long)Math.Floor(start / columnNanoseconds);
+            MarkLastEdge(start + low.Length * columnNanoseconds);
             FillTo(first + low.Length - 1);
             for (var k = 0; k < low.Length; k++)
             {
@@ -114,10 +193,7 @@ internal sealed class OscilloscopeChannel
             return;
         }
 
-        var longest = 0.0;
-        foreach (var each in _responses)
-            longest = Math.Max(longest, each.DurationNanoseconds);
-
+        var longest = Longest();
         var settled = 0;   // the edges before this one are over, whatever their response
         for (var k = 0; k < low.Length; k++)
         {
@@ -131,13 +207,12 @@ internal sealed class OscilloscopeChannel
             for (var s = 0; s <= Samples; s++)
                 Take(Value(from + s * columnNanoseconds / Samples, settled), ref least, ref most);
 
-            // The instants an edge turns at, which the samples may step over.
+            // The instants after each edge, where the signal turns, which the samples may step over.
             for (var i = settled; i < _count && At(i).Time < to; i++)
             {
                 ref readonly var edge = ref At(i);
-                TakeWithin(edge.Time, from, to, settled, ref least, ref most);
-                TakeWithin(edge.Time + edge.Response.PeakAt, from, to, settled, ref least, ref most);
-                TakeWithin(edge.Time + edge.Response.TroughAt, from, to, settled, ref least, ref most);
+                for (var j = 0; j < Instants + 2; j++)
+                    TakeWithin(edge.Time + Instant(edge.Response, j), from, to, settled, ref least, ref most);
             }
             low[k] = least;
             high[k] = most;

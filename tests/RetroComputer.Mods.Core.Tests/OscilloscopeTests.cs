@@ -9,7 +9,10 @@ public sealed class OscilloscopeTests
     private const double MilsPerCentimetre = 1000 / 2.54;
 
     /// <summary>The time base's positions.</summary>
-    private const int Ns5 = 2, Ns100 = 6, Us1 = 9, Us500 = 17, Ms1 = 18, Ms5 = 20;
+    private const int Ns5 = 2, Ns10 = 3, Ns100 = 6, Us1 = 9, Us50 = 14, Us100 = 15, Us500 = 17, Ms1 = 18, Ms5 = 20;
+
+    /// <summary>What a 1.9 V bounce of 10 ns reaches through 100 MHz, as the finest time base draws it.</summary>
+    private const double BounceVolts = 1.67;
 
     private sealed class Bed
     {
@@ -145,6 +148,85 @@ public sealed class OscilloscopeTests
         var (max, min) = (bed.Columns("ch1-max"), bed.Columns("ch1-min"));
         Assert.Single(Enumerable.Range(0, Oscilloscope.Columns), k => max[k] > 4.5);
         Assert.Equal(0, min.Max(), 0.01);
+    }
+
+    [Theory]
+    [InlineData(Ns10)]
+    [InlineData(Ns100)]
+    [InlineData(Us1)]
+    [InlineData(Us50)]
+    [InlineData(Us100)]
+    [InlineData(Ms1)]
+    public void A_bounce_of_10_ns_has_the_same_maximum_at_every_time_base(int timeBase)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", timeBase);
+        bed.Set("trigger-mode", Oscilloscope.Normal);
+        bed.Set("trigger-level", 20);
+        bed.Bench.Advance(60_000_000);
+
+        // As the engine tells it: up, and back down 10 ns later, at once.
+        var shape = new EdgeShape(8, 50, 0);
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 1.9, shape));
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now + 10, 1.9, 0, shape));
+        bed.Bench.Advance(60_000_000);
+
+        Assert.Equal(1, bed.Read("capture"));
+        Assert.Equal(BounceVolts, bed.Read("ch1-highest"), 0.02);
+    }
+
+    [Theory]
+    [InlineData(Ns100)]
+    [InlineData(Ms1)]
+    public void An_edge_an_older_one_is_still_rising_under_reads_no_higher_at_one_time_base_than_at_another(int timeBase)
+    {
+        var bed = new Bed();
+        bed.Set("timebase", timeBase);
+        bed.Set("trigger-mode", Oscilloscope.Normal);
+        bed.Set("trigger-level", 4);
+        bed.Bench.Advance(60_000_000);
+
+        // A slow rise, and while it lasts two quick edges, the first over before the second starts.
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 0, 5, new EdgeShape(1000, 0, 0)));
+        bed.Bench.Advance(100);
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5, 4, new EdgeShape(3, 0, 0)));
+        bed.Bench.Advance(200);
+        bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 4, 0, new EdgeShape(3, 0, 0)));
+        bed.Bench.Advance(60_000_000);
+
+        Assert.InRange(bed.Read("ch1-highest"), 0.2, 1.5);
+    }
+
+    [Fact]
+    public void A_busy_line_at_50_us_a_division_is_drawn_from_the_left_edge()
+    {
+        var bed = new Bed();
+        bed.Set("timebase", Us50);
+        bed.Set("trigger-position", 100);
+        bed.Bench.Advance(20_000_000);
+
+        // 1 MHz with a bounce up and back in each half: six edges a cycle, over more than the screen's 500 us.
+        var shape = Oscillator(0);
+        for (var cycle = 0; cycle < 600; cycle++)
+        {
+            // Armed once it has run longer than the screen: what is on the left was read.
+            if (cycle == 520)
+                bed.Set("trigger-mode", Oscilloscope.Single);
+            foreach (var level in (ReadOnlySpan<double>)[5, 0])
+            {
+                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, 5 - level, level, shape));
+                bed.Bench.Advance(200);
+                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, level, level + 1, shape));
+                bed.Bench.Advance(10);
+                bed.Bench.Signal(bed.Scope, "ch1", new SignalEdge(bed.Bench.Now, level + 1, level, shape));
+                bed.Bench.Advance(290);
+            }
+        }
+
+        // Each column lasts a whole cycle: the first one swings as far as any.
+        Assert.Equal((double)Oscilloscope.Held, bed.Read("state"));
+        Assert.True(bed.Columns("ch1-max")[0] > 4);
+        Assert.True(bed.Columns("ch1-min")[0] < 1);
     }
 
     [Fact]
