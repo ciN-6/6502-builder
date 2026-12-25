@@ -27,4 +27,25 @@ public sealed class StripTests
         Assert.False(atCounter.SharesStrip(1, TestParts.EdgeCounterData.Id, 99));
         Assert.NotEqual(probed, counter);
     }
+
+    [Fact]
+    public void A_copy_that_is_not_powered_on_does_not_count()
+    {
+        var builder = new CircuitBuilder();
+        var board = builder.AddBreadboard();
+        builder.AddDip(TestParts.InverterData, new Inverter(), board, column: 10);
+        var probe = builder.AddPlanted(TestParts.ProbeData, new Probe(), board, ["j10"]);
+        var engine = new SimulationEngine(seed: 1);
+        engine.Load(builder.Build());
+
+        Assert.False(engine.Observe(probe, null)!.SharesStrip(1, TestParts.InverterData.Id, 1));
+
+        var power = builder.AddPowerModule();
+        builder.Wire(CircuitBuilder.Pin(power, 1), CircuitBuilder.Hole(board, "a10"));
+        builder.Wire(CircuitBuilder.Pin(power, 2), CircuitBuilder.Hole(board, "j11"));
+        engine = new SimulationEngine(seed: 1);
+        engine.Load(builder.Build());
+
+        Assert.True(engine.Observe(probe, null)!.SharesStrip(1, TestParts.InverterData.Id, 1));
+    }
 }

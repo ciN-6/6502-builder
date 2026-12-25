@@ -63,7 +63,7 @@ public sealed class CleanClockValidation : IValidation
 
 /// <summary>
 /// The judge of the two clock validations. It reads one channel of the oscilloscope: one whose tip is planted on the strip
-/// of the processor's PHI2 (<see cref="IInterfacePart.SharesStrip"/>), with its ground on 0 V at most 2 cm from the tip;
+/// of a powered processor's PHI2 (<see cref="IInterfacePart.SharesStrip"/>), with its ground on 0 V at most 2 cm from the tip;
 /// farther, the lead distorts what is measured and nothing counts.
 /// </summary>
 /// <remarks>
@@ -103,9 +103,6 @@ public sealed class ClockJudge(bool rings) : IJudge
 
     private static readonly ImmutableArray<Channel> Channels = [new(Oscilloscope.Tip1, "ch1"), new(Oscilloscope.Tip2, "ch2")];
 
-    /// <summary>Whether each channel's tip is on the strip of PHI2: the build cannot change under a judge.</summary>
-    private readonly bool[] _onClock = new bool[2];
-
     private int _channel;
     private double _rises;
     private long _since;
@@ -115,8 +112,6 @@ public sealed class ClockJudge(bool rings) : IJudge
     /// <inheritdoc/>
     public void Begin(IJudgeContext context)
     {
-        for (var c = 0; c < Channels.Length; c++)
-            _onClock[c] = context.SharesStrip(Channels[c].Tip, W65C02S.Data.Id, W65C02SPins.PHI2);
         _channel = None;
         _unfit = null;
         _open = false;
@@ -127,7 +122,7 @@ public sealed class ClockJudge(bool rings) : IJudge
     public void Observe(IJudgeContext context)
     {
         var reading = context.Reading;
-        var channel = Choose(reading, out var unfit);
+        var channel = Choose(context, out var unfit);
         if (channel == None)
         {
             _channel = None;
@@ -180,12 +175,14 @@ public sealed class ClockJudge(bool rings) : IJudge
     }
 
     /// <summary>The first channel fit to judge, or none and why: the nearest to being fit of the channels says it.</summary>
-    private int Choose(ReadOnlySpan<double> reading, out Gap unfit)
+    private static int Choose(IJudgeContext context, out Gap unfit)
     {
+        var reading = context.Reading;
         unfit = new Gap(ProbeGap, W65C02SPins.PHI2, 0);
         for (var c = 0; c < Channels.Length; c++)
         {
-            if (!_onClock[c]) continue;
+            // Asked each time: a processor may be powered on, or off, while the judge stays.
+            if (!context.SharesStrip(Channels[c].Tip, W65C02S.Data.Id, W65C02SPins.PHI2)) continue;
             var span = reading[Channels[c].Span];
             if (span < 0 || reading[Channels[c].Grounded] == 0)
             {

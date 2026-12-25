@@ -446,12 +446,12 @@ public sealed class SimulationEngine
         return slot;
     }
 
-    /// <summary>Whether a pin of some copy of a part lies on a strip.</summary>
+    /// <summary>Whether a pin of some copy of a part lies on a strip: a copy with a chip only while it is powered on.</summary>
     internal bool StripHolds(int strip, string partId, int pin)
     {
         foreach (var slot in _slots)
         {
-            if (slot.Data.Id == partId && (uint)(pin - 1) < (uint)slot.StripOfPin.Length && slot.StripOfPin[pin - 1] == strip)
+            if (slot.Data.Id == partId && (slot.IsOn || slot.Chip is null) && (uint)(pin - 1) < (uint)slot.StripOfPin.Length && slot.StripOfPin[pin - 1] == strip)
                 return true;
         }
         return false;

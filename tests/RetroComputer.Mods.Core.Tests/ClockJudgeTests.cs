@@ -131,6 +131,17 @@ public sealed class ClockJudgeTests
     }
 
     [Fact]
+    public void A_processor_powered_on_after_the_judge_began_is_judged()
+    {
+        var bed = new Bed(new CleanClockValidation(), onClock: 0);
+
+        bed.OnClock = Oscilloscope.Tip1;
+        bed.Wave(Microsecond, 1100, Oscillator(8));
+
+        Assert.Equal(1, bed.Trials);
+    }
+
+    [Fact]
     public void The_second_channel_judges_as_well_as_the_first()
     {
         var bed = new Bed(new CleanClockValidation(), onClock: Oscilloscope.Tip2, probe: "ch2");
@@ -161,7 +172,7 @@ public sealed class ClockJudgeTests
         private readonly PartTestBench _bench = new(1);
         private readonly BenchPart _scope;
         private readonly IJudge _judge;
-        private readonly int _onClock, _length;
+        private readonly int _length;
         private readonly string _probe;
         private bool _open;
         private int _progress;
@@ -169,7 +180,7 @@ public sealed class ClockJudgeTests
         public Bed(IValidation validation, string grade = "100-mhz", double span = 200, NetValue ground = NetValue.Strong0,
             int onClock = Oscilloscope.Tip1, string probe = "ch1")
         {
-            (_onClock, _probe, _length) = (onClock, probe, validation.TrialLength);
+            (OnClock, _probe, _length) = (onClock, probe, validation.TrialLength);
             _scope = _bench.Place(Oscilloscope.Data, new Oscilloscope(), grade);
             var (tip, earth) = (_bench.AddNet(), _bench.AddNet());
             var channel = probe == "ch1" ? 0 : 1;
@@ -180,6 +191,9 @@ public sealed class ClockJudgeTests
             _judge = validation.CreateJudge();
             _judge.Begin(this);
         }
+
+        /// <summary>The tip pin on the row of a powered processor's clock pin; 0 for none.</summary>
+        public int OnClock { get; set; }
 
         public int Trials { get; private set; }
 
@@ -216,7 +230,7 @@ public sealed class ClockJudgeTests
         public NetValue Read(int pin) => NetValue.Z;
 
         public bool SharesStrip(int pin, string partId, int otherPin) =>
-            pin == _onClock && partId == W65C02S.Data.Id && otherPin == 37;
+            pin == OnClock && partId == W65C02S.Data.Id && otherPin == 37;
 
         public void StartTrial() => _open = true;
 

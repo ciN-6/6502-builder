@@ -145,7 +145,8 @@ public interface IInterfacePart
     /// build holds no such part or pin.
     /// </summary>
     /// <param name="pin">A pin of this part.</param>
-    /// <param name="partId">The id of the other part, such as <c>core.w65c02s</c>; any copy of it counts.</param>
+    /// <param name="partId">The id of the other part, such as <c>core.w65c02s</c>; any copy of it counts, a copy with a chip only while
+    /// it is powered on.</param>
     /// <param name="otherPin">A pin of that part.</param>
     /// <exception cref="ArgumentOutOfRangeException">This part has no such pin.</exception>
     bool SharesStrip(int pin, string partId, int otherPin) => false;
