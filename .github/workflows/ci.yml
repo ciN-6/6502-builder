@@ -17,8 +17,47 @@ on:
 permissions:
   contents: read
 
+env:
+  # The slowest view test classes, split in three groups of about the same duration. A class in no group (a new one,
+  # a renamed one) runs in the "rest" job, so none is ever left out. A class goes in one group only; move a slow new
+  # class into the lightest group. Full names: other test projects have classes of the same short name.
+  VIEW_TESTS_1: >-
+    RetroComputer.View.Tests.BlinkViewTests
+    RetroComputer.View.Tests.BurnOutViewTests
+    RetroComputer.View.Tests.CareerPersistenceViewTests
+    RetroComputer.View.Tests.ChipBurnOutViewTests
+    RetroComputer.View.Tests.InstructionProgressViewTests
+    RetroComputer.View.Tests.NoticesViewTests
+    RetroComputer.View.Tests.OpcodeSheetViewTests
+    RetroComputer.View.Tests.RenamePartViewTests
+    RetroComputer.View.Tests.SearchViewTests
+    RetroComputer.View.Tests.UndoGestureViewTests
+  VIEW_TESTS_2: >-
+    RetroComputer.View.Tests.BusMonitorViewTests
+    RetroComputer.View.Tests.ControlPanelViewTests
+    RetroComputer.View.Tests.HardWiredNopViewTests
+    RetroComputer.View.Tests.InstructionProgressLayoutTests
+    RetroComputer.View.Tests.Lcd8x2ViewTests
+    RetroComputer.View.Tests.LcdViewTests
+    RetroComputer.View.Tests.OpcodeGridZoomViewTests
+    RetroComputer.View.Tests.RomViewTests
+    RetroComputer.View.Tests.RotationViewTests
+    RetroComputer.View.Tests.ShortCircuitViewTests
+  VIEW_TESTS_3: >-
+    RetroComputer.View.Tests.CareerViewTests
+    RetroComputer.View.Tests.ChipCrackViewTests
+    RetroComputer.View.Tests.DatasheetOpenViewTests
+    RetroComputer.View.Tests.FramesViewTests
+    RetroComputer.View.Tests.HelloWorldViewTests
+    RetroComputer.View.Tests.HintsAndTechTreeViewTests
+    RetroComputer.View.Tests.InstructionPanelViewTests
+    RetroComputer.View.Tests.NetTraceViewTests
+    RetroComputer.View.Tests.ProgrammerViewTests
+    RetroComputer.View.Tests.WorkbenchViewTests
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, ${{ matrix.part == 'rest' && 'rest' || format('view {0}', matrix.part) }})
     # Linux, and Windows where the game is written: paths and file locks do not behave the same on both.
     # A pull request closed without merging has nothing to check.
     if: github.event.action != 'closed' || github.event.pull_request.merged
@@ -26,6 +65,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # The three view test groups above, and everything else.
+        part: [1, 2, 3, rest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -37,21 +78,46 @@ jobs:
           global-json-file: global.json
       # The CPU reference suites (Harte, Klaus Dormann), GPL and never committed: downloaded once, then cached.
       - uses: actions/cache@v4
+        if: matrix.part == 'rest'
         id: cpu-test-data
         with:
           path: tests/data
           key: cpu-test-data-${{ hashFiles('tests/fetch-tests.sh') }}
-      - if: steps.cpu-test-data.outputs.cache-hit != 'true'
+      - if: matrix.part == 'rest' && steps.cpu-test-data.outputs.cache-hit != 'true'
         shell: bash
         run: sh tests/fetch-tests.sh
-      - run: dotnet test
+      - if: matrix.part != 'rest'
+        shell: bash
+        env:
+          CLASSES: ${{ env[format('VIEW_TESTS_{0}', matrix.part)] }}
+        run: dotnet test --project tests/RetroComputer.View.Tests --filter-class $CLASSES
+      # Every other test project, and the view tests in no group.
+      - if: matrix.part == 'rest'
+        shell: bash
+        run: dotnet test --filter-not-class $VIEW_TESTS_1 $VIEW_TESTS_2 $VIEW_TESTS_3
       # Frames the view tests render, for the author to review.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: view-screenshots-${{ matrix.os }}
+          name: view-screenshots-${{ matrix.os }}-${{ matrix.part }}
           path: tests/RetroComputer.View.Tests/bin/*/*/screenshots/*.png
           if-no-files-found: warn
+
+  # One screenshots artifact per system, out of those of its test jobs.
+  screenshots:
+    needs: test
+    if: always() && (github.event.action != 'closed' || github.event.pull_request.merged)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: view-screenshots-${{ matrix.os }}
+          pattern: view-screenshots-${{ matrix.os }}-*
+          delete-merged: true
 
   smoke-test:
     if: github.event.action != 'closed' || github.event.pull_request.merged
