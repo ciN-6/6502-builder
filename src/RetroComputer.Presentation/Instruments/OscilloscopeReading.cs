@@ -15,6 +15,8 @@ public readonly ref struct OscilloscopeReading
     /// <summary>The part that captures.</summary>
     public const string PartId = "core.oscilloscope";
 
+    private static readonly ChannelIds[] Ids = [new("ch1"), new("ch2")];
+
     private readonly ReadOnlySpan<double> _values;
     private readonly ReadingLayout _layout;
 
@@ -37,31 +39,40 @@ public readonly ref struct OscilloscopeReading
     /// <summary>The column the trigger is in; −1 for a capture with no crossing.</summary>
     public int TriggerColumn => (int)Value("trigger-column");
 
-    public ReadOnlySpan<double> Lows(int channel) => Columns(channel == 0 ? "ch1-min" : "ch2-min");
+    public ReadOnlySpan<double> Lows(int channel) => Columns(Ids[channel].Min);
 
-    public ReadOnlySpan<double> Highs(int channel) => Columns(channel == 0 ? "ch1-max" : "ch2-max");
+    public ReadOnlySpan<double> Highs(int channel) => Columns(Ids[channel].Max);
 
-    public double Frequency(int channel) => Value(channel == 0 ? "ch1-frequency" : "ch2-frequency");
+    public double Frequency(int channel) => Value(Ids[channel].Frequency);
 
-    public double RiseNanoseconds(int channel) => Value(channel == 0 ? "ch1-rise" : "ch2-rise");
+    public double RiseNanoseconds(int channel) => Value(Ids[channel].Rise);
 
-    public double Highest(int channel) => Value(channel == 0 ? "ch1-highest" : "ch2-highest");
+    public double Highest(int channel) => Value(Ids[channel].Highest);
 
-    public double Lowest(int channel) => Value(channel == 0 ? "ch1-lowest" : "ch2-lowest");
+    public double Lowest(int channel) => Value(Ids[channel].Lowest);
 
-    public double PeriodNanoseconds(int channel) => Value(channel == 0 ? "ch1-period" : "ch2-period");
+    public double PeriodNanoseconds(int channel) => Value(Ids[channel].Period);
 
-    public double Dip(int channel) => Value(channel == 0 ? "ch1-dip" : "ch2-dip");
+    public double Dip(int channel) => Value(Ids[channel].Dip);
 
-    public bool Grounded(int channel) => Value(channel == 0 ? "ch1-grounded" : "ch2-grounded") != 0;
+    public bool Grounded(int channel) => Value(Ids[channel].Grounded) != 0;
 
     /// <summary><see cref="Dip"/> as it was when the capture was taken.</summary>
-    public double CapturedDip(int channel) => Value(channel == 0 ? "ch1-captured-dip" : "ch2-captured-dip");
+    public double CapturedDip(int channel) => Value(Ids[channel].CapturedDip);
 
     /// <summary><see cref="Grounded"/> as it was when the capture was taken.</summary>
-    public bool CapturedGrounded(int channel) => Value(channel == 0 ? "ch1-captured-grounded" : "ch2-captured-grounded") != 0;
+    public bool CapturedGrounded(int channel) => Value(Ids[channel].CapturedGrounded) != 0;
 
     private double Value(string field) => _values[_layout.Offset(field)];
 
     private ReadOnlySpan<double> Columns(string field) => _values.Slice(_layout.Offset(field), OscilloscopeScales.Columns);
+
+    /// <summary>The ids of a channel's fields, made once: decoding a reading makes none.</summary>
+    private sealed class ChannelIds(string channel)
+    {
+        public readonly string Min = $"{channel}-min", Max = $"{channel}-max", Frequency = $"{channel}-frequency",
+            Rise = $"{channel}-rise", Highest = $"{channel}-highest", Lowest = $"{channel}-lowest", Period = $"{channel}-period",
+            Dip = $"{channel}-dip", Grounded = $"{channel}-grounded", CapturedDip = $"{channel}-captured-dip",
+            CapturedGrounded = $"{channel}-captured-grounded";
+    }
 }

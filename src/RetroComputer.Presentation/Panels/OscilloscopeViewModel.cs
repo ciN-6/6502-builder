@@ -32,6 +32,9 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
     /// <summary>How near the pointer takes a cursor, a marker or a trace, in pixels.</summary>
     private const double Reach = 8;
 
+    /// <summary>The channels as the instrument's front writes them, in any language.</summary>
+    private static readonly string[] ChannelNames = ["CH1", "CH2"];
+
     private readonly ViewChannels _channels;
     private readonly Localizer _localizer;
     private readonly Dictionary<string, int> _values = new(StringComparer.Ordinal);
@@ -168,7 +171,7 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
         double Volts(double place) => Math.Round((place * Scales.DivisionsUp - ZeroDivisions(Source)) * VoltsPerDivision(Source), 3) + 0.0;
         var (a, b) = (Volts(_voltageCursors[0]), Volts(_voltageCursors[1]));
         return new Message("core.ui.oscilloscope.delta-volts",
-            MessageArgument.Raw("channel", Source == 0 ? "CH1" : "CH2"),
+            MessageArgument.Raw("channel", ChannelNames[Source]),
             MessageArgument.Quantity("a", a, new Unit("V")),
             MessageArgument.Quantity("b", b, new Unit("V")),
             MessageArgument.Quantity("delta", Math.Abs(a - b), new Unit("V")));
@@ -181,7 +184,7 @@ public sealed partial class OscilloscopeViewModel : ObservableObject, IDisposabl
 
     private MessageText? Measures(int channel)
     {
-        var name = MessageArgument.Raw("channel", channel == 0 ? "CH1" : "CH2");
+        var name = MessageArgument.Raw("channel", ChannelNames[channel]);
         Message? message = null;
         if (_data is not null && HasCapture && IsShown(channel))
         {
