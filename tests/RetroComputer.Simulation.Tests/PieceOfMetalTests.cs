@@ -2,11 +2,11 @@ using RetroComputer.Modding;
 
 namespace RetroComputer.Simulation.Tests;
 
-/// <summary>What an observer of a part learns of the strips its pins are planted on (<see cref="IInterfacePart.SharesStrip"/>).</summary>
-public sealed class StripTests
+/// <summary>What an observer of a part learns of the pieces of metal its pins are planted on (<see cref="IInterfacePart.SharesPieceOfMetal"/>).</summary>
+public sealed class PieceOfMetalTests
 {
     [Fact]
-    public void Two_pins_planted_in_one_strip_share_it_and_a_wire_to_another_strip_does_not_count()
+    public void Two_pins_planted_in_one_strip_share_its_metal_and_a_wire_to_another_does_not_count()
     {
         var builder = new CircuitBuilder();
         var board = builder.AddBreadboard();
@@ -20,11 +20,11 @@ public sealed class StripTests
 
         var (atCounter, atWire) = (engine.Observe(near, null)!, engine.Observe(wired, null)!);
 
-        Assert.True(atCounter.SharesStrip(1, TestParts.EdgeCounterData.Id, 1));
+        Assert.True(atCounter.SharesPieceOfMetal(1, TestParts.EdgeCounterData.Id, 1));
         // The clock's pin is on the same net, through the wire, but not on the same strip.
-        Assert.False(atWire.SharesStrip(1, TestParts.ClockData.Id, 1));
-        Assert.False(atCounter.SharesStrip(1, "test.nowhere", 1));
-        Assert.False(atCounter.SharesStrip(1, TestParts.EdgeCounterData.Id, 99));
+        Assert.False(atWire.SharesPieceOfMetal(1, TestParts.ClockData.Id, 1));
+        Assert.False(atCounter.SharesPieceOfMetal(1, "test.nowhere", 1));
+        Assert.False(atCounter.SharesPieceOfMetal(1, TestParts.EdgeCounterData.Id, 99));
         Assert.NotEqual(probed, counter);
     }
 
@@ -38,7 +38,7 @@ public sealed class StripTests
         var engine = new SimulationEngine(seed: 1);
         engine.Load(builder.Build());
 
-        Assert.False(engine.Observe(probe, null)!.SharesStrip(1, TestParts.InverterData.Id, 1));
+        Assert.False(engine.Observe(probe, null)!.SharesPieceOfMetal(1, TestParts.InverterData.Id, 1));
 
         var power = builder.AddPowerModule();
         builder.Wire(CircuitBuilder.Pin(power, 1), CircuitBuilder.Hole(board, "a10"));
@@ -46,6 +46,6 @@ public sealed class StripTests
         engine = new SimulationEngine(seed: 1);
         engine.Load(builder.Build());
 
-        Assert.True(engine.Observe(probe, null)!.SharesStrip(1, TestParts.InverterData.Id, 1));
+        Assert.True(engine.Observe(probe, null)!.SharesPieceOfMetal(1, TestParts.InverterData.Id, 1));
     }
 }

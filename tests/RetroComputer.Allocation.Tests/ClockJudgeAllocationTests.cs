@@ -43,7 +43,7 @@ public sealed class ClockJudgeAllocationTests
 
         public NetValue Read(int pin) => NetValue.Z;
 
-        public bool SharesStrip(int pin, string partId, int otherPin) => true;
+        public bool SharesPieceOfMetal(int pin, string partId, int otherPin) => true;
 
         public void StartTrial() { }
 

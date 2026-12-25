@@ -208,7 +208,7 @@ public sealed class SimulationEngine
                 newSlots.Add(slots[p]);
             }
             slots[p].Rewire(compiled.NetOfPin[p]);
-            slots[p].StripOfPin = compiled.StripsOf(circuit, p);
+            slots[p].PieceOfPin = compiled.PiecesOfMetalOf(circuit, p);
         }
 
         // A short between hole groups held at a level has no pin to remember it by: name it by a hole.
@@ -446,12 +446,12 @@ public sealed class SimulationEngine
         return slot;
     }
 
-    /// <summary>Whether a pin of some copy of a part lies on a strip: a copy with a chip only while it is powered on.</summary>
-    internal bool StripHolds(int strip, string partId, int pin)
+    /// <summary>Whether a pin of some copy of a part lies on a piece of metal: a copy with a chip only while it is powered on.</summary>
+    internal bool PieceOfMetalHolds(int piece, string partId, int pin)
     {
         foreach (var slot in _slots)
         {
-            if (slot.Data.Id == partId && (slot.IsOn || slot.Chip is null) && (uint)(pin - 1) < (uint)slot.StripOfPin.Length && slot.StripOfPin[pin - 1] == strip)
+            if (slot.Data.Id == partId && (slot.IsOn || slot.Chip is null) && (uint)(pin - 1) < (uint)slot.PieceOfPin.Length && slot.PieceOfPin[pin - 1] == piece)
                 return true;
         }
         return false;

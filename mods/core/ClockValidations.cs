@@ -63,7 +63,7 @@ public sealed class CleanClockValidation : IValidation
 
 /// <summary>
 /// The judge of the two clock validations. It reads one channel of the oscilloscope: one whose tip is planted on the strip
-/// of a powered processor's PHI2 (<see cref="IInterfacePart.SharesStrip"/>), with its ground on 0 V at most 2 cm from the tip;
+/// of a powered processor's PHI2 (<see cref="IInterfacePart.SharesPieceOfMetal"/>), with its ground on 0 V at most 2 cm from the tip;
 /// farther, the lead distorts what is measured and nothing counts.
 /// </summary>
 /// <remarks>
@@ -182,7 +182,7 @@ public sealed class ClockJudge(bool rings) : IJudge
         for (var c = 0; c < Channels.Length; c++)
         {
             // Asked each time: a processor may be powered on, or off, while the judge stays.
-            if (!context.SharesStrip(Channels[c].Tip, W65C02S.Data.Id, W65C02SPins.PHI2)) continue;
+            if (!context.SharesPieceOfMetal(Channels[c].Tip, W65C02S.Data.Id, W65C02SPins.PHI2)) continue;
             var span = reading[Channels[c].Span];
             if (span < 0 || reading[Channels[c].Grounded] == 0)
             {

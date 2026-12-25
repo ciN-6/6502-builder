@@ -229,7 +229,7 @@ public sealed class ClockJudgeTests
 
         public NetValue Read(int pin) => NetValue.Z;
 
-        public bool SharesStrip(int pin, string partId, int otherPin) =>
+        public bool SharesPieceOfMetal(int pin, string partId, int otherPin) =>
             pin == OnClock && partId == W65C02S.Data.Id && otherPin == 37;
 
         public void StartTrial() => _open = true;
